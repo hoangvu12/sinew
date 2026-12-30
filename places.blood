@@ -38,9 +38,6 @@ pub service Places {
     /// Says that a popup is about to give focus to this part, and not the person.
     fn move_focus(id: ui.Id)
     fn follow_focus(id: ui.Id, is_from_keyboard: bool)
-    /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
-    fn name_part(name: ui.Id, part: ui.Id)
-    fn part_named(name: ui.Id) -> Option<ui.Id>
 }
 
 /// How soon a screen reader says a text.
@@ -218,16 +215,6 @@ pub layer Places.Live: Places {
             k.moving_to = ui.Id.none()
             k.focused = id
         }
-    }
-    fn name_part(name: ui.Id, part: ui.Id) {
-        known.with { mut k =>
-            let place = k.places.lookup(part) ?? Place {}
-            k.places.insert(part, Place { is_asked: true, name: .Some(name), ..place })
-            k.names.insert(name, part)
-        }
-    }
-    fn part_named(name: ui.Id) -> Option<ui.Id> {
-        known.with { mut k => k.names.lookup(name) }
     }
 }
 
