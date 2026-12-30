@@ -1,0 +1,371 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Slider.Orientation {
+    Horizontal
+    /// Low values are at the bottom.
+    Vertical
+}
+
+/// Where a thumb is at the lowest and the highest value.
+@derive(Copy, Eq, Hash, Show)
+pub enum Slider.Alignment {
+    /// Its center is at the end of the track, so half of it sticks out.
+    Center
+    /// Its edge is at the end of the track.
+    Edge
+}
+
+/// What happened to a slider. `Set` is for code.
+@derive(Eq)
+pub enum Slider.Event {
+    Control { input: ui.InputEvent, is_rtl: bool }
+    Thumb { index: u64, input: ui.InputEvent, is_rtl: bool }
+    Set { values: Vec<f64> }
+}
+
+/// What a slider wants to change. Set `values` to `.None` to refuse it.
+@derive(Eq)
+pub struct Slider.Change {
+    /// Every thumb's value, also in the middle of a drag.
+    pub values: Option<Vec<f64>>
+    /// The thumb that moved. `.None` when the whole value was set.
+    pub thumb: Option<u64>
+    pub reason: Reason
+    pub source: Source
+    /// The value a drag or a key that was held ended on, to save it once.
+    pub commit: Option<Commit<Vec<f64>>>
+    priv next: Slider
+    priv focus: Option<u64> = .None
+}
+
+/// Lets a person pick a value along a track, or with several thumbs a range. A press on the track
+/// moves the nearest thumb there, a drag moves it on, and Escape puts it back. With focus on a
+/// thumb, the arrows, Page Up, Page Down, Home and End move it. Thumbs never pass each other.
+/// `name` tells the slider from the window's others.
+@derive(Eq)
+pub struct Slider {
+    pub name: str
+    /// One value for every thumb, the lowest first.
+    pub values: Vec<f64>
+    pub min: f64 = 0.0
+    pub max: f64 = 100.0
+    pub step: f64 = 1.0
+    /// What Shift with an arrow, Page Up and Page Down move by. Without it, ten steps.
+    pub large_step: Option<f64> = .None
+    /// How many steps thumbs stay apart.
+    pub min_steps_between: f64 = 0.0
+    pub orientation: Slider.Orientation = .Horizontal
+    pub alignment: Slider.Alignment = .Center
+    pub format: NumberFormat = NumberFormat {}
+    /// Disabled in the middle of a drag, it lets go at the next move of the mouse.
+    pub disabled: bool = false
+    /// It can have focus, and does not change.
+    pub read_only: bool = false
+    priv drag: Drag = Drag {}
+    priv grab: Option<SliderGrab> = .None
+    priv keys_from: Option<Vec<f64>> = .None
+}
+
+@derive(Eq)
+priv struct SliderGrab {
+    thumb: Option<u64>
+    stack: Vec<u64>
+    offset: f64
+    from: Vec<f64>
+    reason: Reason
+}
+
+pub fn Slider.new(name: str, values: [f64]) -> Slider {
+    Slider { name: name.clone(), values: values.to_vec() }
+}
+
+/// Whether the mouse drags this thumb.
+pub fn Slider.is_dragging(s: Slider, index: u64) -> bool {
+    !s.is_locked() && s.grab is .Some(grab) && (grab.thumb ?? grab.stack[0]) == index
+}
+
+/// Where a thumb is on the track, from 0 to 1.
+pub fn Slider.fraction(s: Slider, index: u64) -> f32 {
+    fraction_of(s.values[index], s.min, s.max).to_f32()
+}
+
+/// The value as people read it, like "40" or "20 – 80".
+pub fn Slider.text(s: Slider) -> str {
+    std.text.join([s.value_text(value) for value in s.values], " – ")
+}
+
+/// Draws the part that takes presses, with the track in it. Make it as tall as is easy to hit.
+pub fn Slider.control<Msg>(s: Slider, mut v: ui.View<Msg>, box: ui.Box, wrap: (move Slider.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    v.col(s.name, box) { mut v => body(mut v) }
+    if s.disabled && s.grab is .None { v.describe(ui.DISABLED, "") }
+    Places.pass_over(last_part(v))
+    v.on_input { move input => if s.drag.wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
+}
+
+/// Draws the line the thumbs move along, with the indicator and the thumbs in it.
+pub fn Slider.track<Msg>(s: Slider, mut v: ui.View<Msg>, box: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    Places.name_part(slider_name(s, "track"), v.scope_id().child("track"))
+    v.stack("track", box) { mut v => body(mut v) }
+}
+
+/// Draws the filled part of the track: up to the thumb, or between the first and the last one.
+pub fn Slider.indicator<Msg>(s: Slider, mut v: ui.View<Msg>, style: ui.StyleId) needs { Places } {
+    let .Some(track) = slider_rect(s, "track") else { return }
+    let from: f32 = if s.values.len() > 1 { s.fraction(0) } else { 0.0 }
+    let to = s.fraction(s.values.len() - 1)
+    let rect = if s.orientation is .Vertical {
+        ui.Rect.new(0.0, (1.0 - to) * track.h, track.w, (to - from) * track.h)
+    } else {
+        ui.Rect.new((if v.rtl() { 1.0 - to } else { from }) * track.w, 0.0, (to - from) * track.w, track.h)
+    }
+    placed(mut v, "indicator", rect) { mut v => v.rect("indicator", ui.Box { w: .Fill, h: .Fill, style }) }
+}
+
+/// Draws the thumb of `values[index]` in the track. `label` is what a screen reader calls it, like
+/// "Volume" or "Lowest price".
+pub fn Slider.thumb<Msg>(s: Slider, mut v: ui.View<Msg>, index: u64, size: ui.Size, label: str, wrap: (move Slider.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let .Some(track) = slider_rect(s, "track") else { return }
+    let is_rtl = v.rtl()
+    let is_vertical = s.orientation is .Vertical
+    let (length, thick) = if is_vertical { (track.h, size.h) } else { (track.w, size.w) }
+    let along = if s.alignment is .Edge { s.fraction(index) * (length - thick) } else { s.fraction(index) * length - thick / 2.0 }
+    let from_start = if is_vertical || is_rtl { length - along - thick } else { along }
+    let rect = if is_vertical {
+        ui.Rect.new((track.w - size.w) / 2.0, from_start, size.w, size.h)
+    } else {
+        ui.Rect.new(from_start, (track.h - size.h) / 2.0, size.w, size.h)
+    }
+    let value = s.values[index]
+    let (lower, upper) = s.bounds(index)
+    placed(mut v, "thumb$index", rect) { mut v =>
+        Places.name_part(slider_name(s, "$index"), v.scope_id().child("thumb"))
+        v.stack("thumb", ui.Box.fill()) { mut v => body(mut v) }
+        v.describe_label(label)
+        v.describe_range(value.to_f32(), lower.to_f32(), upper.to_f32(), true, true)
+        v.describe(0, s.value_text(value))
+        v.on_input { move input =>
+            if s.drag.wants(input) { return .Send(wrap(.Control { input, is_rtl })) }
+            if s.wants_key(input) { .Send(wrap(.Thumb { index, input, is_rtl })) } else { .Pass }
+        }
+    }
+}
+
+/// What `event` would change, without changing it.
+pub fn Slider.propose(s: Slider, move event: Slider.Event) -> Slider.Change needs { Places } {
+    let change = Slider.Change { values: .None, thumb: .None, reason: .Imperative, source: .Programmatic, commit: .None, next: s.clone() }
+    match move event {
+        .Control { input, is_rtl } => change.on_mouse(input, is_rtl)
+        .Thumb { index, input, is_rtl } => change.on_key(index, input, is_rtl)
+        .Set { values } => if !s.is_locked() {
+            let sorted = values.clone()
+            sorted.sort_by { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+            change.next.values = [std.num.clamp(value, s.min, s.max) for value in sorted]
+            for index in 0..sorted.len() { change.next.values[index] = change.next.moved(index, change.next.values[index]) }
+            if change.next.values != s.values { change.values = .Some(change.next.values.clone()) }
+            change.next.values = s.values.clone()
+        }
+    }
+    change
+}
+
+/// Carries out what [[Slider.propose]] returned.
+pub fn Slider.apply<Msg>(mut s: Slider, move change: Slider.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.focus is .Some(index) && Places.part_named(slider_name(change.next, "$index")) is .Some(thumb) { cmds.focus(thumb) }
+    s = change.next
+    if change.values is .Some(values) { s.values = values }
+}
+
+/// [[Slider.propose]] and [[Slider.apply]] in one, for an app that refuses nothing.
+pub fn Slider.on<Msg>(mut s: Slider, move event: Slider.Event, mut cmds: ui.Cmds<Msg>) -> Slider.Change needs { Places } {
+    let change = s.propose(move event)
+    s.apply(change.clone(), mut cmds)
+    change
+}
+
+priv fn slider_name(s: Slider, part: str) -> ui.Id {
+    ui.key(s.name).child(part)
+}
+
+priv fn slider_rect(s: Slider, part: str) -> Option<ui.Rect> needs { Places } {
+    let .Some(id) = Places.part_named(slider_name(s, part)) else { return .None }
+    Places.of(id)
+}
+
+priv fn Slider.is_locked(s: Slider) -> bool {
+    s.disabled || s.read_only
+}
+
+priv fn Slider.range(s: Slider) -> NumberRange {
+    NumberRange { min: s.min, max: s.max, step: s.step, large_step: s.large_step }
+}
+
+priv fn Slider.value_text(s: Slider, value: f64) -> str {
+    let format = s.format.clone()
+    if format.max_decimals is .None {
+        let decimals = decimals_of(s.step)
+        if format.style is .Percent { decimals = std.num.max(decimals, 2) - 2 }
+        format.max_decimals = .Some(std.num.max(decimals, most_decimals(format)))
+    }
+    format_number(value, format)
+}
+
+priv fn Slider.bounds(s: Slider, index: u64) -> (f64, f64) {
+    let gap = s.min_steps_between * s.step
+    let end = max_on_grid(s.range())
+    let lower = if index > 0 { std.num.clamp(s.values[index - 1] + gap, s.min, end) } else { s.min }
+    let upper = if index + 1 < s.values.len() { std.num.clamp(s.values[index + 1] - gap, lower, end) } else { end }
+    (lower, upper)
+}
+
+priv fn Slider.moved(s: Slider, index: u64, target: f64) -> f64 {
+    let (lower, upper) = s.bounds(index)
+    std.num.clamp(snap_to_step(target, s.range()), lower, upper)
+}
+
+priv fn Slider.wants_key(s: Slider, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Key { key: .Escape, .. } => s.grab is .Some(_)
+        .Key { key, .. } => step_from_key(key, input.mods) is .Some(_)
+        .KeyUp { .. } | .Blur => s.keys_from is .Some(_)
+        _ => false
+    }
+}
+
+priv fn Slider.stack_at(s: Slider, index: u64) -> Vec<u64> {
+    [other for other in 0..s.values.len() if s.values[other] == s.values[index]]
+}
+
+priv fn Slider.nearest(s: Slider, pressed: f64) -> u64 {
+    let nearest: u64 = 0
+    for index in 1..s.values.len() {
+        if std.f64.abs(s.values[index] - pressed) < std.f64.abs(s.values[nearest] - pressed) { nearest = index }
+    }
+    nearest
+}
+
+priv fn Slider.thumb_under(s: Slider, x: f32, y: f32) -> Option<u64> needs { Places } {
+    let under: Option<u64> = .None
+    for index in 0..s.values.len() {
+        if slider_rect(s, "$index") is .Some(rect) && rect.contains(x, y) { under = .Some(index) }
+    }
+    under
+}
+
+priv fn Slider.value_under(s: Slider, x: f32, y: f32, is_rtl: bool) -> f64 needs { Places } {
+    let track = slider_rect(s, "track") ?? ui.Rect.zero()
+    let thumb = if s.alignment is .Edge { slider_rect(s, "0") ?? ui.Rect.zero() } else { ui.Rect.zero() }
+    let (along, length) = if s.orientation is .Vertical {
+        (track.bottom() - thumb.h / 2.0 - y, track.h - thumb.h)
+    } else if is_rtl {
+        (track.right() - thumb.w / 2.0 - x, track.w - thumb.w)
+    } else {
+        (x - track.x - thumb.w / 2.0, track.w - thumb.w)
+    }
+    s.min + along.to_f64() / length.to_f64() * (s.max - s.min)
+}
+
+priv fn Slider.Change.move_thumb(mut c: Slider.Change, index: u64, target: f64, reason: Reason, source: Source) {
+    let to = c.next.moved(index, target)
+    if to == c.next.values[index] { return }
+    let values = c.next.values.clone()
+    values[index] = to
+    c.values = .Some(values)
+    c.thumb = .Some(index)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Slider.Change.on_mouse(mut c: Slider.Change, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    if c.next.is_locked() {
+        c.next.drag.stop()
+        c.let_go()
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => c.press(c.next.value_under(x, y, is_rtl), c.next.thumb_under(x, y))
+        .Moved(moved) => {
+            let .Some(grab) = c.next.grab.clone() else { return }
+            let target = c.next.value_under(moved.x, moved.y, is_rtl) - grab.offset
+            if grab.thumb is .None {
+                let from = c.next.values[grab.stack[0]]
+                if target == from { return }
+                grab.thumb = .Some(if target < from { grab.stack[0] } else { grab.stack[grab.stack.len() - 1] })
+                c.focus = grab.thumb
+            }
+            let thumb = grab.thumb ?? 0
+            c.move_thumb(thumb, target, .Drag, .Mouse)
+            if c.values is .Some(_) { grab.reason = .Drag }
+            c.next.grab = .Some(grab)
+        }
+        .Ended { .. } => c.let_go()
+        .Nothing => ()
+    }
+}
+
+priv fn Slider.Change.press(mut c: Slider.Change, value: f64, under: Option<u64>) {
+    let pressed = std.num.clamp(value, c.next.min, c.next.max)
+    let nearest = under ?? c.next.nearest(pressed)
+    let stack = c.next.stack_at(nearest)
+    let from = c.next.values[nearest]
+    let is_on_track = under is .None
+    let thumb: Option<u64> = if stack.len() == 1 {
+        .Some(nearest)
+    } else if is_on_track && pressed < from {
+        .Some(stack[0])
+    } else if is_on_track && pressed > from {
+        .Some(stack[stack.len() - 1])
+    } else {
+        .None
+    }
+    c.focus = .Some(thumb ?? stack[0])
+    c.next.grab = .Some(SliderGrab { thumb, stack, offset: if is_on_track { 0.0 } else { pressed - from }, from: c.next.values.clone(), reason: .TrackPress })
+    if is_on_track && thumb is .Some(index) { c.move_thumb(index, pressed, .TrackPress, .Mouse) }
+}
+
+priv fn Slider.Change.let_go(mut c: Slider.Change) {
+    let .Some(grab) = c.next.grab.clone() else { return }
+    c.next.grab = .None
+    c.thumb = grab.thumb
+    c.reason = grab.reason
+    c.source = .Mouse
+    c.commit_since(grab.from)
+}
+
+priv fn Slider.Change.commit_since(mut c: Slider.Change, from: [f64]) {
+    if c.next.values.view_of() == from { return }
+    c.commit = .Some(Commit { value: c.next.values.clone(), reason: c.reason, source: c.source })
+}
+
+priv fn Slider.Change.on_key(mut c: Slider.Change, index: u64, input: ui.InputEvent, is_rtl: bool) {
+    if input.kind is .Key { key, .. } {
+        if key is .Escape {
+            c.put_back()
+            return
+        }
+        if c.next.is_locked() { return }
+        let is_flipped = is_rtl && c.next.orientation is .Horizontal
+        let .Some(way) = step_from_key(key, input.mods, .All, is_flipped) else { return }
+        let target = step_by(c.next.values[index], way, c.next.range())
+        if c.next.keys_from is .None { c.next.keys_from = .Some(c.next.values.clone()) }
+        c.move_thumb(index, target, .StepKey, .Keyboard)
+        return
+    }
+    let .Some(from) = c.next.keys_from.clone() else { return }
+    c.next.keys_from = .None
+    c.thumb = .Some(index)
+    c.reason = .StepKey
+    c.source = .Keyboard
+    c.commit_since(from)
+}
+
+priv fn Slider.Change.put_back(mut c: Slider.Change) {
+    let .Some(grab) = c.next.grab.clone() else { return }
+    c.next.grab = .None
+    if c.next.values == grab.from { return }
+    c.values = .Some(grab.from)
+    c.thumb = grab.thumb
+    c.reason = grab.reason
+    c.source = .Mouse
+}
