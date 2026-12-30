@@ -156,24 +156,21 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     draw: |P, mut ui.View<Msg>| -> () from { draw },
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
 ) needs { Places } {
-    let is_woken = false
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
-        let is_due = is_woken || (w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns)
+        let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
         if is_due || w.scene.wants_frame_now() {
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
-        let focused = w.scene.focused()
-        let has_changed = look_at(mut w.scene, w.is_active)
-        if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
+        let looked = look_at(mut w.scene, w.is_active)
         if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
         for priority in [Priority.Polite, Priority.Assertive] {
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }
         }
-        is_woken = w.scene.focused() != focused
-        if has_changed { w.scene.invalidate() } else if !is_woken && !is_due && !w.scene.wants_frame_now() { return }
+        for input in looked.inputs { route(mut w, input, draw, on) }
+        if looked.has_changed { w.scene.invalidate() } else if looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
     }
 }
 
