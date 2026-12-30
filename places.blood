@@ -77,6 +77,10 @@ pub service Places {
     fn note_caret(caret: Option<Caret>)
     /// Notes how the computer is set up. A new answer draws the window once more.
     fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
+    /// Says while you draw whether the page is light, so that the title bar and the outline of the
+    /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
+    fn set_light(is_light: bool)
+    fn is_light() -> Option<bool>
 }
 
 /// How soon a screen reader says a text.
@@ -188,6 +192,7 @@ priv struct Known {
     caret: Option<Caret> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
+    is_light: Option<bool> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -420,6 +425,12 @@ pub layer Places.Live: Places, System {
             k.system_pointer = pointer
         }
     }
+    fn set_light(is_light: bool) {
+        known.with { mut k => k.is_light = .Some(is_light) }
+    }
+    fn is_light() -> Option<bool> {
+        known.with { mut k => k.is_light }
+    }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
 }
@@ -521,7 +532,10 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
         let focused = window.session.scene.focused()
-        let has_changed = look_at(mut window.session.scene, is_active)
+        let was_light = window.sh.core.theme is .Light
+        let is_light = Places.is_light() ?? was_light
+        if is_light != was_light { let _ = window.sh.set_theme(if is_light { .Light } else { .Dark }) }
+        let has_changed = look_at(mut window.session.scene, is_active) || is_light != was_light
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
