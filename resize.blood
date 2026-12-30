@@ -1,0 +1,302 @@
+namespace sinew
+
+@derive(Copy, Eq, Show)
+pub struct ResizeBox {
+    pub x: f32
+    pub y: f32
+    pub width: f32
+    pub height: f32
+}
+
+/// The edge or corner a handle drags, by compass point, or `Move` for the whole box.
+@derive(Copy, Eq, Hash, Show)
+pub enum ResizeHandle {
+    N
+    E
+    S
+    W
+    Ne
+    Nw
+    Se
+    Sw
+    Move
+}
+
+/// Something that can be resized, and the limits it stays within.
+@derive(Eq)
+pub struct ResizeItem {
+    pub key: str
+    pub box: ResizeBox
+    /// What a screen reader calls it. Without one, `key`.
+    pub label: str = ""
+    pub min: ui.Size = ui.Size { w: 1.0, h: 1.0 }
+    pub max: ui.Size = ui.Size { w: std.f32.INFINITY, h: std.f32.INFINITY }
+    /// The area it stays inside, like the image a crop sits on.
+    pub bounds: Option<ui.Rect> = .None
+    /// Width over height, kept while it resizes. Without one, Shift on a corner keeps the ratio the
+    /// box had when the drag started.
+    pub aspect: Option<f32> = .None
+    pub disabled: bool = false
+}
+
+/// The box the mouse is changing.
+@derive(Eq, Show)
+pub struct Resize.Draft {
+    pub key: str
+    pub handle: ResizeHandle
+    pub box: ResizeBox
+    pub guides: Vec<SnapGuide> = []
+}
+
+/// What happened to boxes that resize. `By` and `To` are for code.
+@derive(Eq)
+pub enum Resize.Event {
+    Handle { key: str, handle: ResizeHandle, input: ui.InputEvent }
+    /// On empty space, where a drag draws a new box. `x` and `y` are where the input was, in the
+    /// units of the boxes.
+    Surface { item: ResizeItem, x: f32, y: f32, input: ui.InputEvent }
+    By { key: str, handle: ResizeHandle, dx: f32, dy: f32 }
+    To { key: str, box: ResizeBox }
+}
+
+/// What a resize wants to change. To pull an edge onto something near, change `draft` before
+/// applying it. Set `resized` to `.None` to refuse a drop.
+@derive(Eq)
+pub struct Resize.Change {
+    pub resized: Option<ResizeItem>
+    pub draft: Option<Resize.Draft>
+    pub reason: Reason
+    pub source: Source
+    /// The box that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str>
+    priv next: Resize
+    priv handle: ResizeHandle = .Se
+}
+
+/// Lets a person resize boxes by handles on their edges and corners, and move them by dragging the
+/// box. Arrow keys on a focused handle do the same. A drag changes a draft, and the box changes
+/// once, when it is dropped. Escape puts it back.
+@derive(Eq)
+pub struct Resize {
+    /// The grid a dropped box lands on, and how far an arrow moves an edge.
+    pub step: f32 = 1.0
+    /// How far Shift with an arrow, Page Up and Page Down move an edge. Without it, ten steps.
+    pub large_step: Option<f32> = .None
+    /// How many points one unit takes, like a canvas's zoom.
+    pub scale: f32 = 1.0
+    pub draft: Option<Resize.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv start: Option<ResizeStart> = .None
+}
+
+@derive(Eq)
+priv struct ResizeStart {
+    item: ResizeItem
+    x: f32
+    y: f32
+}
+
+/// The handle being dragged on a box.
+pub fn Resize.dragging(r: Resize, key: str) -> Option<ResizeHandle> {
+    if r.draft is .Some(draft) && draft.key == key { .Some(draft.handle) } else { .None }
+}
+
+/// A box as it shows now: the draft while the mouse drags it.
+pub fn Resize.shown(r: Resize, item: ResizeItem) -> ResizeBox {
+    if r.draft is .Some(draft) && draft.key == item.key { draft.box } else { item.box }
+}
+
+/// Makes the part drawn last a handle of `item`, or with `.Move` the box itself.
+pub fn Resize.handle<Msg>(r: Resize, mut v: ui.View<Msg>, item: ResizeItem, handle: ResizeHandle, wrap: (move Resize.Event) -> Msg) {
+    v.on_input { move input =>
+        if r.wants(item, handle, input) { .Send(wrap(.Handle { key: item.key.clone(), handle, input })) } else { .Pass }
+    }
+}
+
+/// Makes the part drawn last empty space, where a drag draws `item`: a new box, which counts its
+/// place from the part's top left corner. Shift keeps it square.
+pub fn Resize.surface<Msg>(r: Resize, mut v: ui.View<Msg>, item: ResizeItem, wrap: (move Resize.Event) -> Msg) {
+    let scale = r.scale
+    v.on_input { move input =>
+        if r.drag.wants(input) { .Send(wrap(.Surface { item: item.clone(), x: input.x / scale, y: input.y / scale, input })) } else { .Pass }
+    }
+}
+
+/// Whether an input on a handle is for the resize. The other keys are the app's.
+pub fn Resize.wants(r: Resize, item: ResizeItem, handle: ResizeHandle, input: ui.InputEvent) -> bool {
+    if r.drag.wants(input) { return true }
+    if input.mods.opt || input.mods.ctrl || input.mods.cmd || item.disabled { return false }
+    input.kind is .Key { key, .. } && r.key_offset(handle, key, input.mods.shift) is .Some((dx, dy)) && is_finite(resize_box(item, handle, dx, dy))
+}
+
+/// What `event` would change, without changing it.
+pub fn Resize.propose(r: Resize, move event: Resize.Event, items: [ResizeItem]) -> Resize.Change {
+    let change = Resize.Change { resized: .None, draft: r.draft.clone(), reason: .Imperative, source: .Programmatic, clicked: .None, next: r.clone() }
+    match move event {
+        .Handle { key, handle, input } => {
+            let .Some(item) = resize_item(items, key) else { return change }
+            change.handle = handle
+            if input.kind is .Key { key: pressed, .. } && r.key_offset(handle, pressed, input.mods.shift) is .Some((dx, dy)) {
+                change.resize_to(item, resize_box(item, handle, dx, dy))
+                change.reason = .ResizeKey
+                change.source = .Keyboard
+            } else {
+                change.on_drag(item, input, false)
+            }
+        }
+        .Surface { item, x, y, input } => {
+            change.on_drag(ResizeItem { box: ResizeBox { x, y, width: 0.0, height: 0.0 }, ..item }, input, true)
+        }
+        .By { key, handle, dx, dy } => if resize_item(items, key) is .Some(item) && !item.disabled {
+            change.handle = handle
+            change.resize_to(item, resize_box(item, handle, dx, dy))
+        }
+        .To { key, box } => if resize_item(items, key) is .Some(item) { change.resize_to(item, box) }
+    }
+    change
+}
+
+/// Carries out what [[Resize.propose]] returned, and puts the box in `items`.
+pub fn Resize.apply(mut r: Resize, move change: Resize.Change, mut items: Vec<ResizeItem>) {
+    r = change.next
+    r.draft = change.draft
+    let .Some(resized) = change.resized else { return }
+    for item in mut items {
+        if item.key == resized.key {
+            item = resized
+            return
+        }
+    }
+    items.push(resized)
+}
+
+/// [[Resize.propose]] and [[Resize.apply]] in one, for an app that refuses nothing.
+pub fn Resize.on(mut r: Resize, move event: Resize.Event, mut items: Vec<ResizeItem>) -> Resize.Change {
+    let change = r.propose(move event, items)
+    r.apply(change.clone(), mut items)
+    change
+}
+
+/// What a screen reader should hear about a resize. [[resize_message]] says it in English.
+@derive(Eq, Show)
+pub struct ResizeMessage {
+    pub label: str
+    pub handle: ResizeHandle
+    pub box: ResizeBox
+}
+
+/// What a screen reader should hear about this change.
+pub fn Resize.Change.message(c: Resize.Change) -> Option<ResizeMessage> {
+    let .Some(item) = c.resized else { return .None }
+    .Some(ResizeMessage { label: label_or(item.label, item.key), handle: c.handle, box: item.box })
+}
+
+/// The message in English.
+pub fn resize_message(message: ResizeMessage) -> str {
+    let box = message.box
+    if message.handle is .Move { return "${message.label} moved to ${number_text(box.x)}, ${number_text(box.y)}." }
+    "${message.label} resized to ${number_text(box.width)} by ${number_text(box.height)}."
+}
+
+/// The box a handle makes when its edges move by `dx` and `dy`, within the item's limits.
+pub fn resize_box(item: ResizeItem, handle: ResizeHandle, dx: f32, dy: f32) -> ResizeBox {
+    let (from, min, max) = (item.box, item.min, item.max)
+    let far = std.f32.INFINITY
+    let (left, top, right, bottom) = if item.bounds is .Some(area) { (area.x, area.y, area.right(), area.bottom()) } else { (-far, -far, far, far) }
+    if handle is .Move {
+        return ResizeBox {
+            x: between(from.x + dx, left, std.num.max(left, right - from.width))
+            y: between(from.y + dy, top, std.num.max(top, bottom - from.height)), ..from
+        }
+    }
+    let (is_west, is_east) = (handle is .W | .Nw | .Sw, handle is .E | .Ne | .Se)
+    let (is_north, is_south) = (handle is .N | .Nw | .Ne, handle is .S | .Sw | .Se)
+    let anchor_x = if is_west { from.x + from.width } else { from.x }
+    let anchor_y = if is_north { from.y + from.height } else { from.y }
+    let room_x = std.num.min(max.w, if is_west { anchor_x - left } else { right - anchor_x })
+    let room_y = std.num.min(max.h, if is_north { anchor_y - top } else { bottom - anchor_y })
+    let width = if is_west { from.width - dx } else if is_east { from.width + dx } else { from.width }
+    let height = if is_north { from.height - dy } else if is_south { from.height + dy } else { from.height }
+    if item.aspect is .Some(ratio) {
+        let (is_across, is_down) = (is_west || is_east, is_north || is_south)
+        let is_led_by_width = if !(is_across && is_down) { is_across } else if from.width > 0.0 && from.height > 0.0 {
+            std.f32.abs(width / from.width - 1.0) >= std.f32.abs(height / from.height - 1.0)
+        } else { width >= height * ratio }
+        if !is_led_by_width { width = height * ratio }
+        let (middle_x, middle_y) = (from.x + from.width / 2.0, from.y + from.height / 2.0)
+        let fit_y = if is_down { room_y } else { 2.0 * std.num.min(std.num.min(middle_y - top, bottom - middle_y), max.h / 2.0) }
+        let fit_x = if is_across { room_x } else { 2.0 * std.num.min(std.num.min(middle_x - left, right - middle_x), max.w / 2.0) }
+        width = between(width, std.num.max(min.w, min.h * ratio), std.num.min(fit_x, fit_y * ratio))
+        height = width / ratio
+    } else {
+        width = between(width, min.w, std.num.max(min.w, room_x))
+        height = between(height, min.h, std.num.max(min.h, room_y))
+    }
+    ResizeBox {
+        x: if is_west { anchor_x - width } else if is_east { anchor_x } else { from.x + (from.width - width) / 2.0 }
+        y: if is_north { anchor_y - height } else if is_south { anchor_y } else { from.y + (from.height - height) / 2.0 }
+        width, height
+    }
+}
+
+priv fn between(value: f32, min: f32, max: f32) -> f32 {
+    std.num.min(std.num.max(value, min), max)
+}
+
+priv fn is_finite(box: ResizeBox) -> bool {
+    std.f32.is_finite(box.width) && std.f32.is_finite(box.height)
+}
+
+priv fn resize_item(items: [ResizeItem], key: str) -> Option<ResizeItem> {
+    for item in items { if item.key == key { return .Some(item.clone()) } }
+    .None
+}
+
+priv fn Resize.key_offset(r: Resize, handle: ResizeHandle, key: ui.KeyIn, is_shifted: bool) -> Option<(f32, f32)> {
+    let (is_down, is_across) = (handle is .N | .S, handle is .E | .W)
+    let large = r.large_step ?? r.step * 10.0
+    if arrow(key) is .Some((x, y)) {
+        if (x != 0.0 && is_down) || (y != 0.0 && is_across) { return .None }
+        let by = if is_shifted { large } else { r.step }
+        return .Some((x * by, y * by))
+    }
+    if !is_down && !is_across { return .None }
+    let grow: f32 = if handle is .S | .E { 1.0 } else { -1.0 }
+    let along = match key {
+        .Home => -grow * std.f32.INFINITY
+        .End => grow * std.f32.INFINITY
+        .PageUp => if is_down { -large } else { grow * large }
+        .PageDown => if is_down { large } else { -grow * large }
+        _ => return .None
+    }
+    .Some(if is_down { (0.0, along) } else { (along, 0.0) })
+}
+
+priv fn Resize.Change.on_drag(mut c: Resize.Change, item: ResizeItem, input: ui.InputEvent, is_new: bool) {
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => if item.disabled { c.next.drag.stop() } else { c.next.start = .Some(ResizeStart { item: item.clone(), x, y }) }
+        .Moved(moved) => {
+            let .Some(start) = c.next.start.clone() else { return }
+            let (dx, dy) = ((moved.x - start.x) / c.next.scale, (moved.y - start.y) / c.next.scale)
+            if is_new { c.handle = if dy < 0.0 { if dx < 0.0 { .Nw } else { .Ne } } else if dx < 0.0 { .Sw } else { .Se } }
+            if start.item.aspect is .None && input.mods.shift { start.item.aspect = .Some(if is_new { 1.0 } else { start.item.box.width / start.item.box.height }) }
+            c.draft = .Some(Resize.Draft { key: item.key.clone(), handle: c.handle, box: resize_box(start.item, c.handle, dx, dy) })
+        }
+        .Ended { canceled, is_click } => {
+            if is_click { c.clicked = .Some(item.key.clone()) }
+            let .Some(draft) = c.draft.clone() else { return }
+            c.draft = .None
+            if canceled { return }
+            let (step, box) = (c.next.step, draft.box)
+            c.handle = draft.handle
+            c.resize_to(item, ResizeBox { x: on_grid(box.x, step), y: on_grid(box.y, step), width: on_grid(box.width, step), height: on_grid(box.height, step) })
+            c.reason = .Drag
+            c.source = .Mouse
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Resize.Change.resize_to(mut c: Resize.Change, item: ResizeItem, box: ResizeBox) {
+    if box != item.box { c.resized = .Some(ResizeItem { box, ..item.clone() }) }
+}

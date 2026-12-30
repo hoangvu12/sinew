@@ -1,0 +1,227 @@
+namespace sinew
+
+/// Something that can be moved around, like a card on a board. `bounds` is where its place may be:
+/// the board, less the card's own size.
+@derive(Eq)
+pub struct MoveItem {
+    pub key: str
+    pub x: f32
+    pub y: f32
+    /// What a screen reader calls it. Without one, `key`.
+    pub label: str = ""
+    pub bounds: Option<ui.Rect> = .None
+    pub disabled: bool = false
+}
+
+/// A line a dragged item lines up with, to draw while the drag holds it there.
+@derive(Copy, Eq, Show)
+pub struct SnapGuide {
+    pub x1: f32
+    pub y1: f32
+    pub x2: f32
+    pub y2: f32
+}
+
+/// The items the mouse is dragging, and how far.
+@derive(Eq, Show)
+pub struct Move.Draft {
+    pub keys: Vec<str>
+    pub dx: f32 = 0.0
+    pub dy: f32 = 0.0
+    pub guides: Vec<SnapGuide> = []
+}
+
+/// What happened to items that move. `By` and `To` are for code.
+@derive(Eq)
+pub enum Move.Event {
+    Item { key: str, input: ui.InputEvent }
+    By { keys: Vec<str>, dx: f32, dy: f32 }
+    To { key: str, x: f32, y: f32 }
+}
+
+/// What a move wants to change. To pull a drag onto something near, like another item's edge,
+/// change `draft` before applying it. Set `moved` to `.None` to refuse a drop.
+@derive(Eq)
+pub struct Move.Change {
+    /// The items that moved, in their new places.
+    pub moved: Option<Vec<MoveItem>>
+    pub draft: Option<Move.Draft>
+    pub reason: Reason
+    pub source: Source
+    /// The item that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str>
+    priv next: Move
+}
+
+/// Lets a person move items freely by dragging them, or with Alt and the arrow keys. A drag moves
+/// a draft, and the items change once, when they are dropped. Escape puts them back.
+@derive(Eq)
+pub struct Move {
+    /// The grid a dropped item lands on, and how far Alt with an arrow moves it.
+    pub step: f32 = 1.0
+    /// How far Alt with Shift and an arrow moves it. Without it, ten steps.
+    pub large_step: Option<f32> = .None
+    /// How many points one unit of an item's place takes, like a canvas's zoom.
+    pub scale: f32 = 1.0
+    /// Items that move together when one of them is dragged, like the selected ones.
+    pub group: Vec<str> = []
+    pub draft: Option<Move.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv start_x: f32 = 0.0
+    priv start_y: f32 = 0.0
+}
+
+pub fn Move.is_dragging(m: Move, key: str) -> bool {
+    m.draft is .Some(draft) && draft.keys.contains(key)
+}
+
+/// An item as it shows now: moved along with the mouse while it is dragged.
+pub fn Move.shown(m: Move, item: MoveItem) -> MoveItem {
+    let .Some(draft) = m.draft else { return item.clone() }
+    if !draft.keys.contains(item.key) { return item.clone() }
+    MoveItem { x: item.x + draft.dx, y: item.y + draft.dy, ..item.clone() }
+}
+
+/// Makes the part drawn last `item`: it can be dragged, and moved with the keyboard.
+pub fn Move.item<Msg>(m: Move, mut v: ui.View<Msg>, item: MoveItem, wrap: (move Move.Event) -> Msg) {
+    v.on_input { move input =>
+        if m.wants(item, input) { .Send(wrap(.Item { key: item.key.clone(), input })) } else { .Pass }
+    }
+}
+
+/// Whether an input on `item` is for the move. The other keys are the app's.
+pub fn Move.wants(m: Move, item: MoveItem, input: ui.InputEvent) -> bool {
+    if m.drag.wants(input) { return true }
+    input.kind is .Key { key, .. } && input.mods.opt && !item.disabled && arrow(key) is .Some(_)
+}
+
+/// What `event` would change, without changing it.
+pub fn Move.propose(m: Move, move event: Move.Event, items: [MoveItem]) -> Move.Change {
+    let change = Move.Change { moved: .None, draft: m.draft.clone(), reason: .Imperative, source: .Programmatic, clicked: .None, next: m.clone() }
+    match move event {
+        .Item { key, input } => if input.kind is .Key { key: pressed, .. } && arrow(pressed) is .Some((x, y)) {
+            let by = if input.mods.shift { m.large_step ?? m.step * 10.0 } else { m.step }
+            change.move_by(m.group_of(key, items), x * by, y * by, m.step, items)
+            change.reason = .MoveKey
+            change.source = .Keyboard
+        } else {
+            change.on_drag(key, input, items)
+        }
+        .By { keys, dx, dy } => change.move_by(keys, dx, dy, 1.0, items)
+        .To { key, x, y } => for item in items {
+            if item.key == key { change.move_by([key.clone()], x - item.x, y - item.y, 1.0, items) }
+        }
+    }
+    change
+}
+
+/// Carries out what [[Move.propose]] returned, and puts `items` in their new places.
+pub fn Move.apply(mut m: Move, move change: Move.Change, mut items: Vec<MoveItem>) {
+    m = change.next
+    m.draft = change.draft
+    let .Some(moved) = change.moved else { return }
+    for item in mut items {
+        for to in moved { if to.key == item.key { item = to.clone() } }
+    }
+}
+
+/// [[Move.propose]] and [[Move.apply]] in one, for an app that refuses nothing.
+pub fn Move.on(mut m: Move, move event: Move.Event, mut items: Vec<MoveItem>) -> Move.Change {
+    let change = m.propose(move event, items)
+    m.apply(change.clone(), mut items)
+    change
+}
+
+/// What a screen reader should hear about a move. [[move_message]] says it in English.
+@derive(Eq, Show)
+pub struct MoveMessage {
+    pub label: str
+    /// How many items moved together.
+    pub count: u64
+    pub x: f32
+    pub y: f32
+}
+
+/// What a screen reader should hear about this change.
+pub fn Move.Change.message(c: Move.Change) -> Option<MoveMessage> {
+    let .Some(moved) = c.moved else { return .None }
+    .Some(MoveMessage { label: label_or(moved[0].label, moved[0].key), count: moved.len(), x: moved[0].x, y: moved[0].y })
+}
+
+/// The message in English.
+pub fn move_message(message: MoveMessage) -> str {
+    let what = if message.count > 1 { "${message.count} items" } else { message.label.clone() }
+    "$what moved to ${number_text(message.x)}, ${number_text(message.y)}."
+}
+
+priv fn Move.group_of(m: Move, key: str, items: [MoveItem]) -> Vec<str> {
+    let keys: Vec<str> = if m.group.contains(key) { m.group.clone() } else { [key.clone()] }
+    keys.filter { key => items.to_vec().find_index { item => item.key == key && !item.disabled } is .Some(_) }
+}
+
+priv fn Move.Change.on_drag(mut c: Move.Change, key: str, input: ui.InputEvent, items: [MoveItem]) {
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            let keys = c.next.group_of(key, items)
+            if !keys.contains(key) { c.next.drag.stop() }
+            c.next.start_x = x
+            c.next.start_y = y
+        }
+        .Moved(moved) => {
+            let keys = if c.draft is .Some(draft) { draft.keys.clone() } else { c.next.group_of(key, items) }
+            let scale = c.next.scale
+            c.draft = .Some(Move.Draft { keys, dx: (moved.x - c.next.start_x) / scale, dy: (moved.y - c.next.start_y) / scale })
+        }
+        .Ended { canceled, is_click } => {
+            if is_click { c.clicked = .Some(key.clone()) }
+            let .Some(draft) = c.draft.clone() else { return }
+            c.draft = .None
+            if canceled { return }
+            c.move_by(draft.keys, draft.dx, draft.dy, c.next.step, items)
+            c.reason = .Drag
+            c.source = .Mouse
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Move.Change.move_by(mut c: Move.Change, keys: [str], dx: f32, dy: f32, grid: f32, items: [MoveItem]) {
+    let moved: Vec<MoveItem> = []
+    let has_moved = false
+    for key in keys {
+        for item in items {
+            if item.key != key { continue }
+            let (x, y) = (on_grid(item.x + dx, grid), on_grid(item.y + dy, grid))
+            if item.bounds is .Some(box) {
+                x = std.num.min(box.right(), std.num.max(box.x, x))
+                y = std.num.min(box.bottom(), std.num.max(box.y, y))
+            }
+            has_moved = has_moved || x != item.x || y != item.y
+            moved.push(MoveItem { x, y, ..item.clone() })
+        }
+    }
+    if has_moved { c.moved = .Some(moved) }
+}
+
+priv fn arrow(key: ui.KeyIn) -> Option<(f32, f32)> {
+    match key {
+        .Up => .Some((0.0, -1.0))
+        .Down => .Some((0.0, 1.0))
+        .Left => .Some((-1.0, 0.0))
+        .Right => .Some((1.0, 0.0))
+        _ => .None
+    }
+}
+
+priv fn on_grid(value: f32, step: f32) -> f32 {
+    std.f32.floor(value / step + 0.5) * step
+}
+
+priv fn label_or(label: str, key: str) -> str {
+    if label.is_empty() { key.clone() } else { label.clone() }
+}
+
+priv fn number_text(value: f32) -> str {
+    let text = "$value"
+    if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text }
+}
