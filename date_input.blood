@@ -64,8 +64,6 @@ pub struct DateInput {
     /// The first value that is fine. A date alone counts for its whole day.
     pub min: Option<str> = .None
     pub max: Option<str> = .None
-    /// Whether a date can't be taken, like a day that is fully booked.
-    pub is_unavailable: Option<fn(std.time.Date) -> bool> = .None
     pub disabled: bool = false
     pub read_only: bool = false
     /// Where the arrows start in an empty part, and what a year in two digits is near to.
@@ -98,8 +96,9 @@ pub fn DateInput.segments(d: DateInput) -> Vec<DateSegment> {
 }
 
 /// What is wrong with it, for [[Field.check]]: a part is still empty, or the value is too early,
-/// too late or unavailable. Empty when nothing is.
-pub fn DateInput.problem(d: DateInput) -> str {
+/// too late or, says `is_unavailable`, can't be taken, like a day that is fully booked. Empty when
+/// nothing is.
+pub fn DateInput.problem(d: DateInput, is_unavailable: Option<fn(std.time.Date) -> bool> = .None) -> str {
     let what = if d.has_date { "date" } else { "time" }
     let Option.Some(value) = d.value.clone() else {
         let fields = d.shown_fields()
@@ -107,7 +106,7 @@ pub fn DateInput.problem(d: DateInput) -> str {
     }
     if d.min.clone() is .Some(min) && is_before(value, min) { return "Value must be ${d.written(min)} or later." }
     if d.max.clone() is .Some(max) && is_before(max, value) { return "Value must be ${d.written(max)} or earlier." }
-    if d.is_unavailable is .Some(is_unavailable) && moment_in(value) is .Some(moment) && moment.date is .Some(date) && is_unavailable(date) { return "This date isn't available." }
+    if is_unavailable is .Some(is_taken) && moment_in(value) is .Some(moment) && moment.date is .Some(date) && is_taken(date) { return "This date isn't available." }
     ""
 }
 

@@ -1,12 +1,13 @@
 namespace sinew
 
 /// Which characters a code is made of.
-@derive(Copy)
+@derive(Eq, Show)
 pub enum OtpPattern {
     Digits
     Letters
     Alphanumeric
-    Matching(fn(std.text.Char) -> bool)
+    /// Any of these characters.
+    Of { characters: str }
 }
 
 /// One box of the code, as it is drawn.
@@ -51,7 +52,7 @@ pub struct OtpInput {
 }
 
 pub fn OtpInput.new(name: str, length: u64 = 6, pattern: OtpPattern = .Digits, text: str = "") -> OtpInput {
-    let input = OtpInput { name: name.clone(), length, pattern }
+    let input = OtpInput { name: name.clone(), length, pattern: pattern.clone() }
     input.field.set(input.cleaned(text))
     input
 }
@@ -170,7 +171,7 @@ priv fn OtpInput.fits(o: OtpInput, letter: std.text.Char) -> bool {
         .Digits => is_digit(letter)
         .Letters => is_latin(letter)
         .Alphanumeric => is_digit(letter) || is_latin(letter)
-        .Matching(fits) => fits(letter)
+        .Of { characters } => characters.contains(std.text.from_scalar(letter))
     }
 }
 

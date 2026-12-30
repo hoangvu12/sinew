@@ -77,10 +77,6 @@ pub struct TokenInput.Change {
 pub struct TokenInput {
     pub name: str
     pub deletion: TokenDeletion = .Whole
-    /// How a pasted text is read.
-    pub parse: fn(str) -> Vec<TokenPart>
-    /// What a screen reader says about a token besides its label.
-    pub describe: fn(Token) -> str
     pub disabled: bool = false
     pub read_only: bool = false
     priv parts: Vec<TokenPart> = []
@@ -99,7 +95,7 @@ priv struct TokenState {
 }
 
 pub fn TokenInput.new(name: str, parts: [TokenPart] = []) -> TokenInput {
-    let input = TokenInput { name: name.clone(), parse: parse_tokens, describe: token_description, history: UndoStack.new(TokenState { parts: [], selection: .None }) }
+    let input = TokenInput { name: name.clone(), history: UndoStack.new(TokenState { parts: [], selection: .None }) }
     input.parts = input.normal(parts)
     input.selection = caret_at(parts_len(input.parts))
     input.history.reset(TokenState { parts: input.parts.clone(), selection: .None })
@@ -163,8 +159,7 @@ pub fn parse_tokens(text: str) -> Vec<TokenPart> {
     parts
 }
 
-/// "mention", or "file, loading".
-pub fn token_description(token: Token) -> str {
+priv fn token_description(token: Token) -> str {
     match token.status {
         .Ready => token.kind.clone()
         .Pending => "${token.kind}, loading"
@@ -298,7 +293,7 @@ priv fn TokenInput.Change.replace_all(mut c: TokenInput.Change, parts: [TokenPar
     if after == before { return false }
     let kept = [token.id for token in tokens_in(after)]
     c.removed = [token.clone() for token in tokens_in(before) if !kept.contains(token.id)]
-    for token in c.removed { c.news.push("Removed ${(c.next.describe)(token)} ${token.label}") }
+    for token in c.removed { c.news.push("Removed ${token_description(token)} ${token.label}") }
     c.next.parts = after.clone()
     c.next.typed_to = .None
     c.value = .Some(after)
@@ -331,7 +326,7 @@ priv fn TokenInput.Change.edit(mut c: TokenInput.Change, edit: ui.FieldChange) {
         .Type | .Commit => c.type_text(selection, edit.text, edit.time_ns)
         .Paste => {
             c.reason = .Paste
-            let parts = c.next.normal((c.next.parse)(edit.text))
+            let parts = c.next.normal(parse_tokens(edit.text))
             if !parts.is_empty() && c.replace(selection, parts) { c.record() }
         }
         .Cut => {
@@ -383,7 +378,7 @@ priv fn TokenInput.Change.delete_token(mut c: TokenInput.Change, token: Token, a
         .Revert => if c.replace(range, [.Text("${token.trigger}${token.label}")]) { c.record() }
         .Select => {
             c.next.selection = range
-            c.news.push("${token.label}, ${(c.next.describe)(token)}, selected. Press Backspace again to remove it")
+            c.news.push("${token.label}, ${token_description(token)}, selected. Press Backspace again to remove it")
         }
     }
 }
@@ -412,7 +407,7 @@ priv fn TokenInput.Change.insert(mut c: TokenInput.Change, parts: [TokenPart], r
     if is_alone && (after.is_empty() || after.trim_start().len() == after.len()) { inserted.push(.Text(" ")) }
     if !c.replace(range, inserted) { return }
     c.record()
-    for token in tokens_in(inserted) { c.news.push("Inserted ${(c.next.describe)(token)} ${token.label}") }
+    for token in tokens_in(inserted) { c.news.push("Inserted ${token_description(token)} ${token.label}") }
 }
 
 priv fn TokenInput.Change.update(mut c: TokenInput.Change, token: Token) {

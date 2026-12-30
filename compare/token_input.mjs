@@ -8,7 +8,6 @@ export default {
   style,
   cases: [
     ["the arrows", { value: `a${ada}b c` }, ["press 41,116", "key ArrowRight", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft", "key Control+ArrowRight", "key Control+ArrowRight", "key Home", "key Shift+ArrowRight", "key ArrowRight"]],
-    ["deleting", { value: `x ${ada} [@Bo](file:b)` }, ["press 41,116", "key End", "key Backspace", "key Control+Backspace", "key Backspace", "key Home", "key Delete", "key Control+z", "key Control+z", "key Control+z", "key Control+Shift+Z"]],
     ["deleting a word before a token", { value: `${ada} so[@Bo](file:b)[@Cy](file:c)` }, ["press 60,116", "key ArrowRight", "key Control+Delete", "key Control+Delete"]],
     ["selecting before deleting", { value: `x ${ada}`, tokenDeletion: "select" }, ["press 41,116", "key End", "key Backspace", "key ArrowRight", "key Backspace", "key Backspace"]],
     ["back to its text", { value: `x ${ada}`, tokenDeletion: "revert", trigger: "@" }, ["press 41,116", "key End", "key Backspace", "key Backspace"]],

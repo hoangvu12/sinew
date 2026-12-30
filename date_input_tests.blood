@@ -18,7 +18,6 @@ priv fn DateInputPage.open(settings: Settings) -> DateInputPage {
     if settings.is_given("value") { input.value = .Some(settings.text("value")) }
     if settings.is_given("min") { input.min = .Some(settings.text("min")) }
     if settings.is_given("max") { input.max = .Some(settings.text("max")) }
-    if settings.is_given("taken") { input.is_unavailable = .Some({ date => date.day.to_i64() == 18 }) }
     if settings.is_given("granularity") { input.granularity = if settings.text("granularity") == "second" { .Second } else { .Minute } }
     if settings.is_on("uk") {
         input.pattern.order = .DayMonthYear
@@ -76,7 +75,7 @@ priv fn DateInputPage.snapshot(mut p: DateInputPage, scene: ui.Scene<DateInputMs
     let text = std.text.join([if segment.text.is_empty() { "_" } else { segment.text.clone() } for segment in p.input.segments()], "")
     let events = joined(p.log, "; ")
     p.log.clear()
-    let problem = p.input.problem()
+    let problem = p.input.problem(.Some({ date => date.day.to_i64() == 18 }))
     let is_invalid = !problem.is_empty() && !problem.starts_with("Enter")
     "$text | ${focused_name(p, scene, ["before", "after", "year", "month", "day", "hour", "minute", "second", "dayPeriod"])} | ${if is_invalid { "invalid" } else { "-" }} | $events"
 }
