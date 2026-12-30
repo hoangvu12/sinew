@@ -1,846 +1,517 @@
 case each key opens it, and closing gives focus back
-set items fruits
-set scrollPadding 0
 set values cherry
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 845 key Tab
+do 728 key Tab
 is closed | before | - | cherry | - | - | - | -
-do 983 key Tab
+do 784 key Tab
 is closed | trigger | - | cherry | - | - | - | -
-do 1053 key Enter
+do 880 key Enter
 is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1119 key Escape
+do 990 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
-do 1185 key Space
+do 1068 key Space
 is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1230 key Escape
+do 1133 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
-do 1278 key ArrowDown
+do 1181 key ArrowDown
 is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1328 key Escape
+do 1231 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
-do 1378 key ArrowUp
+do 1281 key ArrowUp
 is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1427 key Escape
+do 1330 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
-do 1477 key Home
+do 1380 key Home
 is open | apple | apple | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1527 key Escape
+do 1430 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
-do 1577 key End
+do 1481 key End
 is open | orange | orange | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
 case arrows skip a disabled item and go around
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 905 key Tab
-is closed | before | - | - | - | - | - | -
-do 1024 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 1107 key Enter
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1176 key ArrowUp
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1225 key ArrowDown
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1275 key ArrowDown
-is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1324 key ArrowDown
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1376 key ArrowDown
-is open | cherry | cherry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1424 key ArrowDown
-is open | lemon | lemon | - | 40,136,160,232 | 0,-4 | 0 | -
-case arrows stop at the ends
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop false
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 839 key Tab
-is closed | before | - | - | - | - | - | -
-do 977 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 1059 key Enter
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1129 key ArrowUp
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1175 key End
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1224 key ArrowDown
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1273 disable orange
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1323 key ArrowDown
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-case enter, space and alt with up choose
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 776 key Tab
-is closed | before | - | - | - | - | - | -
-do 914 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 996 key Enter
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1065 key ArrowDown
-is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1112 key Enter
-is closed | trigger | - | banana | - | - | - | value banana item-press; close item-press
-do 1179 key Enter
-is open | banana chosen | banana | banana | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1226 key ArrowDown
-is open | blueberry | blueberry | banana | 40,136,160,232 | 0,-4 | 0 | -
-do 1280 key Space
-is closed | trigger | - | blueberry | - | - | - | value blueberry item-press; close item-press
-do 1326 key Enter
-is open | blueberry chosen | blueberry | blueberry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1375 key ArrowDown
-is open | cherry | cherry | blueberry | 40,136,160,232 | 0,-4 | 0 | -
-do 1425 key Alt+ArrowUp
-is closed | trigger | - | cherry | - | - | - | value cherry item-press; close item-press
-do 1475 key Enter
-is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1525 key Enter
-is closed | trigger | - | cherry | - | - | - | close item-press
-case typing in the open list
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
 do 810 key Tab
 is closed | before | - | - | - | - | - | -
-do 966 key Tab
+do 887 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 1049 key Enter
+do 987 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1128 type b
+do 1068 key ArrowUp
+is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1131 key ArrowDown
+is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1178 key ArrowDown
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1180 type b
+do 1228 key ArrowDown
 is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1227 type b
+do 1279 key ArrowDown
+is open | cherry | cherry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1327 key ArrowDown
+is open | lemon | lemon | - | 40,136,160,232 | 0,-4 | 0 | -
+case arrows stop at the ends
+set loop false
+do 810 key Tab
+is closed | before | - | - | - | - | - | -
+do 883 key Tab
+is closed | trigger | - | - | - | - | - | -
+do 986 key Enter
+is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 1066 key ArrowUp
+is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1109 key End
+is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1158 key ArrowDown
+is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1209 disable orange
+is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1258 key ArrowDown
+is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
+case enter, space and alt with up choose
+do 771 key Tab
+is closed | before | - | - | - | - | - | -
+do 849 key Tab
+is closed | trigger | - | - | - | - | - | -
+do 935 key Enter
+is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 1013 key ArrowDown
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1275 wait 600
+do 1074 key Enter
+is closed | trigger | - | banana | - | - | - | value banana item-press; close item-press
+do 1121 key Enter
+is open | banana chosen | banana | banana | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 1172 key ArrowDown
+is open | blueberry | blueberry | banana | 40,136,160,232 | 0,-4 | 0 | -
+do 1226 key Space
+is closed | trigger | - | blueberry | - | - | - | value blueberry item-press; close item-press
+do 1271 key Enter
+is open | blueberry chosen | blueberry | blueberry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 1323 key ArrowDown
+is open | cherry | cherry | blueberry | 40,136,160,232 | 0,-4 | 0 | -
+do 1370 key Alt+ArrowUp
+is closed | trigger | - | cherry | - | - | - | value cherry item-press; close item-press
+do 1420 key Enter
+is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 1470 key Enter
+is closed | trigger | - | cherry | - | - | - | close item-press
+case typing in the open list
+do 685 key Tab
+is closed | before | - | - | - | - | - | -
+do 752 key Tab
+is closed | trigger | - | - | - | - | - | -
+do 822 key Enter
+is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
+do 934 type b
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1908 type b
+do 1023 type b
 is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1957 type l
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 2007 wait 600
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 2641 type g
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 2690 wait 600
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 3326 type b
+do 1082 type b
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 3374 key Escape
+do 1137 wait 600
+is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1769 type b
+is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1819 type l
+is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 1869 wait 600
+is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 2502 type g
+is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 2552 wait 600
+is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
+do 3186 type b
+is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
+do 3235 key Escape
 is closed | trigger | - | - | - | - | - | close escape-key
-do 3424 type m
+do 3286 type m
 is closed | trigger | - | mango | - | - | - | value mango list-navigation
-do 3474 wait 600
+do 3335 wait 600
 is closed | trigger | - | mango | - | - | - | -
-do 4107 key Enter
+do 3968 key Enter
 is open | mango chosen | mango | mango | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 4158 type o
+do 4019 type o
 is open | orange | orange | mango | 40,136,160,232 | 0,-4 | 0 | -
-do 4209 type l
+do 4069 type l
 is open | lemon | lemon | mango | 40,136,160,232 | 0,-4 | 0 | -
-do 4257 type d
+do 4119 type d
 is open | lemon | lemon | mango | 40,136,160,232 | 0,-4 | 0 | -
-do 4308 key Space
+do 4169 key Space
 is open | lemon | lemon | mango | 40,136,160,232 | 0,-4 | 0 | -
-do 4357 wait 600
+do 4219 wait 600
 is open | lemon | lemon | mango | 40,136,160,232 | 0,-4 | 0 | -
-do 4991 key Space
+do 4853 key Space
 is closed | trigger | - | lemon | - | - | - | value lemon item-press; close item-press
 case typing on the closed list
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 808 key Tab
+do 786 key Tab
 is closed | before | - | - | - | - | - | -
-do 963 key Tab
+do 847 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 1047 type b
+do 932 type b
 is closed | trigger | - | banana | - | - | - | value banana list-navigation
-do 1115 type b
+do 1021 type b
 is closed | trigger | - | blueberry | - | - | - | value blueberry list-navigation
-do 1158 wait 600
+do 1071 wait 600
 is closed | trigger | - | blueberry | - | - | - | -
-do 1789 type g
+do 1701 type g
 is closed | trigger | - | blueberry | - | - | - | -
-do 1840 type m
+do 1751 type m
 is closed | trigger | - | blueberry | - | - | - | -
-do 1889 type m
+do 1801 type m
 is closed | trigger | - | blueberry | - | - | - | -
-do 1938 wait 600
+do 1850 wait 600
 is closed | trigger | - | blueberry | - | - | - | -
-do 2574 type o
+do 2484 type o
 is closed | trigger | - | lemon | - | - | - | value lemon list-navigation
-do 2623 type l
+do 2534 type l
 is closed | trigger | - | lemon | - | - | - | -
-do 2673 type d
+do 2584 type d
 is closed | trigger | - | lemon | - | - | - | -
-do 2723 key Space
+do 2634 key Space
 is closed | trigger | - | lemon | - | - | - | -
 case pressing and pointing
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 834 press trigger
+do 808 press trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1044 press trigger
+do 982 press trigger
 is closed | trigger | - | - | - | - | - | close trigger-press
-do 1123 press trigger
+do 1071 press trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1189 press 5,40
+do 1135 press 5,40
 is closed | trigger | - | - | - | - | - | close outside-press
-do 1256 press trigger
+do 1184 press trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1321 move item:cherry
+do 1233 move item:cherry
 is open | cherry | cherry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1438 move item:grape
+do 1349 move item:grape
 is open | cherry | cherry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1554 move item:mango
+do 1466 move item:mango
 is open | mango | mango | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1671 key ArrowDown
+do 1582 key ArrowDown
 is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1722 move item:mango
+do 1632 move item:mango
 is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1837 press item:grape
+do 1749 press item:grape
 is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1904 press item:lemon
+do 1799 press item:lemon
 is closed | trigger | - | lemon | - | - | - | value lemon item-press; close item-press
-do 1971 press trigger
+do 1849 press trigger
 is open | lemon chosen | lemon | lemon | 40,136,160,232 | 0,-4 | 0 | open trigger-press
 case press, drag and release
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 833 move trigger
+do 717 move trigger
 is closed | - | - | - | - | - | - | -
-do 1060 down
+do 877 down
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1122 move item:lemon
+do 960 move item:lemon
 is open | lemon | lemon | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1236 up
+do 1099 up
 is closed | trigger | - | lemon | - | - | - | value lemon item-press; close item-press
-do 1286 move trigger
+do 1148 move trigger
 is closed | trigger | - | lemon | - | - | - | -
-do 1402 down
+do 1265 down
 is open | lemon chosen | lemon | lemon | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1453 move item:grape
+do 1317 move item:grape
 is open | cherry | cherry | lemon | 40,136,160,232 | 0,-4 | 0 | -
-do 1569 up
+do 1431 up
 is open | cherry | cherry | lemon | 40,136,160,232 | 0,-4 | 0 | -
-do 1618 press 5,40
+do 1481 press 5,40
 is closed | trigger | - | lemon | - | - | - | close outside-press
-do 1685 move trigger
+do 1531 move trigger
 is closed | trigger | - | lemon | - | - | - | -
-do 1802 down
+do 1648 down
 is open | lemon chosen | lemon | lemon | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1852 move 5,40
+do 1698 move 5,40
 is open | lemon chosen | lemon | lemon | 40,136,160,232 | 0,-4 | 0 | -
-do 1969 up
+do 1814 up
 is open | lemon chosen | lemon | lemon | 40,136,160,232 | 0,-4 | 0 | -
 case press, drag and release in a long list and below it
 set items towns
-set scrollPadding 0
 set values town29
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 896 move trigger
+do 939 move trigger
 is closed | - | - | town29 | - | - | - | -
-do 1070 down
+do 1096 down
 is open | town29 chosen | town29 | town29 | 40,136,160,336 | 0,-4 | 508 | open trigger-press
-do 1138 move 80,400
+do 1146 move 80,400
 is open | town27 | town27 | town29 | 40,136,160,336 | 0,-4 | 508 | -
-do 1253 up
+do 1264 up
 is closed | trigger | - | town27 | - | - | - | value town27 item-press; close item-press
-do 1304 move trigger
+do 1313 move trigger
 is closed | trigger | - | town27 | - | - | - | -
-do 1417 down
+do 1429 down
 is open | town27 chosen | town27 | town27 | 40,136,160,336 | 0,-4 | 508 | open trigger-press
-do 1467 move 80,476
+do 1479 move 80,476
 is open | town26 | town26 | town27 | 40,136,160,336 | 0,-4 | 508 | -
-do 1583 up
+do 1595 up
 is open | town26 | town26 | town27 | 40,136,160,336 | 0,-4 | 508 | -
 case a list on top of its trigger
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
 set trigger 40,60,160,400
-set refuse 
-set rtl false
-set animated false
-do 939 press trigger
+do 819 press trigger
 is open | apple | apple | - | 40,60,160,232 | 0,232 | 0 | open trigger-press
-do 1104 key Escape
+do 956 key Escape
 is closed | trigger | - | - | - | - | - | close escape-key
-do 1169 move trigger
+do 1017 move trigger
 is closed | trigger | - | - | - | - | - | -
-do 1283 down
+do 1128 down
 is open | apple | apple | - | 40,60,160,232 | 0,232 | 0 | open trigger-press
-do 1336 wait 300
+do 1178 wait 300
 is open | apple | apple | - | 40,60,160,232 | 0,232 | 0 | -
-do 1665 up
+do 1510 up
 is closed | trigger | - | orange | - | - | - | value orange item-press; close item-press
 case a refused value
-set items fruits
-set scrollPadding 0
 set values apple
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
 set refuse banana
-set rtl false
-set animated false
-do 825 key Tab
+do 742 key Tab
 is closed | before | - | apple | - | - | - | -
-do 945 key Tab
+do 816 key Tab
 is closed | trigger | - | apple | - | - | - | -
-do 1033 key Enter
+do 918 key Enter
 is open | apple chosen | apple | apple | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1100 key ArrowDown
+do 999 key ArrowDown
 is open | banana | banana | apple | 40,136,160,232 | 0,-4 | 0 | -
-do 1147 key Enter
+do 1061 key Enter
 is closed | trigger | - | apple | - | - | - | value banana item-press; close item-press
 case read only
-set items fruits
-set scrollPadding 0
 set values apple
-set multiple false
 set readOnly true
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 931 key Tab
+do 798 key Tab
 is closed | before | - | apple | - | - | - | -
-do 998 key Tab
+do 869 key Tab
 is closed | trigger | - | apple | - | - | - | -
-do 1066 type b
+do 954 type b
 is closed | trigger | - | apple | - | - | - | -
-do 1110 key Enter
+do 1013 key Enter
 is open | apple chosen | apple | apple | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1161 key ArrowDown
+do 1076 key ArrowDown
 is open | banana | banana | apple | 40,136,160,232 | 0,-4 | 0 | -
-do 1209 key Enter
+do 1124 key Enter
 is open | banana | banana | apple | 40,136,160,232 | 0,-4 | 0 | -
-do 1259 press item:cherry
+do 1173 press item:cherry
 is open | cherry | cherry | apple | 40,136,160,232 | 0,-4 | 0 | -
 case disabled
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
 set disabled true
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 932 key Tab
+do 737 key Tab
 is closed | before | - | - | - | - | - | -
-do 998 key Tab
+do 812 key Tab
 is closed | after | - | - | - | - | - | -
-do 1059 press trigger
+do 895 press trigger
 is closed | - | - | - | - | - | - | -
 case an item becomes disabled
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 990 key Tab
+do 735 key Tab
 is closed | before | - | - | - | - | - | -
-do 1058 key Tab
+do 811 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 1123 key Enter
+do 911 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1173 key ArrowDown
+do 992 key ArrowDown
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1222 disable banana
+do 1054 disable banana
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1272 key Enter
+do 1102 key Enter
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1326 key ArrowDown
+do 1152 key ArrowDown
 is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1371 key ArrowUp
+do 1202 key ArrowUp
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
 case an item goes away
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 755 key Tab
+do 699 key Tab
 is closed | before | - | - | - | - | - | -
-do 892 key Tab
+do 767 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 963 key Enter
+do 836 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1043 key ArrowDown
+do 943 key ArrowDown
 is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1090 remove banana
+do 1005 remove banana
 is open | list | - | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1139 key ArrowDown
+do 1052 key ArrowDown
 is open | apple | apple | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1188 key ArrowDown
+do 1098 key ArrowDown
 is open | blueberry | blueberry | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1237 key Escape
+do 1148 key Escape
 is closed | trigger | - | - | - | - | - | close escape-key
 case several values
-set items fruits
-set scrollPadding 0
-set values 
 set multiple true
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 882 key Tab
+do 745 key Tab
 is closed | before | - | - | - | - | - | -
-do 955 key Tab
+do 816 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 1026 key Enter
+do 902 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1088 key Enter
+do 986 key Enter
 is open | apple chosen | apple | apple | 40,136,160,232 | 0,-4 | 0 | value apple item-press
-do 1137 key ArrowDown
+do 1048 key ArrowDown
 is open | banana | banana | apple | 40,136,160,232 | 0,-4 | 0 | -
-do 1189 key Space
+do 1099 key Space
 is open | banana chosen | banana | apple+banana | 40,136,160,232 | 0,-4 | 0 | value apple+banana item-press
-do 1236 press item:apple
+do 1146 press item:apple
 is open | apple | apple | banana | 40,136,160,232 | 0,-4 | 0 | value banana item-press
-do 1301 press item:mango
+do 1211 press item:mango
 is open | mango chosen | mango | banana+mango | 40,136,160,232 | 0,-4 | 0 | value banana+mango item-press
-do 1367 key Alt+ArrowUp
+do 1260 key Alt+ArrowUp
 is closed | trigger | - | banana+mango | - | - | - | close item-press
-do 1421 type c
+do 1311 type c
 is closed | trigger | - | banana+mango | - | - | - | -
-do 1467 key Enter
+do 1360 key Enter
 is open | banana chosen | banana | banana+mango | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1517 press item:lemon
+do 1411 press item:lemon
 is open | lemon chosen | lemon | banana+mango+lemon | 40,136,160,232 | 0,-4 | 0 | value banana+mango+lemon item-press
-do 1584 window inactive
+do 1460 window inactive
 is closed | - | - | banana+mango+lemon | - | - | - | close window-blur
 case above, centered
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
 set side top
 set align center
 set trigger 300,300,40,32
-set refuse 
-set rtl false
-set animated false
-do 785 press trigger
+do 743 press trigger
 is open | apple | apple | - | 260,64,120,232 | 60,236 | 0 | open trigger-press
 case to the right, centered
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
 set side right
 set align center
 set trigger 40,200,160,32
-set refuse 
-set rtl false
-set animated false
-do 748 press trigger
+do 917 press trigger
 is open | apple | apple | - | 204,100,160,232 | -4,116 | 0 | open trigger-press
 case to the left, at the end
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
 set side left
 set align end
 set trigger 400,300,60,32
-set refuse 
-set rtl false
-set animated false
-do 937 press trigger
+do 883 press trigger
 is open | apple | apple | - | 276,100,120,232 | 124,232 | 0 | open trigger-press
 case right to left
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 300,100,40,32
-set refuse 
 set rtl true
-set animated false
-do 778 press trigger
+set trigger 300,100,40,32
+do 780 press trigger
 is open | apple | apple | - | 220,136,120,232 | 120,-4 | 0 | open trigger-press
 case a long list with rows of uneven heights keeps the highlighted item in view
 set items uneven
 set scrollPadding 10
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 805 key Tab
+do 940 key Tab
 is closed | before | - | - | - | - | - | -
-do 924 key Tab
+do 1007 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 994 key Enter
+do 1055 key Enter
 is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | open trigger-press
-do 1076 key End
+do 1105 key End
 is open | town59 | town59 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1126 key ArrowUp
+do 1155 key ArrowUp
 is open | town58 | town58 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1175 key Home
+do 1204 key Home
 is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1225 key PageDown
+do 1253 key PageDown
 is open | town59 | town59 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1275 key PageUp
+do 1303 key PageUp
 is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1324 key ArrowDown
+do 1353 key ArrowDown
 is open | town1 | town1 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1376 type h
+do 1404 type h
 is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 1425 type t
+do 1454 type t
 is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 1474 wait 600
+do 1503 wait 600
 is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 2107 type o
+do 2137 type o
 is open | town28 | town28 | - | 40,136,160,336 | 0,-4 | 721 | -
 case a long list beside its trigger
 set items towns
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
 set side right
 set align center
 set trigger 40,200,160,32
-set refuse 
-set rtl false
-set animated false
-do 943 press trigger
+do 864 press trigger
 is open | town0 | town0 | - | 204,8,160,464 | -4,208 | 0 | open trigger-press
 case the wheel
 set items towns
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 888 press trigger
+do 864 press trigger
 is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | open trigger-press
-do 1026 move 80,200
+do 993 move 80,200
 is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1139 wheel 100
+do 1112 wheel 100
 is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 100 | -
-do 1688 wheel -60
+do 1658 wheel -60
 is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 40 | -
-do 2237 wheel 100 100 100
+do 2208 wheel 100 100 100
 is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 340 | -
-do 2820 key ArrowDown
+do 2792 key ArrowDown
 is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 88 | -
-do 2869 wheel 5000
+do 2841 wheel 5000
 is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 1352 | -
-do 3420 wheel -900
+do 3392 wheel -900
 is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 452 | -
 case the window changes size
 set items towns
-set scrollPadding 0
 set values town30
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
 set trigger 400,300,160,32
-set refuse 
-set rtl false
-set animated false
-do 809 press trigger
+do 802 press trigger
 is open | town30 chosen | town30 | town30 | 400,8,160,288 | 0,292 | 584 | open trigger-press
-do 954 resize 640x380
+do 962 resize 640x380
 is open | town30 chosen | town30 | town30 | 400,8,160,288 | 0,292 | 584 | -
-do 1005 key ArrowDown
+do 1009 key ArrowDown
 is open | town32 | town32 | town30 | 400,8,160,288 | 0,292 | 640 | -
-do 1054 key End
+do 1059 key End
 is open | town59 | town59 | town30 | 400,8,160,288 | 0,292 | 1396 | -
-do 1102 resize 640x700
+do 1109 resize 640x700
 is open | town59 | town59 | town30 | 400,336,160,356 | 0,-4 | 1332 | -
-do 1153 key ArrowUp
+do 1158 key ArrowUp
 is open | town58 | town58 | town30 | 400,336,160,356 | 0,-4 | 1332 | -
-do 1206 resize 440x700
+do 1209 resize 440x700
 is open | town58 | town58 | town30 | 272,336,160,356 | 128,-4 | 1332 | -
-do 1252 key Home
+do 1257 key Home
 is open | town0 | town0 | town30 | 272,336,160,356 | 128,-4 | 4 | -
 case another window comes to the front
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 825 press trigger
+do 817 press trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 953 window inactive
+do 958 window inactive
 is closed | - | - | - | - | - | - | close window-blur
-do 1003 window active
+do 1008 window active
 is closed | - | - | - | - | - | - | -
-do 1053 press trigger
+do 1056 press trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1120 key Escape
+do 1107 key Escape
 is closed | trigger | - | - | - | - | - | close escape-key
-do 1171 window inactive
+do 1155 window inactive
 is closed | trigger | - | - | - | - | - | -
-do 1218 window active
+do 1204 window active
 is closed | trigger | - | - | - | - | - | -
-do 1268 key Enter
+do 1254 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1318 key Escape
+do 1306 key Escape
 is closed | trigger | - | - | - | - | - | close escape-key
-do 1368 window inactive
+do 1353 window inactive
 is closed | trigger | - | - | - | - | - | -
-do 1418 back at 630,470
+do 1404 back at 630,470
 is closed | after | - | - | - | - | - | -
 case tab goes on from the trigger
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 876 key Tab
+do 692 key Tab
 is closed | before | - | - | - | - | - | -
-do 935 key Tab
+do 762 key Tab
 is closed | trigger | - | - | - | - | - | -
-do 985 key Enter
+do 840 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1036 key Tab
+do 920 key Tab
 is closed | after | - | - | - | - | - | close focus-out
-do 1083 key Shift+Tab
+do 968 key Shift+Tab
 is closed | trigger | - | - | - | - | - | -
-do 1133 key Enter
+do 1018 key Enter
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1183 key Shift+Tab
+do 1069 key Shift+Tab
 is closed | before | - | - | - | - | - | close focus-out
 case presses of a screen reader
-set items fruits
-set scrollPadding 0
-set values 
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
-set animated false
-do 845 activate trigger
+do 822 activate trigger
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 963 activate item:cherry
+do 949 activate item:cherry
 is closed | trigger | - | cherry | - | - | - | value cherry item-press; close item-press
-do 1029 activate trigger
+do 1013 activate trigger
 is open | cherry chosen | cherry | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
 case animated
 set items towns
-set scrollPadding 0
 set values town30
-set multiple false
-set readOnly false
-set disabled false
-set loop true
-set side bottom
-set align start
-set trigger 40,100,160,32
-set refuse 
-set rtl false
 set animated true
-do 857 press trigger
+do 846 press trigger
 is open | town30 chosen | town30 | town30 | 40,136,160,336 | 0,-4 | 536 | open trigger-press
-do 994 key End
+do 964 key End
 is open | town59 | town59 | town30 | 40,136,160,336 | 0,-4 | 1348 | -
-do 1042 wait 700
+do 1012 wait 700
 is open | town59 | town59 | town30 | 40,136,160,336 | 0,-4 | 1348 | -
-do 1773 key ArrowUp
+do 1744 key ArrowUp
 is open | town58 | town58 | town30 | 40,136,160,336 | 0,-4 | 1348 | -
-do 1823 key Escape
+do 1792 key Escape
 is closed | trigger | - | town30 | - | - | - | close escape-key
-do 1874 press trigger
+do 1843 press trigger
 is open | town30 chosen | town30 | town30 | 40,136,160,336 | 0,-4 | 844 | open trigger-press
-do 1940 wait 700
+do 1893 wait 700
 is open | town30 chosen | town30 | town30 | 40,136,160,336 | 0,-4 | 844 | -
-do 2673 key Escape
+do 2626 key Escape
 is closed | trigger | - | town30 | - | - | - | close escape-key
-do 2723 wait 700
+do 2676 wait 700
 is closed | trigger | - | town30 | - | - | - | -

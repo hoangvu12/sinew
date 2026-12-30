@@ -1,23 +1,26 @@
 import { build } from "esbuild"
 import { chromium } from "playwright"
-import { writeFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { readdir, writeFile } from "node:fs/promises"
 
-const components = ["select"]
-const walks = Number(process.argv[2] ?? 0)
-const style = `
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 13px sans-serif; }
-  #trigger { position: absolute; padding: 0; border: 0; }
-  [role=listbox] { margin: 0; padding: 4px; border: 0; width: max(120px, var(--anchor-width)); max-height: var(--available-height); overflow-y: auto; white-space: nowrap; outline: 0; }
-  [role=option] { width: 100%; overflow: hidden; }
-`
+const typingLimit = 500
+const pagesAtOnce = 32
 
-const selectorOf = (target) => (target === "trigger" ? "#trigger" : `[data-item="${target.slice(5)}"]`)
+const isWalks = (word) => /^\d+$/.test(word)
+const walks = Number(process.argv.slice(2).find(isWalks) ?? 0)
+const named = process.argv.slice(2).filter((word) => !isWalks(word))
+const files = (await readdir(".")).filter((file) => file.endsWith(".mjs") && file !== "record.mjs")
+const names = named.length ? named : files.map((file) => file.slice(0, -4)).sort()
+
+async function bundled(entry, options) {
+  const { outputFiles } = await build({ entryPoints: [entry], bundle: true, write: false, define: { "process.env.NODE_ENV": '"production"' }, ...options })
+  return outputFiles[0].text
+}
 
 async function pointOf(page, target) {
   if (/^-?\d/.test(target)) return target.split(",").map(Number)
-  const box = await page.locator(selectorOf(target)).boundingBox()
-  return box && [box.x + 10, box.y + box.height / 2]
+  const box = await page.locator(`[data-part="${target}"]`).boundingBox({ timeout: 500 }).catch(() => null)
+  return box && [box.x + Math.min(10, box.width / 2), box.y + box.height / 2]
 }
 
 function switchWindow(isActive) {
@@ -29,85 +32,104 @@ function switchWindow(isActive) {
   if (!isActive) window.dispatchEvent(new FocusEvent("blur"))
 }
 
-async function play(page, step) {
-  const at = step.indexOf(" ")
-  const [verb, rest] = at < 0 ? [step, ""] : [step.slice(0, at), step.slice(at + 1)]
-  if (verb === "key") return page.keyboard.press(rest)
-  if (verb === "type") return page.keyboard.press(rest)
-  if (verb === "wait") return page.waitForTimeout(Number(rest))
-  if (verb === "resize") {
-    const [width, height] = rest.split("x").map(Number)
-    return page.setViewportSize({ width, height })
-  }
-  if (verb === "window") return page.evaluate(switchWindow, rest === "active")
-  if (verb === "back") {
+const words = {
+  key: (page, name) => page.keyboard.press(name),
+  type: (page, text) => page.keyboard.type(text),
+  hold: (page, name) => page.keyboard.down(name),
+  release: (page, name) => page.keyboard.up(name),
+  wait: (page, ms) => page.waitForTimeout(Number(ms)),
+  down: (page) => page.mouse.down(),
+  up: (page) => page.mouse.up(),
+  window: (page, state) => page.evaluate(switchWindow, state === "active"),
+  activate: (page, target) => page.locator(`[data-part="${target}"]`).evaluate((part) => part.click()),
+  async back(page, point) {
     await page.evaluate(switchWindow, true)
-    return page.mouse.click(...rest.slice(3).split(",").map(Number))
-  }
-  if (verb === "disable") return page.evaluate((value) => window.disable(value), rest)
-  if (verb === "remove") return page.evaluate((value) => window.remove(value), rest)
-  if (verb === "activate") return page.locator(selectorOf(rest)).evaluate((part) => part.click())
-  if (verb === "wheel") {
-    for (const turn of rest.split(" ")) await page.mouse.wheel(0, Number(turn))
-    return page.waitForTimeout(500)
-  }
-  if (verb === "down") return page.mouse.down()
-  if (verb === "up") return page.mouse.up()
-  const point = await pointOf(page, rest)
-  if (!point) return "skipped"
-  await page.mouse.move(...point, { steps: verb === "move" ? 4 : 1 })
-  if (verb === "press") {
-    await page.mouse.down()
-    await page.mouse.up()
-  }
+    await page.mouse.click(...point.replace("at ", "").split(",").map(Number))
+  },
+  resize(page, size) {
+    const [width, height] = size.split("x").map(Number)
+    return page.setViewportSize({ width, height })
+  },
+  async wheel(page, turns) {
+    for (const turn of turns.split(" ")) await page.mouse.wheel(0, Number(turn))
+    await page.waitForTimeout(500)
+  },
+  async move(page, target) {
+    const point = await pointOf(page, target)
+    if (!point) return "skipped"
+    await page.mouse.move(...point, { steps: 4 })
+  },
+  async press(page, target) {
+    const point = await pointOf(page, target)
+    if (!point) return "skipped"
+    await page.mouse.click(...point)
+  },
+  async double(page, target) {
+    const point = await pointOf(page, target)
+    if (!point) return "skipped"
+    await page.mouse.dblclick(...point)
+  },
 }
 
-const typingLimit = 500
+function play(page, step) {
+  const [word] = step.split(" ", 1)
+  const rest = step.slice(word.length + 1)
+  if (words[word]) return words[word](page, rest)
+  return page.evaluate(([word, rest]) => window.steps[word](rest), [word, rest])
+}
 
 const settle = (page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))))
 
-const browser = await chromium.launch()
-for (const name of components) {
-  const { default: component } = await import(`./${name}.mjs`)
-  const bundle = await build({
-    entryPoints: [`${name}.jsx`], bundle: true, write: false, format: "iife", jsx: "automatic",
-    define: { "process.env.NODE_ENV": '"production"' },
-  })
-  const record = async (one) => {
-    const page = await browser.newPage({ viewport: { width: 640, height: 480 }, reducedMotion: "reduce" })
-    await page.setContent(`<html dir="${one.options.rtl ? "rtl" : "ltr"}"><style>${style}</style><div id="app"></div>`)
-    await page.addScriptTag({ content: bundle.outputFiles[0].text })
-    const { trigger, refuse, ...options } = one.options
-    await page.evaluate((props) => window.start(props), { options, trigger, refuse, items: one.items })
-    await settle(page)
-    const lines = [`case ${one.name}`]
-    for (const [key, value] of Object.entries(one.options)) lines.push(`set ${key} ${[].concat(value).join(",")}`)
-    const now = () => page.evaluate(() => Math.round(performance.now()))
-    let typedAt = -Infinity
-    for (const step of one.steps) {
-      if (/^(type|key Space)/.test(step)) {
-        const pause = (await now()) - typedAt
-        if (Math.abs(pause - typingLimit) < 60) await page.waitForTimeout(150)
-        typedAt = await now()
-      }
-      const at = await now()
-      if ((await play(page, step)) === "skipped") continue
-      await settle(page)
-      const seen = await page.evaluate(() => window.snapshot())
-      lines.push(`do ${at} ${step}`, `is ${Object.values(seen).join(" | ")}`)
+async function recordCase(browser, { style, script }, [name, settings, steps]) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 480 }, reducedMotion: "reduce" })
+  await page.setContent(`<html dir="${settings.rtl ? "rtl" : "ltr"}"><style>* { box-sizing: border-box; } body { margin: 0; font: 13px sans-serif; } ${style}</style><div id="app"></div>`)
+  await page.addScriptTag({ content: script })
+  await page.evaluate((settings) => window.start(settings), settings)
+  await settle(page)
+  const lines = [`case ${name}`]
+  for (const [key, value] of Object.entries(settings)) lines.push(`set ${key} ${[].concat(value).join(",")}`)
+  const now = () => page.evaluate(() => Math.round(performance.now()))
+  let typedAt = -Infinity
+  for (const step of steps) {
+    if (/^(type|key Space)/.test(step)) {
+      const pause = (await now()) - typedAt
+      if (Math.abs(pause - typingLimit) < 60) await page.waitForTimeout(150)
+      typedAt = await now()
     }
-    await page.close()
-    return lines.join("\n")
+    const at = await now()
+    if ((await play(page, step)) === "skipped") continue
+    await settle(page)
+    const seen = await page.evaluate(() => window.snapshot())
+    lines.push(`do ${at} ${step}`, `is ${Object.values(seen).join(" | ")}`)
   }
-  const texts = []
-  const cases = [...component.cases, ...Array.from({ length: walks }, (_, at) => component.walk(at + 1))]
-  const waiting = cases.map((one, at) => [one, at])
-  const work = async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[1]] = await record(next[0])
-  }
-  await Promise.all(Array.from({ length: 32 }, work))
-  await writeFile(`${name}.txt`, texts.join("\n") + "\n")
-  console.log(`${name}: ${cases.length} cases`)
+  await page.close()
+  return lines.join("\n")
 }
-await browser.close()
+
+async function recordCases(browser, name, component) {
+  const script = await bundled(`${name}.jsx`, { format: "iife", jsx: "automatic" })
+  const cases = [...component.cases, ...Array.from({ length: component.walk ? walks : 0 }, (_, at) => component.walk(at + 1))]
+  const texts = []
+  const waiting = [...cases.entries()]
+  const work = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[0]] = await recordCase(browser, { style: component.style, script }, next[1])
+  }
+  await Promise.all(Array.from({ length: pagesAtOnce }, work))
+  return texts
+}
+
+const recordTable = (table) =>
+  Object.entries(table).flatMap(([question, { answer, rows }]) => rows.map((row) => `${[question, ...row].join(" | ")} => ${answer(...row)}`))
+
+let browser
+for (const name of names) {
+  const module = await bundled(`${name}.mjs`, { format: "esm", platform: "node" })
+  const { default: component } = await import(`data:text/javascript;base64,${Buffer.from(module).toString("base64")}`)
+  const isTable = !existsSync(`${name}.jsx`)
+  if (!isTable) browser ??= await chromium.launch()
+  const texts = isTable ? recordTable(component.table) : await recordCases(browser, name, component)
+  await writeFile(`${name}.txt`, texts.join("\n") + "\n")
+  console.log(`${name}: ${texts.length} ${isTable ? "rows" : "cases"}`)
+}
+await browser?.close()

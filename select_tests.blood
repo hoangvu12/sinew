@@ -1,27 +1,76 @@
 namespace sinew
 
 @derive(Eq)
-priv enum Msg {
+priv enum SelectMsg {
     Fruit(Select.Event)
+    Remove { value: str }
+    Disable { value: str }
     Nothing
 }
 
-priv struct Page {
+priv struct SelectPage {
     fruit: Select
     items: Vec<Item>
-    kind: str = "fruits"
-    is_animated: bool = false
-    direction: ui.Direction = .LeftToRight
-    trigger: ui.Rect = ui.Rect.new(40.0, 100.0, 160.0, 32.0)
-    refuse: str = ""
+    kind: str
+    is_animated: bool
+    direction: ui.Direction
+    trigger: ui.Rect
+    refuse: str
     log: Vec<str> = []
 }
 
-priv fn row_height(kind: str, at: u64) -> f32 {
-    if kind == "uneven" && at % 4 == 1 { 61.0 } else { 28.0 }
+priv fn SelectPage.open(settings: Settings) -> SelectPage {
+    let fruit = Select.new("fruit")
+    fruit.selection.values = settings.words("values")
+    fruit.selection.multiple = settings.is_on("multiple")
+    fruit.read_only = settings.is_on("readOnly")
+    fruit.disabled = settings.is_on("disabled")
+    fruit.scroll.padding = number(settings.text("scrollPadding"))
+    fruit.wrap = settings.text("loop") != "false"
+    fruit.popup.position.side = match settings.text("side") {
+        "top" => .Top
+        "left" => .Left
+        "right" => .Right
+        _ => .Bottom
+    }
+    fruit.popup.position.align = match settings.text("align") {
+        "center" => .Center
+        "end" => .End
+        _ => .Start
+    }
+    let is_animated = settings.is_on("animated")
+    if is_animated { fruit.popup.exit = std.time.millis(150) }
+    let kind = settings.text("items")
+    let place = settings.numbers("trigger")
+    SelectPage {
+        fruit, items: if kind.is_empty() { fruits() } else { towns() }, kind, refuse: settings.text("refuse"), is_animated
+        trigger: if place.is_empty() { ui.Rect.new(40.0, 100.0, 160.0, 32.0) } else { ui.Rect.new(place[0], place[1], place[2], place[3]) }
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
 }
 
-priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
+impl TestPage<SelectMsg> for SelectPage {
+    fn part(p: SelectPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "trigger" => page.child("line").child("trigger")
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            "list" => popup_content_id(p.fruit.popup)
+            _ => popup_content_id(p.fruit.popup).child("items").child(after(name, "item:"))
+        }
+    }
+
+    fn step(_p: SelectPage, word: str, rest: str) -> Option<SelectMsg> {
+        match word {
+            "remove" => .Some(.Remove { value: rest.clone() })
+            "disable" => .Some(.Disable { value: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn SelectPage.draw(p: SelectPage, mut v: ui.View<SelectMsg>) needs { Places } {
     layers(mut v, p.direction) { mut v =>
         v.col("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
             v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
@@ -50,339 +99,54 @@ priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
     }
 }
 
-priv fn page_on(mut p: Page, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { Places } {
+priv fn SelectPage.on(mut p: SelectPage, move msg: SelectMsg, mut cmds: ui.Cmds<SelectMsg>) needs { Places } {
     match move msg {
         .Fruit(event) => {
             let change = p.fruit.propose(event, p.items)
             let values = change.values.clone()
             if values is .Some(chosen) {
-                p.log.push("value ${std.text.join(chosen, "+")} ${word(change.reason)}")
+                p.log.push("value ${std.text.join(chosen, "+")} ${reason_word(change.reason)}")
                 if chosen.contains(p.refuse) { change.values = .None }
             }
-            if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} ${word(change.reason)}") }
+            if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} ${reason_word(change.reason)}") }
             p.fruit.apply(change, mut cmds) { move e => .Fruit(e) }
         }
+        .Remove { value } => p.items = p.items.filter { item => item.value != value }
+        .Disable { value } => for item in mut p.items { if item.value == value { item.disabled = true } }
         .Nothing => ()
     }
-    move cmds
 }
 
-priv fn word(reason: Reason) -> str {
-    match reason {
-        .TriggerPress => "trigger-press"
-        .ItemPress => "item-press"
-        .ListNavigation => "list-navigation"
-        .InputChange => "input-change"
-        .OutsidePress => "outside-press"
-        .EscapeKey => "escape-key"
-        .FocusOut => "focus-out"
-        .WindowBlur => "window-blur"
-        .Imperative => "imperative"
+priv fn SelectPage.snapshot(mut p: SelectPage, scene: ui.Scene<SelectMsg>) -> str needs { Places } {
+    let list = p.fruit.list.index(p.items)
+    let highlighted = if list is .Some(at) { p.items[at].value.clone() } else { "-" }
+    let (popup, grows_from, scroll) = ("-", "-", "-")
+    if scene.rect_of(p.part("list").child("items")) is .Some(rect) {
+        let place = p.fruit.popup.position.place(popup_anchor(p.fruit.popup), ui.Size { w: rect.w, h: rect.h }, scene.vp(), p.direction is .RightToLeft)
+        popup = rect_text(rect)
+        grows_from = "${whole(place.origin_x * rect.w)},${whole(place.origin_y * rect.h)}"
+        if scene.rect_of(p.part("item:${p.items[0].value}")) is .Some(row) { scroll = "${whole(rect.y + 4.0 - row.y)}" }
     }
+    let open = if p.fruit.is_open() { "open" } else { "closed" }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$open | ${p.focus_name(scene, highlighted)} | $highlighted | ${joined(p.fruit.selection.values, "+")} | $popup | $grows_from | $scroll | $events"
 }
 
-priv struct Rig {
-    page: Page
-    scene: ui.Scene<Msg>
-    shell: ui.FakeShell
-    now_ns: u64
-    is_active: bool = true
-}
 
-priv fn Rig.open(move page: Page) -> Rig needs { Places } {
-    let r = Rig { page: move page, scene: ui.Scene.open<Msg>(256, 640.0, 480.0), shell: ui.FakeShell {}, now_ns: 1_000_000_000 }
-    r.settle()
-    r
-}
-
-priv fn Rig.settle(mut r: Rig) needs { Places } {
-    let is_woken = false
-    for _ in 0..12u64 {
-        let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}) { p, mut v => page_draw(p, mut v) }
-        let is_due = is_woken || (r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns)
-        if is_due || r.scene.wants_frame_now() {
-            r.now_ns += 100_000
-            r.route(.Tick { now_ns: r.now_ns })
-        }
-        if Places.take_tab() is .Some(way) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }) }
-        let focused = r.scene.focused()
-        let has_changed = look_at(mut r.scene, r.is_active)
-        is_woken = r.scene.focused() != focused
-        if has_changed { r.scene.invalidate() } else if !is_woken && !is_due && !r.scene.wants_frame_now() { return }
+priv fn SelectPage.focus_name(p: SelectPage, scene: ui.Scene<SelectMsg>, highlighted: str) -> str needs { Places } {
+    let focused = focused_part(scene)
+    for item in p.items {
+        let id = p.part("item:${item.value}")
+        if focused == id { return "${item.value}${if part_says(scene, id, ui.SELECTED) { " chosen" } else { "" }}" }
     }
-}
-
-priv fn Rig.route(mut r: Rig, input: ui.Input) needs { Places } {
-    r.scene.input_with(mut r.page, input, { p, mut v => page_draw(p, mut v) }, { mut p, move m, move c => page_on(mut p, move m, move c) })
-}
-
-priv fn Rig.send(mut r: Rig, input: ui.Input) needs { Places } {
-    r.route(input)
-    r.settle()
-}
-
-priv fn Rig.wait_until(mut r: Rig, ms: u64) needs { Places } {
-    r.now_ns = std.num.max(r.now_ns, 1_000_000_000 + ms * 1_000_000)
-    r.send(.Tick { now_ns: r.now_ns })
-}
-
-priv fn Rig.pass(mut r: Rig, ms: u64) needs { Places } {
-    r.now_ns += ms * 1_000_000
-    r.send(.Tick { now_ns: r.now_ns })
-}
-
-priv fn page_id() -> ui.Id {
-    ui.key("layers").child("page")
-}
-
-priv fn trigger_id() -> ui.Id {
-    page_id().child("line").child("trigger")
-}
-
-priv fn after_id() -> ui.Id {
-    page_id().child("corner").child("after")
-}
-
-priv fn Rig.part_id(r: Rig, target: str) -> ui.Id {
-    if !target.starts_with("item:") { return trigger_id() }
-    select_item_id(r.page.fruit, r.page.items[index_of(r.page.items, target[5..target.len()]) ?? 0])
-}
-
-priv fn Rig.point_of(r: Rig, target: str) -> (f32, f32) {
-    if target == "trigger" || target.starts_with("item:") {
-        let rect = r.scene.rect_of(r.part_id(target)) ?? ui.Rect.zero()
-        return (rect.x + 10.0, rect.y + rect.h / 2.0)
-    }
-    let parts = target.split(",")
-    (number(parts[0]), number(parts[1]))
-}
-
-priv fn number(text: str) -> f32 {
-    (std.num.parse_u64(text) catch { _ => 0 }).to_f32()
-}
-
-priv fn key_named(name: str) -> ui.KeyIn {
-    match name {
-        "Tab" => .Tab
-        "Enter" => .Enter
-        "Space" => .Space
-        "Escape" => .Escape
-        "ArrowDown" => .Down
-        "ArrowUp" => .Up
-        "Home" => .Home
-        "End" => .End
-        "PageDown" => .PageDown
-        _ => .PageUp
-    }
-}
-
-priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
-    let words = step.split(" ")
-    let (x, y) = r.pointer()
-    match words[0] {
-        "key" => {
-            let held = words[1].split("+")
-            let mods = ui.Mods { shift: held.contains("Shift"), opt: held.contains("Alt") }
-            r.send(.Key { key: key_named(held[held.len() - 1]), mods })
-        }
-        "wait" => for _ in 0..number(words[1]).to_u64() / 16 { r.pass(16) }
-        "disable" => {
-            let at = index_of(r.page.items, words[1]) ?? 0
-            r.page.items[at].disabled = true
-            r.scene.invalidate()
-            r.settle()
-        }
-        "remove" => {
-            r.page.items = r.page.items.filter { item => item.value != words[1] }
-            r.scene.invalidate()
-            r.settle()
-        }
-        "activate" => r.send(.Activate { id: r.part_id(words[1]) })
-        "back" => {
-            let (to_x, to_y) = r.point_of(words[2])
-            r.is_active = true
-            r.route(.Move { x: to_x, y: to_y })
-            r.route(.Down { x: to_x, y: to_y })
-            r.send(.Up { x: to_x, y: to_y })
-        }
-        "type" => r.send(.Commit { text: words[1].clone() })
-        "down" => r.send(.Down { x, y })
-        "up" => r.send(.Up { x, y })
-        "window" => {
-            r.is_active = words[1] == "active"
-            if !r.is_active { r.route(.Cancel) }
-            r.settle()
-        }
-        "resize" => {
-            let size = words[1].split("x")
-            r.send(.Resize { width: number(size[0]), height: number(size[1]) })
-        }
-        "wheel" => {
-            for turn in words.slice(1, words.len()) {
-                let dy = std.num.parse_f32(turn) catch { _ => 0.0 }
-                r.send(if dy == 0.0 { .Key { key: key_named(turn), mods: ui.Mods {} } } else { .Wheel { x, y, dy, notch: true } })
-                r.pass(8)
-            }
-            for _ in 0..60u64 { r.pass(8) }
-        }
-        "move" | "press" => {
-            let (to_x, to_y) = r.point_of(words[1])
-            let hops: u64 = if words[0] == "move" { 4 } else { 1 }
-            for hop in 1..=hops {
-                let part = hop.to_f32() / hops.to_f32()
-                r.send(.Move { x: whole(x + (to_x - x) * part).to_f32(), y: whole(y + (to_y - y) * part).to_f32() })
-            }
-            if words[0] == "press" {
-                r.send(.Down { x: to_x, y: to_y })
-                r.send(.Up { x: to_x, y: to_y })
-            }
-        }
-        _ => ()
-    }
-}
-
-priv fn Rig.pointer(r: Rig) -> (f32, f32) {
-    (r.scene.eph.pointer_x, r.scene.eph.pointer_y)
-}
-
-priv fn Rig.says(r: Rig, id: ui.Id, flag: u8) -> bool {
-    r.scene.a11y.node(id) is .Some(part) && (part.flags & flag) != 0
-}
-
-priv fn Rig.focus_name(r: Rig) -> str needs { Places } {
-    let fruit = r.page.fruit
-    let focused = if Places.kept_focus() is .Some(kept) { kept.id } else { r.scene.focused() }
-    if focused == trigger_id() { return "trigger" }
-    if focused == popup_content_id(fruit.popup) {
-        return if fruit.list.index(r.page.items) is .Some(at) && r.page.items[at].disabled { r.page.items[at].value.clone() } else { "list" }
-    }
-    if focused == after_id() { return "after" }
-    if focused == page_id().child("before") { return "before" }
-    for i in 0..r.page.items.len() {
-        let id = select_item_id(fruit, r.page.items[i])
-        if focused == id { return "${r.page.items[i].value}${if r.says(id, ui.SELECTED) { " chosen" } else { "" }}" }
-    }
+    if focused == p.part("list") && index_of(p.items, highlighted) is .Some(at) && p.items[at].disabled { return highlighted.clone() }
+    for name in ["trigger", "before", "after", "list"] { if focused == p.part(name) { return name.clone() } }
     "-"
 }
 
-priv fn Rig.snapshot(mut r: Rig) -> str needs { Places } {
-    let fruit = r.page.fruit.clone()
-    let is_open = fruit.is_open()
-    let highlighted = if is_open && fruit.list.index(r.page.items) is .Some(at) { r.page.items[at].value.clone() } else { "-" }
-    let values = if fruit.selection.values.is_empty() { "-" } else { std.text.join(fruit.selection.values, "+") }
-    let (popup, grows_from, scroll) = ("-", "-", "-")
-    if r.scene.rect_of(popup_content_id(fruit.popup).child("items")) is .Some(list) {
-        let place = fruit.popup.position.place(popup_anchor(fruit.popup), ui.Size { w: list.w, h: list.h }, ui.Size { w: r.scene.slab.v.vw, h: r.scene.slab.v.vh }, r.page.direction is .RightToLeft)
-        popup = "${whole(list.x)},${whole(list.y)},${whole(list.w)},${whole(list.h)}"
-        grows_from = "${whole(place.origin_x * list.w)},${whole(place.origin_y * list.h)}"
-        if r.scene.rect_of(select_item_id(fruit, r.page.items[0])) is .Some(row) { scroll = "${whole(list.y + 4.0 - row.y)}" }
-    }
-    let events = if r.page.log.is_empty() { "-" } else { std.text.join(r.page.log, "; ") }
-    r.page.log.clear()
-    let focus = r.focus_name()
-    let open = if is_open { "open" } else { "closed" }
-    "$open | $focus | $highlighted | $values | $popup | $grows_from | $scroll | $events"
-}
-
-priv fn whole(value: f32) -> i64 {
-    std.f32.floor(value + 0.5).to_i64()
-}
-
-priv fn page_with(settings: Map<str, str>) -> Page {
-    let fruit = Select.new("fruit")
-    let value_of = settings.lookup("values") ?? ""
-    if !value_of.is_empty() { fruit.selection.values = value_of.split(",") }
-    fruit.selection.multiple = settings.lookup("multiple") == .Some("true")
-    fruit.read_only = settings.lookup("readOnly") == .Some("true")
-    fruit.disabled = settings.lookup("disabled") == .Some("true")
-    fruit.scroll.padding = number(settings.lookup("scrollPadding") ?? "0")
-    fruit.wrap = settings.lookup("loop") == .Some("true")
-    fruit.popup.position.side = match settings.lookup("side") ?? "" {
-        "top" => .Top
-        "left" => .Left
-        "right" => .Right
-        _ => .Bottom
-    }
-    fruit.popup.position.align = match settings.lookup("align") ?? "" {
-        "center" => .Center
-        "end" => .End
-        _ => .Start
-    }
-    if settings.lookup("animated") == .Some("true") { fruit.popup.exit = std.time.millis(150) }
-    let at = (settings.lookup("trigger") ?? "0,0,0,0").split(",")
-    Page {
-        fruit, items: if settings.lookup("items") == .Some("fruits") { fruits() } else { towns() }
-        kind: settings.lookup("items") ?? "", refuse: settings.lookup("refuse") ?? ""
-        trigger: ui.Rect.new(number(at[0]), number(at[1]), number(at[2]), number(at[3]))
-        is_animated: settings.lookup("animated") == .Some("true")
-        direction: if settings.lookup("rtl") == .Some("true") { .RightToLeft } else { .LeftToRight }
-    }
-}
-
-priv struct Recorded {
-    at_ms: u64
-    step: str
-    wanted: str
-}
-
-priv struct Case {
-    name: str
-    settings: Map<str, str> = Map.new()
-    steps: Vec<Recorded> = []
-}
-
-priv fn recorded_cases() -> Vec<Case> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let cases: Vec<Case> = []
-    for line in std.sys.Fs.read_text("compare/select.txt")?.lines() {
-        let words = line.split(" ")
-        if words[0] == "case" {
-            cases.push(Case { name: after_words(words, 1) })
-            continue
-        }
-        let last = cases.len() - 1
-        match words[0] {
-            "set" => cases[last].settings.insert(words[1].clone(), words[2].clone())
-            "do" => cases[last].steps.push(Recorded {
-                at_ms: std.num.parse_u64(words[1]) catch { _ => 0 }
-                step: after_words(words, 2), wanted: ""
-            })
-            "is" => {
-                let step = cases[last].steps.len() - 1
-                cases[last].steps[step].wanted = after_words(words, 1)
-            }
-            _ => ()
-        }
-    }
-    cases
-}
-
-priv fn after_words(words: Vec<str>, count: u64) -> str {
-    std.text.join(words.slice(count, words.len()), " ")
-}
-
-priv fn differences() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let found = ""
-    for one in recorded_cases()? {
-        provide { Places.Live } { found.push(first_difference(one)) }
-    }
-    found
-}
-
-priv fn first_difference(one: Case) -> str needs { Places } {
-    let rig = Rig.open(page_with(one.settings))
-    for recorded in one.steps {
-        rig.wait_until(recorded.at_ms)
-        rig.play(recorded.step)
-        if rig.page.is_animated && !recorded.step.starts_with("wait") {
-            rig.page.log.clear()
-            continue
-        }
-        let seen = rig.snapshot()
-        if seen != recorded.wanted {
-            return "${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
-        }
-    }
-    ""
+priv fn row_height(kind: str, at: u64) -> f32 {
+    if kind == "uneven" && at % 4 == 1 { 61.0 } else { 28.0 }
 }
 
 priv fn fruits() -> Vec<Item> {
@@ -410,16 +174,28 @@ priv fn towns() -> Vec<Item> {
 
 test "a select does what UI SDK's does" {
     provide { std.sys.Host } {
-        assert differences()? == ""
+        let found = ""
+        for one in recorded_cases("select")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SelectPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
     }
 }
 
 test "a key pressed while the list glides keeps the highlighted row in view" {
     provide { Places.Live } {
-        let rig = Rig.open(Page { fruit: Select.new("fruit"), items: towns() })
-        for step in ["press trigger", "move 80,200", "wheel 100 End"] { rig.play(step) }
-        let row = rig.scene.rect_of(rig.part_id("item:town59")) ?? ui.Rect.zero()
-        let list = rig.scene.rect_of(popup_content_id(rig.page.fruit.popup)) ?? ui.Rect.zero()
+        let towns: Map<str, str> = Map.new()
+        towns.insert("items", "towns")
+        let window = test_window<SelectPage, SelectMsg>(SelectPage.open(Settings { given: towns }))
+        let turn: Act<SelectMsg> = .Input(.Wheel { x: 80.0, y: 200.0, dy: 100.0, notch: true })
+        for step in ["wait 16", "press trigger", "move 80,200", "turn", "key End", "wait 500"] {
+            let acts = acts_of(mut window, step) ?? [turn.clone(), .Settle]
+            run_acts(mut window, move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+        }
+        let row = window.scene.rect_of(window.page.part("item:town59")) ?? ui.Rect.zero()
+        let list = window.scene.rect_of(window.page.part("list")) ?? ui.Rect.zero()
         assert list.contains(row.x + 1.0, row.y + 1.0) && row.y + row.h <= list.y + list.h
     }
 }
