@@ -168,5 +168,6 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `input`, `textarea`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Planned, 1 |
 | `slider`, `resizable`, `scroll-area` | Planned, 1 |
 | `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
-| `drawer`, `toast`, `carousel`, `image-cropper`, `calendar`, `date-picker`, `color-picker` | Planned, 2 |
+| `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
+| `drawer`, `toast`, `carousel`, `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
 | `file-input` | Windows version, 2. Opens the file window of Windows |
