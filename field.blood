@@ -14,6 +14,10 @@ pub struct Field {
     priv is_revealed: bool = false
 }
 
+pub fn Field.new(label: str) -> Field {
+    Field { label: label.clone() }
+}
+
 /// Notes what is wrong with the value now, or nothing with an empty `problem`. Call it whenever the
 /// value changes. A screen reader says a problem that appears while the person stays in the control.
 pub fn Field.check(mut f: Field, problem: str) needs { Places } {

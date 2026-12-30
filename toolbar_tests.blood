@@ -1,0 +1,103 @@
+namespace sinew
+
+priv enum ToolbarMsg {
+    Key(RovingFocus.Event)
+    Side(RadioGroup.Event)
+    Typed(ui.FieldChange)
+    Pressed { name: str }
+    Focus
+}
+
+priv struct ToolbarPage {
+    bar: Toolbar
+    sides: RadioGroup
+    find: ui.TextField = ui.TextField {}
+    log: Vec<str> = []
+}
+
+priv fn ToolbarPage.open(settings: Settings) -> ToolbarPage {
+    let bar = Toolbar.new("bar")
+    bar.disabled = settings.is_on("disabled")
+    if settings.text("orientation") == "vertical" { bar.roving.orientation = .Vertical }
+    if settings.text("loop") == "false" { bar.roving.wrap = false }
+    let sides = RadioGroup.in_toolbar("sides", bar)
+    sides.toolbar_disabled = bar.disabled
+    let page = ToolbarPage { bar, sides }
+    page.find.set("ab")
+    page
+}
+
+impl TestPage<ToolbarMsg> for ToolbarPage {
+    fn part(_p: ToolbarPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" || name == "after" { page.child(name) } else { page.child("bar").child(name) }
+    }
+
+    fn step(_p: ToolbarPage, word: str, _rest: str) -> Option<ToolbarMsg> {
+        if word == "focus" { .Some(.Focus) } else { .None }
+    }
+}
+
+priv fn ToolbarPage.draw(p: ToolbarPage, mut v: ui.View<ToolbarMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            plain_button(mut v, "before", .Pressed { name: "before" })
+            v.row("bar", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                for item in [ToolbarItem { key: "bold" }, ToolbarItem { key: "italic", disabled: true }, ToolbarItem { key: "code", disabled: true, focusable_when_disabled: false }] {
+                    p.draw_button(mut v, item)
+                }
+                for side in ["left", "right"] {
+                    v.row(side, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+                    p.sides.item(mut v, Item { value: side.clone(), label: side.clone() }) { move event => .Side(event) }
+                }
+                v.text_field("find", "Find", p.find, ui.FieldSpec { w: .Fixed { pt: 60.0 } }) { move change => .Typed(change) }
+                p.bar.field(mut v, ToolbarItem { key: "find" }, p.find) { move event => .Key(event) }
+                p.draw_button(mut v, ToolbarItem { key: "more" })
+            }
+            plain_button(mut v, "after", .Pressed { name: "after" })
+        }
+    }
+}
+
+priv fn ToolbarPage.draw_button(p: ToolbarPage, mut v: ui.View<ToolbarMsg>, item: ToolbarItem) needs { Places } {
+    v.row(item.key, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+    p.bar.button(mut v, item, .Pressed { name: item.key.clone() }) { move event => .Key(event) }
+}
+
+priv fn ToolbarPage.on(mut p: ToolbarPage, move msg: ToolbarMsg, mut cmds: ui.Cmds<ToolbarMsg>) needs { Places } {
+    match move msg {
+        .Key(event) => p.enter(p.bar.roving.on(event, mut cmds), event)
+        .Side(event) => {
+            let change = p.sides.on(event.clone(), mut cmds)
+            if change.value is .Some(value) { p.log.push("$value ${reason_word(change.reason)} ${source_word(change.source)}") }
+            if event is .Key(pressed) && change.focus is .Some(moved) { p.enter(moved, pressed) }
+        }
+        .Typed(change) => { let _ = p.find.apply_change(change) }
+        .Pressed { name } => p.log.push(name.clone())
+        .Focus => p.bar.roving.focus_stop(mut cmds)
+    }
+}
+
+priv fn ToolbarPage.enter(mut p: ToolbarPage, moved: RovingFocus.Change, event: RovingFocus.Event) {
+    if moved.to == .Some("find") { p.bar.place_caret(event, mut p.find) }
+}
+
+priv fn ToolbarPage.snapshot(mut w: TestWindow<ToolbarPage, ToolbarMsg>) -> str needs { Places } {
+    let focus = name_of_focused(w, ["before", "after", "bold", "italic", "code", "left", "right", "find", "more"])
+    let caret = if focus == "find" && Places.caret() is .Some(at) { "${at.end}" } else { "-" }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "$focus | $caret | ${w.page.sides.value ?? "-"} | $events"
+}
+
+test "a toolbar does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("toolbar")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ToolbarPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => ToolbarPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

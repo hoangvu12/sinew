@@ -67,6 +67,15 @@ Tab closes a list and goes on from the trigger: `look` presses Tab once more whe
 
 Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. `look` does the same.
 
+## Following the settings of Windows
+
+Reading whether Windows is light or dark, and whether the computer has a mouse, calls Windows itself. That is a package of its own, `sinew.windows`, so only apps that want it have to allow such calls:
+
+- `package.blood` gets `Dep { name: "sinew.windows", allow_ffi: true }`.
+- `main` provides `sinew.windows.Api, sinew.windows.Live` inside `sinew.Places.Live`.
+
+`Places.set_light(true)` makes the title bar and the focus outline fit a light page. [The settings page](../examples/ground/ground.blood) does all of this.
+
 ## Checking against UI SDK
 
 `compare/` plays the same steps in both. A script opens UI SDK in Chrome, presses, types, drags and scrolls, and after every step writes down what is open, focused, highlighted and selected, where the popup is, how far the list is scrolled and which changes were reported. The test plays those steps in Sinew and must see the same.
@@ -83,7 +92,7 @@ blood test
 ### Adding a component
 
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
-2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written.
+2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
 3. `<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `select_tests.blood` is the example.
 
 `first_difference` in `compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
@@ -98,6 +107,7 @@ blood test
 | `resize 640x380` | Changes the window's size |
 | `window inactive`, `window active`, `back at 5,40` | Another window comes to the front, goes away, or this one is pressed |
 | `activate trigger` | A press by a screen reader |
+| `system dark` | The system is set to dark or light. Your page handles it |
 
 Any other word is the page's own: a function in `window.steps`, and a message from `TestPage.step`.
 
@@ -123,10 +133,34 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Tab after a press on nothing | Goes on from where you pressed | Starts at the top of the window | That is how Blood does it |
 | A screen reader while a list is open | Can still read the page behind it | Reaches only the list | Blood hides what is behind a part that blocks presses |
 | A press on a disabled row | Focus moves to that row | Focus stays on the highlighted row | Blood gives a disabled part no input |
+| A screen reader presses a control | Reported as `virtual` | Reported as `Mouse`, on a popup's trigger as `Programmatic` | Blood sends it as an ordinary press |
+| A screen reader reaches a field | Hears label, description and problem apart | Hears them as one text | Blood has one text for each part |
+| The same problem, shown by the app, comes back | Nothing is said | It is said again | The person hears that it is still wrong |
+| Your code moves focus after a mouse press | Not from the keyboard | Counts as from the keyboard, unless you call `Places.move_focus` first | Blood doesn't say who moved focus |
+| A form is sent or reset | The form does it | You call `Field.submit` and `Field.reset` | Blood has no forms |
+| An avatar's image | The avatar loads it | You load it and tell the avatar how it goes | In a native app images come from anywhere |
+| Tab reaches a group | Lands on the right item | Focus is corrected after the frame, so the outline may show on another item for one frame | Blood can't take a part out of the Tab order |
+| A screen reader focuses another item of a group | Focus stays there | Focus goes to the item Tab would reach | The same |
+| Space on a tab, a star or an accordion's trigger | Acts when Space is let go | Acts when it is pressed | That is how Blood does it |
+| The keys of a shortcut are held | It runs once | It runs again and again | Blood doesn't say that a key is held |
+| Enter or Space as a shortcut, with a button focused | The button is pressed | The shortcut runs | Blood asks shortcuts first |
+| A shortcut with a sign, like "/" | Found on any keyboard | Found where a US keyboard has it | Blood gives the key, not the sign |
+| The Windows key in `format_shortcut` | "Meta" | "Win" | That is its name on Windows |
+| The mouse in the gap between two stars of a rating | The preview stays | The preview goes away until the next star | Only the stars listen |
+| A selected tab or the current step is removed | Noticed by itself | You call `Tabs.check` or `Stepper.check` | Nothing watches your list |
+| The focused tab is removed, then Tab | Goes on from that place | Starts at the top of the window | Blood forgets the place |
+| A press on a radio button of a disabled group | Focus stays where it was | Nothing has focus | That is how Blood does it |
+| The size of a cell range or a lasso | Read out by itself | You call `Places.announce` with `Change.message()` or `lasso_message` | You pick the words |
+| Another copy of your app saves a preference | Heard at once | Heard when you call `Preference.read` | Nothing watches the file |
+| A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
 
 - Several windows: `Places` and `layers` know one window.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
-- Typing "e" doesn't find "Éditer". It will come with the text helpers.
+- A tab outside the visible part of a row isn't scrolled into view.
+- Selecting cells doesn't scroll the grid when the mouse comes near its edge.
+- A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
+- On Mac and Linux, `System` means whatever your app picks: `sinew.windows` answers only on Windows.
+- A mouse that is plugged in while the app does nothing shows only when the window is drawn again.

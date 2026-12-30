@@ -1,0 +1,113 @@
+namespace sinew
+
+priv enum FoldMsg {
+    Accordion(Accordion.Event)
+    Alone(Collapsible.Event)
+    All { is_open: bool }
+    One { name: str }
+    Nothing
+}
+
+priv struct FoldPage {
+    accordion: Accordion = Accordion.new()
+    alone: Collapsible = Collapsible {}
+    is_alone: bool
+    items: Vec<Item>
+    log: Vec<str> = []
+}
+
+priv fn FoldPage.open(settings: Settings) -> FoldPage {
+    let items = [Item { value: name.clone(), label: name.clone(), disabled: name == "two" } for name in ["one", "two", "three"]]
+    let page = FoldPage { is_alone: settings.is_on("alone"), items }
+    page.accordion.value = settings.words("defaultValue")
+    page.accordion.multiple = settings.is_on("multiple")
+    page.accordion.disabled = settings.is_on("disabled")
+    if settings.text("collapsible") == "false" { page.accordion.collapsible = false }
+    page.alone.disabled = settings.is_on("stuck")
+    page
+}
+
+impl TestPage<FoldMsg> for FoldPage {
+    fn part(_p: FoldPage, name: str) -> ui.Id {
+        ui.key("layers").child("page").child(name)
+    }
+
+    fn step(_p: FoldPage, word: str, rest: str) -> Option<FoldMsg> {
+        match word {
+            "all" => .Some(.All { is_open: rest == "open" })
+            "one" => .Some(.One { name: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn FoldPage.draw(p: FoldPage, mut v: ui.View<FoldMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            plain_button(mut v, "before", .Nothing)
+            if p.is_alone {
+                v.row("alone", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+                p.alone.trigger(mut v) { move event => .Alone(event) }
+                draw_fold(p.alone.panel, mut v, "alone")
+                return
+            }
+            for item in p.items {
+                v.row(item.value, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+                p.accordion.trigger(mut v, item) { move event => .Accordion(event) }
+                draw_fold(p.accordion.panel(item.value), mut v, item.value)
+            }
+        }
+    }
+}
+
+priv fn draw_fold(panel: Panel, mut v: ui.View<FoldMsg>, name: str) needs { Places } {
+    let inner = ui.Box.fixed(60.0, 24.0)
+    panel.content(mut v, "$name:panel", inner, inner, v.scope_id().child(name)) { mut v => v.space() }
+}
+
+priv fn FoldPage.on(mut p: FoldPage, move msg: FoldMsg, mut cmds: ui.Cmds<FoldMsg>) {
+    match move msg {
+        .Accordion(event) => {
+            let change = p.accordion.on(event, mut cmds) { move event => .Accordion(event) }
+            if change.value is .Some(open) { p.report(joined(open, "+"), change.reason, change.source) }
+            if change.finished is .Some((name, is_open)) { p.log.push("$name finished $is_open") }
+        }
+        .Alone(event) => {
+            let change = p.alone.on(event, mut cmds) { move event => .Alone(event) }
+            if change.open is .Some(open) { p.report("$open", change.reason, change.source) }
+            if change.finished is .Some(is_open) { p.log.push("finished $is_open") }
+        }
+        .All { is_open } => if is_open {
+            p.accordion.open_all(p.items, mut cmds) { move event => .Accordion(event) }
+        } else {
+            p.accordion.close_all(p.items, mut cmds) { move event => .Accordion(event) }
+        }
+        .One { name } => p.accordion.set_open(name, true, mut cmds) { move event => .Accordion(event) }
+        .Nothing => ()
+    }
+}
+
+priv fn FoldPage.report(mut p: FoldPage, open: str, reason: Reason, source: Source) {
+    p.log.push("$open ${reason_word(reason)} ${source_word(source)}")
+}
+
+priv fn FoldPage.snapshot(mut w: TestWindow<FoldPage, FoldMsg>) -> str needs { Places } {
+    let names: Vec<str> = ["before", "one", "two", "three", "alone"]
+    let focus = name_of_focused(w, names)
+    let shown = names.filter { name => w.scene.rect_of(w.page.part("$name:panel")) is .Some(_) }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "$focus | ${joined(shown, ", ")} | $events"
+}
+
+test "accordions and collapsibles do what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("accordion")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, FoldPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => FoldPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

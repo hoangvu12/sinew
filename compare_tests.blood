@@ -400,6 +400,16 @@ priv fn source_word(source: Source) -> str {
     std.text.ascii_lower_str(after("$source", "Source."))
 }
 
+priv fn direction_word(direction: Direction) -> str {
+    match direction {
+        .Still => "none"
+        .Left => "left"
+        .Right => "right"
+        .Up => "up"
+        .Down => "down"
+    }
+}
+
 priv fn plain_button<Msg>(mut v: ui.View<Msg>, name: str, move msg: Msg) {
     v.row(name, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
     v.on_click(move msg)
@@ -415,14 +425,4 @@ priv fn checked_word<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, name: str) ->
     let heard = w.scene.a11y.speak(w.page.part(name)).split(", ")
     let checked = if heard.contains("checked") { "true" } else if heard.contains("mixed") { "mixed" } else { "false" }
     if heard.contains("read-only") { "$checked read-only" } else { checked }
-}
-
-priv fn direction_word(direction: Direction) -> str {
-    match direction {
-        .Still => "none"
-        .Left => "left"
-        .Right => "right"
-        .Up => "up"
-        .Down => "down"
-    }
 }

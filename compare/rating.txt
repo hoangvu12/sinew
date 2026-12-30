@@ -1,0 +1,69 @@
+case whole stars
+do 277 key Tab
+is before | 0,0,0,0,0 | -
+do 328 key Tab
+is star:1 | 0,0,0,0,0 | -
+do 378 key ArrowRight
+is star:2 | 100,100,0,0,0 | 2 list-navigation keyboard
+do 428 key ArrowDown
+is star:3 | 100,100,100,0,0 | 3 list-navigation keyboard
+do 478 key End
+is star:3 | 100,100,100,0,0 | -
+do 527 key ArrowLeft
+is star:2 | 100,100,0,0,0 | 2 list-navigation keyboard
+do 577 key ArrowLeft
+is star:1 | 100,0,0,0,0 | 1 list-navigation keyboard
+do 627 key Tab
+is after | 100,0,0,0,0 | -
+do 677 key Shift+Tab
+is star:1 | 100,0,0,0,0 | -
+do 728 press star:5
+is star:5 | 100,100,100,100,100 | 5 item-press mouse
+do 795 key ArrowRight
+is star:5 | 100,100,100,100,100 | -
+do 846 move after
+is star:5 | 100,100,100,100,100 | -
+case half stars
+set step 0.5
+set defaultValue 2.5
+do 257 move star:4.5
+is - | 100,100,100,100,50 | -
+do 375 move star:1
+is - | 100,0,0,0,0 | -
+do 491 move after
+is - | 100,100,50,0,0 | -
+do 608 press star:3.5
+is star:3.5 | 100,100,100,50,0 | 3.5 item-press mouse
+do 658 press star:3.5
+is star:3.5 | 100,100,100,50,0 | -
+case cleared by a press
+set deselectable true
+set loop true
+set defaultValue 5
+set previewOnHover false
+do 222 press star:5
+is star:5 | 0,0,0,0,0 | 0 item-press mouse
+do 290 press star:2
+is star:2 | 100,100,0,0,0 | 2 item-press mouse
+do 339 key Space
+is star:2 | 0,0,0,0,0 | 0 item-press keyboard
+do 389 key Space
+is star:2 | 100,100,0,0,0 | 2 item-press keyboard
+do 441 press star:5
+is star:5 | 100,100,100,100,100 | 5 item-press mouse
+do 489 key ArrowRight
+is star:1 | 100,0,0,0,0 | 1 list-navigation keyboard
+case read-only
+set readOnly true
+set defaultValue 3.7
+do 220 key Tab
+is before | 100,100,100,70,0 | -
+do 270 key Tab
+is after | 100,100,100,70,0 | -
+do 320 move 100,34
+is after | 100,100,100,70,0 | -
+case disabled
+set disabled true
+set defaultValue 2
+do 218 press star:4
+is - | 100,100,0,0,0 | -

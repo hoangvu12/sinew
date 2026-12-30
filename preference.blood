@@ -29,7 +29,7 @@ pub fn Preference.set(mut p: Preference, value: str) -> bool needs { Storage } {
 }
 
 /// Takes over what another window or another copy of the app saved since. Returns whether the
-/// value changed. Call it when your window comes to the front.
+/// value changed. Nothing calls it for you: do it on a timer if your app can run twice.
 pub fn Preference.read(mut p: Preference) -> bool needs { Storage } {
     let .Some(storage) = p.storage else { return false }
     let saved = Storage.get(storage)

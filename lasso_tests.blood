@@ -1,0 +1,73 @@
+namespace sinew
+
+priv enum BoardMsg {
+    Lasso(Lasso.Event)
+    Nothing
+}
+
+priv struct BoardPage {
+    lasso: Lasso = Lasso.new("board")
+    items: Vec<Item>
+    selected: Vec<str> = ["d"]
+    log: Vec<str> = []
+}
+
+impl TestPage<BoardMsg> for BoardPage {
+    fn part(_p: BoardPage, name: str) -> ui.Id { ui.key("layers").child("page").child(name) }
+
+    fn step(_p: BoardPage, _word: str, _rest: str) -> Option<BoardMsg> { .None }
+}
+
+priv fn BoardPage.draw(p: BoardPage, mut v: ui.View<BoardMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.spacer("above", .Fill, .Fixed { pt: 20.0 })
+            v.row("line", ui.Box {}) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                v.col("board", ui.Box { w: .Fixed { pt: 300.0 }, h: .Fixed { pt: 200.0 }, pad: ui.Insets.all(20.0), gap: 40.0 }) { mut v =>
+                    for row in 0..2u64 {
+                        v.row("$row", ui.Box { w: .Hug, h: .Hug, gap: 40.0 }) { mut v =>
+                            for item in p.items[row * 2..row * 2 + 2] {
+                                v.row(item.value, ui.Box.fixed(40.0, 40.0)) { mut v => v.space() }
+                                p.lasso.item(mut v, item.value)
+                            }
+                        }
+                    }
+                }
+                p.lasso.surface(mut v) { move event => .Lasso(event) }
+            }
+            plain_button(mut v, "after", .Nothing)
+        }
+    }
+}
+
+priv fn BoardPage.on(mut p: BoardPage, move msg: BoardMsg) needs { Places } {
+    let .Lasso(event) = move msg else { return }
+    let change = p.lasso.on(event, p.items, p.selected)
+    let .Some(selected) = change.selected else { return }
+    p.selected = selected.clone()
+    p.log.push("${joined(selected, " ")} ${reason_word(change.reason)}")
+    Places.announce(lasso_message(selected.len()), .Polite)
+}
+
+priv fn BoardPage.snapshot(mut w: TestWindow<BoardPage, BoardMsg>) -> str needs { Places } {
+    let lasso = w.page.lasso.clone()
+    let touched = [item.value.clone() for item in w.page.items if lasso.touches(item.value)]
+    let place = if lasso.draft is .Some(draft) { rect_text(draft.rect) } else { "-" }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "${name_of_focused(w, ["after"])} | $place | ${joined(touched, " ")} | $events | ${take_said(mut w)}"
+}
+
+test "a rectangle drawn around items selects what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        let items = [Item { value: name.clone(), label: name.clone(), disabled: name == "c" } for name in ["a", "b", "c", "d"]]
+        for one in recorded_cases("lasso")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, BoardPage { items: items.clone() }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => BoardPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

@@ -1,0 +1,83 @@
+namespace sinew
+
+priv enum RatingMsg {
+    Rating(Rating.Event)
+    Nothing
+}
+
+priv struct RatingPage {
+    rating: Rating
+    log: Vec<str> = []
+}
+
+priv fn RatingPage.open(settings: Settings) -> RatingPage {
+    let rating = Rating {
+        name: "stars"
+        value: number(settings.text("defaultValue"))
+        step: if settings.is_given("step") { number(settings.text("step")) } else { 1.0 }
+        deselectable: settings.is_on("deselectable")
+        disabled: settings.is_on("disabled")
+        read_only: settings.is_on("readOnly")
+        wrap: settings.is_on("loop")
+        preview_on_hover: settings.text("previewOnHover") != "false"
+    }
+    RatingPage { rating }
+}
+
+impl TestPage<RatingMsg> for RatingPage {
+    fn part(p: RatingPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if !name.starts_with("star:") { return page.child(name) }
+        let score = number(after(name, "star:"))
+        page.child("stars").child("${std.f32.ceil(score).to_u64()}").child("parts").child("${(score / p.rating.step).to_u64()}")
+    }
+
+    fn step(_p: RatingPage, _word: str, _rest: str) -> Option<RatingMsg> { .None }
+}
+
+priv fn RatingPage.draw(p: RatingPage, mut v: ui.View<RatingMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            plain_button(mut v, "before", .Nothing)
+            v.row("stars", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                for star in 1..=p.rating.max {
+                    v.stack("$star", ui.Box.fixed(40.0, 24.0)) { mut v =>
+                        let filled = 40.0 * p.rating.fill(mut v, star)
+                        v.row("filled", ui.Box.fixed(filled, 24.0)) { mut v => v.space() }
+                        p.rating.star(mut v, star, { score => rating_label(score) }) { move event => .Rating(event) }
+                    }
+                }
+            }
+            plain_button(mut v, "after", .Nothing)
+        }
+    }
+}
+
+priv fn RatingPage.on(mut p: RatingPage, move msg: RatingMsg, mut cmds: ui.Cmds<RatingMsg>) needs { Places } {
+    let .Rating(event) = move msg else { return }
+    let change = p.rating.on(event, mut cmds)
+    if change.value is .Some(value) { p.log.push("${number_text(value)} ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn RatingPage.snapshot(mut w: TestWindow<RatingPage, RatingMsg>) -> str needs { Places } {
+    let names: Vec<str> = ["before", "after"]
+    let count = (5.0 / w.page.rating.step).to_u64()
+    for part in 1..=count { names.push("star:${number_text(part.to_f32() * w.page.rating.step)}") }
+    let stars = w.page.part("stars")
+    let fills = ["${whole((w.scene.rect_of(stars.child("$star").child("filled")) ?? ui.Rect.zero()).w * 2.5)}" for star in 1..=5u64]
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "${name_of_focused(w, names)} | ${joined(fills, ",")} | ${if events.is_empty() { "-" } else { events }}"
+}
+
+test "a rating does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("rating")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, RatingPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => RatingPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

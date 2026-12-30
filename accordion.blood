@@ -1,0 +1,140 @@
+namespace sinew
+
+/// What happened to an accordion. Hand it to [[Accordion.on]] or [[Accordion.propose]].
+@derive(Eq)
+pub enum Accordion.Event {
+    Pressed { value: str, source: Source }
+    /// An item finished opening or closing.
+    Settled { value: str, event: Presence.Event }
+}
+
+/// What an accordion wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct Accordion.Change {
+    /// The items that are open after it.
+    pub value: Option<Vec<str>>
+    pub reason: Reason
+    pub source: Source
+    /// The item whose panel just finished moving, and whether it is open.
+    pub finished: Option<(str, bool)> = .None
+    priv settled: Option<Accordion.Event> = .None
+}
+
+/// Headings that open and close the part under them. Tab stops at every heading.
+@derive(Eq)
+pub struct Accordion {
+    /// The items that are open.
+    pub value: Vec<str> = []
+    /// Whether several items can be open at once.
+    pub multiple: bool = false
+    /// Whether the only open item can be closed. Without it one stays open.
+    pub collapsible: bool = true
+    pub disabled: bool = false
+    /// The springs the panels open and close on. Without them they do at once.
+    pub token: Option<motion.Token> = .None
+    priv panels: Map<str, Panel> = Map.new()
+}
+
+/// An accordion with every item closed.
+pub fn Accordion.new() -> Accordion {
+    Accordion {}
+}
+
+pub fn Accordion.is_open(a: Accordion, value: str) -> bool {
+    a.value.contains(value)
+}
+
+/// The panel of an item, to draw with [[Panel.content]] under its heading.
+pub fn Accordion.panel(a: Accordion, value: str) -> Panel {
+    a.panels.lookup(value) ?? Panel { presence: Presence { token: a.token, phase: if a.is_open(value) { .Open } else { .Closed } } }
+}
+
+/// What `event` would change, without changing it.
+pub fn Accordion.propose(a: Accordion, event: Accordion.Event) -> Accordion.Change {
+    match event {
+        .Pressed { value, source } => a.changing(a.turned(value, !a.is_open(value)), .TriggerPress, source)
+        .Settled { value, event: settled } => {
+            let panel = a.panel(value)
+            let finished: Option<(str, bool)> = if panel.presence.on(settled) is .Some(is_open) { .Some((value.clone(), is_open)) } else { .None }
+            Accordion.Change { value: .None, reason: .Imperative, source: .Programmatic, finished, settled: .Some(event.clone()) }
+        }
+    }
+}
+
+/// Carries out what [[Accordion.propose]] returned.
+pub fn Accordion.apply<Msg>(mut a: Accordion, change: Accordion.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+    if change.settled is .Some(.Settled { value, event }) && a.panels.lookup(value) is .Some(panel) {
+        let settled = panel.clone()
+        let _ = settled.presence.on(event)
+        a.panels.insert(value.clone(), settled)
+    }
+    let .Some(next) = change.value else { return }
+    for value in a.value.clone() { if !next.contains(value) { a.show(value, false, mut cmds, wrap) } }
+    for value in next { if !a.is_open(value) { a.show(value, true, mut cmds, wrap) } }
+    a.value = next.clone()
+}
+
+/// [[Accordion.propose]] and [[Accordion.apply]] in one, for an app that refuses nothing.
+pub fn Accordion.on<Msg>(mut a: Accordion, event: Accordion.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) -> Accordion.Change {
+    let change = a.propose(event)
+    a.apply(change, mut cmds, wrap)
+    change
+}
+
+/// Opens or closes an item from code.
+pub fn Accordion.set_open<Msg>(mut a: Accordion, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+    a.apply(a.changing(a.turned(value, is_open), .Imperative, .Programmatic), mut cmds, wrap)
+}
+
+/// Opens every item that isn't disabled, where several can be open at once.
+pub fn Accordion.open_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+    if !a.multiple { return }
+    let next = a.value.clone()
+    for item in items { if !item.disabled && !next.contains(item.value) { next.push(item.value.clone()) } }
+    a.apply(a.changing(next, .Imperative, .Programmatic), mut cmds, wrap)
+}
+
+/// Closes every item but the disabled ones, and the one that has to stay open.
+pub fn Accordion.close_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+    let next = a.value.filter { value => a.is_locked(value) || (index_of(items, value) is .Some(at) && items[at].disabled) }
+    a.apply(a.changing(next, .Imperative, .Programmatic), mut cmds, wrap)
+}
+
+/// Makes the part drawn last the heading that opens and closes an item. It stays reachable while it
+/// is disabled.
+pub fn Accordion.trigger<Msg>(a: Accordion, mut v: ui.View<Msg>, item: Item, wrap: (move Accordion.Event) -> Msg) {
+    let value = item.value
+    expander(mut v, a.is_open(value), a.disabled || item.disabled, Accordion.Event.Pressed { value: value.clone(), source: .Mouse }, Accordion.Event.Pressed { value: value.clone(), source: .Keyboard }, wrap)
+}
+
+priv fn expander<Event, Msg>(mut v: ui.View<Msg>, is_open: bool, is_disabled: bool, move by_mouse: Event, move by_key: Event, wrap: (move Event) -> Msg) {
+    v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
+    if is_disabled { v.on_input { move _ => .Pass } } else { press_button(mut v, move by_mouse, move by_key, wrap) }
+}
+
+priv fn press_button<Event, Msg>(mut v: ui.View<Msg>, move by_mouse: Event, move by_key: Event, wrap: (move Event) -> Msg) {
+    v.on_click(wrap(move by_mouse))
+    v.on_input { move input => if is_press(input) { .Send(wrap(move by_key)) } else { .Pass } }
+}
+
+priv fn Accordion.show<Msg>(mut a: Accordion, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+    let panel = a.panel(value)
+    if panel.presence.turned(is_open) is .Some((delay, event)) { cmds.after(delay, wrap(.Settled { value: value.clone(), event })) }
+    a.panels.insert(value.clone(), panel)
+}
+
+priv fn Accordion.is_locked(a: Accordion, value: str) -> bool {
+    !a.multiple && !a.collapsible && a.is_open(value)
+}
+
+priv fn Accordion.turned(a: Accordion, value: str, is_open: bool) -> Vec<str> {
+    if a.is_open(value) == is_open || a.is_locked(value) { return a.value.clone() }
+    if !is_open { return a.value.filter { held => held != value } }
+    let next = if a.multiple { a.value.clone() } else { [] }
+    next.push(value.clone())
+    next
+}
+
+priv fn Accordion.changing(a: Accordion, next: Vec<str>, reason: Reason, source: Source) -> Accordion.Change {
+    Accordion.Change { value: if next == a.value { .None } else { .Some(next.clone()) }, reason, source }
+}
