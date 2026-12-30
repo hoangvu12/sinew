@@ -14,14 +14,18 @@ fn words(mut v: ui.View<Msg>, key: str, text: str, rgb: u32) {
     v.text(key, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: 13.0 } }))
 }
 
-fn face(mut v: ui.View<Msg>, key: str, text: str, is_on: bool, is_off: bool = false) {
+fn face(mut v: ui.View<Msg>, key: str, text: str, is_on: bool, is_off: bool = false, w: ui.Sizing = .Hug) {
     let look = v.style(ui.Style {
         bg: if is_on { color(RAISED) } else { .None }, hover_bg: if is_off { .None } else { color(RAISED) }, border: color(LINE), border_w: 1.0
-        radius: 7.0, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }
+        radius: 7.0, focus_for: v.scope_id().child(key), pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }
     })
-    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: look }) { mut v =>
+    v.row(key, ui.Box { w, h: .Fixed { pt: 32.0 }, align: .Center, justify: if w is .Hug { .Center } else { .Start }, style: look }) { mut v =>
         words(mut v, "text", text, if is_off { FAINT } else if is_on { TEXT } else { MUTED })
     }
+}
+
+fn ringed(mut v: ui.View<Msg>, key: str) -> ui.StyleId {
+    v.style(ui.Style { radius: 6.0, focus_for: v.scope_id().child(key) })
 }
 
 fn pill(mut v: ui.View<Msg>, place: Option<ui.Rect>, height: f32, inset: f32) needs { sinew.Places } {
@@ -43,7 +47,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 v.row("row", ui.Box { w: .Hug, h: .Fill }) { mut v =>
                     for at in 0..s.pages.len() {
                         let page = s.pages[at]
-                        v.row(page.value, ui.Box { w: .Hug, h: .Fill, align: .Center, gap: 8.0, style: v.style(ui.Style { pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 } }) }) { mut v =>
+                        v.row(page.value, ui.Box { w: .Hug, h: .Fill, align: .Center, gap: 8.0, style: v.style(ui.Style { radius: 6.0, focus_for: v.scope_id().child(page.value), pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 } }) }) { mut v =>
                             words(mut v, "name", page.label, if s.tabs.is_selected(page.value) { TEXT } else { MUTED })
                             words(mut v, "keys", sinew.format_shortcut("mod+${at + 1}"), FAINT)
                         }
@@ -65,7 +69,7 @@ fn choices(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     words(mut v, "plan title", "Plan", MUTED)
     v.row("plan", ui.Box { w: .Hug, h: .Hug, gap: 16.0 }) { mut v =>
         for item in items(["Free", "Team", "Company"]) {
-            v.row(item.value, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0 }) { mut v =>
+            v.row(item.value, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, gap: 8.0, style: ringed(mut v, item.value) }) { mut v =>
                 let dot = v.style(ui.Style { border: color(if s.plan.is_checked(item.value) { ACCENT } else { FAINT }), border_w: if s.plan.is_checked(item.value) { 5.0 } else { 1.5 }, radius: 8.0 })
                 v.row("dot", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: dot }) { mut v => v.space() }
                 words(mut v, "name", item.label, TEXT)
@@ -78,7 +82,7 @@ fn choices(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         pill(mut v, s.view.checked_place(), 26.0, 3.0)
         v.row("row", ui.Box { w: .Hug, h: .Hug }) { mut v =>
             for item in items(["Day", "Week", "Month"]) {
-                v.row(item.value, ui.Box { w: .Fixed { pt: 84.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }) { mut v =>
+                v.row(item.value, ui.Box { w: .Fixed { pt: 84.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: ringed(mut v, item.value) }) { mut v =>
                     words(mut v, "name", item.label, if s.view.is_checked(item.value) { TEXT } else { MUTED })
                 }
                 s.view.item(mut v, item) { move event => .View(event) }
@@ -160,15 +164,15 @@ fn steps(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         face(mut v, "next", "›", false, !s.results.can_step(.Next))
         s.results.step(mut v, .Next) { move event => .Page(event) }
     }
-    v.col("questions", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug }) { mut v =>
+    v.col("questions", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug, gap: 4.0 }) { mut v =>
         for item in items(["Can I change my plan?", "How do refunds work?", "Is there a free trial?"]) {
-            face(mut v, item.value, item.label, s.questions.is_open(item.value))
+            face(mut v, item.value, item.label, s.questions.is_open(item.value), false, .Fill)
             s.questions.trigger(mut v, item) { move event => .Question(event) }
             fold(mut v, s.questions.panel(item.value), item.value, "Yes, at any time, from the page with your account.")
         }
     }
     v.col("more", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug }) { mut v =>
-        face(mut v, "button", if s.more.is_open() { "Show less" } else { "Show more" }, s.more.is_open())
+        face(mut v, "button", if s.more.is_open() { "Show less" } else { "Show more" }, s.more.is_open(), false, .Fill)
         s.more.trigger(mut v) { move event => .More(event) }
         fold(mut v, s.more.panel, "button", "A collapsible: one part that a button shows and hides.")
     }
@@ -203,12 +207,13 @@ fn sheet(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
 fn board(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     words(mut v, "help", "Draw around the cards. Arrows go to the nearest one, Delete removes the selected ones.", MUTED)
     v.stack("board", ui.Box { w: .Fill, h: .Fixed { pt: 340.0 }, style: v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0 }) }) { mut v =>
-        for at in 0..s.cards.len() {
-            let card = s.cards[at]
+        for at in 0..CARDS.len() {
+            let .Some(found) = s.cards.find_index { card => card.value == CARDS[at] } else { continue }
+            let card = s.cards[found]
             let x = 40.0 + 180.0 * (at % 3).to_f32() + 24.0 * (at / 3).to_f32()
             sinew.placed(mut v, card.value, ui.Rect { x, y: 50.0 + 140.0 * (at / 3).to_f32(), w: 120.0, h: 80.0 }) { mut v =>
                 let is_in = s.lasso.touches(card.value) || s.selected.contains(card.value)
-                let look = v.style(ui.Style { bg: color(RAISED), border: color(if is_in { ACCENT } else { LINE }), border_w: 1.5, radius: 8.0 })
+                let look = v.style(ui.Style { bg: color(RAISED), border: color(if is_in { ACCENT } else { LINE }), border_w: 1.5, radius: 8.0, focus_for: v.scope_id().child("card") })
                 v.row("card", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: look }) { mut v => words(mut v, "name", card.label, TEXT) }
                 s.around.item(mut v, sinew.RovingItem { key: card.value.clone() }) { move event => .Card(event) }
                 v.on_click(.Pressed { card: card.value.clone() })

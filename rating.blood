@@ -78,14 +78,14 @@ pub fn Rating.fill<Msg>(r: Rating, mut v: ui.View<Msg>, star: u64) -> f32 needs 
 }
 
 /// Lays what people press over a star, in the stack that is being drawn: one part, or several with
-/// a `step` below 1. `label` names a score for a screen reader. Does nothing while it is read-only.
+/// a `step` below 1, with Blood's focus ring. `label` names a score for a screen reader. Does nothing while it is read-only.
 pub fn Rating.star<Msg>(r: Rating, mut v: ui.View<Msg>, star: u64, label: (f32) -> str, wrap: (move Rating.Event) -> Msg) needs { Places } {
     if r.read_only { return }
     let (radios, parts) = (r.radios(), r.parts())
     v.row("parts", ui.Box.fill()) { mut v =>
         for part in (star - 1) * parts + 1..=star * parts {
             let key = "$part"
-            v.row(key, ui.Box.fill()) { mut v => v.space() }
+            v.row(key, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { focus_for: v.scope_id().child(key) }) }) { mut v => v.space() }
             v.describe_label(label(r.score_of(key)))
             radios.item(mut v, Item { value: key.clone(), label: "" }) { move radio => wrap(Rating.Event { radio: move radio }) }
         }
