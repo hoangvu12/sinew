@@ -1,0 +1,579 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Resizable.Orientation {
+    /// Panels sit side by side.
+    Horizontal
+    /// Panels stack.
+    Vertical
+}
+
+/// A panel's size: a share of the room panels have, or points that stay the same as the group grows.
+@derive(Copy, Eq, Show)
+pub enum PanelSize {
+    Percent(f64)
+    Points(f64)
+}
+
+/// A panel of a group, and the sizes it can have. `id` tells it from the group's others.
+@derive(Eq)
+pub struct ResizablePanel {
+    pub id: str
+    /// Its size at first. Panels without one share what is left.
+    pub start: Option<PanelSize> = .None
+    /// The smallest it gets while it is open.
+    pub min: PanelSize = .Percent(0.0)
+    pub max: PanelSize = .Percent(100.0)
+    /// Whether it folds to `collapsed` when it is dragged past half the way there, or by Enter or a
+    /// double press on its handle.
+    pub collapsible: bool = false
+    pub collapsed: PanelSize = .Percent(0.0)
+}
+
+/// What happened to a group of panels. All but `Mouse` and `Handle` are for code.
+@derive(Eq)
+pub enum Resizable.Event {
+    /// The mouse, over or near a handle. Hand it to a group inside a panel too: where handles of
+    /// both meet, they move together.
+    Mouse { input: ui.InputEvent, is_rtl: bool }
+    /// A key on a handle.
+    Handle { index: u64, input: ui.InputEvent, is_rtl: bool }
+    /// Every panel's size in percent.
+    Set { layout: Vec<f64> }
+    SetPanel { panel: str, size: PanelSize }
+    Collapse { panel: str }
+    /// Gives a folded panel the size it had before.
+    Expand { panel: str }
+}
+
+/// What a group of panels wants to change. Set `layout` to `.None` to refuse it.
+@derive(Eq)
+pub struct Resizable.Change {
+    /// Every panel's size in percent, also in the middle of a drag.
+    pub layout: Option<Vec<f64>>
+    pub reason: Reason
+    pub source: Source
+    /// The layout a drag, a held key or a fold ended on, to save it once.
+    pub commit: Option<Commit<Vec<f64>>>
+    priv next: Resizable
+    priv focus: ui.Id = ui.Id.none()
+}
+
+/// Panels with handles between them. A drag on a handle, or the arrows, Home and End on a focused
+/// one, make one side larger and the other smaller; a panel at its limit passes the move on to the
+/// next. A double press on a handle folds a collapsible panel, or puts the handle back where it
+/// started. Escape puts a drag back. `name` tells the group from the window's others.
+@derive(Eq)
+pub struct Resizable {
+    pub name: str
+    pub panels: Vec<ResizablePanel>
+    pub orientation: Resizable.Orientation = .Horizontal
+    /// How thick a handle is. The mouse can grab it from a little further away.
+    pub handle_size: f32 = 1.0
+    /// What an arrow key moves a handle by, in percent.
+    pub step: f64 = 1.0
+    /// What Shift with an arrow moves it by.
+    pub large_step: f64 = 10.0
+    /// Disabled in the middle of a drag, it lets go at the next move of the mouse.
+    pub disabled: bool = false
+    /// Handles that don't move. The panels past them keep their sizes too.
+    pub disabled_handles: Vec<u64> = []
+    priv layout: Vec<f64> = []
+    priv started: Vec<f64> = []
+    priv open_sizes: Map<str, f64> = Map.new()
+    priv drag: Drag = Drag { cancel_on_escape: true }
+    priv grab: Option<ResizableGrab> = .None
+    priv hovering: Option<u64> = .None
+    priv keys_from: Option<Vec<f64>> = .None
+}
+
+@derive(Eq)
+priv struct ResizableGrab {
+    handle: u64
+    x: f32
+    y: f32
+    from: Vec<f64>
+    is_second: bool
+    focus: ui.Id
+}
+
+@derive(Copy, Eq)
+priv struct PanelLimits {
+    min: f64
+    max: f64
+    collapsible: bool
+    collapsed: f64
+    start: Option<f64>
+}
+
+/// A group that starts with a saved layout, or without one at the panels' own sizes.
+pub fn Resizable.new(name: str, panels: [ResizablePanel], saved: [f64] = []) -> Resizable {
+    Resizable { name: name.clone(), panels: panels.to_vec(), layout: saved.to_vec(), started: saved.to_vec() }
+}
+
+/// Every panel's size in percent. Empty until the group was drawn once.
+pub fn Resizable.sizes(r: Resizable) -> Vec<f64> needs { Places } {
+    if r.room() <= 0.0 { [] } else { layout_within(r.layout, r.limits()) }
+}
+
+/// Whether the panel is folded.
+pub fn Resizable.is_collapsed(r: Resizable, index: u64) -> bool needs { Places } {
+    let sizes = r.sizes()
+    !sizes.is_empty() && r.limits()[index].is_folded(sizes[index])
+}
+
+/// Whether the mouse drags this handle, the one after `panels[index]`.
+pub fn Resizable.is_dragging(r: Resizable, index: u64) -> bool {
+    r.can_move(index) && r.grab is .Some(grab) && grab.handle == index
+}
+
+/// Whether the mouse is over this handle, or near enough to grab it.
+pub fn Resizable.is_hovering(r: Resizable, index: u64) -> bool {
+    r.can_move(index) && r.hovering == .Some(index)
+}
+
+/// Replaces the panels, for one that comes or goes. Those that stay keep their sizes relative to
+/// each other, and a new one gets its `start`.
+pub fn Resizable.set_panels(mut r: Resizable, panels: [ResizablePanel]) needs { Places } {
+    let (ids, sizes) = ([panel.id.clone() for panel in r.panels], r.sizes())
+    r.panels = panels.to_vec()
+    if sizes.is_empty() || ids == [panel.id.clone() for panel in panels] { return }
+    r.layout = carry_layout(ids, sizes, panels, r.limits())
+    r.started = r.layout.clone()
+}
+
+/// Draws the group, with its panels and handles in `body`: a panel, the handle after it, the next
+/// panel. Give it a size, and no padding.
+pub fn Resizable.group<Msg>(r: Resizable, mut v: ui.View<Msg>, box: ui.Box, wrap: (move Resizable.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    Places.name_part(ui.key(r.name), v.scope_id().child(r.name))
+    v.stack(r.name, box) { mut v =>
+        if r.orientation is .Vertical { v.col("panels", ui.Box.fill()) { mut v => body(mut v) } } else { v.row("panels", ui.Box.fill()) { mut v => body(mut v) } }
+        let .Some(place) = r.place() else { return }
+        for index in 1..r.panels.len() {
+            if !r.can_move(index - 1) && r.grab is .None { continue }
+            placed(mut v, "near$index", r.near_handle(index - 1, place, is_rtl)) { mut v =>
+                v.rect("handle", ui.Box.fill())
+                Places.pass_over(last_part(v))
+                Places.show_cursor(last_part(v), if r.orientation is .Vertical { .ResizeNS } else { .ResizeEW })
+                v.on_input { move input =>
+                    if r.drag.wants(input) || input.kind is .Move | .Leave { .Send(wrap(.Mouse { input, is_rtl })) } else { .Pass }
+                }
+            }
+        }
+    }
+}
+
+/// Draws `panels[index]`, as large as it is now.
+pub fn Resizable.panel<Msg>(r: Resizable, mut v: ui.View<Msg>, index: u64, style: ui.StyleId, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let sizes = r.sizes()
+    if sizes.is_empty() { return }
+    let along: ui.Sizing = .Fixed { pt: (sizes[index] / 100.0 * r.room()).to_f32() }
+    let is_vertical = r.orientation is .Vertical
+    v.col(r.panels[index].id, ui.Box { w: if is_vertical { .Fill } else { along }, h: if is_vertical { along } else { .Fill }, style }) { mut v => body(mut v) }
+    if r.is_collapsed(index) && is_same(sizes[index], 0.0) { v.describe(ui.DISABLED, "") }
+}
+
+/// Draws the handle after `panels[index]`. `label` is what a screen reader calls it, like "Sidebar".
+pub fn Resizable.handle<Msg>(r: Resizable, mut v: ui.View<Msg>, index: u64, label: str, wrap: (move Resizable.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let sizes = r.sizes()
+    if sizes.is_empty() { return }
+    let is_rtl = v.rtl()
+    let is_vertical = r.orientation is .Vertical
+    let along: ui.Sizing = .Fixed { pt: r.handle_size }
+    v.stack("handle$index", ui.Box { w: if is_vertical { .Fill } else { along }, h: if is_vertical { along } else { .Fill } }) { mut v => body(mut v) }
+    v.describe_label(label)
+    v.describe(if r.can_move(index) { 0 } else { ui.DISABLED }, "${number_text(round_to(sizes[index], 0).to_f32())}%")
+    v.on_input { move input =>
+        if r.wants_key(input, is_rtl) { .Send(wrap(.Handle { index, input, is_rtl })) } else { .Pass }
+    }
+}
+
+/// What `event` would change, without changing it.
+pub fn Resizable.propose(r: Resizable, move event: Resizable.Event) -> Resizable.Change needs { Places } {
+    let change = Resizable.Change { layout: .None, reason: .Imperative, source: .Programmatic, commit: .None, next: r.clone() }
+    let (sizes, limits) = (r.sizes(), r.limits())
+    if sizes.is_empty() { return change }
+    match move event {
+        .Mouse { input, is_rtl } => change.on_mouse(input, is_rtl)
+        .Handle { index, input, is_rtl } => change.on_key(index, input, is_rtl)
+        .Set { layout } => if layout.len() == sizes.len() { change.settle_on(fit_layout(layout, limits)) }
+        .SetPanel { panel, size } => if r.index_of(panel) is .Some(index) {
+            change.settle_on(resize_panel(sizes, limits, index, percent_of(size, r.room()), 0.5, []))
+        }
+        .Collapse { panel } => if r.index_of(panel) is .Some(index) { change.fold(index, []) }
+        .Expand { panel } => if r.index_of(panel) is .Some(index) { change.unfold(index, []) }
+    }
+    change
+}
+
+/// Carries out what [[Resizable.propose]] returned.
+pub fn Resizable.apply<Msg>(mut r: Resizable, move change: Resizable.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if !change.focus.is_none() { cmds.focus(change.focus) }
+    let before = r.sizes()
+    r = change.next
+    let .Some(layout) = change.layout else { return }
+    let limits = r.limits()
+    for index in 0..layout.len() {
+        if !limits[index].is_folded(layout[index]) || limits[index].is_folded(before[index]) { continue }
+        let open = if r.grab is .Some(grab) && !limits[index].is_folded(grab.from[index]) { grab.from[index] } else { before[index] }
+        r.open_sizes.insert(r.panels[index].id.clone(), open)
+    }
+    r.layout = layout
+}
+
+/// [[Resizable.propose]] and [[Resizable.apply]] in one, for an app that refuses nothing.
+pub fn Resizable.on<Msg>(mut r: Resizable, move event: Resizable.Event, mut cmds: ui.Cmds<Msg>) -> Resizable.Change needs { Places } {
+    let change = r.propose(move event)
+    r.apply(change.clone(), mut cmds)
+    change
+}
+
+priv fn Resizable.place(r: Resizable) -> Option<ui.Rect> needs { Places } {
+    let .Some(id) = Places.part_named(ui.key(r.name)) else { return .None }
+    Places.of(id)
+}
+
+priv fn Resizable.room(r: Resizable) -> f64 needs { Places } {
+    let place = r.place() ?? ui.Rect.zero()
+    let length = if r.orientation is .Vertical { place.h } else { place.w }
+    (length - r.handle_size * (r.panels.len() - 1).to_f32()).to_f64()
+}
+
+priv fn Resizable.limits(r: Resizable) -> Vec<PanelLimits> needs { Places } {
+    let room = r.room()
+    [panel_limits(panel, room) for panel in r.panels]
+}
+
+priv fn Resizable.index_of(r: Resizable, panel: str) -> Option<u64> {
+    for index in 0..r.panels.len() { if r.panels[index].id == panel { return .Some(index) } }
+    .None
+}
+
+priv fn Resizable.can_move(r: Resizable, handle: u64) -> bool {
+    !r.disabled && !r.disabled_handles.contains(handle)
+}
+
+priv const GRAB_SIZE: f32 = 10.0
+
+priv fn Resizable.reach(r: Resizable) -> f32 {
+    std.num.max(0.0, (GRAB_SIZE - r.handle_size) / 2.0)
+}
+
+priv fn Resizable.near_handle(r: Resizable, handle: u64, group: ui.Rect, is_rtl: bool) -> ui.Rect needs { Places } {
+    let before = 0.0
+    let sizes = r.sizes()
+    for index in 0..=handle { before += sizes[index] / 100.0 * r.room() }
+    let from = before.to_f32() + r.handle_size * handle.to_f32() - r.reach()
+    let thick = r.handle_size + r.reach() * 2.0
+    if r.orientation is .Vertical { return ui.Rect.new(0.0, from, group.w, thick) }
+    ui.Rect.new(if is_rtl { group.w - from - thick } else { from }, 0.0, thick, group.h)
+}
+
+priv fn Resizable.handle_at(r: Resizable, x: f32, y: f32, is_rtl: bool) -> Option<u64> needs { Places } {
+    let .Some(group) = r.place() else { return .None }
+    let (along, across) = if r.orientation is .Vertical { (y - group.y, x - group.x) } else { (x - group.x, y - group.y) }
+    let nearest: Option<u64> = .None
+    let least = std.f32.INFINITY
+    for index in 0..r.panels.len() - 1 {
+        let near = r.near_handle(index, group, is_rtl)
+        let (from, thick, length) = if r.orientation is .Vertical { (near.y, near.h, near.w) } else { (near.x, near.w, near.h) }
+        let away = std.f32.abs(along - from - thick / 2.0)
+        if !r.can_move(index) || away > thick / 2.0 || away >= least || across < -r.reach() || across > length + r.reach() { continue }
+        nearest = .Some(index)
+        least = away
+    }
+    nearest
+}
+
+priv fn Resizable.wants_key(r: Resizable, input: ui.InputEvent, is_rtl: bool) -> bool {
+    match input.kind {
+        .Key { key, .. } => !input.mods.ctrl && !input.mods.opt && !input.mods.cmd && (key is .Enter || r.way_of(key, is_rtl) is .Some(_))
+        .KeyUp { .. } | .Blur => r.keys_from is .Some(_)
+        _ => false
+    }
+}
+
+priv fn Resizable.way_of(r: Resizable, key: ui.KeyIn, is_rtl: bool) -> Option<f64> {
+    let is_vertical = r.orientation is .Vertical
+    match key {
+        .Home => .Some(-std.f64.INFINITY)
+        .End => .Some(std.f64.INFINITY)
+        .Up if is_vertical => .Some(-1.0)
+        .Down if is_vertical => .Some(1.0)
+        .Left if !is_vertical => .Some(if is_rtl { 1.0 } else { -1.0 })
+        .Right if !is_vertical => .Some(if is_rtl { -1.0 } else { 1.0 })
+        _ => .None
+    }
+}
+
+priv fn Resizable.Change.on_mouse(mut c: Resizable.Change, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    let near = c.next.handle_at(input.rect.x + input.x, input.rect.y + input.y, is_rtl)
+    if !c.next.drag.is_pressed() {
+        c.next.hovering = if input.kind is .Leave { .None } else { near }
+        if near is .None { return }
+    }
+    if c.next.grab is .Some(grab) && !c.next.can_move(grab.handle) {
+        c.next.drag.stop()
+        c.let_go(false)
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            let focused = Places.followed_focus()
+            let focus = if Places.is_passed_over(focused) { ui.Id.none() } else { focused }
+            c.next.grab = .Some(ResizableGrab { handle: near ?? 0, x, y, from: c.next.sizes(), is_second: input.kind is .Down { clicks: 2, .. }, focus })
+        }
+        .Moved(moved) => {
+            let .Some(grab) = c.next.grab.clone() else { return }
+            let by = if c.next.orientation is .Vertical { moved.y - grab.y } else if is_rtl { grab.x - moved.x } else { moved.x - grab.x }
+            c.move_to(resize_at(grab.from, c.next.limits(), grab.handle, by.to_f64() / c.next.room() * 100.0, 0.5, c.next.disabled_handles), .Drag, .Mouse)
+        }
+        .Ended { is_click, .. } => {
+            let toggled: Option<u64> = if is_click && c.next.grab is .Some(grab) && grab.is_second { .Some(grab.handle) } else { .None }
+            c.let_go(input.kind is .Key { .. })
+            if toggled is .Some(handle) { c.toggle(handle, .Mouse) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Resizable.Change.let_go(mut c: Resizable.Change, is_put_back: bool) needs { Places } {
+    let .Some(grab) = c.next.grab.clone() else { return }
+    c.next.grab = .None
+    c.focus = grab.focus
+    if is_put_back { c.move_to(grab.from, .Drag, .Mouse) } else { c.commit_since(grab.from, .Drag, .Mouse) }
+}
+
+priv fn Resizable.Change.on_key(mut c: Resizable.Change, index: u64, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    let .Key { key, .. } = input.kind else {
+        if c.next.keys_from.clone() is .Some(from) { c.commit_since(from, .StepKey, .Keyboard) }
+        c.next.keys_from = .None
+        return
+    }
+    let (sizes, limits) = (c.next.sizes(), c.next.limits())
+    let .Some(way) = c.next.way_of(key, is_rtl) else {
+        if fold_target(limits, index) is .Some(_) { c.toggle(index, .Keyboard) }
+        return
+    }
+    let by = match key {
+        .Home => limits[index].least() - sizes[index]
+        .End => limits[index].max - sizes[index]
+        _ => way * if input.mods.shift { c.next.large_step } else { c.next.step }
+    }
+    if c.next.keys_from is .None { c.next.keys_from = .Some(sizes.clone()) }
+    c.move_to(resize_at(sizes, limits, index, by, 1.0, c.next.disabled_handles), .StepKey, .Keyboard)
+}
+
+priv fn Resizable.Change.toggle(mut c: Resizable.Change, handle: u64, source: Source) needs { Places } {
+    let (sizes, limits, locked) = (c.next.sizes(), c.next.limits(), c.next.disabled_handles.clone())
+    c.source = source
+    if fold_target(limits, handle) is .Some(index) {
+        c.reason = .Collapse
+        if limits[index].is_folded(sizes[index]) { c.unfold(index, locked) } else { c.fold(index, locked) }
+        return
+    }
+    c.reason = .HandleReset
+    let started = layout_within(c.next.started, limits)
+    let by = 0.0
+    for index in 0..=handle { by += started[index] - sizes[index] }
+    c.settle_on(resize_at(sizes, limits, handle, by, 1.0, locked))
+}
+
+priv fn Resizable.Change.fold(mut c: Resizable.Change, index: u64, locked: Vec<u64>) needs { Places } {
+    let (sizes, limits) = (c.next.sizes(), c.next.limits())
+    let folded = resize_panel(sizes, limits, index, limits[index].collapsed, 1.0, locked)
+    if limits[index].is_folded(folded[index]) { c.settle_on(folded) }
+}
+
+priv fn Resizable.Change.unfold(mut c: Resizable.Change, index: u64, locked: Vec<u64>) needs { Places } {
+    let (sizes, limits) = (c.next.sizes(), c.next.limits())
+    if !limits[index].is_folded(sizes[index]) { return }
+    let size = c.next.open_sizes.lookup(c.next.panels[index].id) ?? limits[index].start ?? limits[index].min
+    c.settle_on(resize_panel(sizes, limits, index, std.num.max(size, limits[index].min), 1.0, locked))
+}
+
+priv fn Resizable.Change.settle_on(mut c: Resizable.Change, layout: [f64]) needs { Places } {
+    let (reason, source) = (c.reason, c.source)
+    c.move_to(layout, reason, source)
+    if c.layout.clone() is .Some(value) { c.commit = .Some(Commit { value, reason: c.reason, source: c.source }) }
+}
+
+priv fn Resizable.Change.move_to(mut c: Resizable.Change, layout: [f64], reason: Reason, source: Source) needs { Places } {
+    if is_same_layout(layout, c.next.sizes()) { return }
+    c.layout = .Some(layout.to_vec())
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Resizable.Change.commit_since(mut c: Resizable.Change, from: [f64], reason: Reason, source: Source) needs { Places } {
+    let value = c.next.sizes()
+    if is_same_layout(from, value) { return }
+    c.reason = reason
+    c.source = source
+    c.commit = .Some(Commit { value, reason, source })
+}
+
+priv fn percent_of(size: PanelSize, room: f64) -> f64 {
+    match size {
+        .Percent(percent) => percent
+        .Points(points) => points / room * 100.0
+    }
+}
+
+priv fn panel_limits(p: ResizablePanel, room: f64) -> PanelLimits {
+    let min = std.num.clamp(percent_of(p.min, room), 0.0, 100.0)
+    PanelLimits {
+        min
+        max: std.num.clamp(percent_of(p.max, room), min, 100.0)
+        collapsible: p.collapsible
+        collapsed: std.num.clamp(percent_of(p.collapsed, room), 0.0, min)
+        start: if p.start is .Some(start) { .Some(std.num.clamp(percent_of(start, room), 0.0, 100.0)) } else { .None }
+    }
+}
+
+priv const SAME_SIZE: f64 = 0.000001
+
+priv fn is_same(a: f64, b: f64) -> bool {
+    std.f64.abs(a - b) < SAME_SIZE
+}
+
+priv fn is_same_layout(a: [f64], b: [f64]) -> bool {
+    for index in 0..a.len() { if !is_same(a[index], b[index]) { return false } }
+    true
+}
+
+priv fn sum_of(sizes: [f64]) -> f64 {
+    let total = 0.0
+    for size in sizes { total += size }
+    total
+}
+
+priv fn PanelLimits.least(p: PanelLimits) -> f64 {
+    if p.collapsible { p.collapsed } else { p.min }
+}
+
+priv fn PanelLimits.is_folded(p: PanelLimits, size: f64) -> bool {
+    p.collapsible && size <= p.collapsed + SAME_SIZE && p.collapsed < p.min
+}
+
+priv fn PanelLimits.allows(p: PanelLimits, size: f64) -> bool {
+    (size >= p.min - SAME_SIZE && size <= p.max + SAME_SIZE) || (p.collapsible && is_same(size, p.collapsed))
+}
+
+priv fn PanelLimits.settle(p: PanelLimits, target: f64, from: f64, threshold: f64) -> f64 {
+    if target >= p.min - SAME_SIZE { return std.num.clamp(target, p.min, p.max) }
+    if !p.collapsible { return p.min }
+    let span = p.min - p.collapsed
+    if from <= p.collapsed + SAME_SIZE {
+        return if target > p.collapsed + span * (1.0 - threshold) + SAME_SIZE { p.min } else { p.collapsed }
+    }
+    if target < p.collapsed + span * threshold - SAME_SIZE { p.collapsed } else { p.min }
+}
+
+priv fn resize_at(sizes: [f64], limits: [PanelLimits], handle: u64, by: f64, threshold: f64, locked: Vec<u64>) -> Vec<f64> {
+    if std.f64.abs(by) < SAME_SIZE { return sizes.to_vec() }
+    let is_forward = by > 0.0
+    let growing = if is_forward { handle } else { handle + 1 }
+    let shrinking = shrinkable(sizes.len(), handle, is_forward, locked)
+    let from = sizes[growing]
+    let room = limits[growing].max - from
+    let wanted = limits[growing].settle(from + std.f64.abs(by), from, threshold) - from
+    if wanted <= SAME_SIZE { return sizes.to_vec() }
+    let next = sizes.to_vec()
+    let given = 0.0
+    for index in shrinking {
+        let left = wanted - given
+        if left <= SAME_SIZE { break }
+        let size = sizes[index]
+        let settled = std.num.min(size, limits[index].settle(size - left, size, threshold))
+        if given + size - settled > room + SAME_SIZE { settled = std.num.min(size, std.num.max(limits[index].min, size - left)) }
+        next[index] = settled
+        given += size - settled
+    }
+    if given <= SAME_SIZE || !limits[growing].allows(from + given) { return sizes.to_vec() }
+    next[growing] = from + given
+    next
+}
+
+priv fn shrinkable(count: u64, handle: u64, is_forward: bool, locked: Vec<u64>) -> Vec<u64> {
+    let indices: Vec<u64> = []
+    if is_forward {
+        for index in handle + 1..count {
+            if index > handle + 1 && locked.contains(index - 1) { break }
+            indices.push(index)
+        }
+        return indices
+    }
+    for back in 0..=handle {
+        if back > 0 && locked.contains(handle - back) { break }
+        indices.push(handle - back)
+    }
+    indices
+}
+
+priv fn resize_panel(sizes: [f64], limits: [PanelLimits], index: u64, target: f64, threshold: f64, locked: Vec<u64>) -> Vec<f64> {
+    let best = sizes.to_vec()
+    let by = target - sizes[index]
+    if index + 1 < sizes.len() && !locked.contains(index) { best = resize_at(sizes, limits, index, by, threshold, locked) }
+    if index > 0 && !locked.contains(index - 1) {
+        let other = resize_at(sizes, limits, index - 1, -by, threshold, locked)
+        if std.f64.abs(other[index] - target) < std.f64.abs(best[index] - target) - SAME_SIZE { best = other }
+    }
+    best
+}
+
+priv fn fold_target(limits: [PanelLimits], handle: u64) -> Option<u64> {
+    if limits[handle].collapsible { .Some(handle) } else if limits[handle + 1].collapsible { .Some(handle + 1) } else { .None }
+}
+
+priv fn fit_layout(layout: [f64], limits: [PanelLimits]) -> Vec<f64> {
+    let total = sum_of(layout)
+    let scale = if total > SAME_SIZE && !is_same(total, 100.0) { 100.0 / total } else { 1.0 }
+    let next = [limits[index].settle(layout[index] * scale, layout[index] * scale, 0.5) for index in 0..layout.len()]
+    let left = 100.0 - sum_of(next)
+    for index in 0..next.len() {
+        if limits[index].is_folded(next[index]) { continue }
+        let change = if left > 0.0 { std.num.min(left, limits[index].max - next[index]) } else { std.num.max(left, limits[index].min - next[index]) }
+        next[index] += change
+        left -= change
+    }
+    if std.f64.abs(left) <= SAME_SIZE { return next }
+    let last = next.len() - 1
+    let target = last_index(next.len()) { index => limits[index].allows(next[index] + left) } ?? last_index(next.len()) { index => !limits[index].is_folded(next[index]) } ?? last
+    next[target] += left
+    next
+}
+
+priv fn last_index(count: u64, fits: (u64) -> bool) -> Option<u64> {
+    for back in 1..=count { if fits(count - back) { return .Some(count - back) } }
+    .None
+}
+
+priv fn layout_within(layout: [f64], limits: [PanelLimits]) -> Vec<f64> {
+    if layout.len() == limits.len() { return fit_layout(layout, limits) }
+    let given = 0.0f64
+    let missing = 0.0f64
+    for panel in limits { if panel.start is .Some(start) { given += start } else { missing += 1.0 } }
+    let share = std.num.max(0.0, 100.0 - given) / std.num.max(missing, 1.0)
+    fit_layout([panel.start ?? share for panel in limits], limits)
+}
+
+priv fn carry_layout(ids: [str], sizes: [f64], panels: [ResizablePanel], limits: [PanelLimits]) -> Vec<f64> {
+    let kept: Vec<Option<f64>> = []
+    for panel in panels {
+        let size: Option<f64> = .None
+        for index in 0..ids.len() { if ids[index] == panel.id { size = .Some(sizes[index]) } }
+        kept.push(size)
+    }
+    let total = 0.0f64
+    let fresh = 0.0f64
+    let is_kept = false
+    let share = 100.0 / panels.len().to_f64()
+    for index in 0..panels.len() {
+        if kept[index] is .Some(size) { total += size; is_kept = true } else { fresh += limits[index].start ?? share }
+    }
+    if !is_kept { return layout_within([], limits) }
+    let room = std.num.max(0.0, 100.0 - fresh)
+    fit_layout([if kept[index] is .Some(size) { size / total * room } else { limits[index].start ?? share } for index in 0..panels.len()], limits)
+}
