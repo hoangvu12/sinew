@@ -22,6 +22,43 @@ pub service Places {
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Adds a part to its group, the parts that share one Tab stop.
+    fn join(member: Member)
+    /// The parts of a group in the order they were drawn.
+    fn members(group: ui.Id) -> Vec<Member>
+    fn joined() -> Vec<Member>
+    fn arrange(members: Vec<Member>)
+    /// Lets the Tab that is being handled go past the rest of the focused part's group.
+    fn leave_group(way: TabWay)
+    fn take_leave() -> Option<TabWay>
+    /// Gives focus to a part of a group as soon as it is drawn.
+    fn await_member(awaited: Option<Awaited>)
+    fn awaited() -> Option<Awaited>
+    /// The part of a group that had focus last.
+    fn last_member(group: ui.Id) -> Option<str>
+    fn focused_group() -> Option<ui.Id>
+    fn note_focus(member: Option<Member>)
+}
+
+/// A part of a group that shares one Tab stop.
+@derive(Eq)
+pub struct Member {
+    pub id: ui.Id
+    pub group: ui.Id
+    pub key: str
+    pub disabled: bool
+    pub focusable: bool
+    pub preferred: bool
+    pub remember: bool
+}
+
+/// A part of a group that focus is on its way to.
+@derive(Eq)
+pub struct Awaited {
+    pub group: ui.Id
+    pub key: str
+    /// Where focus was when the wait began. It ends when focus goes somewhere else.
+    pub from: Option<ui.Id> = .None
 }
 
 @derive(Copy, Eq)
@@ -59,6 +96,11 @@ priv struct Known {
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
     tab: Option<TabWay> = .None
+    members: Vec<Member> = []
+    leave: Option<TabWay> = .None
+    awaited: Option<Awaited> = .None
+    last: Map<ui.Id, str> = Map.new()
+    focused_group: Option<ui.Id> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -131,14 +173,61 @@ pub layer Places.Live: Places {
             tab
         }
     }
+    fn join(member: Member) {
+        known.with { mut k =>
+            let at = k.members.find_index { held => held.id == member.id }
+            if at is .Some(index) { k.members[index] = member.clone() } else { k.members.push(member.clone()) }
+        }
+    }
+    fn members(group: ui.Id) -> Vec<Member> {
+        known.with { mut k => k.members.filter { member => member.group == group } }
+    }
+    fn joined() -> Vec<Member> {
+        known.with { mut k => k.members.clone() }
+    }
+    fn arrange(members: Vec<Member>) {
+        known.with { mut k => k.members = members.clone() }
+    }
+    fn leave_group(way: TabWay) {
+        known.with { mut k => k.leave = .Some(way) }
+    }
+    fn take_leave() -> Option<TabWay> {
+        known.with { mut k =>
+            let leave = k.leave
+            k.leave = .None
+            leave
+        }
+    }
+    fn await_member(awaited: Option<Awaited>) {
+        known.with { mut k => k.awaited = awaited.clone() }
+    }
+    fn awaited() -> Option<Awaited> {
+        known.with { mut k => k.awaited.clone() }
+    }
+    fn last_member(group: ui.Id) -> Option<str> {
+        known.with { mut k => k.last.lookup(group) }
+    }
+    fn focused_group() -> Option<ui.Id> {
+        known.with { mut k => k.focused_group }
+    }
+    fn note_focus(member: Option<Member>) {
+        known.with { mut k =>
+            k.focused_group = .None
+            if member is .Some(one) {
+                k.focused_group = .Some(one.group)
+                k.last.insert(one.group, one.key.clone())
+            }
+        }
+    }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
+    let has_moved = is_active && rove(mut scene)
     let holder = Places.take_holder()
     let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
-    Places.take_changed() || has_switched || is_held
+    Places.take_changed() || has_switched || has_moved || is_held
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
