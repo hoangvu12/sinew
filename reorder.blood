@@ -1,0 +1,464 @@
+namespace sinew
+
+/// How the items of a [[Reorder]] run: down, along a line, or in rows that wrap.
+@derive(Copy, Eq, Hash, Show)
+pub enum Reorder.Orientation {
+    Vertical
+    Horizontal
+    Grid
+}
+
+/// The item being moved, and the order the list shows meanwhile.
+@derive(Eq, Show)
+pub struct Reorder.Draft {
+    /// The item that was picked up.
+    pub key: str
+    /// Every item that moves with it, itself included, in list order.
+    pub keys: Vec<str>
+    pub order: Vec<str>
+    /// Whether the mouse drags it, rather than the keyboard moving it.
+    pub is_dragged: bool
+}
+
+/// What happened to a list that can be reordered. Everything but `Item` is for code: a menu's
+/// "Move to top" is a `Move`, and buttons can pick up, step and drop as the keyboard does.
+@derive(Eq)
+pub enum Reorder.Event {
+    Item { value: str, input: ui.InputEvent, is_rtl: bool }
+    Grab { value: str }
+    /// Moves the picked-up item to this place among the items that don't move.
+    MoveTo { index: u64 }
+    Drop
+    PutBack
+    Move { value: str, index: u64 }
+}
+
+/// What a move came to, for a screen reader.
+@derive(Copy, Eq, Hash, Show)
+pub enum MoveStep {
+    Grab
+    Move
+    Drop
+    Cancel
+}
+
+/// What a screen reader should hear about a move. [[reorder_message]] says it in English.
+@derive(Eq, Show)
+pub struct ReorderMessage {
+    pub step: MoveStep
+    pub key: str
+    pub label: str
+    /// How many items move together.
+    pub count: u64
+    /// Its place now, from 1.
+    pub position: u64
+    pub total: u64
+}
+
+/// What a move wants to change. Set `order` to `.None` to refuse it: the item goes back.
+@derive(Eq)
+pub struct Reorder.Change {
+    pub order: Option<Vec<str>>
+    pub reason: Reason
+    pub source: Source
+    /// The item that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str>
+    priv next: Reorder
+    priv tab: Option<TabWay> = .None
+    priv said: Option<ReorderMessage> = .None
+    priv refused: Option<ReorderMessage> = .None
+}
+
+/// Lets a person reorder a list or a grid by dragging an item, or with the keyboard: Space or
+/// Enter picks it up, the arrows, Home and End move it, Space or Enter drops it, and Escape puts
+/// it back. The app draws [[Reorder.items]], which shows each step; its own list changes once, on
+/// the drop. `name` tells the list from the window's others.
+@derive(Eq)
+pub struct Reorder {
+    pub name: str
+    pub orientation: Reorder.Orientation = .Vertical
+    /// Items that move together when one of them is picked up, like the selected ones.
+    pub group: Vec<str> = []
+    pub auto_scroll: AutoScroll = AutoScroll {}
+    pub draft: Option<Reorder.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv start: Option<DragStart> = .None
+    priv turn: Option<DragTurn> = .None
+}
+
+@derive(Eq)
+priv struct DragStart {
+    key: str
+    x: f32
+    y: f32
+    preview: DragPreview
+}
+
+@derive(Copy, Eq)
+priv struct DragTurn {
+    x: f32
+    y: f32
+    is_forward: bool
+}
+
+pub fn Reorder.new(name: str) -> Reorder {
+    Reorder { name: name.clone() }
+}
+
+/// The items to draw, in the order the list shows now.
+pub fn Reorder.items(r: Reorder, items: [Item]) -> Vec<Item> {
+    let .Some(draft) = r.current(items) else { return items.to_vec() }
+    items_in(items, draft.order)
+}
+
+/// Whether an item is picked up, by itself or with its group.
+pub fn Reorder.is_moving(r: Reorder, value: str) -> bool {
+    r.draft is .Some(draft) && draft.keys.contains(value)
+}
+
+/// Whether the mouse drags an item, by itself or with its group. What the list draws for it is
+/// the place it would drop; [[Reorder.floating]] is the item under the mouse.
+pub fn Reorder.is_dragging(r: Reorder, value: str) -> bool {
+    r.is_moving(value) && r.draft is .Some(draft) && draft.is_dragged
+}
+
+/// Makes the part drawn last an item: it can be dragged, and moved with the keyboard.
+pub fn Reorder.item<Msg>(r: Reorder, mut v: ui.View<Msg>, item: Item, wrap: (move Reorder.Event) -> Msg) needs { Places } {
+    r.mark(mut v, item)
+    r.handle(mut v, item, wrap)
+}
+
+/// Makes the part drawn last an item without giving it the mouse and the keys: for an item with a
+/// [[Reorder.handle]] inside, or with an input handler of its own that asks [[Reorder.wants]].
+pub fn Reorder.mark<Msg>(r: Reorder, mut v: ui.View<Msg>, item: Item) needs { Places } {
+    Places.name_part(reorder_name(r, item.value), last_part(v))
+}
+
+/// Makes the part drawn last the one that takes the mouse and the keys for `item`.
+pub fn Reorder.handle<Msg>(r: Reorder, mut v: ui.View<Msg>, item: Item, wrap: (move Reorder.Event) -> Msg) {
+    let is_rtl = v.rtl()
+    v.on_input { move input =>
+        if r.wants(item, input) { .Send(wrap(.Item { value: item.value.clone(), input, is_rtl })) } else { .Pass }
+    }
+}
+
+/// Whether an input on `item` is for the move. The arrow keys are the app's until it is picked up.
+pub fn Reorder.wants(r: Reorder, item: Item, input: ui.InputEvent) -> bool {
+    r.drag.wants(input) || wants_key(item, input, r.draft is .Some(_), r.draft is .Some(draft) && !draft.is_dragged && draft.key == item.value)
+}
+
+/// Draws the item in `draft` under the mouse, in the size it had. Call it as a direct child of
+/// [[layers]]. Nothing is drawn while no item is dragged.
+pub fn Reorder.floating<Msg>(r: Reorder, mut v: ui.View<Msg>, items: [Item], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    if r.current(items) is .Some(draft) && draft.is_dragged && r.start is .Some(start) {
+        r.auto_scroll.run()
+        start.preview.draw(mut v, r.name) { mut v => body(mut v) }
+    }
+}
+
+/// What `event` would change, without changing it. `items` are the app's, in their own order.
+pub fn Reorder.propose(r: Reorder, move event: Reorder.Event, items: [Item]) -> Reorder.Change needs { Places } {
+    let change = Reorder.Change { order: .None, reason: .Imperative, source: .Programmatic, clicked: .None, next: r.clone() }
+    change.next.draft = r.current(items)
+    match move event {
+        .Item { value, input, is_rtl } => change.on_item(value, input, is_rtl, items)
+        .Grab { value } => { let _ = change.grab(value, false, items) }
+        .MoveTo { index } => change.move_to(index, items)
+        .Drop => change.drop(.MoveKey, .Programmatic, items)
+        .PutBack => change.put_back(items)
+        .Move { value, index } => {
+            let order = moved_to(values_of(items), [value.clone()], index)
+            if index_of(items, value) is .Some(_) && order != values_of(items) {
+                change.said = .Some(reorder_said(.Drop, value, 1, order, items))
+                change.order = .Some(order)
+            }
+        }
+    }
+    change
+}
+
+/// Carries out what [[Reorder.propose]] returned, and puts `items` in their new order.
+pub fn Reorder.apply(mut r: Reorder, move change: Reorder.Change, mut items: Vec<Item>) needs { Places } {
+    if change.tab is .Some(way) { Places.pass_tab(way) }
+    r = change.next
+    if change.order is .Some(order) { items = items_in(items, order) }
+}
+
+/// [[Reorder.propose]] and [[Reorder.apply]] in one, for an app that refuses nothing.
+pub fn Reorder.on(mut r: Reorder, move event: Reorder.Event, mut items: Vec<Item>) -> Reorder.Change needs { Places } {
+    let change = r.propose(move event, items)
+    r.apply(change.clone(), mut items)
+    change
+}
+
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
+pub fn Reorder.Change.message(c: Reorder.Change) -> Option<ReorderMessage> {
+    if c.order is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
+}
+
+/// The message in English.
+pub fn reorder_message(message: ReorderMessage) -> str {
+    let label = if message.count > 1 { "${message.count} items" } else { message.label.clone() }
+    let at = "position ${message.position} of ${message.total}"
+    match message.step {
+        .Grab => "Picked up $label, $at."
+        .Move => "$label, $at."
+        .Drop => "Dropped $label at $at."
+        .Cancel => "Moved $label back to $at."
+    }
+}
+
+priv fn reorder_name(r: Reorder, value: str) -> ui.Id {
+    ui.key(r.name).child(value)
+}
+
+priv fn reorder_rect(r: Reorder, value: str) -> Option<ui.Rect> needs { Places } {
+    rect_named(reorder_name(r, value))
+}
+
+priv fn rect_named(name: ui.Id) -> Option<ui.Rect> needs { Places } {
+    let .Some(part) = Places.part_named(name) else { return .None }
+    Places.of(part)
+}
+
+priv fn Reorder.current(r: Reorder, items: [Item]) -> Option<Reorder.Draft> {
+    let .Some(draft) = r.draft else { return .None }
+    if index_of(items, draft.key) is .None { return .None }
+    let now = values_of(items)
+    let keys = now.filter { key => draft.keys.contains(key) }
+    let before: u64 = 0
+    for key in draft.order {
+        if draft.keys.contains(key) { break }
+        if now.contains(key) { before += 1 }
+    }
+    .Some(Reorder.Draft { order: moved_to(now, keys, before), key: draft.key.clone(), keys, is_dragged: draft.is_dragged })
+}
+
+priv fn Reorder.Change.on_item(mut c: Reorder.Change, value: str, input: ui.InputEvent, is_rtl: bool, items: [Item]) needs { Places } {
+    if c.next.drag.wants(input) {
+        c.on_mouse(value, input, is_rtl, items)
+        return
+    }
+    let .Some(draft) = c.next.draft else {
+        if input.kind is .Key { .. } { let _ = c.grab(value, false, items) }
+        return
+    }
+    if draft.is_dragged { return }
+    match input.kind {
+        .Blur => if Places.kept_focus() is .None { c.put_back(items) }
+        .Key { key: .Enter | .Space, .. } => c.drop(.MoveKey, .Keyboard, items)
+        .Key { key: .Escape, .. } => c.put_back(items)
+        .Key { key: .Tab, .. } => {
+            c.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
+            c.put_back(items)
+        }
+        .Key { key, .. } => if !has_shortcut(input) { c.on_step(key, is_rtl, items) }
+        _ => ()
+    }
+}
+
+priv fn Reorder.Change.on_mouse(mut c: Reorder.Change, value: str, input: ui.InputEvent, is_rtl: bool, items: [Item]) needs { Places } {
+    let is_press_gone = !(input.kind is .Down { .. }) && c.next.start is .Some(start) && start.key != value
+    if is_press_gone {
+        c.next.drag.stop()
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            if c.next.draft is .None && reorder_rect(c.next, value) is .Some(rect) {
+                c.next.start = .Some(DragStart { key: value.clone(), x, y, preview: DragPreview { start: rect } })
+                c.next.turn = .None
+            } else {
+                c.next.drag.stop()
+            }
+        }
+        .Moved(moved) => {
+            if moved.is_first && !c.grab(value, true, items) {
+                c.next.drag.stop()
+                return
+            }
+            let .Some(start) = c.next.start.clone() else { return }
+            start.preview.dx = moved.x - start.x
+            start.preview.dy = moved.y - start.y
+            let dragged = start.preview.rect()
+            c.next.start = .Some(start)
+            c.move_to(c.drop_place(dragged, moved.x, moved.y, is_rtl), items)
+        }
+        .Ended { canceled, is_click } => {
+            if is_click { c.clicked = .Some(value.clone()) }
+            if canceled { c.put_back(items) } else { c.drop(.Drag, .Mouse, items) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Reorder.Change.on_step(mut c: Reorder.Change, key: ui.KeyIn, is_rtl: bool, items: [Item]) needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    let at = block_index(draft)
+    let places = draft.order.len() - draft.keys.len() + 1
+    let (back, ahead): (ui.KeyIn, ui.KeyIn) = if c.next.orientation is .Vertical { (.Up, .Down) } else if is_rtl { (.Right, .Left) } else { (.Left, .Right) }
+    if key == .Home { c.move_to(0, items) }
+    if key == .End { c.move_to(places - 1, items) }
+    if key == back && at > 0 { c.move_to(at - 1, items) }
+    if key == ahead { c.move_to(at + 1, items) }
+    if !(c.next.orientation is .Grid) { return }
+    let columns = c.columns(draft.order)
+    if key == .Up && at >= columns { c.move_to(at - columns, items) }
+    if key == .Down && at + columns < places { c.move_to(at + columns, items) }
+}
+
+priv fn Reorder.Change.columns(c: Reorder.Change, order: [str]) -> u64 needs { Places } {
+    let first = reorder_rect(c.next, order[0]) ?? ui.Rect.zero()
+    let count: u64 = 1
+    while count < order.len && reorder_rect(c.next, order[count]) is .Some(rect) && std.f32.abs(rect.y - first.y) < 1.0 { count += 1 }
+    count
+}
+
+priv fn Reorder.Change.grab(mut c: Reorder.Change, value: str, is_dragged: bool, items: [Item]) -> bool {
+    let is_free = index_of(items, value) is .Some(at) && !items[at].disabled
+    if c.next.draft is .Some(_) || !is_free { return false }
+    let is_grouped = c.next.group.contains(value)
+    let keys: Vec<str> = []
+    let before: u64 = 0
+    let is_before = true
+    for item in items {
+        if item.value == value { is_before = false }
+        if item.value == value || (is_grouped && !item.disabled && c.next.group.contains(item.value)) {
+            keys.push(item.value.clone())
+        } else if is_before {
+            before += 1
+        }
+    }
+    let order = moved_to(values_of(items), keys, before)
+    c.said = .Some(reorder_said(.Grab, value, keys.len(), order, items))
+    c.next.draft = .Some(Reorder.Draft { key: value.clone(), keys, order, is_dragged })
+    true
+}
+
+priv fn Reorder.Change.move_to(mut c: Reorder.Change, index: u64, items: [Item]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    let order = moved_to(draft.order, draft.keys, index)
+    if order == draft.order { return }
+    c.said = .Some(reorder_said(.Move, draft.key, draft.keys.len(), order, items))
+    c.next.draft = .Some(Reorder.Draft { order, ..draft })
+}
+
+priv fn Reorder.Change.drop(mut c: Reorder.Change, reason: Reason, source: Source, items: [Item]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.said = .Some(reorder_said(.Drop, draft.key, draft.keys.len(), draft.order, items))
+    if draft.order == values_of(items) { return }
+    c.refused = .Some(reorder_said(.Cancel, draft.key, draft.keys.len(), values_of(items), items))
+    c.order = .Some(draft.order)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Reorder.Change.put_back(mut c: Reorder.Change, items: [Item]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.said = .Some(reorder_said(.Cancel, draft.key, draft.keys.len(), values_of(items), items))
+}
+
+priv fn Reorder.Change.drop_place(mut c: Reorder.Change, dragged: ui.Rect, x: f32, y: f32, is_rtl: bool) -> u64 needs { Places } {
+    let .Some(draft) = c.next.draft else { return 0 }
+    let orientation = c.next.orientation
+    let is_reversed = is_rtl && !(orientation is .Vertical)
+    let rects: Vec<ui.Rect> = []
+    for key in draft.order {
+        if !draft.keys.contains(key) && reorder_rect(c.next, key) is .Some(rect) { rects.push(rect) }
+    }
+    let (center_x, center_y) = (dragged.x + dragged.w / 2.0, dragged.y + dragged.h / 2.0)
+    let (one, other) = if orientation is .Vertical {
+        (places_passed(rects, orientation, center_x, dragged.y, is_reversed), places_passed(rects, orientation, center_x, dragged.y + dragged.h, is_reversed))
+    } else {
+        (places_passed(rects, orientation, dragged.x, center_y, is_reversed), places_passed(rects, orientation, dragged.x + dragged.w, center_y, is_reversed))
+    }
+    let (back, ahead) = (std.num.min(one, other), std.num.max(one, other))
+    let now = block_index(draft)
+    let next = if ahead > now { ahead } else if back < now { back } else { now }
+    if next == now { return now }
+    let is_forward = next > now
+    if c.next.turn is .Some(turn) && turn.is_forward != is_forward {
+        let (dx, dy) = (if is_reversed { turn.x - x } else { x - turn.x }, y - turn.y)
+        let is_down = orientation is .Vertical || (orientation is .Grid && std.f32.abs(dy) >= dragged.h / 2.0)
+        let along = if is_down { dy } else { dx }
+        if (if is_forward { along } else { -along }) <= DRAG_THRESHOLD { return now }
+    }
+    c.next.turn = .Some(DragTurn { x, y, is_forward })
+    next
+}
+
+priv fn places_passed(rects: [ui.Rect], orientation: Reorder.Orientation, x: f32, y: f32, is_reversed: bool) -> u64 {
+    let count: u64 = 0
+    for rect in rects {
+        let (middle_x, middle_y) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0)
+        let is_past = if is_reversed { x < middle_x } else { x > middle_x }
+        let is_passed = match orientation {
+            .Vertical => y > middle_y
+            .Horizontal => is_past
+            .Grid => y > rect.y + rect.h || (y >= rect.y && is_past)
+        }
+        if is_passed { count += 1 }
+    }
+    count
+}
+
+priv fn reorder_said(step: MoveStep, value: str, count: u64, order: [str], items: [Item]) -> ReorderMessage {
+    let label = if index_of(items, value) is .Some(at) { items[at].label.clone() } else { value.clone() }
+    ReorderMessage { step, key: value.clone(), label, count, position: (place_in(order, value) ?? 0) + 1, total: order.len }
+}
+
+priv fn block_index(draft: Reorder.Draft) -> u64 {
+    place_in(draft.order, draft.keys[0]) ?? 0
+}
+
+priv fn place_in(order: [str], key: str) -> Option<u64> {
+    for i in 0..order.len {
+        if order[i] == key { return .Some(i) }
+    }
+    .None
+}
+
+priv fn values_of(items: [Item]) -> Vec<str> {
+    [item.value.clone() for item in items]
+}
+
+priv fn items_in(items: [Item], order: [str]) -> Vec<Item> {
+    let sorted: Vec<Item> = []
+    for key in order {
+        if index_of(items, key) is .Some(at) { sorted.push(items[at].clone()) }
+    }
+    sorted
+}
+
+priv fn moved_to(order: [str], keys: Vec<str>, index: u64) -> Vec<str> {
+    let moved: Vec<str> = []
+    let passed: u64 = 0
+    let is_placed = false
+    for key in order {
+        if keys.contains(key) { continue }
+        if passed == index {
+            moved.append_cloned(keys)
+            is_placed = true
+        }
+        moved.push(key.clone())
+        passed += 1
+    }
+    if !is_placed { moved.append_cloned(keys) }
+    moved
+}
+
+priv fn wants_key(item: Item, input: ui.InputEvent, is_moving: bool, is_lifted: bool) -> bool {
+    match input.kind {
+        .Key { key: .Enter | .Space, .. } => is_moving || (!has_shortcut(input) && !item.disabled)
+        .Key { .. } | .Text { .. } => is_moving
+        .Blur => is_lifted
+        _ => false
+    }
+}
+
+priv fn has_shortcut(input: ui.InputEvent) -> bool {
+    input.mods.opt || input.mods.ctrl || input.mods.cmd
+}

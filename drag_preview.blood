@@ -1,0 +1,30 @@
+namespace sinew
+
+/// A copy of a dragged part that follows the mouse above the page, so a list that scrolls never
+/// clips it. The part itself stays where it would land.
+@derive(Copy, Eq)
+pub struct DragPreview {
+    /// Where the part was when the drag began.
+    pub start: ui.Rect
+    pub dx: f32 = 0.0
+    pub dy: f32 = 0.0
+}
+
+/// Where the copy is now.
+pub fn DragPreview.rect(p: DragPreview) -> ui.Rect {
+    ui.Rect.new(p.start.x + p.dx, p.start.y + p.dy, p.start.w, p.start.h)
+}
+
+/// Draws the copy with `body`, in the size of the part. Call it as a direct child of [[layers]],
+/// after the popups. The mouse and screen readers go through it.
+pub fn DragPreview.draw<Msg>(p: DragPreview, mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    let at = p.rect()
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
+    let layer = v.style(ui.Style { overlay: true, blocks_input: false, direction: .LeftToRight })
+    let copy = v.style(ui.Style { direction })
+    v.col(name, ui.Box { w: .Fill, h: .Fill, style: layer }) { mut v =>
+        v.col("reach", ui.Box { w: .Fixed { pt: at.x + at.w }, h: .Fixed { pt: at.y + at.h }, align: .End, justify: .End }) { mut v =>
+            v.col("copy", ui.Box { w: .Fixed { pt: at.w }, h: .Fixed { pt: at.h }, style: copy }) { mut v => body(mut v) }
+        }
+    }
+}

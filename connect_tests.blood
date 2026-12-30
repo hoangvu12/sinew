@@ -1,0 +1,108 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ConnectMsg {
+    Line(Connect.Event)
+    Nothing
+}
+
+priv struct ConnectPage {
+    line: Connect
+    refuses: bool
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn ConnectPage.open(settings: Settings) -> ConnectPage {
+    let line = Connect.new("ports")
+    if !settings.text("radius").is_empty() { line.radius = number(settings.text("radius")) }
+    ConnectPage { line, refuses: settings.is_on("refuse") }
+}
+
+priv fn port_places() -> Vec<(str, f32, f32)> {
+    [("ant-out", 100.0, 100.0), ("bee-in", 300.0, 80.0), ("cat-in", 300.0, 130.0), ("dog-in", 140.0, 300.0), ("eel-in", 500.0, 100.0), ("eel-out", 540.0, 100.0)]
+}
+
+priv fn takes_line(from: str, to: str) -> bool {
+    from.ends_with("out") && to.ends_with("in") && from.split("-")[0] != to.split("-")[0]
+}
+
+impl TestPage<ConnectMsg> for ConnectPage {
+    fn part(_p: ConnectPage, name: str) -> ui.Id {
+        ui.key("layers").child("at $name").child(name)
+    }
+
+    fn step(_p: ConnectPage, word: str, rest: str) -> Option<ConnectMsg> {
+        match word {
+            "start" => .Some(.Line(.Start { from: rest.clone() }))
+            "aim" => .Some(.Line(.PointAt { to: if rest.is_empty() { .None } else { .Some(rest.clone()) } }))
+            "make" => .Some(.Line(.Commit))
+            "cancel" => .Some(.Line(.Cancel))
+            _ => .None
+        }
+    }
+}
+
+priv fn draw_at(mut v: ui.View<ConnectMsg>, name: str, x: f32, y: f32, body: (mut ui.View<ConnectMsg>) -> ()) {
+    v.col("at $name", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: y } }) { mut v =>
+        v.row(name, ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+        body(mut v)
+    }
+}
+
+priv fn ConnectPage.draw(p: ConnectPage, mut v: ui.View<ConnectMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        draw_at(mut v, "step", 0.0, 0.0) { mut v =>
+            v.on_input { move input =>
+                if p.line.wants(input) { return .Send(.Line(.Key { input })) }
+                if input.kind is .Text { text } && text == "c" { .Send(.Line(.Start { from: "ant-out" })) } else { .Pass }
+            }
+        }
+        for (key, x, y) in port_places() {
+            draw_at(mut v, key, x, y) { mut v => p.line.port(mut v, key) { move event => .Line(event) } }
+        }
+        draw_at(mut v, "after", 620.0, 0.0) { mut v => v.on_click(.Nothing) }
+    }
+}
+
+priv fn ConnectPage.on(mut p: ConnectPage, move msg: ConnectMsg) needs { Places } {
+    let .Line(event) = msg else { return }
+    let ports = [Item { value: key.clone(), label: animal_name(key[0..3].clone()) } for (key, _, _) in port_places()]
+    let change = p.line.propose(event, ports, takes_line)
+    if change.made is .Some(pair) {
+        p.log.push("${pair.from}>${pair.to} ${reason_word(change.reason)}")
+        if p.refuses { change.made = .None }
+    }
+    if change.message() is .Some(message) { p.said = connect_message(message) }
+    p.line.apply(change)
+}
+
+priv fn ConnectPage.snapshot(mut p: ConnectPage, scene: ui.Scene<ConnectMsg>) -> str needs { Places } {
+    let line = if p.line.draft is .Some(draft) { "${draft.from} ${draft.to ?? "-"} ${whole(draft.x)},${whole(draft.y)} ${if draft.is_dragged { "mouse" } else { "keys" }}" } else { "-" }
+    let (roles, focus) = ("", "-")
+    for (key, _, _) in port_places() {
+        roles.push(match p.line.role(key, takes_line) {
+            .Some(.Source) => "s"
+            .Some(.Target) => "t"
+            .Some(.Candidate) => "c"
+            .None => "."
+        })
+    }
+    for name in ["step", "after", "ant-out", "bee-in", "cat-in", "dog-in", "eel-in", "eel-out"] { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let seen = "$line | $roles | $focus | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "ports connect as UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("connect")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ConnectPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
