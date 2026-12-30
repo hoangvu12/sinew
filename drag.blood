@@ -1,0 +1,104 @@
+namespace sinew
+
+/// How far a press moves, in points, before it counts as a drag rather than a click.
+pub const DRAG_THRESHOLD: f32 = 3.0
+
+/// Follows the mouse from a press on a part until it lets go, also outside the part and outside
+/// the window: for a splitter, a slider, a dial, an item on its way to a new place. Hand the
+/// part's input to [[Drag.follow]] when [[Drag.wants]] it.
+@derive(Copy, Eq)
+pub struct Drag {
+    /// How far the mouse moves along either axis before moves are reported.
+    pub threshold: f32 = 0.0
+    /// Whether Escape ends a drag that has started, as canceled.
+    pub cancel_on_escape: bool = false
+    priv press: Option<DragPress> = .None
+}
+
+@derive(Copy, Eq)
+priv struct DragPress {
+    x: f32
+    y: f32
+    last_x: f32
+    last_y: f32
+    has_started: bool = false
+    has_dragged: bool = false
+}
+
+/// What an input meant for a drag.
+@derive(Copy, Eq, Show)
+pub enum Drag.Report {
+    Nothing
+    /// The left button went down on the part.
+    Pressed { x: f32, y: f32 }
+    Moved(DragMove)
+    /// The button came up, or the drag was canceled: by Escape, or because the window lost the mouse.
+    Ended { canceled: bool, is_click: bool }
+}
+
+/// Where the mouse is in the window, and how far it moved since the last report.
+@derive(Copy, Eq, Show)
+pub struct DragMove {
+    pub x: f32
+    pub y: f32
+    pub movement_x: f32
+    pub movement_y: f32
+    /// Whether this is the first move past the threshold. A drag that can't start is given up with [[Drag.stop]].
+    pub is_first: bool
+}
+
+/// Whether a press is being followed, moved or not.
+pub fn Drag.is_pressed(d: Drag) -> bool {
+    d.press is .Some(_)
+}
+
+/// Whether the mouse went past the threshold.
+pub fn Drag.is_dragging(d: Drag) -> bool {
+    d.press is .Some(press) && press.has_started
+}
+
+/// Whether `input` is the drag's. Every other input is free for the part's own keys.
+pub fn Drag.wants(d: Drag, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Down { button: .Left, .. } => true
+        .Move | .Up { button: .Left } | .Cancel => d.is_pressed()
+        .Key { key: .Escape, .. } => d.cancel_on_escape && d.is_dragging()
+        _ => false
+    }
+}
+
+/// Follows one input of the part, and says what it meant.
+pub fn Drag.follow(mut d: Drag, input: ui.InputEvent) -> Drag.Report {
+    if !d.wants(input) { return .Nothing }
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    match input.kind {
+        .Down { .. } => {
+            d.press = .Some(DragPress { x, y, last_x: x, last_y: y })
+            .Pressed { x, y }
+        }
+        .Move => d.move_to(x, y)
+        .Up { .. } => {
+            let is_click = d.press is .Some(press) && !press.has_dragged && input.rect.contains(x, y)
+            d.stop()
+            .Ended { canceled: false, is_click }
+        }
+        _ => {
+            d.stop()
+            .Ended { canceled: true, is_click: false }
+        }
+    }
+}
+
+/// Lets go of the press without a report.
+pub fn Drag.stop(mut d: Drag) {
+    d.press = .None
+}
+
+priv fn Drag.move_to(mut d: Drag, x: f32, y: f32) -> Drag.Report {
+    let .Some(press) = d.press else { return .Nothing }
+    let far = std.num.max(std.f32.abs(x - press.x), std.f32.abs(y - press.y))
+    if !press.has_started && far < d.threshold { return .Nothing }
+    let moved = DragMove { x, y, movement_x: x - press.last_x, movement_y: y - press.last_y, is_first: !press.has_started }
+    d.press = .Some(DragPress { last_x: x, last_y: y, has_started: true, has_dragged: press.has_dragged || far >= DRAG_THRESHOLD, ..press })
+    .Moved(moved)
+}
