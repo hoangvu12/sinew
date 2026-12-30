@@ -132,7 +132,7 @@ fn heading(mut v: ui.View<Msg>, p: sinew.Popup, title: str, description: str) {
 
 fn surface(mut v: ui.View<Msg>, p: sinew.Popup) -> ui.StyleId needs { sinew.Places } {
     let shown = p.progress(mut v, motion.SWIFT)
-    let (anchor_x, anchor_y) = if p.anchor is .Trigger { p.origin(mut v) } else { (0.5, 0.5) }
+    let (anchor_x, anchor_y) = p.origin(mut v)
     v.style(ui.Style { opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y })
 }
 

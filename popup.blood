@@ -259,6 +259,8 @@ pub fn Popup.side<Msg>(p: Popup, mut v: ui.View<Msg>) -> Side needs { Places } {
 
 /// The point the popup grows from, as fractions of its size, for `Style.anchor_x` and `anchor_y`.
 pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Places } {
+    let (x, y): (f32, f32) = (0.5, 0.5)
+    if p.anchor is .Window { .. } { return (x, y) }
     let place = popup_place(p, mut v)
     (place.origin_x, place.origin_y)
 }
