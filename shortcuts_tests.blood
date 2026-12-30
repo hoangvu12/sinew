@@ -1,0 +1,100 @@
+namespace sinew
+
+priv enum KeysMsg {
+    Page(Shortcuts.Event)
+    Inside(Shortcuts.Event)
+    Typed(str)
+    Scope { is_on: bool }
+}
+
+priv struct KeysPage {
+    page: Shortcuts = Shortcuts {}
+    inside: Shortcuts = Shortcuts {}
+    page_keys: Vec<Shortcut<str>>
+    inside_keys: Vec<Shortcut<str>>
+    typed: str = ""
+    ran: Vec<str> = []
+}
+
+priv fn keys_from(words: [str]) -> Vec<Shortcut<str>> {
+    let all: Vec<Shortcut<str>> = []
+    for word in words {
+        let sides = word.split(":")
+        all.push(Shortcut { action: sides[0].clone(), keys: sides[1].clone(), scope: if sides.len() > 2 { sides[2].clone() } else { "" } })
+    }
+    all
+}
+
+impl TestPage<KeysMsg> for KeysPage {
+    fn part(_p: KeysPage, name: str) -> ui.Id {
+        ui.key("layers").child("page").child(name)
+    }
+
+    fn step(_p: KeysPage, word: str, rest: str) -> Option<KeysMsg> {
+        if word == "scope" { .Some(.Scope { is_on: rest == "on" }) } else { .None }
+    }
+}
+
+priv fn KeysPage.draw(p: KeysPage, mut v: ui.View<KeysMsg>) {
+    layers(mut v) { mut v =>
+        p.page.listen(mut v, p.page_keys) { move event => .Page(event) }
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.field("field", "Field", p.typed, ui.FieldSpec { w: .Fixed { pt: 200.0 } }) { move text => .Typed(text) }
+        }
+        if p.inside_keys.is_empty() { return }
+        v.col("popup", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: true }) }) { mut v =>
+            p.inside.listen(mut v, p.inside_keys) { move event => .Inside(event) }
+            v.space()
+        }
+    }
+}
+
+priv fn KeysPage.on(mut p: KeysPage, move msg: KeysMsg, mut cmds: ui.Cmds<KeysMsg>) {
+    match move msg {
+        .Page(event) => p.ran.append_move(move p.page.on(move event, p.page_keys, mut cmds) { move event => .Page(event) })
+        .Inside(event) => p.ran.append_move(move p.inside.on(move event, p.inside_keys, mut cmds) { move event => .Inside(event) })
+        .Typed(text) => p.typed = text
+        .Scope { is_on } => p.page.set_scope("inbox", is_on)
+    }
+}
+
+priv fn KeysPage.snapshot(mut p: KeysPage) -> str {
+    let ran = joined(p.ran, "; ")
+    p.ran.clear()
+    let shown = if p.inside_keys.is_empty() { p.page.list(p.page_keys) } else { p.inside.list(p.inside_keys) }
+    let hints = [format_shortcut_on(shortcut.keys, false) for shortcut in shown]
+    "$ran | ${if p.typed.is_empty() { "-" } else { p.typed.clone() }} | ${joined(hints, ", ")}"
+}
+
+test "shortcuts run what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("shortcuts")? {
+            provide { Places.Live } {
+                let page = KeysPage { page_keys: keys_from(one.settings.words("list")), inside_keys: keys_from(one.settings.words("popup")) }
+                found.push(first_difference(one, move page, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot() })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+priv fn pressed_input(keys: str) -> ui.InputEvent {
+    let names = keys.split("+")
+    let mods = ui.Mods {}
+    for name in names { hold_key(mut mods, name, true) }
+    ui.InputEvent { kind: .Key { key: key_named(names[names.len() - 1]), repeat: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods, time_ns: 0 }
+}
+
+test "shortcuts are matched and shown like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = table_differences("shortcut_keys") { question, given =>
+            match question {
+                "windows" => format_shortcut_on(given[0], false)
+                "mac" => format_shortcut_on(given[0], true)
+                _ => "${matches_shortcut(pressed_input(given[0]), given[1])}"
+            }
+        }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

@@ -1,0 +1,45 @@
+case arrows go to the nearest card on screen
+set cards a:40:40,b:300:60,c:160:180,d:420:200,e:60:320,f:330:340,g:480:240
+set rtl true
+do 275 key Tab
+is before
+do 327 key Tab
+is a
+do 376 key ArrowLeft
+is b
+do 426 key ArrowDown
+is f
+do 476 key Home
+is a
+do 526 key End
+is g
+do 577 key ArrowRight
+is d
+do 626 key ArrowDown
+is f
+do 676 key ArrowLeft
+is g
+do 726 key ArrowLeft
+is g
+do 776 key Control+ArrowRight
+is g
+case focus finds another card when its own goes away
+set cards a:40:40,b:300:60,c:160:180,d:420:200,e:60:320,f:330:340,g:480:240
+do 256 press d
+is d
+do 324 remove c
+is d
+do 373 remove d
+is e
+do 423 press b:inside
+is b:inside
+do 473 remove b
+is e
+do 523 press before
+is before
+do 574 remove a
+is before
+do 623 press g
+is g
+do 674 remove g
+is f

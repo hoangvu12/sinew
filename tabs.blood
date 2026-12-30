@@ -1,0 +1,170 @@
+namespace sinew
+
+/// When a tab that arrow keys move to is selected.
+@derive(Copy, Eq, Hash, Show)
+pub enum Activation {
+    /// As soon as it has focus.
+    Automatic
+    /// Once Enter or Space is pressed.
+    Manual
+}
+
+/// Which way the selected item last moved on screen.
+@derive(Copy, Eq, Hash, Show)
+pub enum Direction {
+    Still
+    Left
+    Right
+    Up
+    Down
+}
+
+/// What happened on a tab. Hand it to [[Tabs.on]] or [[Tabs.propose]].
+@derive(Eq)
+pub enum Tabs.Event {
+    Key(RovingFocus.Event)
+    Pressed { value: str }
+}
+
+/// What tabs want to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct Tabs.Change {
+    pub value: Option<str>
+    pub reason: Reason
+    pub source: Source
+    priv focus: Option<RovingFocus.Change> = .None
+}
+
+/// A row of tabs that shows one panel at a time. A disabled tab can have focus, but is never
+/// selected.
+@derive(Eq)
+pub struct Tabs {
+    pub roving: RovingFocus
+    pub value: Option<str> = .None
+    pub activation: Activation = .Automatic
+    /// Which way the selection last moved, for a panel that slides in from that side.
+    pub direction: Direction = .Still
+}
+
+/// Tabs with the first enabled one selected. `name` tells them from the window's other groups.
+pub fn Tabs.new(name: str, items: [Item]) -> Tabs {
+    Tabs { roving: RovingFocus { name: name.clone(), orientation: .Horizontal, wrap: true, remember: false }, value: first_enabled(items) }
+}
+
+pub fn Tabs.is_selected(t: Tabs, value: str) -> bool {
+    t.value is .Some(held) && held == value
+}
+
+/// What `event` would change, without changing it.
+pub fn Tabs.propose(t: Tabs, move event: Tabs.Event, items: [Item]) -> Tabs.Change needs { Places } {
+    match move event {
+        .Pressed { value } => t.selecting(value, items, .ItemPress, .Mouse)
+        .Key(pressed) => {
+            if is_press(pressed.input) { return t.selecting(pressed.key, items, .ItemPress, .Keyboard) }
+            let moved = t.roving.propose(pressed)
+            let change = unchanged_tabs()
+            if moved.to is .Some(to) && to != moved.from && t.activation is .Automatic {
+                change = t.selecting(to, items, .ListNavigation, .Keyboard)
+            }
+            change.focus = .Some(moved)
+            change
+        }
+    }
+}
+
+/// Carries out what [[Tabs.propose]] returned.
+pub fn Tabs.apply<Msg>(mut t: Tabs, change: Tabs.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(value) {
+        t.direction = t.direction_to(value)
+        t.value = .Some(value.clone())
+    }
+    if change.focus is .Some(moved) { t.roving.apply(moved, mut cmds) }
+}
+
+/// [[Tabs.propose]] and [[Tabs.apply]] in one, for an app that refuses nothing.
+pub fn Tabs.on<Msg>(mut t: Tabs, move event: Tabs.Event, items: [Item], mut cmds: ui.Cmds<Msg>) -> Tabs.Change needs { Places } {
+    let change = t.propose(move event, items)
+    t.apply(change, mut cmds)
+    change
+}
+
+/// Selects the first enabled tab when the selected one is no longer in `items`. Call it after
+/// taking a tab away.
+pub fn Tabs.check(mut t: Tabs, items: [Item]) -> Tabs.Change {
+    let change = unchanged_tabs()
+    if t.value is .Some(value) && index_of(items, value) is .Some(_) { return change }
+    change.value = first_enabled(items)
+    change.reason = .ItemRemoved
+    t.value = change.value.clone()
+    t.direction = .Still
+    change
+}
+
+/// Makes the part drawn last a tab.
+pub fn Tabs.tab<Msg>(t: Tabs, mut v: ui.View<Msg>, item: Item, wrap: (move Tabs.Event) -> Msg) needs { Places } {
+    let is_selected = t.is_selected(item.value)
+    watch(last_part(v))
+    t.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: item.disabled, preferred: is_selected })
+    v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }), "")
+    v.on_click(wrap(.Pressed { value: item.value.clone() }))
+    let is_right_to_left = v.rtl()
+    let orientation = t.roving.orientation
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if !input.mods.shift && (is_press(input) || roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_)) {
+                .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Lets Tab reach the part drawn last, for a panel without anything in it that takes focus.
+pub fn Tabs.panel<Msg>(_t: Tabs, mut v: ui.View<Msg>) {
+    v.on_input_masked(ui.InputMask.of(.Focus)) { move _ => .Pass }
+}
+
+/// Where the selected tab is in the window, for a line or a pill that moves to it.
+pub fn Tabs.selected_place(t: Tabs) -> Option<ui.Rect> needs { Places } {
+    let .Some(value) = t.value else { return .None }
+    place_of_member(t.roving, value)
+}
+
+priv fn unchanged_tabs() -> Tabs.Change {
+    Tabs.Change { value: .None, reason: .Imperative, source: .Programmatic }
+}
+
+priv fn Tabs.selecting(t: Tabs, value: str, items: [Item], reason: Reason, source: Source) -> Tabs.Change {
+    let change = unchanged_tabs()
+    if t.is_selected(value) || !(index_of(items, value) is .Some(at)) || items[at].disabled { return change }
+    Tabs.Change { value: .Some(value.clone()), reason, source, ..change }
+}
+
+priv fn Tabs.direction_to(t: Tabs, value: str) -> Direction needs { Places } {
+    let .Some(from) = t.selected_place() else { return .Still }
+    let .Some(to) = place_of_member(t.roving, value) else { return .Still }
+    direction_between(from, to, t.roving.orientation)
+}
+
+priv fn direction_between(from: ui.Rect, to: ui.Rect, orientation: Orientation) -> Direction {
+    if orientation is .Vertical {
+        if to.y == from.y { .Still } else if to.y > from.y { .Down } else { .Up }
+    } else {
+        if to.x == from.x { .Still } else if to.x > from.x { .Right } else { .Left }
+    }
+}
+
+priv fn place_of_member(r: RovingFocus, key: str) -> Option<ui.Rect> needs { Places } {
+    for member in Places.members(ui.key(r.name)) { if member.key == key { return Places.of(member.id) } }
+    .None
+}
+
+priv fn first_enabled(items: [Item]) -> Option<str> {
+    for item in items { if !item.disabled { return .Some(item.value.clone()) } }
+    .None
+}
+
+priv fn is_press(input: ui.InputEvent) -> bool {
+    input.kind is .Key { key: .Enter | .Space, .. } && !(input.mods.opt || input.mods.ctrl || input.mods.cmd)
+}

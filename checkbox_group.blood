@@ -44,8 +44,7 @@ pub fn CheckboxGroup.propose(g: CheckboxGroup, event: CheckboxGroup.Event, items
     if g.read_only { return change }
     let next = Selection { values: g.values.clone(), multiple: true }
     if event.value is .Some(value) { next.toggle(value) } else { next.toggle_all(items) }
-    let values: Vec<str> = []
-    for item in items { if next.contains(item.value) { values.push(item.value.clone()) } }
+    let values = in_order(next.values, items)
     if values != g.values { change.values = .Some(values) }
     change
 }

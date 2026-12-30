@@ -1,0 +1,86 @@
+namespace sinew
+
+priv enum RadioMsg {
+    Radio(RadioGroup.Event)
+    Nothing
+}
+
+priv struct RadioPage {
+    group: RadioGroup
+    is_segmented: bool
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv const SIZES: [str; 4] = ["small", "medium", "large", "huge"]
+
+priv fn RadioPage.open(settings: Settings) -> RadioPage {
+    let group = RadioGroup.new("size")
+    for name in ["value", "defaultValue"] { if !settings.text(name).is_empty() { group.value = .Some(settings.text(name)) } }
+    group.read_only = settings.is_on("readOnly")
+    group.disabled = settings.is_on("disabled")
+    group.roving.wrap = settings.text("loop") != "false"
+    RadioPage {
+        group, is_segmented: settings.is_on("segmented")
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+impl TestPage<RadioMsg> for RadioPage {
+    fn part(_p: RadioPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" || name == "after" { page.child(name) } else { page.child("group").child(name) }
+    }
+
+    fn step(_p: RadioPage, _word: str, _rest: str) -> Option<RadioMsg> {
+        .None
+    }
+}
+
+priv fn RadioPage.draw(p: RadioPage, mut v: ui.View<RadioMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.row("group", ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+                for size in SIZES {
+                    v.row(size, ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+                    p.group.item(mut v, Item { value: size.clone(), label: size.clone(), disabled: size == "large" }) { move event => .Radio(event) }
+                }
+            }
+            v.row("after", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn RadioPage.on(mut p: RadioPage, move msg: RadioMsg, mut cmds: ui.Cmds<RadioMsg>) needs { Places } {
+    let .Radio(event) = move msg else { return }
+    let change = p.group.on(move event, mut cmds)
+    if change.value is .Some(value) { p.log.push("$value ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn RadioPage.snapshot(mut p: RadioPage, scene: ui.Scene<RadioMsg>) -> str needs { Places } {
+    let focused = focused_part(scene)
+    let focus = "-"
+    for name in ["before", "after", "small", "medium", "large", "huge"] { if focused == p.part(name) { focus = name.clone() } }
+    let place = p.group.checked_place() ?? ui.Rect.zero()
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let moved = if p.is_segmented { direction_word(p.group.direction) } else { "-" }
+    let around = scene.rect_of(ui.key("layers").child("page").child("group")) ?? ui.Rect.zero()
+    let indicator = if p.is_segmented && p.group.value is .Some(_) { ui.Rect.new(place.x - around.x, place.y - around.y, place.w, place.h) } else { ui.Rect.zero() }
+    "$focus | ${p.group.value ?? "-"} | $moved | ${rect_text(indicator)} | $events"
+}
+
+test "radio groups and segmented controls do what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("radio")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, RadioPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

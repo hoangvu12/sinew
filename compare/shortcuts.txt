@@ -1,0 +1,97 @@
+case keys run what they stand for
+set list find:mod+k /,help:?,undo:mod+z,redo:mod+shift+z mod+y,archive:e:inbox
+do 363 key Control+k
+is find | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 413 key /
+is find | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 465 key ?
+is help | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 514 key k
+is - | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 564 key Control+Shift+z
+is redo | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 614 key Control+y
+is redo | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 663 key e
+is - | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 713 scope on
+is - | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z, E
+do 764 key e
+is archive | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z, E
+do 814 scope off
+is - | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 864 key e
+is - | - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+case a text field keeps what is typed into it
+set list find:/ mod+k,next:j,inbox:g then i
+do 360 press field
+is - | - | /, J, G I
+do 428 key j
+is - | j | /, J, G I
+do 477 key g
+is - | jg | /, J, G I
+do 527 key i
+is - | jgi | /, J, G I
+do 577 key Control+k
+is find | jgi | /, J, G I
+case one key after another
+set list inbox:g then i,sent:g then s mod+s,last:i
+do 335 key g
+is - | - | G I, G S, I
+do 387 key i
+is inbox | - | G I, G S, I
+do 436 key i
+is last | - | G I, G S, I
+do 486 key g
+is - | - | G I, G S, I
+do 536 key x
+is - | - | G I, G S, I
+do 586 key i
+is last | - | G I, G S, I
+do 636 key g
+is - | - | G I, G S, I
+do 686 wait 1100
+is - | - | G I, G S, I
+do 1820 key s
+is - | - | G I, G S, I
+do 1869 key Control+s
+is sent | - | G I, G S, I
+case a key that also starts a sequence waits
+set list top:g,inbox:g then i,all:g then i then a,new:n
+do 383 key g
+is - | - | G, G I, G I A, N
+do 435 wait 1100
+is top | - | G, G I, G I A, N
+do 1568 key g
+is - | - | G, G I, G I A, N
+do 1618 key i
+is - | - | G, G I, G I A, N
+do 1668 key a
+is all | - | G, G I, G I A, N
+do 1718 key g
+is - | - | G, G I, G I A, N
+do 1768 key i
+is - | - | G, G I, G I A, N
+do 1818 wait 1100
+is inbox | - | G, G I, G I A, N
+do 2952 key g
+is - | - | G, G I, G I A, N
+do 3001 key n
+is top; new | - | G, G I, G I A, N
+do 3051 key g
+is - | - | G, G I, G I A, N
+do 3101 key g
+is top | - | G, G I, G I A, N
+do 3150 key i
+is - | - | G, G I, G I A, N
+do 3202 key x
+is inbox | - | G, G I, G I A, N
+case a popup pauses the shortcuts behind it
+set list find:mod+k,next:j
+set popup send:mod+enter,inside:j
+do 382 key Control+k
+is - | - | Ctrl+Enter, J
+do 434 key j
+is inside | - | Ctrl+Enter, J
+do 484 key Control+Enter
+is send | - | Ctrl+Enter, J
