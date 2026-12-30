@@ -1,0 +1,85 @@
+namespace drag
+
+@derive(Eq)
+enum Msg { Queue(sinew.Reorder.Event) }
+
+struct State {
+    queue: sinew.Reorder
+    songs: Vec<sinew.Item>
+    said: str = ""
+}
+
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+const PANEL: u32 = 0x1a1a1d
+const ACCENT: u32 = 0x6e8bff
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn items(labels: [str]) -> Vec<sinew.Item> {
+    [sinew.Item { value: label.clone(), label: label.clone() } for label in labels]
+}
+
+fn start() -> State {
+    State { queue: sinew.Reorder.new("queue"), songs: items(["Paper Boats", "Night Bus Home", "Salt and Honey", "Open Windows", "Kite Weather"]) }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 12.0, style: page }) { mut v =>
+            title(mut v, "Next up")
+            queue(mut v, s)
+            v.space()
+            v.text("said", s.said, v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 13.0 } }))
+        }
+        s.queue.floating(mut v, s.songs) { mut v =>
+            if s.queue.draft is .Some(draft) { card(mut v, draft.key, .Lifted) }
+        }
+    }
+}
+
+fn title(mut v: ui.View<Msg>, text: str) {
+    v.text("title", text, v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 13.0 } }))
+}
+
+fn queue(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+    v.col("queue", ui.Box { w: .Fixed { pt: 280.0 }, gap: 6.0 }) { mut v =>
+        let slot = v.style(ui.Style { animate: true, radius: 8.0 })
+        for song in s.queue.items(s.songs) {
+            let look = if s.queue.is_dragging(song.value) { Look.Slot } else if s.queue.is_moving(song.value) { Look.Lifted } else { Look.Still }
+            v.row(song.value, ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, style: slot }) { mut v => card(mut v, song.label, look) }
+            s.queue.item(mut v, song) { move event => .Queue(event) }
+        }
+    }
+}
+
+@derive(Copy, Eq)
+enum Look { Still, Lifted, Slot }
+
+fn card(mut v: ui.View<Msg>, label: str, look: Look) {
+    let face = v.style(ui.Style {
+        bg: color(match look { .Still => PANEL, .Lifted => 0x26262b, .Slot => 0x151517 })
+        border: color(if look is .Lifted { ACCENT } else { LINE }), border_w: 1.0, radius: 8.0
+        pad: ui.Insets { left: 14.0, top: 0.0, right: 14.0, bottom: 0.0 }
+        shadow_blur: if look is .Lifted { 20.0 } else { 0.0 }, shadow_dy: 6.0, shadow_alpha: if look is .Lifted { 0.5 } else { 0.0 }
+    })
+    let ink = v.style(ui.Style { color: color(if look is .Slot { 0x3a3a40 } else { TEXT }), font: ui.Font { size_pt: 14.0 } })
+    v.row("card", ui.Box { w: .Fill, h: .Fill, align: .Center, style: face }) { mut v => v.text_box("label", label, .Fill, .Hug, ink) }
+}
+
+fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Queue(event) => {
+            let change = s.queue.on(event, mut s.songs)
+            if change.message() is .Some(message) { s.said = sinew.reorder_message(message) }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew drag and drop", 520.0, 420.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}
