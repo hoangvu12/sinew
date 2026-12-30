@@ -106,8 +106,9 @@ pub fn Input.clear<Msg>(_i: Input, mut v: ui.View<Msg>, wrap: (move Input.Event)
 }
 
 /// Attaches to the container drawn last, so a press on the text and icons in it focuses its field.
-pub fn Input.group<Msg>(_i: Input, mut v: ui.View<Msg>, wrap: (move Input.Event) -> Msg) {
+pub fn Input.group<Msg>(_i: Input, mut v: ui.View<Msg>, wrap: (move Input.Event) -> Msg) needs { Places } {
     v.on_input { move input =>
         if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Surroundings)) } else { .Pass }
     }
+    Places.pass_over(last_part(v))
 }
