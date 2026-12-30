@@ -112,12 +112,17 @@ pub fn Tabs.tab<Msg>(t: Tabs, mut v: ui.View<Msg>, item: Item, wrap: (move Tabs.
     v.on_input { move input =>
         match input.kind {
             .Key { key: .Tab, .. } => leave_group(input)
-            .Key { key, .. } => if is_press(input) || roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_) {
+            .Key { key, .. } => if !input.mods.shift && (is_press(input) || roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_)) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
             } else { .Pass }
             _ => .Pass
         }
     }
+}
+
+/// Lets Tab reach the part drawn last, for a panel without anything in it that takes focus.
+pub fn Tabs.panel<Msg>(_t: Tabs, mut v: ui.View<Msg>) {
+    v.on_input_masked(ui.InputMask.of(.Focus)) { move _ => .Pass }
 }
 
 /// Where the selected tab is in the window, for a line or a pill that moves to it.
@@ -161,5 +166,5 @@ priv fn first_enabled(items: [Item]) -> Option<str> {
 }
 
 priv fn is_press(input: ui.InputEvent) -> bool {
-    input.kind is .Key { key: .Enter | .Space, .. } && !(input.mods.opt || input.mods.ctrl || input.mods.cmd || input.mods.shift)
+    input.kind is .Key { key: .Enter | .Space, .. } && !(input.mods.opt || input.mods.ctrl || input.mods.cmd)
 }
