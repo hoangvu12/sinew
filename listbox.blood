@@ -39,7 +39,7 @@ pub struct Listbox {
 /// Whether `value` is the highlighted one of `items`, the ones the list shows.
 pub fn Listbox.is_highlighted(l: Listbox, items: [Item], value: str) -> bool {
     if l.highlighted is .Some(at) && at == value { return true }
-    l.picks_first && first_enabled(items) is .Some(first) && items[first].value == value && l.index(items) == .Some(first)
+    l.picks_first && first_choice(items) is .Some(first) && items[first].value == value && l.index(items) == .Some(first)
 }
 
 /// Moves the highlight. `wrap` lets a single step go around the ends; a page always stops there.
@@ -60,10 +60,10 @@ pub fn Listbox.type_text(mut l: Listbox, items: [Item], typed: str, now_ns: u64)
 /// Where the highlighted item is in `items`, the ones the list shows.
 pub fn Listbox.index(l: Listbox, items: [Item]) -> Option<u64> {
     let at: Option<u64> = if l.highlighted is .Some(value) { index_of(items, value) } else { .None }
-    if at is .None && l.picks_first { first_enabled(items) } else { at }
+    if at is .None && l.picks_first { first_choice(items) } else { at }
 }
 
-priv fn first_enabled(items: [Item]) -> Option<u64> {
+priv fn first_choice(items: [Item]) -> Option<u64> {
     for i in 0..items.len() {
         if can_choose(items[i]) { return .Some(i) }
     }

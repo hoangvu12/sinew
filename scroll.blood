@@ -91,6 +91,13 @@ priv fn scroll_reveal(mut s: Scroll, row: ui.Id) {
     s.reveals = .Some(row)
 }
 
+priv fn scroll_center_hidden(mut s: Scroll, drawn: DrawnList, row: ui.Id) needs { Places } {
+    let .Some((top, bottom)) = drawn.row(row) else { return }
+    if bottom > s.offset && top < s.offset + drawn.view { return }
+    scroll_stop(mut s)
+    s.offset = drawn.clamp((top + bottom - drawn.view) / 2.0)
+}
+
 priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 {
     if is_precise {
         scroll_stop(mut s)

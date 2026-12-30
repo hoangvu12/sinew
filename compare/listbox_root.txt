@@ -1,0 +1,339 @@
+case one: keys select what they move to
+do 455 key Tab
+is before | - | - | 0 | -
+do 507 key Tab
+is apple | apple | - | 0 | -
+do 555 key ArrowDown
+is banana | banana | banana | 0 | banana list-navigation keyboard
+do 605 key ArrowDown
+is blueberry | blueberry | blueberry | 0 | blueberry list-navigation keyboard
+do 655 key ArrowDown
+is lemon | lemon | lemon | 0 | lemon list-navigation keyboard
+do 705 key ArrowUp
+is blueberry | blueberry | blueberry | 0 | blueberry list-navigation keyboard
+do 756 key Home
+is apple | apple | apple | 0 | apple list-navigation keyboard
+do 805 key ArrowUp
+is orange fig | orange fig | orange fig | 28 | orange fig list-navigation keyboard
+do 855 key ArrowDown
+is apple | apple | apple | 4 | apple list-navigation keyboard
+do 905 key PageDown
+is orange fig | orange fig | orange fig | 28 | orange fig list-navigation keyboard
+do 955 key PageUp
+is apple | apple | apple | 4 | apple list-navigation keyboard
+do 1005 key End
+is orange fig | orange fig | orange fig | 28 | orange fig list-navigation keyboard
+do 1054 key Control+ArrowUp
+is orange | orange | orange fig | 28 | -
+do 1106 key Space
+is orange | orange | orange | 28 | orange item-press keyboard
+do 1154 key Enter
+is orange | orange | orange | 28 | -
+do 1205 key Tab
+is after | - | orange | 28 | -
+do 1255 key Shift+Tab
+is orange | orange | orange | 28 | -
+do 1305 key Shift+Tab
+is before | - | orange | 28 | -
+case one: typing selects, and Space goes on typing
+do 385 key Tab
+is before | - | - | 0 | -
+do 438 key Tab
+is apple | apple | - | 0 | -
+do 496 type orange f
+is orange fig | orange fig | orange fig | 28 | orange list-navigation keyboard; orange fig list-navigation keyboard
+do 571 wait 600
+is orange fig | orange fig | orange fig | 28 | -
+do 1202 type b
+is banana | banana | banana | 28 | banana list-navigation keyboard
+do 1253 type b
+is blueberry | blueberry | blueberry | 28 | blueberry list-navigation keyboard
+do 1302 wait 600
+is blueberry | blueberry | blueberry | 28 | -
+do 1936 type g
+is blueberry | blueberry | blueberry | 28 | -
+do 1987 key Space
+is blueberry | blueberry | blueberry | 28 | -
+case one, pressed
+set values banana
+set deselectable true
+do 408 key Tab
+is before | - | banana | 0 | -
+do 451 key Tab
+is banana | banana | banana | 0 | -
+do 502 press lemon
+is lemon | lemon | lemon | 0 | lemon item-press mouse
+do 570 press lemon
+is lemon | lemon | - | 0 | none item-press mouse
+do 622 key Space
+is lemon | lemon | lemon | 0 | lemon item-press keyboard
+do 669 key ArrowDown
+is melon | melon | melon | 0 | melon list-navigation keyboard
+do 720 key ArrowUp
+is lemon | lemon | lemon | 0 | lemon list-navigation keyboard
+do 768 press apple
+is apple | apple | apple | 0 | apple item-press mouse
+do 817 key Shift+Tab
+is before | - | apple | 0 | -
+do 867 set melon
+is before | - | melon | 0 | -
+do 917 key Tab
+is melon | melon | melon | 0 | -
+do 967 press before
+is before | - | melon | 0 | -
+do 1017 press 42,120
+is melon | melon | melon | 0 | -
+do 1069 activate apple
+is apple | apple | apple | 0 | apple item-press virtual
+do 1117 move lemon
+is apple | apple | apple | 0 | -
+do 1233 down
+is lemon | lemon | apple | 0 | -
+do 1283 move banana
+is lemon | lemon | apple | 0 | -
+do 1400 up
+is lemon | lemon | apple | 0 | -
+case one, selected by hand
+set values grape
+set activation manual
+set loop false
+do 377 key Tab
+is before | - | grape | 0 | -
+do 430 key Tab
+is apple | apple | grape | 0 | -
+do 479 key ArrowUp
+is apple | apple | grape | 0 | -
+do 528 key End
+is orange fig | orange fig | grape | 28 | -
+do 577 key ArrowDown
+is orange fig | orange fig | grape | 28 | -
+do 632 type a
+is apple | apple | grape | 4 | -
+do 680 key Space
+is apple | apple | apple | 4 | apple item-press keyboard
+do 729 key ArrowDown
+is banana | banana | apple | 4 | -
+do 777 key Enter
+is banana | banana | banana | 4 | banana item-press keyboard
+do 827 key ArrowDown
+is blueberry | blueberry | banana | 4 | -
+do 877 key Tab
+is after | - | banana | 4 | -
+do 927 key Shift+Tab
+is blueberry | blueberry | banana | 4 | -
+case several: Space adds, Shift selects a range
+set multiple true
+do 376 key Tab
+is before | - | - | 0 | -
+do 428 key Tab
+is apple | apple | - | 0 | -
+do 476 key ArrowDown
+is banana | banana | - | 0 | -
+do 529 key Space
+is banana | banana | banana | 0 | banana item-press keyboard
+do 576 key Shift+ArrowDown
+is blueberry | blueberry | banana+blueberry | 0 | banana+blueberry list-navigation keyboard
+do 626 key Shift+ArrowDown
+is lemon | lemon | banana+blueberry+lemon | 0 | banana+blueberry+lemon list-navigation keyboard
+do 675 key Shift+ArrowUp
+is blueberry | blueberry | banana+blueberry | 0 | banana+blueberry list-navigation keyboard
+do 727 key ArrowDown
+is lemon | lemon | banana+blueberry | 0 | -
+do 775 key ArrowDown
+is melon | melon | banana+blueberry | 0 | -
+do 827 key Space
+is melon | melon | banana+blueberry+melon | 0 | banana+blueberry+melon item-press keyboard
+do 875 key Shift+Home
+is apple | apple | apple+banana+blueberry+lemon+melon | 0 | banana+blueberry+melon+apple+lemon list-navigation keyboard
+do 925 key Shift+ArrowUp
+is apple | apple | apple+banana+blueberry+lemon+melon | 0 | -
+do 975 key Shift+End
+is orange fig | orange fig | banana+blueberry+melon+orange+orange fig | 28 | banana+blueberry+melon+orange+orange fig list-navigation keyboard
+do 1025 key ArrowUp
+is orange | orange | banana+blueberry+melon+orange+orange fig | 28 | -
+do 1075 key Shift+Space
+is orange | orange | banana+blueberry+melon+orange | 28 | banana+blueberry+melon+orange item-press keyboard
+do 1125 key Control+a
+is orange | orange | apple+banana+blueberry+lemon+melon+orange+orange fig | 28 | banana+blueberry+melon+orange+apple+lemon+orange fig list-navigation keyboard
+do 1175 key Control+a
+is orange | orange | - | 28 | none list-navigation keyboard
+do 1225 key Shift+ArrowUp
+is melon | melon | melon+orange | 28 | melon+orange list-navigation keyboard
+case several: Shift starts a range where focus is
+set multiple true
+set values melon
+do 325 key Tab
+is before | - | melon | 0 | -
+do 381 key Tab
+is melon | melon | melon | 0 | -
+do 426 key Shift+ArrowUp
+is lemon | lemon | lemon+melon | 0 | melon+lemon list-navigation keyboard
+do 475 key Shift+ArrowUp
+is blueberry | blueberry | blueberry+lemon+melon | 0 | melon+blueberry+lemon list-navigation keyboard
+do 525 set apple
+is blueberry | blueberry | apple | 0 | -
+do 575 key Shift+ArrowUp
+is banana | banana | apple+banana+blueberry | 0 | apple+banana+blueberry list-navigation keyboard
+do 625 take blueberry
+is banana | banana | apple+banana | 0 | -
+do 674 key Shift+ArrowDown
+is lemon | lemon | apple+banana+lemon | 0 | apple+banana+blueberry+lemon list-navigation keyboard
+case several that keys replace
+set multiple true
+set activation automatic
+do 339 hold Shift
+is - | - | - | 0 | -
+do 395 press melon
+is melon | melon | melon | 0 | melon item-press mouse
+do 474 press lemon
+is lemon | lemon | lemon+melon | 0 | lemon+melon item-press mouse
+do 523 release Shift
+is lemon | lemon | lemon+melon | 0 | -
+do 573 press banana
+is banana | banana | banana | 0 | banana item-press mouse
+do 623 press lemon
+is lemon | lemon | lemon | 0 | lemon item-press mouse
+do 672 hold Control
+is lemon | lemon | lemon | 0 | -
+do 723 press apple
+is apple | apple | apple+lemon | 0 | lemon+apple item-press mouse
+do 772 key ArrowDown
+is banana | banana | apple+lemon | 0 | -
+do 823 key Space
+is banana | banana | apple+banana+lemon | 0 | lemon+apple+banana item-press keyboard
+do 871 hold Shift
+is banana | banana | apple+banana+lemon | 0 | -
+do 921 press blueberry
+is blueberry | blueberry | apple+banana+blueberry+lemon | 0 | lemon+apple+banana+blueberry item-press mouse
+do 973 release Control
+is blueberry | blueberry | apple+banana+blueberry+lemon | 0 | -
+do 1021 press melon
+is melon | melon | banana+blueberry+lemon+melon | 0 | banana+blueberry+lemon+melon item-press mouse
+do 1072 release Shift
+is melon | melon | banana+blueberry+lemon+melon | 0 | -
+do 1121 key ArrowDown
+is orange | orange | orange | 0 | orange list-navigation keyboard
+do 1171 key Shift+ArrowUp
+is melon | melon | melon+orange | 0 | melon+orange list-navigation keyboard
+do 1222 key Control+Shift+ArrowUp
+is lemon | lemon | lemon+melon+orange | 0 | orange+lemon+melon list-navigation keyboard
+do 1423 type b
+is banana | banana | banana | 0 | banana list-navigation keyboard
+do 1472 key Space
+is banana | banana | banana | 0 | -
+case read only
+set values banana
+set readOnly true
+set multiple true
+do 310 key Tab
+is before | - | banana | 0 | -
+do 354 key Tab
+is banana | banana | banana | 0 | -
+do 404 key ArrowDown
+is blueberry | blueberry | banana | 0 | -
+do 455 key Space
+is blueberry | blueberry | banana | 0 | -
+do 503 press apple
+is apple | apple | banana | 0 | -
+do 570 key Control+a
+is apple | apple | banana | 0 | -
+case disabled
+set values banana
+set disabled true
+do 318 key Tab
+is before | - | banana | 0 | -
+do 374 key Tab
+is after | - | banana | 0 | -
+do 420 press apple
+is - | - | banana | 0 | -
+case refused
+set values banana
+set multiple true
+set refuses true
+do 381 press apple
+is apple | apple | banana | 0 | banana+apple item-press mouse
+do 449 hold Shift
+is apple | apple | banana | 0 | -
+do 499 press blueberry
+is blueberry | blueberry | banana | 0 | banana+blueberry item-press mouse
+case a long list
+set items towns
+set values town20
+do 330 key Tab
+is before | - | town20 | 392 | -
+do 387 key Tab
+is town20 | town20 | town20 | 392 | -
+do 429 key ArrowDown
+is town21 | town21 | town21 | 420 | town21 list-navigation keyboard
+do 480 key PageUp
+is town11 | town11 | town11 | 312 | town11 list-navigation keyboard
+do 529 key Home
+is town0 | town0 | town0 | 4 | town0 list-navigation keyboard
+do 579 key PageDown
+is town10 | town10 | town10 | 112 | town10 list-navigation keyboard
+do 629 press 60,102
+is town3 | town3 | town3 | 112 | town3 item-press mouse
+do 679 press 60,103
+is town3 | town3 | town3 | 112 | -
+do 729 move 60,200
+is town3 | town3 | town3 | 112 | -
+do 846 wheel 200
+is town3 | town3 | town3 | 312 | -
+do 1396 key ArrowDown
+is town4 | town4 | town4 | 116 | town4 list-navigation keyboard
+do 1445 press 60,280
+is town10 | town10 | town10 | 116 | town10 item-press mouse
+do 1495 press 60,102
+is town4 | town4 | town4 | 116 | town4 item-press mouse
+do 1546 wheel -5000
+is town4 | town4 | town4 | 0 | -
+do 2096 key Tab
+is after | - | town4 | 0 | -
+do 2146 key Shift+Tab
+is town4 | town4 | town4 | 0 | -
+do 2195 wheel 400
+is town4 | town4 | town4 | 400 | -
+do 2746 key Tab
+is after | - | town4 | 400 | -
+do 2796 key Shift+Tab
+is town4 | town4 | town4 | 30 | -
+do 2846 wheel 400
+is town4 | town4 | town4 | 430 | -
+do 3397 key Shift+Tab
+is before | - | town4 | 430 | -
+case a long list that something else scrolls
+set items towns
+set values town20
+set keepInView false
+do 358 key Tab
+is before | - | town20 | 0 | -
+do 412 key Tab
+is town20 | town20 | town20 | 478 | -
+do 460 key End
+is town29 | town29 | town29 | 478 | town29 list-navigation keyboard
+case an item goes away
+set multiple true
+set values melon
+do 357 press banana
+is banana | banana | banana+melon | 0 | melon+banana item-press mouse
+do 441 take banana
+is melon | melon | melon | 0 | -
+do 496 key Space
+is melon | melon | - | 0 | banana item-press keyboard
+do 541 take melon
+is apple | apple | - | 0 | -
+do 591 key ArrowDown
+is blueberry | blueberry | - | 0 | -
+case a row right to left
+set orientation horizontal
+set rtl true
+do 372 press apple
+is apple | apple | apple | 0 | apple item-press mouse
+do 439 key ArrowLeft
+is banana | banana | banana | 0 | banana list-navigation keyboard
+do 489 key ArrowRight
+is apple | apple | apple | 0 | apple list-navigation keyboard
+do 539 key ArrowDown
+is apple | apple | apple | 0 | -
+do 589 key End
+is orange fig | orange fig | orange fig | 0 | orange fig list-navigation keyboard
