@@ -9,6 +9,7 @@ priv struct Page {
     fruit: Select
     items: Vec<Item>
     kind: str = "fruits"
+    fades: bool = false
     trigger: ui.Rect = ui.Rect.new(40.0, 100.0, 160.0, 32.0)
     refuse: str = ""
     log: Vec<str> = []
@@ -29,7 +30,9 @@ priv fn page_draw(p: Page, mut v: ui.View<Msg>) {
                 p.fruit.trigger(mut v) { move e => .Fruit(e) }
             }
         }
-        let surface = ui.Box { w: .Hug, min_w: std.num.max(120.0, p.fruit.popup.anchor_width()), pad: ui.Insets.all(4.0) }
+        let shown = p.fruit.popup.progress(mut v, motion.SWIFT)
+        let style = v.style(ui.Style { opacity: if p.fades { shown } else { 1.0 } })
+        let surface = ui.Box { style, w: .Hug, min_w: std.num.max(120.0, p.fruit.popup.anchor_width()), pad: ui.Insets.all(4.0) }
         p.fruit.content(mut v, p.items, surface, { move e => .Fruit(e) }) { mut v =>
             for i in 0..p.items.len() {
                 p.fruit.item(mut v, i, p.items[i], ui.Box { h: .Fixed { pt: row_height(p.kind, i) } }, { move e => .Fruit(e) }) { mut v => v.space() }
@@ -79,9 +82,12 @@ priv fn Rig.open(move page: Page) -> Rig {
     r
 }
 
+/// Lets the window go on only as long as Blood itself would before it sleeps.
 priv fn Rig.settle(mut r: Rig) {
-    for _ in 0..10u64 {
+    for _ in 0..12u64 {
         let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}, page_draw)
+        let is_due = r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns
+        if !is_due && !r.scene.wants_frame_now() { return }
         r.now_ns += 100_000
         r.scene.input_with(mut r.page, .Tick { now_ns: r.now_ns }, page_draw, page_on)
     }
@@ -200,6 +206,7 @@ priv fn page_with(settings: Map<str, str>) -> Page {
     fruit.selection.multiple = settings.lookup("multiple") == .Some("true")
     fruit.read_only = settings.lookup("readOnly") == .Some("true")
     fruit.disabled = settings.lookup("disabled") == .Some("true")
+    fruit.scroll.padding = number(settings.lookup("scrollPadding") ?? "0")
     fruit.wrap = settings.lookup("loop") == .Some("true")
     fruit.popup.position.side = match settings.lookup("side") ?? "" {
         "top" => .Top
@@ -267,24 +274,35 @@ priv fn after_words(words: Vec<str>, count: u64) -> str {
     std.text.join(words.slice(count, words.len()), " ")
 }
 
-/// The first step of every wanted case where Sinew did something else than UI SDK.
+/// The first step of every wanted case where Sinew did something else than UI SDK, with and
+/// without a fade.
 priv fn differences(is_wanted: str -> bool) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let found = ""
     for one in recorded_cases()? {
         if !is_wanted(one.name) { continue }
-        let rig = Rig.open(page_with(one.settings))
-        for recorded in one.steps {
-            rig.wait_until(recorded.at_ms)
-            rig.play(recorded.step)
-            while scroll_is_seeking(rig.page.fruit.scroll) { rig.pass(50) }
-            let seen = rig.snapshot()
-            if seen != recorded.wanted {
-                found.push("${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n")
-                break
-            }
+        for fades in [false, true] {
+            let page = page_with(one.settings)
+            page.fades = fades
+            if fades { page.fruit.popup.exit = std.time.millis(150) }
+            found.push(difference(one, move page))
         }
     }
     found
+}
+
+priv fn difference(one: Case, move page: Page) -> str {
+    let kind = if page.fades { "with a fade" } else { "without a fade" }
+    let rig = Rig.open(move page)
+    for recorded in one.steps {
+        rig.wait_until(recorded.at_ms)
+        rig.play(recorded.step)
+        while scroll_is_seeking(rig.page.fruit.scroll) { rig.pass(50) }
+        let seen = rig.snapshot()
+        if seen != recorded.wanted {
+            return "${one.name} $kind, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
+        }
+    }
+    ""
 }
 
 priv fn fruits() -> Vec<Item> {

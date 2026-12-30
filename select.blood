@@ -96,19 +96,21 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
 pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) {
     let (focus, glides, seeks) = (change.focus, change.glides, change.seeks)
     let was_open = s.is_open()
+    let was_drawn = !(s.popup.phase is .Closed)
     s = change.next
     if change.values is .Some(values) { s.selection.values = values }
     change.popup.open = change.open
     s.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
     if s.is_open() && !was_open {
         s.list.highlighted = change.start
-        scroll_unroll(mut s.scroll)
+        if !was_drawn { scroll_unroll(mut s.scroll) }
     } else if !s.is_open() && was_open {
         s.list.highlighted = .None
         s.list.typeahead.reset()
+        scroll_lost_sight(mut s.scroll)
     }
     if !s.is_open() { return }
-    if focus is .Some(id) { cmds.focus(id) }
+    if focus is .Some(id) { popup_focus(mut cmds, id) { move e => wrap(.Popup(e)) } }
     if seeks { cmds.after(std.time.millis(SEEK_MS), wrap(.Seek { turn: s.scroll.turn })) }
     for step in 1..=glides { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
 }
@@ -155,7 +157,7 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, index: u64, item: Item, 
     let selected = if s.selection.contains(item.value) { ui.SELECTED } else { 0u8 }
     let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
     v.describe(ui.SELECTABLE | selected | disabled, "")
-    if item.disabled { return }
+    if item.disabled || !s.is_open() { return }
     v.on_click(wrap(.Chosen { index }))
     v.on_input { move input =>
         match input.kind {

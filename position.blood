@@ -40,6 +40,9 @@ pub struct Placement {
     pub y: f32
     pub side: Side
     pub available: ui.Size
+    /// The point it grows from, as fractions of its size: where it touches its trigger.
+    pub origin_x: f32
+    pub origin_y: f32
 }
 
 /// Places a popup of `size` beside `anchor` in a `window`: it flips to the other side when that
@@ -78,7 +81,24 @@ pub fn Position.place(p: Position, anchor: ui.Rect, size: ui.Size, window: ui.Si
         let shifted = clamp(y, pad, bottom)
         if shifted != y { y = clamp(shifted, anchor.y - size.h, anchor.y + anchor.h) }
     }
-    Placement { x, y, side, available }
+    let (origin_x, origin_y) = growth_point(anchor, ui.Rect.new(x, y, size.w, size.h), side, align)
+    Placement { x, y, side, available, origin_x, origin_y }
+}
+
+priv fn growth_point(anchor: ui.Rect, popup: ui.Rect, side: Side, align: Align) -> (f32, f32) {
+    let along = match align {
+        .Start => 0.0
+        .Center => 0.5
+        .End => 1.0
+    }
+    let x = clamp((anchor.x + anchor.w * along - popup.x) / std.num.max(1.0, popup.w), 0.0, 1.0)
+    let y = clamp((anchor.y + anchor.h * along - popup.y) / std.num.max(1.0, popup.h), 0.0, 1.0)
+    match side {
+        .Top => (x, 1.0)
+        .Bottom => (x, 0.0)
+        .Left | .Start => (1.0, y)
+        .Right | .End => (0.0, y)
+    }
 }
 
 priv fn Position.beside(p: Position, anchor: ui.Rect, size: ui.Size, side: Side, align: Align) -> (f32, f32) {

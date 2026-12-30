@@ -31,6 +31,8 @@ priv struct Seek {
 pub struct Scroll {
     /// In points from the top of the list.
     pub offset: f32 = 0.0
+    /// The room kept free above and below the highlighted row when it is brought into view.
+    pub padding: f32 = 0.0
     priv view: ui.Rect = ui.Rect.zero()
     priv content_h: f32 = 0.0
     priv kept: f32 = 0.0
@@ -47,7 +49,7 @@ pub fn Scroll.is_needed(s: Scroll) -> bool {
 
 /// Rolls the list back to its top, to be drawn whole at the window's corner and measured there.
 priv fn scroll_unroll(mut s: Scroll) {
-    s = Scroll { kept: s.offset, turn: s.turn + 1 }
+    s = Scroll { padding: s.padding, kept: s.offset, turn: s.turn + 1 }
 }
 
 /// The list drawn whole is `size` large.
@@ -166,8 +168,9 @@ priv fn Scroll.clamped(s: Scroll, offset: f32) -> f32 {
 
 /// The nearest offset to `from` that shows all of `row`.
 priv fn Scroll.showing(s: Scroll, row: Row, from: f32) -> f32 {
-    if row.top < from { return s.clamped(row.top) }
-    if row.top + row.h > from + s.view.h { return s.clamped(row.top + row.h - s.view.h) }
+    let (top, bottom) = (row.top - s.padding, row.top + row.h + s.padding)
+    if top < from { return s.clamped(top) }
+    if bottom > from + s.view.h { return s.clamped(bottom - s.view.h) }
     from
 }
 

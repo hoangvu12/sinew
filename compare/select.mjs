@@ -16,7 +16,7 @@ const towns = Array.from({ length: 60 }, (_, at) => ({
 const lists = { fruits, towns, uneven: towns, lopsided: towns }
 
 const defaults = {
-  items: "fruits",
+  items: "fruits", scrollPadding: 0,
   values: [], multiple: false, readOnly: false, disabled: false, loop: true,
   side: "bottom", align: "start", trigger: [40, 100, 160, 32], refuse: "",
 }
@@ -55,6 +55,7 @@ const written = [
   ["a long list flips to the larger side", { items: "towns", trigger: [40, 300, 160, 32] }, ["press trigger", "key End"]],
   ["a long list beside its trigger", { items: "towns", side: "right", align: "center", trigger: [40, 200, 160, 32] }, ["press trigger", "key End"]],
   ["rows of uneven heights", { items: "uneven", values: ["town30"] }, ["key Tab", "key Enter", "key End", "key PageUp", "key PageUp", "key ArrowUp", "key Home", "type h", "wait 600", "type o", "wait 600", "type c", "key PageDown", "move 80,200", "wheel 300", "key ArrowUp"]],
+  ["room kept around the highlighted item", { items: "towns", scrollPadding: 10 }, ["key Tab", "key Enter", "key End", "key ArrowUp", "key Home", "key ArrowDown", "type h", "wait 600", "type o", "press 80,140", "press trigger"]],
   ["tall rows first", { items: "lopsided" }, ["key Tab", "key Enter", "key End", "type d", "wait 700", "key ArrowUp", "key End", "type s", "wait 700", "key Home", "type d"]],
   ["centers", { align: "center", trigger: [300, 100, 40, 32] }, ["press trigger"]],
 ]

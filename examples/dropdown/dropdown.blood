@@ -1,0 +1,116 @@
+namespace dropdown
+
+@derive(Eq)
+enum Msg { Picked { field: u64, event: sinew.Select.Event } }
+
+struct Field {
+    title: str
+    hint: str
+    select: sinew.Select
+    items: Vec<sinew.Item>
+}
+
+struct State { fields: Vec<Field> }
+
+const ROW: f32 = 34.0
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn field(title: str, hint: str, labels: [str]) -> Field {
+    let select = sinew.Select.new(title)
+    select.popup.exit = std.time.millis(150)
+    select.popup.max_height = .Some(300.0)
+    select.scroll.padding = 5.0
+    Field { title: title.clone(), hint: hint.clone(), select, items: [sinew.Item { value: label.clone(), label: label.clone() } for label in labels] }
+}
+
+fn start() -> State {
+    let fruit = field("Fruit", "Pick a fruit", ["Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange"])
+    fruit.items[4].disabled = true
+    let toppings = field("Toppings", "Pick any", ["Basil", "Cheese", "Mushrooms", "Olives", "Onions", "Peppers", "Rocket"])
+    toppings.select.selection.multiple = true
+    let city = field("City", "Pick a city", [
+        "Amsterdam", "Athens", "Bangkok", "Barcelona", "Berlin", "Bogotá", "Brussels", "Budapest", "Buenos Aires", "Cairo",
+        "Cape Town", "Chicago", "Copenhagen", "Dakar", "Delhi", "Dublin", "Hanoi", "Havana", "Helsinki", "Istanbul", "Jakarta",
+        "Kyoto", "Lagos", "Lima", "Lisbon", "London", "Madrid", "Manila", "Melbourne", "Mexico City", "Montréal", "Mumbai",
+        "Nairobi", "New York", "Oslo", "Paris", "Prague", "Quito", "Reykjavík", "Rome", "San Francisco", "Santiago", "Seoul",
+        "Singapore", "Stockholm", "Sydney", "Taipei", "Tokyo", "Toronto", "Vancouver", "Vienna", "Warsaw", "Wellington", "Zürich",
+    ])
+    State { fields: [fruit, city, toppings] }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0, style: page }) { mut v =>
+            for at in 0..s.fields.len() { button(mut v, at, s.fields[at]) }
+        }
+        for at in 0..s.fields.len() { list(mut v, at, s.fields[at]) }
+    }
+}
+
+fn button(mut v: ui.View<Msg>, field: u64, f: Field) {
+    let title = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 13.0 } })
+    let face = v.style(ui.Style {
+        bg: color(0x1a1a1d), hover_bg: color(0x222226), pressed_bg: color(0x222226), border: color(LINE), border_w: 1.0
+        radius: 8.0, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }
+    })
+    let chosen = std.text.join(f.select.labels(f.items), ", ")
+    v.col(f.title, ui.Box { w: .Fixed { pt: 260.0 }, gap: 6.0 }) { mut v =>
+        v.text("title", f.title, title)
+        v.row("button", ui.Box { w: .Fill, h: .Fixed { pt: 36.0 }, align: .Center, gap: 8.0, style: face }) { mut v =>
+            let text = v.style(ui.Style { color: color(if chosen.is_empty() { MUTED } else { TEXT }), font: ui.Font { size_pt: 14.0 } })
+            v.text_box("value", if chosen.is_empty() { f.hint } else { chosen }, .Fill, .Hug, text)
+            v.canvas("arrow", ui.Size { w: 12.0, h: 12.0 }) { mut c, _ =>
+                let pen = ui.canvas.StrokeStyle { width: 1.5, ink: ui.Color.from_rgb(MUTED, 1.0), caps: ui.CAP_ROUND }
+                c.line(ui.canvas.Pt.new(2.5, 4.5), ui.canvas.Pt.new(6.0, 8.0), pen)
+                c.line(ui.canvas.Pt.new(6.0, 8.0), ui.canvas.Pt.new(9.5, 4.5), pen)
+            }
+        }
+        f.select.trigger(mut v) { move event => .Picked { field, event } }
+    }
+}
+
+fn list(mut v: ui.View<Msg>, field: u64, f: Field) {
+    let one = f.select.clone()
+    let shown = one.popup.progress(mut v, motion.SWIFT)
+    let (anchor_x, anchor_y) = one.popup.origin(mut v)
+    let surface = v.style(ui.Style {
+        bg: color(0x1a1a1d), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
+        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y
+    })
+    one.content(mut v, f.items, ui.Box { w: .Fixed { pt: one.popup.anchor_width() }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Picked { field, event } }) { mut v =>
+        for i in 0..f.items.len() {
+            let item = f.items[i]
+            let ink = color(if item.disabled { 0x5a5a61 } else { TEXT })
+            let row = v.style(ui.Style {
+                bg: if one.list.is_highlighted(item.value) { color(0x2b2b30) } else { .None }, radius: 6.0
+                pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }
+            })
+            one.item(mut v, i, item, ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, gap: 8.0, style: row }, { move event => .Picked { field, event } }) { mut v =>
+                v.text_box("label", item.label, .Fill, .Hug, v.style(ui.Style { color: ink, font: ui.Font { size_pt: 14.0 } }))
+                if one.selection.contains(item.value) {
+                    v.canvas("check", ui.Size { w: 14.0, h: 14.0 }) { mut c, _ =>
+                        let pen = ui.canvas.StrokeStyle { width: 1.6, ink: ui.Color.from_rgb(TEXT, 1.0), caps: ui.CAP_ROUND }
+                        c.line(ui.canvas.Pt.new(2.5, 7.5), ui.canvas.Pt.new(5.5, 10.5), pen)
+                        c.line(ui.canvas.Pt.new(5.5, 10.5), ui.canvas.Pt.new(11.5, 3.5), pen)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let .Picked { field, event } = move msg
+    let items = s.fields[field].items.clone()
+    let _ = s.fields[field].select.on(event, items, mut cmds) { move event => .Picked { field, event } }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.run("Sinew dropdown", 520.0, 520.0, start(), draw, on) }
+}
