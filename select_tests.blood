@@ -77,6 +77,7 @@ priv fn word(reason: Reason) -> str {
         .FocusOut => "focus-out"
         .WindowBlur => "window-blur"
         .Imperative => "imperative"
+        _ => "unknown"
     }
 }
 
@@ -95,19 +96,16 @@ priv fn Rig.open(move page: Page) -> Rig needs { Places } {
 }
 
 priv fn Rig.settle(mut r: Rig) needs { Places } {
-    let is_woken = false
     for _ in 0..12u64 {
         let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}) { p, mut v => page_draw(p, mut v) }
-        let is_due = is_woken || (r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns)
+        let is_due = r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns
         if is_due || r.scene.wants_frame_now() {
             r.now_ns += 100_000
             r.route(.Tick { now_ns: r.now_ns })
         }
-        if Places.take_tab() is .Some(way) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }) }
-        let focused = r.scene.focused()
-        let has_changed = look_at(mut r.scene, r.is_active)
-        is_woken = r.scene.focused() != focused
-        if has_changed { r.scene.invalidate() } else if !is_woken && !is_due && !r.scene.wants_frame_now() { return }
+        let looked = look_at(mut r.scene, r.is_active)
+        for input in looked.inputs { r.route(input) }
+        if looked.has_changed { r.scene.invalidate() } else if looked.inputs.is_empty() && !is_due && !r.scene.wants_frame_now() { return }
     }
 }
 
