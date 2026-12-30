@@ -1,0 +1,158 @@
+namespace sinew
+
+/// What happened on an option. `Show` and `Clear` are for code.
+@derive(Eq)
+pub enum Preview.Event {
+    Mouse { value: str, input: ui.InputEvent }
+    Key(RovingFocus.Event)
+    /// Focus left the option it was on.
+    Left { value: str }
+    Show { value: str }
+    Clear
+}
+
+/// What a preview wants to change. Set `value` to `.None` to refuse the choice, and `shown` to what
+/// it was to refuse the preview.
+@derive(Eq)
+pub struct Preview.Change {
+    /// The option that was chosen.
+    pub value: Option<str> = .None
+    /// The option to show from now on, or `.None` for the chosen one.
+    pub shown: Option<str>
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    priv drag: Drag
+    priv focus: Option<RovingFocus.Change> = .None
+}
+
+/// Lets a person try an option before choosing it: a theme, a font, a layout. A press shows an
+/// option and sliding over the others shows each, letting go on one chooses it, and letting go
+/// elsewhere or Escape puts everything back. Arrow keys show the next one, and Enter or Space
+/// chooses it. The app shows [[Preview.current]].
+@derive(Eq)
+pub struct Preview {
+    pub roving: RovingFocus
+    /// The chosen option.
+    pub value: str
+    /// The option that is tried.
+    pub shown: Option<str> = .None
+    priv drag: Drag = Drag { cancel_on_escape: true }
+}
+
+/// Options with `value` chosen. `name` tells them from the window's other groups.
+pub fn Preview.new(name: str, value: str) -> Preview {
+    Preview { roving: RovingFocus { name: name.clone(), orientation: .Horizontal }, value: value.clone() }
+}
+
+/// What to show: the option that is tried, or the chosen one.
+pub fn Preview.current(p: Preview) -> str {
+    p.shown.clone() ?? p.value.clone()
+}
+
+/// Makes the part drawn last an option.
+pub fn Preview.option<Msg>(p: Preview, mut v: ui.View<Msg>, item: Item, wrap: (move Preview.Event) -> Msg) needs { Places } {
+    let is_right_to_left = v.rtl()
+    watch(last_part(v))
+    p.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: item.disabled, focusable: !item.disabled, preferred: item.value == p.value })
+    v.describe_label(item.label)
+    v.describe_radio(item.value == p.value)
+    if item.disabled { v.describe(ui.DISABLED, "") }
+    v.on_input { move input =>
+        if p.drag.wants(input) { return .Send(wrap(.Mouse { value: item.value.clone(), input })) }
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if is_plain_press(input) || (key is .Escape && p.shown is .Some(_)) || roving_step(key, input.mods, p.roving.orientation, is_right_to_left) is .Some(_) {
+                .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
+            } else { .Pass }
+            .Blur => if p.shown == .Some(item.value.clone()) { .Send(wrap(.Left { value: item.value.clone() })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// What `event` would change, without changing it.
+pub fn Preview.propose(p: Preview, move event: Preview.Event) -> Preview.Change needs { Places } {
+    let change = Preview.Change { shown: p.shown.clone(), drag: p.drag }
+    match move event {
+        .Mouse { value, input } => match change.drag.follow(input) {
+            .Pressed { .. } => change.show(p, .Some(value), .ItemHover, .Mouse)
+            .Moved(moved) => change.show(p, p.option_under(moved.x, moved.y), .ItemHover, .Mouse)
+            .Ended { canceled, .. } => {
+                let landed: Option<str> = if canceled { .None } else { p.option_under(input.rect.x + input.x, input.rect.y + input.y) }
+                if landed is .Some(value) { change.choose(p, value, .Mouse) } else { change.show(p, .None, .FocusOut, .Mouse) }
+            }
+            .Nothing => ()
+        }
+        .Key(pressed) => {
+            if pressed.input.kind is .Key { key: .Escape, .. } {
+                change.drag.stop()
+                change.show(p, .None, .EscapeKey, .Keyboard)
+                return change
+            }
+            if is_plain_press(pressed.input) {
+                change.choose(p, p.shown.clone() ?? pressed.key.clone(), .Keyboard)
+                return change
+            }
+            let moved = p.roving.propose(pressed)
+            if moved.to is .Some(to) { change.show(p, .Some(to.clone()), .ListNavigation, .Keyboard) }
+            change.focus = .Some(moved)
+        }
+        .Left { value } => if p.shown == .Some(value) { change.show(p, .None, .FocusOut, .Programmatic) }
+        .Show { value } => change.show(p, .Some(value), .Imperative, .Programmatic)
+        .Clear => change.show(p, .None, .Imperative, .Programmatic)
+    }
+    change
+}
+
+/// Carries out what [[Preview.propose]] returned.
+pub fn Preview.apply<Msg>(mut p: Preview, move change: Preview.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    p.drag = change.drag
+    if change.focus is .Some(moved) { p.roving.apply(moved, mut cmds) }
+    p.shown = change.shown
+    if change.value is .Some(value) { p.value = value }
+}
+
+/// [[Preview.propose]] and [[Preview.apply]] in one, for an app that refuses nothing.
+pub fn Preview.on<Msg>(mut p: Preview, move event: Preview.Event, mut cmds: ui.Cmds<Msg>) -> Preview.Change needs { Places } {
+    let change = p.propose(move event)
+    p.apply(change.clone(), mut cmds)
+    change
+}
+
+/// The option a screen reader should hear about, after an arrow key showed it.
+/// [[preview_message]] says it in English.
+pub fn Preview.Change.message(c: Preview.Change) -> Option<str> {
+    if c.reason is .ListNavigation { c.shown.clone() } else { .None }
+}
+
+/// The message in English, for an option called `label`.
+pub fn preview_message(label: str) -> str {
+    "Previewing $label. Enter to keep it."
+}
+
+priv fn Preview.option_under(p: Preview, x: f32, y: f32) -> Option<str> needs { Places } {
+    for member in Places.members(ui.key(p.roving.name)) {
+        if Places.of(member.id) is .Some(rect) && rect.contains(x, y) { return .Some(member.key.clone()) }
+    }
+    .None
+}
+
+priv fn Preview.is_disabled(p: Preview, value: str) -> bool needs { Places } {
+    let members = Places.members(ui.key(p.roving.name))
+    members.find_index { member => member.key == value && member.disabled } is .Some(_)
+}
+
+priv fn Preview.Change.show(mut c: Preview.Change, p: Preview, move value: Option<str>, reason: Reason, source: Source) needs { Places } {
+    let next: Option<str> = if move value is .Some(tried) && tried != p.value && !p.is_disabled(tried) { .Some(tried) } else { .None }
+    if next == c.shown { return }
+    c.shown = next
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Preview.Change.choose(mut c: Preview.Change, p: Preview, value: str, source: Source) needs { Places } {
+    if value != p.value && !p.is_disabled(value) { c.value = .Some(value.clone()) }
+    c.shown = .None
+    c.reason = .ItemPress
+    c.source = source
+}

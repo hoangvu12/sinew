@@ -1,0 +1,76 @@
+namespace sinew
+
+@derive(Eq)
+priv enum PreviewMsg {
+    Preview(Preview.Event)
+    Nothing
+}
+
+priv struct PreviewPage {
+    preview: Preview
+    has_keys: bool
+    log: Vec<str> = []
+}
+
+priv const FONTS: [str; 4] = ["sans", "serif", "wide", "mono"]
+
+impl TestPage<PreviewMsg> for PreviewPage {
+    fn part(_p: PreviewPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "before" || name == "after" { page.child(name) } else { page.child("fonts").child(name) }
+    }
+
+    fn step(_p: PreviewPage, word: str, rest: str) -> Option<PreviewMsg> {
+        match word {
+            "show" => .Some(.Preview(.Show { value: rest.clone() }))
+            "clear" => .Some(.Preview(.Clear))
+            _ => .None
+        }
+    }
+}
+
+priv fn PreviewPage.draw(p: PreviewPage, mut v: ui.View<PreviewMsg>) needs { Places } {
+    v.col("page", ui.Box.fill()) { mut v =>
+        v.rect("before", ui.Box.fixed(60.0, 30.0))
+        v.on_click(.Nothing)
+        v.row("fonts", ui.Box {}) { mut v =>
+            for font in FONTS {
+                v.rect(font, ui.Box.fixed(60.0, 30.0))
+                p.preview.option(mut v, Item { value: font.clone(), label: font.upper(), disabled: font == "wide" }) { move e => .Preview(e) }
+            }
+        }
+        v.rect("after", ui.Box.fixed(60.0, 30.0))
+        v.on_click(.Nothing)
+    }
+}
+
+priv fn PreviewPage.on(mut p: PreviewPage, move msg: PreviewMsg, mut cmds: ui.Cmds<PreviewMsg>) needs { Places } {
+    let .Preview(event) = move msg else { return }
+    let before = p.preview.shown.clone()
+    let change = p.preview.on(event, mut cmds)
+    if change.value is .Some(value) { p.log.push("value $value ${reason_word(change.reason)}") }
+    if change.shown != before { p.log.push("show ${change.shown.clone() ?? "-"} ${reason_word(change.reason)}") }
+    if change.message() is .Some(shown) { Places.announce(preview_message(shown.upper()), .Polite) }
+}
+
+priv fn PreviewPage.snapshot(mut p: PreviewPage, scene: ui.Scene<PreviewMsg>, said: str) -> str needs { Places } {
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let focus = if !p.has_keys { "-" } else { focused_name(p, scene, ["before", "after", "sans", "serif", "wide", "mono"]) }
+    "${p.preview.current()} | ${p.preview.value} | $focus | $said | $events"
+}
+
+test "options are tried before they are chosen like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("preview")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, PreviewPage { preview: Preview.new("fonts", "sans"), has_keys: one.settings.is_on("keys") }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(w.scene, said)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

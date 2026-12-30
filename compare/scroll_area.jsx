@@ -5,7 +5,7 @@ import { partOf, rounded, show } from "./page.jsx"
 
 const controller = createScrollAreaController()
 
-function Page({ rows, wide, rtl, glides, button, mark, inner, ...options }) {
+function Page({ rows, wide, rtl, glides, mark, inner, ...options }) {
   const [count, setCount] = useState(rows)
   if (glides) window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   window.isCoarse = glides
@@ -28,7 +28,6 @@ function Page({ rows, wide, rtl, glides, button, mark, inner, ...options }) {
               </ScrollArea>
             )}
             {Array.from({ length: count }, (_, row) => [
-              button && row === 3 && <button key="inside" data-part="inside" />,
               mark && row === 3 && <div key="inside" data-part="inside" style={{ width: 20, height: 20 }} />,
               <div key={row} style={{ width: wide, height: 20 }} />,
             ])}

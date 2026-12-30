@@ -42,7 +42,7 @@ function Page({ value, x, y, rtl }) {
   const [locked, setLocked] = useState(false)
   axes ??= { value: { x: value[0], y: value[1] }, x: axisOf(x), y: axisOf(y) }
   window.steps = {
-    disable: () => flushSync(() => setLocked(true)),
+    lock: (how) => flushSync(() => setLocked(how === "on")),
     set: (at) => area.set({ x: Number(at.split(",")[0]), y: Number(at.split(",")[1]) }),
   }
   return (

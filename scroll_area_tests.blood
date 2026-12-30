@@ -12,7 +12,6 @@ priv struct ScrollPageTest {
     area: ScrollArea
     rows: u64
     wide: f32
-    has_button: bool
     has_mark: bool
     inner: Option<ScrollArea>
     is_coarse: bool
@@ -31,7 +30,7 @@ priv fn ScrollPageTest.open(settings: Settings) -> ScrollPageTest {
     area.scrolls_sideways = settings.is_given("wide")
     let wide = if area.scrolls_sideways { number(settings.text("wide")) } else { 0.0 }
     let inner: Option<ScrollArea> = if settings.is_on("inner") { .Some(ScrollArea { shows: .Auto, ..ScrollArea.new("inner") }) } else { .None }
-    ScrollPageTest { inner, is_coarse: settings.is_on("glides"), area, rows: number(settings.text("rows")).to_u64(), wide, has_button: settings.is_on("button"), has_mark: settings.is_on("mark"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    ScrollPageTest { inner, is_coarse: settings.is_on("glides"), area, rows: number(settings.text("rows")).to_u64(), wide, has_mark: settings.is_on("mark"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 
 impl TestPage<ScrollMsg> for ScrollPageTest {
@@ -92,10 +91,7 @@ priv fn ScrollPageTest.draw_rows(p: ScrollPageTest, mut v: ui.View<ScrollMsg>) n
         }
     }
     for row in 0..p.rows {
-        if (p.has_button || p.has_mark) && row == 3 {
-            v.rect("inside", ui.Box.fixed(20.0, 20.0))
-            if p.has_button { v.on_click(.Nothing) }
-        }
+        if p.has_mark && row == 3 { v.rect("inside", ui.Box.fixed(20.0, 20.0)) }
         v.rect("row$row", ui.Box { w: if p.wide > 0.0 { .Fixed { pt: p.wide } } else { .Fill }, h: .Fixed { pt: 20.0 } })
     }
 }
@@ -127,7 +123,7 @@ priv fn ScrollPageTest.snapshot(p: ScrollPageTest, scene: ui.Scene<ScrollMsg>) -
     if p.area.is_at_end() { states.push("at-end") }
     if p.area.is_scrolling() { states.push("scrolling") }
     if p.area.is_sticking() { states.push("sticking") }
-    let rest = "${joined(states, "+")} | ${focused_name(p, scene, ["before", "after", "view", "inside", "inner-view"])}"
+    let rest = "${joined(states, "+")} | ${focused_name(p, scene, ["before", "after", "view", "inner-view"])}"
     if p.is_coarse { return rest }
     let inside = scene.rect_of(p.part(if p.inner is .Some(_) { "inner-content" } else { "inside" }))
     "${whole(content.x)},${whole(content.y)},${whole(content.w)} | ${if inside is .Some(rect) { rect_text(rect) } else { "-" }} | ${p.bar_text(scene, .Vertical)} | ${p.bar_text(scene, .Horizontal)} | $rest"

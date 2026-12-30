@@ -97,7 +97,6 @@ pub fn Area.thumb<Msg>(a: Area, mut v: ui.View<Msg>, size: ui.Size, label: str, 
         v.describe_label(label)
         v.describe(if a.disabled && a.grab is .None { ui.DISABLED } else { 0 }, value_text ?? a.text())
         v.on_input { move input =>
-            if a.drag.wants(input) { return .Send(wrap(.Surface { input, is_rtl })) }
             if input.kind is .Key { key, .. } && area_step(a, key, input.mods, is_rtl) is .Some(_) { .Send(wrap(.Thumb { input, is_rtl })) } else { .Pass }
         }
     }
