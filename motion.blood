@@ -1,0 +1,135 @@
+namespace sinew
+
+/// How fast a drag is going when it is let go, along one axis: [[VelocityTracker.add]] on every
+/// move, then [[VelocityTracker.velocity]] on the release. A pointer that stopped before letting go
+/// reads 0. Track x and y with one each.
+@derive(Eq)
+pub struct VelocityTracker {
+    /// How far back moves count, before the newest.
+    pub horizon: std.time.Duration = std.time.millis(70)
+    /// How old the newest move can be before the pointer counts as stopped.
+    pub stale_after: std.time.Duration = std.time.millis(40)
+    /// The fastest it reads, in points per millisecond either way.
+    pub max_speed: f32 = 8.0
+    priv samples: Vec<Sample> = []
+}
+
+@derive(Copy, Eq)
+priv struct Sample {
+    time_ns: u64
+    position: f32
+}
+
+pub fn VelocityTracker.add(mut t: VelocityTracker, time_ns: u64, position: f32) {
+    if !t.samples.is_empty() && time_ns <= t.samples[t.samples.len() - 1].time_ns { return }
+    let horizon = t.horizon.ns.to_u64()
+    t.samples.retain { s => time_ns - s.time_ns <= horizon }
+    t.samples.push(Sample { time_ns, position })
+}
+
+/// The speed at `now_ns`, in points per millisecond.
+pub fn VelocityTracker.velocity(t: VelocityTracker, now_ns: u64) -> f32 {
+    if t.samples.len() < 2 { return 0.0 }
+    let newest = t.samples[t.samples.len() - 1].time_ns
+    if now_ns > newest + t.stale_after.ns.to_u64() { return 0.0 }
+    std.num.clamp(end_slope(t.samples, newest), -t.max_speed, t.max_speed)
+}
+
+/// Forgets every move, for the next drag.
+pub fn VelocityTracker.reset(mut t: VelocityTracker) {
+    t.samples.clear()
+}
+
+priv const FEWEST_FOR_A_CURVE: u64 = 4
+
+priv fn end_slope(samples: [Sample], newest_ns: u64) -> f32 {
+    let (s1, s2, s3, s4) = (0.0f64, 0.0f64, 0.0f64, 0.0f64)
+    let (x0, x1, x2) = (0.0f64, 0.0f64, 0.0f64)
+    for s in samples {
+        let t = -((newest_ns - s.time_ns).to_f64() / 1.0e6)
+        let x = s.position.to_f64()
+        s1 += t
+        s2 += t * t
+        s3 += t * t * t
+        s4 += t * t * t * t
+        x0 += x
+        x1 += x * t
+        x2 += x * t * t
+    }
+    let s0 = samples.len().to_f64()
+    let line = (s0 * x1 - s1 * x0) / (s0 * s2 - s1 * s1)
+    if samples.len() < FEWEST_FOR_A_CURVE { return line.to_f32() }
+    let determinant = s0 * (s2 * s4 - s3 * s3) - s1 * (s1 * s4 - s3 * s2) + s2 * (s1 * s3 - s2 * s2)
+    if determinant.abs() < 1.0e-9 { return line.to_f32() }
+    ((s0 * (x1 * s4 - s3 * x2) - x0 * (s1 * s4 - s3 * s2) + s2 * (s1 * x2 - x1 * s2)) / determinant).to_f32()
+}
+
+/// How far something thrown at `velocity` points per millisecond travels before it stops, slowing
+/// by `rate` every millisecond: 0.998 for a scrolling list, 0.99 for a sheet.
+pub fn project_distance(velocity: f32, rate: f32) -> f32 {
+    velocity * rate / (1.0 - rate)
+}
+
+/// How far something shows past an edge when it is dragged `overshoot` past it. It resists more
+/// the further it goes, and never reaches `dimension`.
+pub fn rubber_band(overshoot: f32, dimension: f32, coefficient: f32 = 0.55) -> f32 {
+    if overshoot <= 0.0 { return 0.0 }
+    (1.0 - 1.0 / (overshoot * coefficient / dimension + 1.0)) * dimension
+}
+
+/// Which of `count` equal wedges around a center a stroke points into, clockwise from the top or
+/// from `start` turns: with four, 0 is up, 1 right, 2 down and 3 left. `.None` while the stroke is
+/// shorter than `dead_zone`.
+pub fn sector_of(dx: f32, dy: f32, count: u64, dead_zone: f32 = 18.0, start: f32 = 0.0) -> Option<u64> {
+    if count == 0 || std.f32.hypot(dx, dy) < dead_zone { return .None }
+    let turns = std.f32.atan2(dx, -dy) / motion.TAU - start + 2.0
+    let turn = turns - std.f32.floor(turns)
+    .Some(std.f32.floor(turn * count.to_f32() + 0.5).to_u64() % count)
+}
+
+/// Something that animates in when it shows and out when it hides, and stays drawn until it is out.
+@derive(Eq)
+pub struct Presence {
+    /// The springs it comes and goes on. Without them it shows and hides at once.
+    pub token: Option<motion.Token> = .None
+    /// `.Open` to start with it shown, which doesn't animate.
+    pub phase: Phase = .Closed
+    priv turn: u64 = 0
+}
+
+/// It finished coming or going. Hand it to [[Presence.on]].
+@derive(Copy, Eq)
+pub struct Presence.Event {
+    priv turn: u64
+}
+
+pub fn Presence.is_open(p: Presence) -> bool {
+    p.phase is .Open
+}
+
+/// Shows or hides it. The event comes back when the animation is over.
+pub fn Presence.set<Msg>(mut p: Presence, open: bool, mut cmds: ui.Cmds<Msg>, wrap: (Presence.Event) -> Msg) {
+    if open == p.is_open() { return }
+    p.turn += 1
+    p.phase = if open { .Open } else if p.token is .Some(_) { .Closing } else { .Closed }
+    let seconds = if p.token is .Some(token) { motion.settling(if open { token.enter } else { token.exit }, SETTLED) } else { 0.0 }
+    cmds.after(std.time.millis((seconds * 1000.0).to_i64()), wrap(Presence.Event { turn: p.turn }))
+}
+
+priv const SETTLED: f32 = 0.001
+
+/// Whether it just finished showing or hiding, and which. `.None` when it was turned around since.
+pub fn Presence.on(mut p: Presence, event: Presence.Event) -> Option<bool> {
+    if event.turn != p.turn { return .None }
+    if p.phase is .Closing { p.phase = .Closed }
+    .Some(p.is_open())
+}
+
+/// How far in it is, from 0 to 1, for the app's own fade, slide or scale. `key` is the part it
+/// moves, in the container that is being drawn. Turned around halfway, it goes back from where it is.
+pub fn Presence.progress<Msg>(p: Presence, mut v: ui.View<Msg>, key: str) -> f32 needs { Places } {
+    let is_drawn = Places.of(v.scope_id().child(key)) is .Some(_)
+    let target = if p.is_open() && (is_drawn || p.turn == 0) { 1.0f32 } else { 0.0 }
+    let .Some(token) = p.token else { return if p.is_open() { 1.0 } else { 0.0 } }
+    v.spring(key, target, token)
+}
