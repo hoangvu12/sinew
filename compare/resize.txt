@@ -1,0 +1,174 @@
+case a drag lands on the grid, a press that stays is a click
+set step 10
+do 340 press se
+is 140,100,120,80 40,40,0,0 | - - | se | - | click se
+do 408 down
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 458 move 275,193
+is 140,100,141,99 40,40,0,0 | se - | se | - | -
+do 574 up
+is 140,100,140,100 40,40,0,0 | - - | se | Frame resized to 140 by 100. | resized drag
+do 625 move w
+is 140,100,140,100 40,40,0,0 | - - | se | - | -
+do 740 down
+is 140,100,140,100 40,40,0,0 | - - | w | - | -
+do 790 move 126,115
+is 120,100,160,100 40,40,0,0 | w - | w | - | -
+do 907 up
+is 120,100,160,100 40,40,0,0 | - - | w | Frame resized to 160 by 100. | resized drag
+case the box itself moves
+set step 10
+do 334 move 180,140
+is 140,100,120,80 40,40,0,0 | - - | - | - | -
+do 452 down
+is 140,100,120,80 40,40,0,0 | - - | frame | - | -
+do 502 move 203,151
+is 163,111,120,80 40,40,0,0 | move - | frame | - | -
+do 618 up
+is 160,110,120,80 40,40,0,0 | - - | frame | Frame moved to 120, 70. | resized drag
+do 668 key ArrowLeft
+is 150,110,120,80 40,40,0,0 | - - | frame | Frame moved to 110, 70. | resized resize-key
+do 719 press 200,150
+is 150,110,120,80 40,40,0,0 | - - | frame | - | click frame
+case escape and another window put it back
+do 230 move se
+is 140,100,120,80 40,40,0,0 | - - | - | - | -
+do 346 down
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 396 move 275,193
+is 140,100,141,99 40,40,0,0 | se - | se | - | -
+do 512 key Escape
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 562 up
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 612 move se
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 728 down
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 778 move 275,193
+is 140,100,141,99 40,40,0,0 | se - | se | - | -
+do 895 window inactive
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+case Shift keeps the shape
+do 243 hold Shift
+is 140,100,120,80 40,40,0,0 | - - | - | - | -
+do 295 move se
+is 140,100,120,80 40,40,0,0 | - - | - | - | -
+do 411 down
+is 140,100,120,80 40,40,0,0 | - - | se | - | -
+do 461 move 285,193
+is 140,100,151,101 40,40,0,0 | se - | se | - | -
+do 576 up
+is 140,100,151,101 40,40,0,0 | - - | se | Frame resized to 151 by 101. | resized drag
+do 628 release Shift
+is 140,100,151,101 40,40,0,0 | - - | se | - | -
+case keys on a side
+set step 4
+set largeStep 30
+set min 40,30
+set max 200,150
+do 275 press e
+is 140,100,120,80 40,40,0,0 | - - | e | - | click e
+do 343 key ArrowRight
+is 140,100,124,80 40,40,0,0 | - - | e | Frame resized to 124 by 80. | resized resize-key
+do 393 key ArrowDown
+is 140,100,124,80 40,40,0,0 | - - | e | - | left ArrowDown
+do 443 key Control+ArrowRight
+is 140,100,124,80 40,40,0,0 | - - | e | - | left ArrowRight
+do 492 key Shift+ArrowLeft
+is 140,100,94,80 40,40,0,0 | - - | e | Frame resized to 94 by 80. | resized resize-key
+do 542 key PageUp
+is 140,100,124,80 40,40,0,0 | - - | e | Frame resized to 124 by 80. | resized resize-key
+do 593 key PageDown
+is 140,100,94,80 40,40,0,0 | - - | e | Frame resized to 94 by 80. | resized resize-key
+do 642 key End
+is 140,100,200,80 40,40,0,0 | - - | e | Frame resized to 200 by 80. | resized resize-key
+do 692 key End
+is 140,100,200,80 40,40,0,0 | - - | e | - | -
+do 742 key Home
+is 140,100,40,80 40,40,0,0 | - - | e | Frame resized to 40 by 80. | resized resize-key
+case keys on the top
+set min 40,30
+do 257 press n
+is 140,100,120,80 40,40,0,0 | - - | n | - | click n
+do 324 key PageUp
+is 140,90,120,90 40,40,0,0 | - - | n | Frame resized to 120 by 90. | resized resize-key
+do 375 key PageDown
+is 140,100,120,80 40,40,0,0 | - - | n | Frame resized to 120 by 80. | resized resize-key
+do 427 key Home
+is 140,150,120,30 40,40,0,0 | - - | n | Frame resized to 120 by 30. | resized resize-key
+do 476 key End
+is 140,150,120,30 40,40,0,0 | - - | n | - | -
+do 525 key ArrowUp
+is 140,149,120,31 40,40,0,0 | - - | n | Frame resized to 120 by 31. | resized resize-key
+do 574 key ArrowRight
+is 140,149,120,31 40,40,0,0 | - - | n | - | left ArrowRight
+case keys on the bottom and the left
+set min 40,30
+set max 200,150
+do 239 press s
+is 140,100,120,80 40,40,0,0 | - - | s | - | click s
+do 307 key PageDown
+is 140,100,120,90 40,40,0,0 | - - | s | Frame resized to 120 by 90. | resized resize-key
+do 357 key End
+is 140,100,120,150 40,40,0,0 | - - | s | Frame resized to 120 by 150. | resized resize-key
+do 408 press w
+is 140,100,120,150 40,40,0,0 | - - | w | - | click w
+do 457 key PageUp
+is 130,100,130,150 40,40,0,0 | - - | w | Frame resized to 130 by 150. | resized resize-key
+do 507 key Home
+is 220,100,40,150 40,40,0,0 | - - | w | Frame resized to 40 by 150. | resized resize-key
+case keys on a corner
+do 288 press ne
+is 140,100,120,80 40,40,0,0 | - - | ne | - | click ne
+do 356 key ArrowUp
+is 140,99,120,81 40,40,0,0 | - - | ne | Frame resized to 120 by 81. | resized resize-key
+do 406 key ArrowRight
+is 140,99,121,81 40,40,0,0 | - - | ne | Frame resized to 121 by 81. | resized resize-key
+do 456 key PageUp
+is 140,99,121,81 40,40,0,0 | - - | ne | - | -
+case a drag on empty space draws a box
+set scale 2
+do 252 move 120,60
+is 240,160,240,160 40,40,0,0 | - - | - | - | -
+do 370 down
+is 240,160,240,160 40,40,0,0 | - - | - | - | -
+do 422 move 90,100
+is 240,160,240,160 90,60,30,40 | - sw | - | - | -
+do 535 up
+is 240,160,240,160 90,60,30,40 | - - | - | Area resized to 15 by 20. | resized drag
+do 586 move 200,120
+is 240,160,240,160 90,60,30,40 | - - | - | - | -
+do 702 down
+is 240,160,240,160 90,60,30,40 | - - | - | - | -
+do 752 move 160,90
+is 240,160,240,160 160,90,40,30 | - nw | - | - | -
+do 868 hold Shift
+is 240,160,240,160 160,90,40,30 | - nw | - | - | -
+do 919 move 150,90
+is 240,160,240,160 150,70,50,50 | - nw | - | - | -
+do 1036 up
+is 240,160,240,160 150,70,50,50 | - - | - | Area resized to 25 by 25. | resized drag
+do 1086 release Shift
+is 240,160,240,160 150,70,50,50 | - - | - | - | -
+case code resizes it
+do 282 by se,10,20
+is 140,100,130,100 40,40,0,0 | - - | - | Frame resized to 130 by 100. | resized imperative
+do 333 to 10,20,30,40
+is 50,60,30,40 40,40,0,0 | - - | - | Frame resized to 30 by 40. | resized imperative
+do 383 to 10,20,30,40
+is 50,60,30,40 40,40,0,0 | - - | - | - | -
+case it stays when it is disabled
+set disabled true
+do 263 press e
+is 140,100,120,80 40,40,0,0 | - - | e | - | click e
+do 332 down
+is 140,100,120,80 40,40,0,0 | - - | e | - | -
+do 382 move 275,193
+is 140,100,120,80 40,40,0,0 | - - | e | - | -
+do 497 up
+is 140,100,120,80 40,40,0,0 | - - | e | - | -
+do 547 key Home
+is 140,100,120,80 40,40,0,0 | - - | e | - | -
+do 597 by e,10,20
+is 140,100,120,80 40,40,0,0 | - - | e | - | -

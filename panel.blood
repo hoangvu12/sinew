@@ -1,0 +1,44 @@
+namespace sinew
+
+priv const PANEL_BODY: str = "body"
+
+/// A part that opens and closes in place, like an answer under its question. It knows how high its
+/// content is, so the app can animate it open, and it hands focus back when it closes around it.
+@derive(Eq)
+pub struct Panel {
+    pub presence: Presence = Presence {}
+}
+
+pub fn Panel.is_open(p: Panel) -> bool {
+    p.presence.is_open()
+}
+
+/// How high to draw it: its content's height while it opens and closes, and whatever the content
+/// takes once it is open. `key` is the name [[Panel.content]] draws it with. Clip what sticks out.
+pub fn Panel.height<Msg>(p: Panel, mut v: ui.View<Msg>, key: str) -> ui.Sizing needs { Places } {
+    let shown = p.presence.progress(mut v, key)
+    let size = panel_size(v.scope_id().child(key))
+    if shown == 1.0 && p.is_open() { .Hug } else { .Fixed { pt: shown * size.h } }
+}
+
+/// [[Panel.height]], for a panel that opens sideways.
+pub fn Panel.width<Msg>(p: Panel, mut v: ui.View<Msg>, key: str) -> ui.Sizing needs { Places } {
+    let shown = p.presence.progress(mut v, key)
+    let size = panel_size(v.scope_id().child(key))
+    if shown == 1.0 && p.is_open() { .Hug } else { .Fixed { pt: shown * size.w } }
+}
+
+/// Draws it while it is open or closing. `inner` is the box around the content, which keeps its
+/// size while `outer` opens and closes over it. `trigger` gets focus when the panel closes with
+/// focus inside.
+pub fn Panel.content<Msg>(p: Panel, mut v: ui.View<Msg>, key: str, outer: ui.Box, inner: ui.Box, trigger: ui.Id, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let was_drawn = Places.of(v.scope_id().child(key)) is .Some(_)
+    if was_drawn && !p.is_open() { Places.pass_focus(trigger) }
+    if p.presence.phase is .Closed { return }
+    v.col(key, outer) { mut v => v.col(PANEL_BODY, inner) { mut v => body(mut v) } }
+    if !p.is_open() { v.describe(ui.DISABLED, "") }
+}
+
+priv fn panel_size(id: ui.Id) -> ui.Rect needs { Places } {
+    Places.of(id.child(PANEL_BODY)) ?? ui.Rect.zero()
+}

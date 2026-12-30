@@ -1,0 +1,106 @@
+namespace sinew
+
+@derive(Eq)
+priv enum MoveMsg {
+    Move(Move.Event)
+    Left { key: str }
+}
+
+priv struct MovePage {
+    move_: Move
+    items: Vec<MoveItem>
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn MovePage.open(settings: Settings) -> MovePage {
+    let bounds: Option<ui.Rect> = if settings.is_on("bounded") { .Some(ui.Rect.new(0.0, 10.0, 100.0, 80.0)) } else { .None }
+    let move_ = Move { group: settings.words("group") }
+    if !settings.text("step").is_empty() { move_.step = number(settings.text("step")) }
+    if !settings.text("scale").is_empty() { move_.scale = number(settings.text("scale")) }
+    if !settings.text("largeStep").is_empty() { move_.large_step = .Some(number(settings.text("largeStep"))) }
+    MovePage {
+        move_, items: [
+            MoveItem { key: "a", x: 20.0, y: 20.0, label: "A", bounds }
+            MoveItem { key: "b", x: 120.0, y: 80.0, label: "B", bounds }
+            MoveItem { key: "c", x: 20.0, y: 160.0, label: "C", bounds, disabled: settings.words("fixed").contains("c") }
+        ]
+    }
+}
+
+priv fn placed_part(board: ui.Id, name: str) -> ui.Id {
+    board.child(name).child("reach").child("room").child("part")
+}
+
+impl TestPage<MoveMsg> for MovePage {
+    fn part(_p: MovePage, name: str) -> ui.Id { placed_part(ui.key("page").child("board"), name) }
+
+    fn step(_p: MovePage, word: str, rest: str) -> Option<MoveMsg> {
+        let words = rest.split(",")
+        if words.len() < 3 { return .None }
+        let (x, y) = (number(words[1]), number(words[2]))
+        match word {
+            "by" => .Some(.Move(.By { keys: words[0].split("+"), dx: x, dy: y }))
+            "to" => .Some(.Move(.To { key: words[0].clone(), x, y }))
+            _ => .None
+        }
+    }
+}
+
+priv fn MovePage.draw(p: MovePage, mut v: ui.View<MoveMsg>) {
+    v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(40.0) }) { mut v =>
+        v.stack("board", ui.Box.fixed(600.0, 400.0)) { mut v =>
+            let scale = p.move_.scale
+            for item in p.items {
+                let at = p.move_.shown(item)
+                placed(mut v, item.key, ui.Rect.new(at.x * scale, at.y * scale, 60.0 * scale, 40.0 * scale)) { mut v =>
+                    v.rect("part", ui.Box.fill())
+                    let key = item.key.clone()
+                    v.on_input { move input =>
+                        if p.move_.wants(item, input) { return .Send(.Move(.Item { key: key.clone(), input })) }
+                        if input.kind is .Key { key: pressed, .. } && arrow(pressed) is .Some(_) { .Send(.Left { key: if pressed is .Down { "ArrowDown" } else { "ArrowLeft" } }) } else { .Pass }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn MovePage.on(mut p: MovePage, move msg: MoveMsg, mut _cmds: ui.Cmds<MoveMsg>) {
+    match move msg {
+        .Move(event) => {
+            let change = p.move_.on(event, mut p.items)
+            if change.clicked is .Some(key) { p.log.push("click $key") }
+            if change.moved is .Some(_) { p.log.push("moved ${reason_word(change.reason)}") }
+            if change.message() is .Some(message) { p.said = move_message(message) }
+        }
+        .Left { key } => p.log.push("left $key")
+    }
+}
+
+priv fn MovePage.snapshot(mut p: MovePage, scene: ui.Scene<MoveMsg>) -> str needs { Places } {
+    let names = ["a", "b", "c"]
+    let places: Vec<str> = []
+    let dragging: Vec<str> = []
+    for name in names {
+        let rect = scene.rect_of(p.part(name)) ?? ui.Rect.zero()
+        places.push("${whole(rect.x)},${whole(rect.y)}")
+        if p.move_.is_dragging(name) { dragging.push(name.clone()) }
+    }
+    let seen = "${std.text.join(places, " ")} | ${joined(dragging, "+")} | ${focused_name(p, scene, names)} | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "items move like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("move")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, MovePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

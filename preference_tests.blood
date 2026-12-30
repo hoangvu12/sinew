@@ -1,0 +1,71 @@
+namespace sinew
+
+priv enum ChoiceMsg {
+    Set { value: str }
+    Again
+    Elsewhere { value: str }
+}
+
+priv struct ChoicePage { preference: Preference }
+
+priv fn density_store() -> ValueStorage {
+    .Local { id: "density" }
+}
+
+priv fn density() -> Preference needs { Storage } {
+    Preference.new(["compact", "cozy", "roomy"], "cozy", .Some(density_store()))
+}
+
+impl TestPage<ChoiceMsg> for ChoicePage {
+    fn part(_p: ChoicePage, name: str) -> ui.Id {
+        ui.key(name)
+    }
+
+    fn step(_p: ChoicePage, word: str, rest: str) -> Option<ChoiceMsg> {
+        match word {
+            "set" => .Some(.Set { value: rest.clone() })
+            "again" => .Some(.Again)
+            "elsewhere" => .Some(.Elsewhere { value: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn choice_on(mut p: ChoicePage, msg: ChoiceMsg) needs { Storage } {
+    match msg {
+        .Set { value } => { let _ = p.preference.set(value) }
+        .Again => p.preference = density()
+        .Elsewhere { value } => {
+            let _ = if value.is_empty() { Storage.remove(density_store()) } else { Storage.set(density_store(), value) }
+            let _ = p.preference.read()
+        }
+    }
+}
+
+test "a preference does what UI SDK's does" {
+    let cases = provide { std.sys.Host } { recorded_cases("preference")? }
+    let found = ""
+    for one in cases {
+        let folders = std.sys.EnvMap.from([(if one.settings.is_on("blocked") { "NO_HOME" } else { "HOME" }, "/home/ana")])?
+        provide { std.sys.MemFs(), std.sys.Env.Fixed(move folders), Storage.Live("notes"), Places.Live } {
+            found.push(first_difference(one, ChoicePage { preference: density() }, { _, mut v => v.row("page", ui.Box {}) { mut v => v.space() } }, { mut p, move msg, mut _cmds => choice_on(mut p, msg) }) { mut w =>
+                "${w.page.preference.value} | ${Storage.get(density_store()) ?? "-"}"
+            })
+        }
+    }
+    std.test.assert_msg(found.is_empty(), found)
+}
+
+test "a local value is back when the app opens again, and a session value is not" {
+    let (note, draft): (ValueStorage, ValueStorage) = (.Local { id: "note: á/b" }, .Session { id: "note: á/b" })
+    provide { std.sys.MemFs(), std.sys.Env.Fixed(std.sys.EnvMap.from([("HOME", "/home/ana")])?) } {
+        provide { Storage.Live("notes") } {
+            assert Storage.set(note, "kept") && Storage.set(draft, "forgotten")
+            assert Storage.get(draft) == .Some("forgotten")
+        }
+        provide { Storage.Live("notes") } {
+            assert Storage.get(note) == .Some("kept")
+            assert Storage.get(draft) is .None
+        }
+    }
+}

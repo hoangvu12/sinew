@@ -1,0 +1,122 @@
+namespace sinew
+
+/// The rectangle that is being drawn.
+@derive(Eq)
+pub struct LassoDraft {
+    /// Where it is on the surface.
+    pub rect: ui.Rect
+    /// What it selects when it is let go.
+    pub keys: Vec<str>
+}
+
+/// What happened on the surface. Hand it to [[Lasso.on]] or [[Lasso.propose]].
+@derive(Eq)
+pub enum Lasso.Event {
+    Pointer(ui.InputEvent)
+    Escape
+}
+
+/// What a lasso wants to change.
+@derive(Eq)
+pub struct Lasso.Change {
+    /// The new selection, once the rectangle is let go.
+    pub selected: Option<Vec<str>> = .None
+    pub reason: Reason = .Lasso
+    pub source: Source = .Mouse
+    priv next: Lasso
+}
+
+/// Selects items by drawing a rectangle around them, as on a desktop. A drag on empty space draws
+/// it, Shift adds to what is selected, and Escape lets go without selecting.
+@derive(Eq)
+pub struct Lasso {
+    pub name: str
+    pub draft: Option<LassoDraft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD }
+    priv base: Vec<str> = []
+    priv from_x: f32 = 0.0
+    priv from_y: f32 = 0.0
+}
+
+/// `name` tells it from the window's other groups.
+pub fn Lasso.new(name: str) -> Lasso {
+    Lasso { name: name.clone() }
+}
+
+/// Whether the rectangle selects an item when it is let go now.
+pub fn Lasso.touches(l: Lasso, key: str) -> bool {
+    l.draft is .Some(draft) && draft.keys.contains(key)
+}
+
+/// Makes the part drawn last the surface around the items. Tab passes it by.
+pub fn Lasso.surface<Msg>(l: Lasso, mut v: ui.View<Msg>, wrap: (move Lasso.Event) -> Msg) needs { Places } {
+    Places.pass_over(last_part(v), .Always)
+    v.on_input_masked(ui.InputMask.pointer()) { move input => if l.drag.wants(input) { .Send(wrap(.Pointer(input))) } else { .Pass } }
+    if l.draft is .None { return }
+    for shift in [false, true] { v.key(.Escape, ui.Mods { shift }, wrap(.Escape)) }
+}
+
+/// Makes the part drawn last an item the rectangle can select.
+pub fn Lasso.item<Msg>(l: Lasso, mut v: ui.View<Msg>, key: str) needs { Places } {
+    watch(last_part(v))
+    Places.name_part(ui.key(l.name).child(key), last_part(v))
+}
+
+/// What `event` would change, without changing it. `selected` is the selection now.
+pub fn Lasso.propose(l: Lasso, event: Lasso.Event, items: [Item], selected: [str]) -> Lasso.Change needs { Places } {
+    let change = Lasso.Change { next: l.clone() }
+    let .Pointer(input) = event else {
+        change.next.drag.stop()
+        change.next.draft = .None
+        return change
+    }
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    if input.kind is .Down { .. } && l.items_in(ui.Rect { x, y, w: 1.0, h: 1.0 }, items).len() > 0 { return change }
+    match change.next.drag.follow(input) {
+        .Pressed { .. } => {
+            change.next.base = if input.mods.shift { selected.to_vec() } else { [] }
+            change.next.from_x = x
+            change.next.from_y = y
+        }
+        .Moved(_) => {
+            let around = ui.Rect { x: std.num.min(l.from_x, x), y: std.num.min(l.from_y, y), w: std.f32.abs(x - l.from_x), h: std.f32.abs(y - l.from_y) }
+            let keys = l.base.clone()
+            for item in l.items_in(around, items) { if !item.disabled && !keys.contains(item.value) { keys.push(item.value.clone()) } }
+            change.next.draft = .Some(LassoDraft { rect: ui.Rect { x: around.x - input.rect.x, y: around.y - input.rect.y, ..around }, keys })
+        }
+        .Ended { canceled, .. } => {
+            if !canceled && l.draft is .Some(draft) { change.selected = .Some(draft.keys.clone()) }
+            change.next.draft = .None
+        }
+        .Nothing => ()
+    }
+    change
+}
+
+/// Carries out what [[Lasso.propose]] returned. The selection is the app's to keep.
+pub fn Lasso.apply(mut l: Lasso, change: Lasso.Change) {
+    l = change.next.clone()
+}
+
+/// [[Lasso.propose]] and [[Lasso.apply]] in one.
+pub fn Lasso.on(mut l: Lasso, event: Lasso.Event, items: [Item], selected: [str]) -> Lasso.Change needs { Places } {
+    let change = l.propose(event, items, selected)
+    l.apply(change)
+    change
+}
+
+/// What to tell a screen reader once `count` items are selected, in English.
+pub fn lasso_message(count: u64) -> str {
+    "$count ${if count == 1 { "item" } else { "items" }} selected."
+}
+
+priv fn Lasso.items_in(l: Lasso, area: ui.Rect, items: [Item]) -> Vec<Item> needs { Places } {
+    let found: Vec<Item> = []
+    for item in items {
+        let .Some(part) = Places.part_named(ui.key(l.name).child(item.value)) else { continue }
+        let .Some(place) = Places.of(part) else { continue }
+        let is_across = area.x < place.x + place.w && area.x + area.w > place.x
+        if is_across && area.y < place.y + place.h && area.y + area.h > place.y { found.push(item.clone()) }
+    }
+    found
+}

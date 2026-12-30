@@ -1,0 +1,329 @@
+namespace ground
+
+@derive(Eq)
+enum Msg {
+    Scheme(sinew.ToggleGroup.Event)
+    Density(sinew.ToggleGroup.Event)
+    Topic(sinew.CheckboxGroup.Event)
+    Weekly(sinew.Switch.Event)
+    Pinned(sinew.Toggle.Event)
+    Terms(sinew.Checkbox.Event)
+    TermsLabel
+    Save(sinew.Button.Event)
+    Undo
+    Redo
+    NewPhoto
+    Photo(sinew.Avatar.Event)
+    Uploaded
+}
+
+@derive(Eq)
+struct Edit {
+    topics: Vec<str>
+    is_weekly: bool
+    pinned: sinew.PressedState
+}
+
+struct State {
+    scheme: sinew.ColorScheme
+    schemes: sinew.ToggleGroup
+    density: sinew.Preference
+    densities: sinew.ToggleGroup
+    topics: sinew.CheckboxGroup
+    weekly: sinew.Switch = sinew.Switch {}
+    pinned: sinew.Toggle = sinew.Toggle {}
+    terms: sinew.Checkbox = sinew.Checkbox {}
+    agreement: sinew.Field
+    save: sinew.Button
+    upload: sinew.Progress = sinew.Progress { value: .Some(0.0) }
+    photo: sinew.Avatar
+    history: sinew.UndoStack<Edit>
+}
+
+struct Palette {
+    page: u32
+    surface: u32
+    raised: u32
+    line: u32
+    text: u32
+    muted: u32
+    accent: u32
+    on_accent: u32
+    danger: u32
+}
+
+const DARK: Palette = Palette { page: 0x111113, surface: 0x1a1a1d, raised: 0x2b2b30, line: 0x3a3a41, text: 0xededef, muted: 0x9a9aa3, accent: 0x6d8fd8, on_accent: 0x0b0f1a, danger: 0xf08a8a }
+const LIGHT: Palette = Palette { page: 0xf6f6f7, surface: 0xffffff, raised: 0xe4e4e8, line: 0xc9c9d0, text: 0x1b1b1f, muted: 0x66666f, accent: 0x3558a8, on_accent: 0xffffff, danger: 0xb3261e }
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn sides(x: f32) -> ui.Insets { ui.Insets { left: x, top: 0.0, right: x, bottom: 0.0 } }
+
+fn items(labels: [(str, str)]) -> Vec<sinew.Item> {
+    [sinew.Item { value: value.clone(), label: label.clone() } for (value, label) in labels]
+}
+
+fn scheme_items() -> Vec<sinew.Item> { items([("System", "System"), ("Light", "Light"), ("Dark", "Dark")]) }
+fn density_items() -> Vec<sinew.Item> { items([("compact", "Compact"), ("cozy", "Cozy"), ("roomy", "Roomy")]) }
+fn topic_items() -> Vec<sinew.Item> { items([("comments", "Comments"), ("mentions", "Mentions"), ("invoices", "Invoices")]) }
+
+fn one_of(name: str, value: str) -> sinew.ToggleGroup {
+    let group = sinew.ToggleGroup.new(name)
+    group.deselectable = false
+    group.values = [value.clone()]
+    group
+}
+
+fn start() -> State needs { sinew.Storage } {
+    let scheme = sinew.ColorScheme.new(.System, .Some(.Local { id: "color-scheme" }))
+    let density = sinew.Preference.new(["compact", "cozy", "roomy"], "cozy", .Some(.Local { id: "density" }))
+    let chosen = match scheme.value() {
+        .System => "System"
+        .Light => "Light"
+        .Dark => "Dark"
+    }
+    let save = sinew.Button.new()
+    save.pending_announcement = "Saving"
+    let topics = sinew.CheckboxGroup { values: ["mentions"] }
+    let first = Edit { topics: topics.values.clone(), is_weekly: false, pinned: .Unpressed }
+    State {
+        scheme, schemes: one_of("schemes", chosen), densities: one_of("densities", density.value), density
+        topics, save, photo: sinew.Avatar.new(), agreement: sinew.Field.new("Agree to the terms"), history: sinew.UndoStack.new(move first)
+    }
+}
+
+fn text(mut v: ui.View<Msg>, name: str, words: str, rgb: u32, size: f32) {
+    v.text(name, words, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: size } }))
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+    let is_light = s.scheme.resolved() is .Light
+    let p = if is_light { LIGHT } else { DARK }
+    sinew.Places.set_light(is_light)
+    let gap: f32 = if s.density.value == "compact" { 10.0 } else if s.density.value == "roomy" { 26.0 } else { 18.0 }
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(p.page), pad: ui.Insets.all(28.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap, style: page }) { mut v =>
+            person(s, p, mut v)
+            v.row("choices", ui.Box { gap: 20.0 }) { mut v =>
+                segments(s.schemes, scheme_items(), p, mut v) { move event => .Scheme(event) }
+                segments(s.densities, density_items(), p, mut v) { move event => .Density(event) }
+            }
+            topics(s, p, mut v)
+            weekly(s, p, mut v)
+            storage(p, mut v)
+            agreement(s, p, mut v)
+            saving(s, p, mut v)
+        }
+    }
+}
+
+fn person(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.row("person", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+        let face = v.style(ui.Style { bg: color(if s.photo.shows_image() { p.accent } else { p.raised }), radius: 22.0, focus_for: v.scope_id().child("photo") })
+        v.row("photo", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center, style: face }) { mut v =>
+            if s.photo.shows_image() { text(mut v, "image", "☺", p.on_accent, 24.0) }
+            if s.photo.shows_fallback() { text(mut v, "initials", "AN", p.text, 15.0) }
+        }
+        sinew.Button.new().part(mut v) { move _event => .NewPhoto }
+        v.describe_label("Load a photo of Ana")
+        text(mut v, "name", "Ana Nowak", p.text, 17.0)
+        v.space()
+        let held = s.pinned.pressed is .Pressed
+        press_face("pin", if held { "Pinned" } else { "Pin" }, held, false, p, mut v)
+        s.pinned.part(mut v) { move event => .Pinned(event) }
+        step("Undo", s.history.can_undo(), .Undo, p, mut v)
+        step("Redo", s.history.can_redo(), .Redo, p, mut v)
+    }
+}
+
+fn step(label: str, is_possible: bool, msg: Msg, p: Palette, mut v: ui.View<Msg>) {
+    let button = sinew.Button.new()
+    button.disabled = !is_possible
+    press_face(label, label, false, button.disabled, p, mut v)
+    button.part(mut v) { move _event => msg.clone() }
+}
+
+fn press_face(name: str, label: str, is_strong: bool, is_faint: bool, p: Palette, mut v: ui.View<Msg>) {
+    let face = v.style(ui.Style {
+        bg: color(if is_strong { p.accent } else { p.surface }), hover_bg: color(if is_strong { p.accent } else { p.raised })
+        border: color(if is_strong { p.accent } else { p.line }), border_w: 1.0, radius: 8.0, pad: sides(14.0), opacity: if is_faint { 0.45 } else { 1.0 }, focus_for: v.scope_id().child(name)
+    })
+    v.row(name, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, style: face }) { mut v =>
+        text(mut v, "label", label, if is_strong { p.on_accent } else { p.text }, 14.0)
+    }
+}
+
+fn segments(group: sinew.ToggleGroup, choices: [sinew.Item], p: Palette, mut v: ui.View<Msg>, wrap: (move sinew.ToggleGroup.Event) -> Msg) needs { sinew.Places } {
+    let frame = v.style(ui.Style { bg: color(p.surface), border: color(p.line), border_w: 1.0, radius: 9.0, pad: ui.Insets.all(3.0) })
+    v.row(choices[0].value, ui.Box { w: .Hug, gap: 2.0, style: frame }) { mut v =>
+        for choice in choices {
+            let held = group.is_pressed(choice.value)
+            let face = v.style(ui.Style { bg: if held { color(p.raised) } else { .None }, radius: 6.0, pad: sides(12.0), focus_for: v.scope_id().child(choice.value) })
+            v.row(choice.value, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, style: face }) { mut v =>
+                text(mut v, "label", choice.label, if held { p.text } else { p.muted }, 14.0)
+            }
+            group.item(mut v, choice, wrap)
+        }
+    }
+}
+
+fn box_face(name: str, checked: sinew.CheckedState, p: Palette, mut v: ui.View<Msg>) {
+    let is_empty = checked is .Unchecked
+    let face = v.style(ui.Style { bg: color(if is_empty { p.surface } else { p.accent }), border: color(if is_empty { p.line } else { p.accent }), border_w: 1.0, radius: 5.0, focus_for: v.scope_id().child(name) })
+    v.row(name, ui.Box { w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, style: face }) { mut v =>
+        let drawn = v.spring("drawn", if is_empty { 0.0 } else { 1.0 }, motion.SWIFT)
+        let pen = ui.canvas.StrokeStyle { width: 2.0, ink: ui.Color.from_rgb(p.on_accent, drawn), caps: ui.CAP_ROUND }
+        v.canvas("mark", ui.Size { w: 18.0, h: 18.0 }) { mut c, _ =>
+            if checked is .Indeterminate {
+                c.line(ui.canvas.Pt.new(5.0, 9.0), ui.canvas.Pt.new(5.0 + 8.0 * drawn, 9.0), pen)
+            } else {
+                c.line(ui.canvas.Pt.new(4.5, 9.5), ui.canvas.Pt.new(7.5, 12.5), pen)
+                c.line(ui.canvas.Pt.new(7.5, 12.5), ui.canvas.Pt.new(7.5 + 6.0 * drawn, 12.5 - 7.0 * drawn), pen)
+            }
+        }
+    }
+}
+
+fn topics(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.row("topics", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        box_face("all", s.topics.parent_state(topic_items()), p, mut v)
+        s.topics.parent(mut v, topic_items()) { move event => .Topic(event) }
+        v.describe_label("All notifications")
+        text(mut v, "all label", "All", p.text, 14.0)
+        for topic in topic_items() {
+            v.rect("gap ${topic.value}", ui.Box.fixed(8.0, 1.0))
+            box_face(topic.value, if s.topics.is_checked(topic.value) { .Checked } else { .Unchecked }, p, mut v)
+            s.topics.item(mut v, topic) { move event => .Topic(event) }
+            v.describe_label(topic.label)
+            v.row("label ${topic.value}", ui.Box { w: .Hug }) { mut v => text(mut v, "words", topic.label, p.text, 14.0) }
+            sinew.label(mut v, .Topic(sinew.CheckboxGroup.Event { value: .Some(topic.value.clone()), source: .Mouse }))
+        }
+    }
+}
+
+fn weekly(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.row("weekly", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+        let along = v.spring("along", if s.weekly.checked { 1.0 } else { 0.0 }, motion.SWIFT)
+        let track = v.style(ui.Style { bg: color(if s.weekly.checked { p.accent } else { p.line }), radius: 11.0, pad: ui.Insets { left: 3.0 + 18.0 * along, top: 3.0, right: 0.0, bottom: 0.0 }, focus_for: v.scope_id().child("track") })
+        v.row("track", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, style: track }) { mut v =>
+            v.rect("thumb", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: v.style(ui.Style { bg: color(0xffffff), radius: 8.0 }) })
+        }
+        s.weekly.part(mut v) { move event => .Weekly(event) }
+        v.describe_label("Weekly summary")
+        v.row("label", ui.Box { w: .Hug }) { mut v => text(mut v, "words", "Weekly summary", p.text, 14.0) }
+        sinew.label(mut v, .Weekly(sinew.Switch.Event { source: .Mouse }))
+    }
+}
+
+fn bar(name: str, percent: f64, p: Palette, mut v: ui.View<Msg>) {
+    let track = v.style(ui.Style { bg: color(p.raised), radius: 4.0 })
+    v.row(name, ui.Box { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 8.0 }, style: track }) { mut v =>
+        let filled = v.spring("filled", percent.to_f32(), motion.SWIFT)
+        v.rect("fill", ui.Box { w: .Fixed { pt: 2.0 * filled }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: color(p.accent), radius: 4.0 }) })
+    }
+}
+
+fn storage(p: Palette, mut v: ui.View<Msg>) {
+    let used = sinew.Meter { value: 7.2, max: 10.0, value_label: .Some("7.2 of 10 GB used") }
+    v.row("storage", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+        bar("meter", used.percent(), p, mut v)
+        used.part(mut v)
+        text(mut v, "words", used.text(), p.muted, 13.0)
+    }
+}
+
+fn agreement(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.row("agreement", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+        box_face("terms", s.terms.checked, p, mut v)
+        s.terms.part(mut v) { move event => .Terms(event) }
+        s.agreement.control(mut v)
+        v.row("label", ui.Box { w: .Hug }) { mut v => text(mut v, "words", s.agreement.label, p.text, 14.0) }
+        s.agreement.label_part(mut v, .TermsLabel)
+        text(mut v, "problem", s.agreement.error(), p.danger, 13.0)
+    }
+}
+
+fn saving(s: State, p: Palette, mut v: ui.View<Msg>) {
+    v.row("saving", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
+        press_face("save", if s.save.pending { "Saving" } else { "Save" }, true, s.save.pending, p, mut v)
+        s.save.part(mut v) { move event => .Save(event) }
+        if s.upload.percent() is .Some(percent) && percent > 0.0 {
+            bar("upload", percent, p, mut v)
+            s.upload.part(mut v)
+            text(mut v, "words", s.upload.text(), p.muted, 13.0)
+        }
+    }
+}
+
+fn record(mut s: State) {
+    s.history.record(Edit { topics: s.topics.values.clone(), is_weekly: s.weekly.checked, pinned: s.pinned.pressed })
+}
+
+fn bring_back(mut s: State, move edit: Option<Edit>) {
+    let .Some(shown) = move edit else { return }
+    s.topics.values = shown.topics.clone()
+    s.weekly.checked = shown.is_weekly
+    s.pinned.pressed = shown.pinned
+}
+
+fn agree(mut s: State) needs { sinew.Places } {
+    s.agreement.check(if s.terms.checked is .Checked { "" } else { "You have to agree first" })
+}
+
+fn terms_box() -> ui.Id { ui.key("layers").child("page").child("agreement").child("terms") }
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places, sinew.Storage } {
+    match move msg {
+        .Scheme(event) => {
+            let _ = s.schemes.on(move event, scheme_items(), mut cmds)
+            let _ = s.scheme.set(if s.schemes.is_pressed("Light") { .Light } else if s.schemes.is_pressed("Dark") { .Dark } else { .System })
+        }
+        .Density(event) => {
+            let _ = s.densities.on(move event, density_items(), mut cmds)
+            let _ = s.density.set(s.densities.values[0])
+        }
+        .Topic(event) => if s.topics.on(event, topic_items()).values is .Some(_) { record(mut s) }
+        .Weekly(event) => if s.weekly.on(event).checked is .Some(_) { record(mut s) }
+        .Pinned(event) => if s.pinned.on(event).pressed is .Some(_) { record(mut s) }
+        .Terms(event) => {
+            let _ = s.terms.on(event)
+            agree(mut s)
+        }
+        .TermsLabel => {
+            cmds.focus(terms_box())
+            let _ = s.terms.on(sinew.Checkbox.Event { source: .Mouse })
+            agree(mut s)
+        }
+        .Undo => bring_back(mut s, s.history.undo())
+        .Redo => bring_back(mut s, s.history.redo())
+        .NewPhoto => {
+            let _ = s.photo.on(.Started)
+            cmds.after(std.time.millis(600), .Photo(.Loaded))
+        }
+        .Photo(event) => { let _ = s.photo.on(event) }
+        .Save(event) => if s.save.on(event) is .Some(_) {
+            agree(mut s)
+            if !s.agreement.submit() {
+                cmds.focus(terms_box())
+                return
+            }
+            s.save.start(mut cmds) { move event => .Save(event) }
+            s.upload.value = .Some(0.0)
+            cmds.after(std.time.millis(300), .Uploaded)
+        }
+        .Uploaded => {
+            let done = (s.upload.value ?? 0.0) + 20.0
+            s.upload.value = .Some(done)
+            if done < 100.0 { cmds.after(std.time.millis(300), .Uploaded) } else { s.save.finish() }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, sinew.Places.Live, sinew.Storage.Live("sinew-ground") } {
+        provide { sinew.windows.Api, sinew.windows.Live } {
+            sinew.run("Sinew ground", 600.0, 430.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        }
+    }
+}

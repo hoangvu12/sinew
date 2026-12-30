@@ -1,0 +1,101 @@
+namespace sinew
+
+@derive(Eq)
+priv enum HoldMsg {
+    Hold(Hold.Event)
+    Step(Hold.Event)
+    Disable
+    Nothing
+}
+
+priv struct HoldPage {
+    hold: Hold
+    step: Repeat
+    stop_at: u64
+    log: Vec<str> = []
+}
+
+priv fn HoldPage.open(settings: Settings) -> HoldPage {
+    let hold = Hold {}
+    if !settings.text("repeat").is_empty() { hold.repeat = .Some(std.time.millis(200)) }
+    let step = Repeat {}
+    step.hold.repeat = .Some(std.time.millis(200))
+    HoldPage { hold, step, stop_at: number(settings.text("stopAt")).to_u64() }
+}
+
+impl TestPage<HoldMsg> for HoldPage {
+    fn part(_p: HoldPage, name: str) -> ui.Id { ui.key("page").child(name) }
+    fn step(_p: HoldPage, word: str, _rest: str) -> Option<HoldMsg> { if word == "disable" { .Some(.Disable) } else { .None } }
+}
+
+priv fn HoldPage.draw(p: HoldPage, mut v: ui.View<HoldMsg>) {
+    v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(40.0), gap: 20.0 }) { mut v =>
+        v.row("hold", ui.Box.fixed(100.0, 40.0)) { mut v => v.space() }
+        p.hold.bind(mut v) { move e => .Hold(e) }
+        v.row("step", ui.Box.fixed(100.0, 40.0)) { mut v => v.space() }
+        p.step.bind(mut v) { move e => .Step(e) }
+        v.row("after", ui.Box.fixed(100.0, 40.0)) { mut v => v.space() }
+        v.on_click(.Nothing)
+    }
+}
+
+priv fn HoldPage.on(mut p: HoldPage, move msg: HoldMsg, mut cmds: ui.Cmds<HoldMsg>) {
+    match move msg {
+        .Hold(event) => match (p.hold.on(event, mut cmds) { move e => .Hold(e) }) {
+            .Pressed { source } => p.log.push("press ${pressed_with(source)}")
+            .Held { count } => {
+                p.log.push("held $count")
+                if count == p.stop_at { p.hold.stop_repeating() }
+            }
+            .Ended { source, was_held, canceled, is_click } => {
+                if source != .Virtual { p.log.push("end${if was_held { " held" } else { "" }}${if canceled { " canceled" } else { "" }}") }
+                if is_click { p.log.push("click") }
+            }
+            .Nothing => ()
+        }
+        .Step(event) => match (p.step.on(event, mut cmds) { move e => .Step(e) }) {
+            .Step { count, source } => {
+                p.log.push("step $count ${pressed_with(source)}")
+                if count == p.stop_at { p.step.stop_repeating() }
+            }
+            .Ended { count } => p.log.push("end $count")
+            .Nothing => ()
+        }
+        .Disable => p.hold.disabled = true
+        .Nothing => ()
+    }
+}
+
+priv fn HoldPage.snapshot(mut p: HoldPage, scene: ui.Scene<HoldMsg>) -> str needs { Places } {
+    let press = if p.hold.is_held() { "held" } else if p.hold.is_pressed() { "pressed" } else { "-" }
+    let focus = focused_name(p, scene, ["hold", "step", "after"])
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$press | $focus | $events"
+}
+
+priv fn pressed_with(source: Source) -> str {
+    match source {
+        .Keyboard => "keyboard"
+        .Virtual => "click"
+        _ => "mouse"
+    }
+}
+
+priv fn focused_name<P: TestPage<Msg>, Msg>(page: P, scene: ui.Scene<Msg>, names: [str]) -> str needs { Places } {
+    let focused = focused_part(scene)
+    for name in names { if focused == page.part(name) { return name.clone() } }
+    "-"
+}
+
+test "presses are held and repeated like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("hold")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, HoldPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

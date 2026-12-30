@@ -113,6 +113,11 @@ priv fn cell_key(cell: GridCell) -> str {
     "${cell.row}:${cell.col}"
 }
 
+priv fn cell_named(key: str) -> GridCell {
+    let at = [std.num.parse_u64(part) ?? 0 for part in key.split(":")]
+    GridCell { row: at[0], col: at[1] }
+}
+
 priv fn grid_takes(key: ui.KeyIn, mods: ui.Mods) -> bool {
     if mods.opt { return false }
     match key {

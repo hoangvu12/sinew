@@ -19,9 +19,21 @@ pub service Places {
     /// focused part became disabled or is gone.
     fn hold_focus(id: ui.Id)
     fn take_holder() -> Option<ui.Id>
+    /// Gives focus to this part if the one that has it loses it in the frame that is being drawn.
+    fn pass_focus(id: ui.Id)
+    fn take_heir(is_focused: bool) -> Option<ui.Id>
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Has Tab go past this part to the next one, for a part that takes the mouse and has no keys.
+    fn pass_over(id: ui.Id, when: PassOver)
+    fn passing_of(id: ui.Id) -> PassOver
+    /// Whether focus is on this part or on one inside it.
+    fn holds_focus(id: ui.Id) -> bool
+    fn note_focus_path(path: Vec<ui.Id>)
+    /// Has the mouse look like `cursor` over this part, and while it drags from there.
+    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor)
+    fn cursor_of(id: ui.Id) -> ui.PointerCursor
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
@@ -38,6 +50,8 @@ pub service Places {
     /// Says that a popup is about to give focus to this part, and not the person.
     fn move_focus(id: ui.Id)
     fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+    /// The part that had focus after the last frame.
+    fn followed_focus() -> ui.Id
     /// Adds a part to its group, the parts that share one Tab stop.
     fn join(member: Member)
     /// The parts of a group in the order they were drawn.
@@ -68,6 +82,15 @@ pub service Places {
     /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
     fn repeat_move()
     fn take_repeat() -> bool
+    /// Where the caret is in the focused text field, or what it selects: byte offsets.
+    fn caret() -> Option<Caret>
+    fn note_caret(caret: Option<Caret>)
+    /// Notes how the computer is set up. A new answer draws the window once more.
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
+    /// Says while you draw whether the page is light, so that the title bar and the outline of the
+    /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
+    fn set_light(is_light: bool)
+    fn is_light() -> Option<bool>
 }
 
 /// How soon a screen reader says a text.
@@ -84,6 +107,12 @@ pub enum Priority {
 pub struct Recovery {
     pub id: ui.Id
     pub to: Vec<ui.Id>
+}
+
+@derive(Copy, Eq)
+pub struct Caret {
+    pub start: u64
+    pub end: u64
 }
 
 /// A part of a group that shares one Tab stop.
@@ -105,6 +134,15 @@ pub struct Awaited {
     pub key: str
     /// Where focus was when the wait began. It ends when focus goes somewhere else.
     pub from: Option<ui.Id> = .None
+}
+
+/// When Tab goes past a part.
+@derive(Copy, Eq)
+pub enum PassOver {
+    Never
+    Always
+    /// When it holds another part that Tab can stop at.
+    WhenFull
 }
 
 @derive(Copy, Eq)
@@ -135,6 +173,8 @@ priv struct Place {
     content: Option<Content> = .None
     is_asked: bool = true
     name: Option<ui.Id> = .None
+    pass_over: PassOver = .Never
+    cursor: ui.PointerCursor = .Default
 }
 
 @derive(Copy)
@@ -150,10 +190,13 @@ priv struct Known {
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
+    heir: Option<ui.Id> = .None
+    was_focused: bool = false
     tab: Option<TabWay> = .None
     polite: str = ""
     assertive: str = ""
     focused: ui.Id = ui.Id.none()
+    focus_path: Vec<ui.Id> = []
     moving_to: ui.Id = ui.Id.none()
     is_focus_from_keyboard: bool = false
     members: Vec<Member> = []
@@ -166,6 +209,10 @@ priv struct Known {
     auto_scroll: Option<AutoScroll> = .None
     roll: Option<Roll> = .None
     repeats_move: bool = false
+    caret: Option<Caret> = .None
+    system_scheme: SystemColorScheme = .Unknown
+    system_pointer: PointerKind = PointerKind {}
+    is_light: Option<bool> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -174,7 +221,8 @@ priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
     k.places.insert(id, place)
 }
 
-pub layer Places.Live: Places {
+/// Knows nothing of [[System]]: provide a layer inside it that does, like `sinew.windows.Live`.
+pub layer Places.Live: Places, System {
     let known: std.sync.Mutex<Known> = std.sync.Mutex.new<Known>(Known {})
     fn of(id: ui.Id) -> Option<ui.Rect> {
         known.with { mut k =>
@@ -203,7 +251,7 @@ pub layer Places.Live: Places {
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, name: place.name })
+            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
         }
     }
     fn take_changed() -> bool {
@@ -229,6 +277,17 @@ pub layer Places.Live: Places {
             holder
         }
     }
+    fn pass_focus(id: ui.Id) {
+        known.with { mut k => k.heir = .Some(id) }
+    }
+    fn take_heir(is_focused: bool) -> Option<ui.Id> {
+        known.with { mut k =>
+            let heir = if k.was_focused && !is_focused { k.heir } else { .None }
+            k.heir = .None
+            k.was_focused = is_focused
+            heir
+        }
+    }
     fn pass_tab(way: TabWay) {
         known.with { mut k => k.tab = .Some(way) }
     }
@@ -238,6 +297,34 @@ pub layer Places.Live: Places {
             k.tab = .None
             tab
         }
+    }
+    fn pass_over(id: ui.Id, when: PassOver) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.places.insert(id, Place { is_asked: true, pass_over: when, ..place })
+        }
+    }
+    fn passing_of(id: ui.Id) -> PassOver {
+        known.with { mut k => (k.places.lookup(id) ?? Place {}).pass_over }
+    }
+    fn holds_focus(id: ui.Id) -> bool {
+        known.with { mut k => k.focus_path.contains(id) }
+    }
+    fn note_focus_path(path: Vec<ui.Id>) {
+        known.with { mut k =>
+            if k.focus_path == path { return }
+            k.focus_path = path.clone()
+            k.has_changed = true
+        }
+    }
+    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.places.insert(id, Place { is_asked: true, cursor, ..place })
+        }
+    }
+    fn cursor_of(id: ui.Id) -> ui.PointerCursor {
+        known.with { mut k => (k.places.lookup(id) ?? Place {}).cursor }
     }
     fn name_part(name: ui.Id, part: ui.Id) {
         known.with { mut k =>
@@ -277,6 +364,9 @@ pub layer Places.Live: Places {
     }
     fn move_focus(id: ui.Id) {
         known.with { mut k => k.moving_to = id }
+    }
+    fn followed_focus() -> ui.Id {
+        known.with { mut k => k.focused }
     }
     fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
         known.with { mut k =>
@@ -376,6 +466,27 @@ pub layer Places.Live: Places {
             repeats
         }
     }
+    fn caret() -> Option<Caret> {
+        known.with { mut k => k.caret }
+    }
+    fn note_caret(caret: Option<Caret>) {
+        known.with { mut k => k.caret = caret }
+    }
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind) {
+        known.with { mut k =>
+            if scheme != k.system_scheme || pointer != k.system_pointer { k.has_changed = true }
+            k.system_scheme = scheme
+            k.system_pointer = pointer
+        }
+    }
+    fn set_light(is_light: bool) {
+        known.with { mut k => k.is_light = .Some(is_light) }
+    }
+    fn is_light() -> Option<bool> {
+        known.with { mut k => k.is_light }
+    }
+    fn color_scheme() -> SystemColorScheme { .Unknown }
+    fn pointer_kind() -> PointerKind { PointerKind {} }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -384,11 +495,16 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
     let has_moved = is_active && rove(mut scene)
+    let has_passed = tab_past(mut scene)
+    let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
-    let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
+    let next = if holder is .None { heir } else { holder }
+    let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
+    Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     let is_rolling = roll(mut scene)
-    Places.take_changed() || has_switched || has_followed || has_recovered || has_moved || is_held || is_rolling
+    Places.note_focus_path(path_to(scene, scene.focused()))
+    Places.take_changed() || has_switched || has_followed || has_recovered || has_moved || has_passed || is_held || is_rolling
 }
 
 priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
@@ -397,6 +513,63 @@ priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let _ = scene.eph.focus_to(heir)
     scene.eph.pointer_focus = is_from_pointer
     true
+}
+
+priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
+    Places.cursor_of(scene.hovered())
+}
+
+priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let before = Places.followed_focus()
+    if scene.eph.pointer_focus || scene.focused() == before || !is_past(mut scene) { return false }
+    let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
+    for _ in 0..scene.node_count() {
+        let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
+        if !is_past(mut scene) { return true }
+    }
+    scene.eph.focus_to(ui.Id.none())
+}
+
+priv fn is_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    match Places.passing_of(scene.focused()) {
+        .Never => false
+        .Always => true
+        .WhenFull => is_full(mut scene, scene.focused())
+    }
+}
+
+priv fn is_full<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places } {
+    let next = id
+    loop {
+        let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
+        next = scene.focused()
+        if Places.passing_of(next) is .Always && path_to(scene, next).contains(id) { continue }
+        let _ = scene.eph.focus_to(id)
+        return next != id && path_to(scene, next).contains(id)
+    }
+}
+
+priv fn path_to<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Vec<ui.Id> {
+    let path: Vec<ui.Id> = []
+    let node = scene.slab.v.decl.find(id) ?? ui.NO_NODE
+    while node != ui.NO_NODE {
+        path.push(scene.slab.v.decl.id[node.to_u64()])
+        node = scene.slab.v.decl.parent[node.to_u64()]
+    }
+    path
+}
+
+priv fn focus_before_press() -> ui.Id needs { Places } {
+    let focused = Places.followed_focus()
+    if Places.passing_of(focused) is .Always { ui.Id.none() } else { focused }
+}
+
+priv fn caret_in<Msg>(scene: ui.Scene<Msg>) -> Option<Caret> {
+    if scene.eph.selection is .Some(range) {
+        return .Some(Caret { start: std.num.min(range.anchor, range.head).to_u64(), end: std.num.max(range.anchor, range.head).to_u64() })
+    }
+    let caret = scene.eph.caret?
+    .Some(Caret { start: caret.at.to_u64(), end: caret.at.to_u64() })
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -414,14 +587,19 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 }
 
 /// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved. Takes focus from them while another window is in front, and has a screen reader
-/// say what was announced. Call it after every [[ui.app.Runner.next]].
-pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
+/// something moved or [[System]] has a new answer. Takes focus from them while another window is in
+/// front, and has a screen reader say what was announced. Call it after every
+/// [[ui.app.Runner.next]].
+pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
+    Places.follow_system(System.color_scheme(), System.pointer_kind())
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
         let focused = window.session.scene.focused()
-        let has_changed = look_at(mut window.session.scene, is_active)
+        let was_light = window.sh.core.theme is .Light
+        let is_light = Places.is_light() ?? was_light
+        if is_light != was_light { let _ = window.sh.set_theme(if is_light { .Light } else { .Dark }) }
+        let has_changed = look_at(mut window.session.scene, is_active) || is_light != was_light
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
@@ -431,6 +609,7 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
             let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
             let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
         }
+        let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
@@ -459,7 +638,7 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-) -> u8 from {} needs { ui.WindowHost, Places } {
+) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let app = move state

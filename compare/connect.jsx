@@ -39,7 +39,7 @@ const flow = definePrimitive({
     }),
     port: slot({
       props: { value: "string" },
-      attrs: (state, { api, key }) => ({ tabindex: "0", "data-role": api.connect.role(state, key) }),
+      attrs: (state, { api, key }) => ({ tabindex: "-1", "data-role": api.connect.role(state, key) }),
       on: {
         pointerdown: (event, { el, api, key }) => {
           el.focus()
@@ -71,8 +71,8 @@ function Page({ radius, refuse }) {
       }}
     >
       <Step data-part="step" />
-      <button data-part="after" />
       {ports.map((key) => <Port key={key} value={key} data-part={key} />)}
+      <button data-part="after" />
     </Root>
   )
 }

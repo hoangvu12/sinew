@@ -83,9 +83,10 @@ pub fn Connect.new(name: str) -> Connect {
     Connect { name: name.clone() }
 }
 
-/// Makes the part drawn last a port.
+/// Makes the part drawn last a port. Tab passes it by.
 pub fn Connect.port<Msg>(c: Connect, mut v: ui.View<Msg>, value: str, wrap: (move Connect.Event) -> Msg) needs { Places } {
     Places.name_part(ui.key(c.name).child(value), last_part(v))
+    Places.pass_over(last_part(v), .Always)
     v.on_input { move input => if c.drag.wants(input) || c.wants(input) { .Send(wrap(.Port { value: value.clone(), input })) } else { .Pass } }
 }
 

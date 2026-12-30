@@ -1,0 +1,23 @@
+namespace sinew
+
+priv fn resized_box(words: [str]) -> str {
+    let from = [number(side) for side in words[0].split(",")]
+    let by = [number(side) for side in words[2].split(",")]
+    let item = ResizeItem { key: "", box: ResizeBox { x: from[0], y: from[1], width: from[2], height: from[3] } }
+    if words[3] == "small" || words[3] == "wide" {
+        item.min = ui.Size { w: 40.0, h: 30.0 }
+        item.max = ui.Size { w: 200.0, h: 150.0 }
+    }
+    if words[3] == "inside" || words[3] == "framed" { item.bounds = .Some(ui.Rect.new(0.0, 0.0, 300.0, 200.0)) }
+    if words[3] == "flat" { item.max = ui.Size { w: 300.0, h: 60.0 } }
+    if words[3] != "small" && words[3] != "inside" { item.aspect = .Some(2.0) }
+    let box = resize_box(item, handle_named(words[1]), by[0], by[1])
+    rect_text(ui.Rect.new(box.x, box.y, box.width, box.height))
+}
+
+test "a handle makes the box UI SDK's makes" {
+    provide { std.sys.Host } {
+        let found = table_differences("resize_box") { _question, given => resized_box(given) }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

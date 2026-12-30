@@ -43,11 +43,6 @@ impl TestPage<ViewportMsg> for ViewportPage {
             "fit" => .Fit { rect: ui.Rect.new(numbers[0], numbers[1], numbers[2], numbers[3]), padding: ui.Insets { left: numbers[4], top: numbers[4], right: numbers[4], bottom: numbers[5] }, max_zoom: 1.0 }
             "fill" => .Fit { rect: ui.Rect.new(numbers[0], numbers[1], numbers[2], numbers[3]), padding: ui.Insets {}, max_zoom: 9.0 }
             "points" => return .Some(.Points { x: numbers[0], y: numbers[1] })
-            "release" => if rest == "Space" {
-                .Frame { input: ui.InputEvent { kind: .KeyUp { key: .Space }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods: ui.Mods {}, time_ns: 0 } }
-            } else {
-                return .None
-            }
             _ => return .None
         }
         .Some(.Canvas(event))

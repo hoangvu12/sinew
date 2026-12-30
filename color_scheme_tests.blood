@@ -1,0 +1,65 @@
+namespace sinew
+
+@derive(Copy)
+priv enum SchemeMsg {
+    Set { value: ColorSchemeValue }
+    Again
+    System { scheme: SystemColorScheme }
+}
+
+priv struct SchemePage { scheme: ColorScheme }
+
+priv service SystemDial {
+    fn turn(scheme: SystemColorScheme)
+}
+
+priv layer Dialed: System, SystemDial {
+    let shown: std.sync.Mutex<SystemColorScheme> = std.sync.Mutex.new<SystemColorScheme>(.Light)
+    fn color_scheme() -> SystemColorScheme { shown.with { mut now => now } }
+    fn pointer_kind() -> PointerKind { PointerKind {} }
+    fn turn(scheme: SystemColorScheme) { shown.with { mut now => now = scheme } }
+}
+
+impl TestPage<SchemeMsg> for SchemePage {
+    fn part(_p: SchemePage, name: str) -> ui.Id {
+        ui.key(name)
+    }
+
+    fn step(_p: SchemePage, word: str, rest: str) -> Option<SchemeMsg> {
+        match word {
+            "set" => .Some(.Set { value: if rest == "light" { .Light } else if rest == "dark" { .Dark } else { .System } })
+            "again" => .Some(.Again)
+            "system" => .Some(.System { scheme: if rest == "dark" { .Dark } else { .Light } })
+            _ => .None
+        }
+    }
+}
+
+priv fn saved_scheme() -> ColorScheme needs { Storage } {
+    ColorScheme.new(.System, .Some(.Local { id: "color-scheme" }))
+}
+
+priv fn scheme_on(mut p: SchemePage, msg: SchemeMsg) needs { Storage, SystemDial } {
+    match msg {
+        .Set { value } => { let _ = p.scheme.set(value) }
+        .Again => p.scheme = saved_scheme()
+        .System { scheme } => SystemDial.turn(scheme)
+    }
+}
+
+test "a color scheme does what UI SDK's does" {
+    let cases = provide { std.sys.Host } { recorded_cases("color_scheme")? }
+    let found = ""
+    for one in cases {
+        provide { std.sys.MemFs(), std.sys.Env.Fixed(std.sys.EnvMap.from([("HOME", "/home/ana")])?), Storage.Live("notes"), Places.Live } {
+            provide { Dialed } {
+                found.push(first_difference(one, SchemePage { scheme: saved_scheme() }, { _, mut v => v.row("page", ui.Box {}) { mut v => v.space() } }, { mut p, move msg, mut _cmds => scheme_on(mut p, msg) }) { mut w =>
+                    let value = std.text.ascii_lower_str(after("${w.page.scheme.value()}", "ColorSchemeValue."))
+                    let resolved = std.text.ascii_lower_str(after("${w.page.scheme.resolved()}", "SystemColorScheme."))
+                    "$value | $resolved"
+                })
+            }
+        }
+    }
+    std.test.assert_msg(found.is_empty(), found)
+}

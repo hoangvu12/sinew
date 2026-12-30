@@ -1,0 +1,69 @@
+case one at a time
+do 315 press one
+is one | one | one trigger-press mouse; one finished true
+do 400 key Tab
+is two | one | -
+do 449 key Enter
+is two | one | -
+do 501 key Tab
+is three | one | -
+do 549 key Space
+is three | three | three trigger-press keyboard; one finished false; three finished true
+do 598 key ArrowUp
+is three | three | -
+do 650 key Space
+is three | - | - trigger-press keyboard; three finished false
+do 699 press two
+is two | - | -
+do 748 all open
+is two | - | -
+case one stays open
+set collapsible false
+set defaultValue one
+do 328 press one
+is one | one | -
+do 397 press three
+is three | three | three trigger-press mouse; one finished false; three finished true
+do 447 all close
+is three | three | -
+case several at once
+set multiple true
+do 207 press three
+is three | three | three trigger-press mouse; three finished true
+do 309 press one
+is one | one, three | three+one trigger-press mouse; one finished true
+do 358 press three
+is three | one | one trigger-press mouse; three finished false
+do 408 all open
+is three | one, three | three finished true
+do 457 one two
+is three | one, two, three | two finished true
+do 507 press one
+is one | two, three | three+two trigger-press mouse; one finished false
+do 558 all close
+is one | two | three finished false
+case disabled
+set disabled true
+do 222 key Tab
+is before | - | -
+do 272 key Tab
+is one | - | -
+do 321 key Enter
+is one | - | -
+do 371 press three
+is three | - | -
+case a collapsible
+set alone true
+do 220 press alone
+is alone | alone | true trigger-press mouse; finished true
+do 308 key Space
+is alone | - | false trigger-press keyboard; finished false
+do 355 key Enter
+is alone | alone | true trigger-press keyboard; finished true
+case a disabled collapsible
+set alone true
+set stuck true
+do 219 press alone
+is alone | - | -
+do 286 key Enter
+is alone | - | -
