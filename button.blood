@@ -16,6 +16,10 @@ pub struct Button {
     priv turn: u64 = 0
 }
 
+pub fn Button.new() -> Button {
+    Button {}
+}
+
 @derive(Copy, Eq)
 pub enum Button.Event {
     Pressed { source: Source }
