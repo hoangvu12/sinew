@@ -1,0 +1,116 @@
+namespace sinew
+
+@derive(Eq)
+priv enum SwipeMsg {
+    Swipe(SwipeActions.Event)
+    Do { name: str }
+    Nothing
+}
+
+priv struct SwipePage {
+    swipe: SwipeActions
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn SwipePage.open(settings: Settings) -> SwipePage {
+    let swipe = SwipeActions.new("rows")
+    if settings.is_on("full") { swipe.full_swipe = .Some(0.6) }
+    SwipePage { swipe, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<SwipeMsg> for SwipePage {
+    fn part(_p: SwipePage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        let rows = page.child("line").child("rows")
+        match name {
+            "before" | "after" => page.child(name)
+            "read" => rows.child("mail").child("start").child("actions").child(name)
+            "later" | "delete" => rows.child("mail").child("end").child("actions").child(name)
+            "drop" => rows.child("note").child("end").child("actions").child(name)
+            _ => rows.child(name)
+        }
+    }
+
+    fn step(_p: SwipePage, word: str, rest: str) -> Option<SwipeMsg> {
+        if word == "close" { return .Some(.Swipe(.Close)) }
+        if word != "show" { return .None }
+        let sides = rest.split(",")
+        .Some(.Swipe(.Show(SwipeOpen { key: sides[0].clone(), side: if sides[1] == "start" { .Start } else { .End } })))
+    }
+}
+
+priv fn SwipePage.draw(p: SwipePage, mut v: ui.View<SwipeMsg>) needs { Places } {
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 40.0, top: 0.0, right: 0.0, bottom: 0.0 }, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(60.0, 40.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box {}) { mut v =>
+            v.col("rows", ui.Box { w: .Fixed { pt: 300.0 }, style: inner }) { mut v =>
+                p.draw_row(mut v, "mail", ["read"], ["later", "delete"])
+                p.draw_row(mut v, "note", [], ["drop"])
+                p.draw_row(mut v, "locked", [], ["lose"])
+            }
+        }
+        v.rect("after", ui.Box.fixed(60.0, 40.0))
+        v.on_click(.Nothing)
+    }
+    p.swipe.outside(mut v) { move e => .Swipe(e) }
+}
+
+priv fn SwipePage.draw_row(p: SwipePage, mut v: ui.View<SwipeMsg>, key: str, start: [str], end: [str]) needs { Places } {
+    let clip = v.style(ui.Style { clip_children: true })
+    p.swipe.row(mut v, key, ui.Box { w: .Fill, h: .Fixed { pt: 40.0 }, style: clip }, key == "locked", { move e => .Swipe(e) }) { mut v =>
+        for (side, names) in [(SwipeSide.Start, start), (SwipeSide.End, end)] {
+            p.swipe.actions(mut v, key, side) { mut v =>
+                for index in 0..names.len() {
+                    v.rect(names[index], ui.Box.fixed(60.0, 40.0))
+                    v.on_click(.Do { name: names[index].clone() })
+                    p.swipe.action(mut v, key, side, index)
+                }
+            }
+        }
+        p.swipe.content(mut v, key, .Fill) { mut v => v.space() }
+    }
+}
+
+priv fn swipe_text(open: SwipeOpen) -> str {
+    "${open.key} ${if open.side is .Start { "start" } else { "end" }}"
+}
+
+priv fn SwipePage.on(mut p: SwipePage, move msg: SwipeMsg, mut cmds: ui.Cmds<SwipeMsg>) needs { Places } {
+    match move msg {
+        .Swipe(event) => {
+            let change = p.swipe.on(event, mut cmds)
+            if change.full is .Some(full) { p.log.push("full ${swipe_text(full)}") }
+            if change.pressed is .Some(key) { p.log.push("press $key") }
+        }
+        .Do { name } => p.log.push("do $name")
+        .Nothing => ()
+    }
+}
+
+priv fn SwipePage.snapshot(mut p: SwipePage, scene: ui.Scene<SwipeMsg>) -> str needs { Places } {
+    let places: Vec<str> = []
+    for key in ["mail", "note", "locked"] {
+        let content = scene.rect_of(p.part(key).child("across").child("reach").child("content")) ?? ui.Rect.zero()
+        places.push("${whole(content.x)}${if p.swipe.is_swiping(key) { " swiping" } else { "" }}${if p.swipe.is_full(key) { " full" } else { "" }}")
+    }
+    let open = if p.swipe.open is .Some(shown) { swipe_text(shown) } else { "-" }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${std.text.join(places, "; ")} | $open | ${focused_name(p, scene, ["before", "after", "mail", "note", "locked", "read", "later", "delete", "drop"])} | $events"
+}
+
+test "rows are swiped aside to their actions like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("swipe_actions")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SwipePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

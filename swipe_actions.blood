@@ -1,0 +1,317 @@
+namespace sinew
+
+/// The side of a row its actions sit on. `Start` is where a line of text starts.
+@derive(Copy, Eq, Hash, Show)
+pub enum SwipeSide {
+    Start
+    End
+}
+
+/// A row, and the side of it whose actions show.
+@derive(Eq, Show)
+pub struct SwipeOpen {
+    pub key: str
+    pub side: SwipeSide
+}
+
+/// What happened to a list with swipe actions. `Show` and `Close` are for code.
+@derive(Eq)
+pub enum SwipeActions.Event {
+    Row(RovingFocus.Event)
+    /// A key while focus is on an action.
+    Action { row: str, key: ui.KeyIn, is_right_to_left: bool }
+    /// A press beside the rows.
+    Outside
+    Show(SwipeOpen)
+    Close
+}
+
+/// What a list with swipe actions wants to change. Set `open` to what it was to refuse it.
+@derive(Eq)
+pub struct SwipeActions.Change {
+    /// The row that is open from now on.
+    pub open: Option<SwipeOpen>
+    /// A row that was swiped all the way: do what its first action on that side does.
+    pub full: Option<SwipeOpen> = .None
+    /// A row that was clicked and not swiped, when that didn't close it.
+    pub pressed: Option<str> = .None
+    priv drag: Drag
+    priv swipe: Option<Swipe>
+    priv focus: ui.Id = ui.Id.none()
+    priv moved: Option<RovingFocus.Change> = .None
+}
+
+/// Actions behind the rows of a list, like in a mail app. A drag moves a row aside to the buttons
+/// under it, and past half of them, or with a flick, it stays open. A press on it or beside it
+/// closes it. The arrows to the side open it, go through its actions and close it again, Escape
+/// closes it, and Up and Down go through the rows.
+@derive(Eq)
+pub struct SwipeActions {
+    pub roving: RovingFocus
+    pub open: Option<SwipeOpen> = .None
+    /// How far across a swipe does the first action at once, from 0 to 1, like 0.6. Without it, a
+    /// long swipe only opens the row.
+    pub full_swipe: Option<f32> = .None
+    /// The springs a row comes to rest on when it is let go. Without them it is there at once.
+    pub token: Option<motion.Token> = .None
+    priv drag: Drag = Drag {}
+    priv swipe: Option<Swipe> = .None
+}
+
+@derive(Eq)
+priv struct Swipe {
+    key: str
+    from: f32
+    press_x: f32
+    press_y: f32
+    velocity: VelocityTracker = VelocityTracker {}
+    offset: Option<f32> = .None
+    is_full: bool = false
+}
+
+/// `name` tells the list from the window's others.
+pub fn SwipeActions.new(name: str) -> SwipeActions {
+    SwipeActions { roving: RovingFocus { name: name.clone() } }
+}
+
+pub fn SwipeActions.is_open(s: SwipeActions, key: str, side: SwipeSide) -> bool {
+    s.open is .Some(open) && open.key == key && open.side == side
+}
+
+/// Whether the mouse moves this row now.
+pub fn SwipeActions.is_swiping(s: SwipeActions, key: str) -> bool {
+    s.swipe is .Some(swipe) && swipe.key == key && swipe.offset is .Some(_)
+}
+
+/// Whether letting go of this row now does its first action, to show it on the row.
+pub fn SwipeActions.is_full(s: SwipeActions, key: str) -> bool {
+    s.is_swiping(key) && s.swipe is .Some(swipe) && swipe.is_full
+}
+
+/// Draws a row, with its [[SwipeActions.actions]] and then its [[SwipeActions.content]] in `body`.
+/// Have its style clip what sticks out.
+pub fn SwipeActions.row<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, box: ui.Box, disabled: bool, wrap: (move SwipeActions.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_right_to_left = v.rtl()
+    let row = v.scope_id().child(key)
+    let is_open = s.open is .Some(open) && open.key == key
+    Places.name_part(s.part(key, "row"), row)
+    v.stack(key, box) { mut v =>
+        body(mut v)
+        if is_open && Places.holds_focus(row) && Places.followed_focus() != row {
+            for pressed in [ui.KeyIn.Left, ui.KeyIn.Right, ui.KeyIn.Escape] {
+                v.key(pressed, ui.Mods {}, wrap(.Action { row: key.clone(), key: pressed, is_right_to_left }))
+            }
+        }
+    }
+    s.roving.join(mut v, RovingItem { key: key.clone() })
+    v.on_input { move input =>
+        let is_wanted = match input.kind {
+            .Key { key: .Tab, .. } => return leave_group(input)
+            .Key { key: .Escape, .. } => is_open
+            .Key { key: .Left | .Right, .. } => !disabled && !(input.mods.shift || input.mods.opt || input.mods.ctrl || input.mods.cmd)
+            .Key { key: pressed, .. } => roving_step(pressed, input.mods, s.roving.orientation, is_right_to_left) is .Some(_)
+            _ => !disabled && s.drag.wants(input)
+        }
+        if is_wanted { .Send(wrap(.Row(RovingFocus.Event { key: key.clone(), input, is_right_to_left }))) } else { .Pass }
+    }
+}
+
+/// Draws the actions on one side of a row, under its content. They can be used while the row is
+/// open on that side.
+pub fn SwipeActions.actions<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, side: SwipeSide, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let offset = s.drawn_offset(mut v, key)
+    let is_shown = offset != 0.0 && side_of(offset, v.rtl()) == side
+    let name = side.name()
+    let style = v.style(ui.Style { opacity: if is_shown { 1.0 } else { 0.0 } })
+    v.row(name, ui.Box { w: .Fill, h: .Fill, justify: if side is .Start { .Start } else { .End }, style }) { mut v =>
+        Places.name_part(s.part(key, name), v.scope_id().child("actions"))
+        v.row("actions", ui.Box { w: .Hug, h: .Fill }) { mut v => body(mut v) }
+        v.on_input { move input => if input.kind is .Down { .. } { .Take } else { .Pass } }
+        Places.pass_over(last_part(v), .Always)
+    }
+    if !s.is_open(key, side) { v.describe(ui.DISABLED, "") }
+}
+
+/// Makes the part drawn last the action at `index` of its side, counted from the first, so that
+/// arrow keys reach it.
+pub fn SwipeActions.action<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, side: SwipeSide, index: u64) needs { Places } {
+    Places.name_part(s.part(key, side.name()).child("$index"), last_part(v))
+}
+
+/// Draws what the row shows, moved aside while it is swiped or open.
+pub fn SwipeActions.content<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, height: ui.Sizing, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let offset = s.drawn_offset(mut v, key)
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
+    let across = v.style(ui.Style { direction: .LeftToRight })
+    let inside = v.style(ui.Style { direction })
+    let width = (named_place(s.part(key, "row")) ?? ui.Rect.zero()).w
+    v.col("across", ui.Box { w: .Fill, h: height, style: across }) { mut v =>
+        v.col("reach", ui.Box { w: .Fixed { pt: width + offset }, h: height, align: .End }) { mut v =>
+            v.col("content", ui.Box { w: .Fixed { pt: width }, h: height, style: inside }) { mut v => body(mut v) }
+        }
+    }
+}
+
+/// Has a press on the part drawn last close the open row, when nothing in that part takes the
+/// press. Call it after the page that holds the list.
+pub fn SwipeActions.outside<Msg>(s: SwipeActions, mut v: ui.View<Msg>, wrap: (move SwipeActions.Event) -> Msg) needs { Places } {
+    Places.pass_over(last_part(v), .Always)
+    v.on_input { move input => if input.kind is .Down { .. } && s.open is .Some(_) { .Send(wrap(.Outside)) } else { .Pass } }
+}
+
+/// What `event` would change, without changing it.
+pub fn SwipeActions.propose(s: SwipeActions, move event: SwipeActions.Event) -> SwipeActions.Change needs { Places } {
+    let change = SwipeActions.Change { open: s.open.clone(), drag: s.drag, swipe: s.swipe.clone() }
+    match move event {
+        .Row(pressed) => {
+            if pressed.input.kind is .Key { key, .. } { change.on_key(s, pressed, key) } else { change.on_mouse(s, pressed.key, pressed.input, pressed.is_right_to_left) }
+        }
+        .Action { row, key, is_right_to_left } => change.on_action_key(s, row, key, is_right_to_left)
+        .Show(open) => if s.width(open.key, open.side) > 0.0 { change.open = .Some(open) }
+        .Outside | .Close => change.open = .None
+    }
+    change
+}
+
+/// Carries out what [[SwipeActions.propose]] returned.
+pub fn SwipeActions.apply<Msg>(mut s: SwipeActions, move change: SwipeActions.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if !change.focus.is_none() { cmds.focus(change.focus) }
+    if change.moved is .Some(moved) { s.roving.apply(moved, mut cmds) }
+    s.open = change.open
+    s.drag = change.drag
+    s.swipe = change.swipe
+}
+
+/// [[SwipeActions.propose]] and [[SwipeActions.apply]] in one, for an app that refuses nothing.
+pub fn SwipeActions.on<Msg>(mut s: SwipeActions, move event: SwipeActions.Event, mut cmds: ui.Cmds<Msg>) -> SwipeActions.Change needs { Places } {
+    let change = s.propose(move event)
+    s.apply(change.clone(), mut cmds)
+    change
+}
+
+priv const SWIPE_SLOP: f32 = 8.0
+priv const FLICK: f32 = 0.3
+priv const AT_ONCE: motion.Token = motion.Token { enter: motion.Spring { duration: 0.0, bounce: 0.0 }, exit: motion.Spring { duration: 0.0, bounce: 0.0 } }
+
+priv fn SwipeSide.name(side: SwipeSide) -> str {
+    if side is .Start { "start" } else { "end" }
+}
+
+priv fn side_of(offset: f32, is_rtl: bool) -> SwipeSide {
+    if (offset > 0.0) != is_rtl { .Start } else { .End }
+}
+
+priv fn way_of(side: SwipeSide, is_rtl: bool) -> f32 {
+    if (side is .Start) != is_rtl { 1.0 } else { -1.0 }
+}
+
+priv fn SwipeActions.part(s: SwipeActions, key: str, part: str) -> ui.Id {
+    ui.key(s.roving.name).child(key).child(part)
+}
+
+priv fn SwipeActions.width(s: SwipeActions, key: str, side: SwipeSide) -> f32 needs { Places } {
+    (named_place(s.part(key, side.name())) ?? ui.Rect.zero()).w
+}
+
+priv fn SwipeActions.rest_of(s: SwipeActions, key: str, is_rtl: bool) -> f32 needs { Places } {
+    if s.open is .Some(open) && open.key == key { way_of(open.side, is_rtl) * s.width(key, open.side) } else { 0.0 }
+}
+
+priv fn SwipeActions.drawn_offset<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str) -> f32 needs { Places } {
+    let swiped: Option<f32> = if s.swipe is .Some(swipe) && swipe.key == key { swipe.offset } else { .None }
+    let target = swiped ?? s.rest_of(key, v.rtl())
+    let .Some(token) = s.token else { return target }
+    v.spring("offset", target, if swiped is .Some(_) { AT_ONCE } else { token })
+}
+
+priv fn SwipeActions.action_at(s: SwipeActions, open: SwipeOpen, index: i64) -> Option<ui.Id> needs { Places } {
+    let .Some(id) = Places.part_named(s.part(open.key, open.side.name()).child("$index")) else { return .None }
+    if Places.of(id) is .Some(_) { .Some(id) } else { .None }
+}
+
+priv fn SwipeActions.Change.on_mouse(mut c: SwipeActions.Change, s: SwipeActions, key: str, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    match c.drag.follow(input) {
+        .Pressed { x, y } => {
+            if s.open is .Some(open) && open.key != key { c.open = .None }
+            let swipe = Swipe { key: key.clone(), from: s.rest_of(key, is_rtl), press_x: x, press_y: y }
+            swipe.velocity.add(input.time_ns, x)
+            c.swipe = .Some(swipe)
+        }
+        .Moved(moved) => {
+            let .Some(swipe) = c.swipe.clone() else { return }
+            let (dx, dy) = (moved.x - swipe.press_x, moved.y - swipe.press_y)
+            if swipe.offset is .None {
+                if std.f32.sqrt(dx * dx + dy * dy) < SWIPE_SLOP { return }
+                if std.f32.abs(dy) >= std.f32.abs(dx) || (s.width(key, .Start) == 0.0 && s.width(key, .End) == 0.0) {
+                    c.drag.stop()
+                    c.swipe = .None
+                    return
+                }
+            }
+            swipe.velocity.add(input.time_ns, moved.x)
+            let raw = swipe.from + dx
+            let far = std.f32.abs(raw)
+            let room = s.width(key, side_of(raw, is_rtl))
+            let limit = if s.full_swipe is .Some(_) && room > 0.0 { input.rect.w } else { room }
+            swipe.offset = .Some(if far > limit { (if raw < 0.0 { -1.0 } else { 1.0 }) * (limit + rubber_band(far - limit, input.rect.w)) } else { raw })
+            swipe.is_full = room > 0.0 && s.full_swipe is .Some(share) && far >= input.rect.w * share
+            c.swipe = .Some(swipe)
+        }
+        .Ended { canceled, .. } => {
+            let .Some(swipe) = c.swipe.clone() else { return }
+            c.swipe = .None
+            let .Some(offset) = swipe.offset else {
+                if canceled { return }
+                if c.open is .None { c.pressed = .Some(key.clone()) }
+                c.open = .None
+                return
+            }
+            let side = side_of(offset, is_rtl)
+            c.open = .None
+            if swipe.is_full && !canceled {
+                c.full = .Some(SwipeOpen { key: key.clone(), side })
+                return
+            }
+            let speed = if canceled { 0.0 } else { swipe.velocity.velocity(input.time_ns) }
+            let room = s.width(key, side)
+            let is_opening = if std.f32.abs(speed) >= FLICK { (speed > 0.0) == (offset > 0.0) } else { std.f32.abs(offset) >= room / 2.0 }
+            if is_opening && room > 0.0 && offset != 0.0 { c.open = .Some(SwipeOpen { key: key.clone(), side }) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn SwipeActions.Change.on_key(mut c: SwipeActions.Change, s: SwipeActions, pressed: RovingFocus.Event, key: ui.KeyIn) needs { Places } {
+    if !(key is .Left | .Right | .Escape) {
+        c.moved = .Some(s.roving.propose(pressed))
+        return
+    }
+    if s.open is .Some(open) && open.key == pressed.key {
+        c.on_action_key(s, pressed.key, key, pressed.is_right_to_left)
+        return
+    }
+    let side = side_of(if key is .Right { 1.0 } else { -1.0 }, pressed.is_right_to_left)
+    if s.width(pressed.key, side) == 0.0 { return }
+    c.open = .Some(SwipeOpen { key: pressed.key.clone(), side })
+    c.focus = s.action_at(SwipeOpen { key: pressed.key.clone(), side }, 0) ?? ui.Id.none()
+}
+
+priv fn SwipeActions.Change.on_action_key(mut c: SwipeActions.Change, s: SwipeActions, row: str, key: ui.KeyIn, is_rtl: bool) needs { Places } {
+    let .Some(open) = s.open.clone() else { return }
+    let way: f32 = if key is .Right { 1.0 } else { -1.0 }
+    let step: i64 = if (key is .Right) != is_rtl { 1 } else { -1 }
+    let at: Option<i64> = .None
+    let count: i64 = 0
+    while s.action_at(open, count) is .Some(id) {
+        if id == Places.followed_focus() { at = .Some(count) }
+        count += 1
+    }
+    let next = s.action_at(open, if at is .Some(index) { index + step } else { 0 })
+    let is_inward = way == way_of(open.side, is_rtl)
+    if key is .Escape || (is_inward && (at is .None || next is .None)) {
+        c.open = .None
+        c.focus = Places.part_named(s.part(row, "row")) ?? ui.Id.none()
+        return
+    }
+    c.focus = next ?? ui.Id.none()
+}

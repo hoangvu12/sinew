@@ -1,0 +1,183 @@
+case a swipe opens a row past half its actions, and a press closes it
+do 277 move 300,60
+is 40; 40; 40 | - | - | -
+do 396 down
+is 40; 40; 40 | - | mail | -
+do 445 move 296,60
+is 40; 40; 40 | - | mail | -
+do 562 move 260,60
+is 0 swiping; 40; 40 | - | mail | -
+do 678 wait 100
+is 0 swiping; 40; 40 | - | mail | -
+do 812 up
+is 40; 40; 40 | - | mail | -
+do 861 move 300,60
+is 40; 40; 40 | - | mail | -
+do 978 down
+is 40; 40; 40 | - | mail | -
+do 1028 move 220,60
+is -40 swiping; 40; 40 | - | mail | -
+do 1145 wait 100
+is -40 swiping; 40; 40 | - | mail | -
+do 1278 up
+is -80; 40; 40 | mail end | mail | -
+do 1328 press 100,60
+is 40; 40; 40 | - | mail | -
+do 1378 move 100,60
+is 40; 40; 40 | - | mail | -
+do 1495 down
+is 40; 40; 40 | - | mail | -
+do 1546 move 260,60
+is 146 swiping; 40; 40 | - | mail | -
+do 1663 wait 100
+is 146 swiping; 40; 40 | - | mail | -
+do 1796 up
+is 100; 40; 40 | mail start | mail | -
+do 1846 move 300,100
+is 100; 40; 40 | mail start | mail | -
+do 1962 down
+is 40; 40; 40 | - | note | -
+do 2012 wait 100
+is 40; 40; 40 | - | note | -
+do 2145 up
+is 40; 40; 40 | - | note | press note
+case a flick opens it the way it goes, and back
+do 275 move 200,60
+is 40; 40; 40 | - | - | -
+do 394 down
+is 40; 40; 40 | - | mail | -
+do 443 move 172,60
+is 12 swiping; 40; 40 | - | mail | -
+do 559 up
+is 40; 40; 40 | - | mail | -
+do 610 wait 500
+is 40; 40; 40 | - | mail | -
+do 1142 move 100,60
+is 40; 40; 40 | - | mail | -
+do 1259 down
+is 40; 40; 40 | - | mail | -
+do 1309 move 128,60
+is 68 swiping; 40; 40 | - | mail | -
+do 1426 up
+is 40; 40; 40 | - | mail | -
+case a swipe all the way
+set full true
+do 230 move 300,60
+is 40; 40; 40 | - | - | -
+do 347 down
+is 40; 40; 40 | - | mail | -
+do 397 move 100,60
+is -160 swiping full; 40; 40 | - | mail | -
+do 514 move 140,60
+is -120 swiping; 40; 40 | - | mail | -
+do 630 move 60,60
+is -200 swiping full; 40; 40 | - | mail | -
+do 748 wait 100
+is -200 swiping full; 40; 40 | - | mail | -
+do 880 up
+is 40; 40; 40 | - | mail | full mail end
+do 930 move 60,100
+is 40; 40; 40 | - | mail | -
+do 1049 down
+is 40; 40; 40 | - | note | -
+do 1097 move 300,100
+is 40; 132 swiping; 40 | - | note | -
+do 1214 wait 100
+is 40; 132 swiping; 40 | - | note | -
+do 1347 up
+is 40; 40; 40 | - | note | -
+case a press, a move down and a locked row are no swipe
+do 212 press 200,60
+is 40; 40; 40 | - | mail | press mail
+do 262 move 200,60
+is 40; 40; 40 | - | mail | -
+do 379 down
+is 40; 40; 40 | - | mail | -
+do 430 move 204,100
+is 40; 40; 40 | - | mail | -
+do 546 move 100,100
+is 40; 40; 40 | - | mail | -
+do 662 up
+is 40; 40; 40 | - | mail | -
+do 712 move 200,140
+is 40; 40; 40 | - | mail | -
+do 828 down
+is 40; 40; 40 | - | locked | -
+do 879 move 100,140
+is 40; 40; 40 | - | locked | -
+do 996 up
+is 40; 40; 40 | - | locked | -
+case its actions take a press, and a press outside closes
+do 227 show mail,end
+is -80; 40; 40 | mail end | - | -
+do 278 press 310,60
+is -80; 40; 40 | mail end | delete | do delete
+do 328 press 500,300
+is 40; 40; 40 | - | - | -
+do 378 show note,start
+is 40; 40; 40 | - | - | -
+do 429 show note,end
+is 40; -20; 40 | note end | - | -
+do 478 close
+is 40; 40; 40 | - | - | -
+case keys
+do 192 key Tab
+is 40; 40; 40 | - | before | -
+do 243 key Tab
+is 40; 40; 40 | - | mail | -
+do 292 key ArrowLeft
+is -80; 40; 40 | mail end | later | -
+do 342 key ArrowRight
+is -80; 40; 40 | mail end | delete | -
+do 392 key ArrowRight
+is -80; 40; 40 | mail end | delete | -
+do 443 key ArrowLeft
+is -80; 40; 40 | mail end | later | -
+do 492 key ArrowLeft
+is 40; 40; 40 | - | mail | -
+do 543 key ArrowRight
+is 100; 40; 40 | mail start | read | -
+do 592 key ArrowRight
+is 40; 40; 40 | - | mail | -
+do 642 key ArrowDown
+is 40; 40; 40 | - | note | -
+do 693 key Shift+ArrowLeft
+is 40; 40; 40 | - | note | -
+do 743 key ArrowRight
+is 40; 40; 40 | - | note | -
+do 792 key ArrowLeft
+is 40; -20; 40 | note end | drop | -
+do 842 key Escape
+is 40; 40; 40 | - | note | -
+do 892 key Escape
+is 40; 40; 40 | - | note | -
+do 942 key ArrowLeft
+is 40; -20; 40 | note end | drop | -
+do 993 key Tab
+is 40; -20; 40 | note end | after | -
+case from the right
+set rtl true
+do 224 key Tab
+is 40; 40; 40 | - | before | -
+do 274 key Tab
+is 40; 40; 40 | - | mail | -
+do 325 key ArrowRight
+is 160; 40; 40 | mail end | later | -
+do 374 key ArrowLeft
+is 160; 40; 40 | mail end | delete | -
+do 424 key ArrowRight
+is 160; 40; 40 | mail end | later | -
+do 473 key ArrowRight
+is 40; 40; 40 | - | mail | -
+do 525 key Escape
+is 40; 40; 40 | - | mail | -
+do 574 move 100,60
+is 40; 40; 40 | - | mail | -
+do 690 down
+is 40; 40; 40 | - | mail | -
+do 740 move 160,60
+is 100 swiping; 40; 40 | - | mail | -
+do 856 wait 100
+is 100 swiping; 40; 40 | - | mail | -
+do 991 up
+is 160; 40; 40 | mail end | mail | -
