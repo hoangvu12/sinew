@@ -1,0 +1,36 @@
+namespace sinew
+
+priv fn pattern_of(place: str) -> DatePattern {
+    match place {
+        "uk" => DatePattern { order: .DayMonthYear }
+        "ca" => DatePattern { order: .YearMonthDay, separator: "-" }
+        _ => DatePattern {}
+    }
+}
+
+priv fn date_answer(question: str, words: [str]) -> str fails { std.Malformed } {
+    match question {
+        "read" => {
+            let read = parse_date(words[0], std.time.parse_date("2026-12-30")?, pattern_of(words[1]))
+            if read is .Some(date) { std.time.format_date(date) } else { "-" }
+        }
+        "write" => {
+            let style: DateStyle = match words[1] { "numeric" => .Numeric, "medium" => .Medium, "month" => .Month, _ => .Long }
+            format_date(std.time.parse_date(words[0])?, style, pattern_of(words[2]))
+        }
+        "range" => format_date_range(std.time.parse_date(words[0])?, std.time.parse_date(words[1])?, pattern_of(words[2]))
+        "hint" => date_placeholder(pattern_of(words[0]))
+        "grid" => {
+            let start: std.time.Weekday = match words[1] { "Mon" => .Mon, "Sat" => .Sat, _ => .Sun }
+            let grid = month_grid(std.time.parse_date(words[0])?, start, words[2] == "six")
+            "${grid.len()} weeks, ${std.time.format_date(grid[0][0])} to ${std.time.format_date(grid[grid.len() - 1][6])}"
+        }
+        _ => std.time.weekday_short(first_day_of_week(words[0]))
+    }
+}
+
+test "dates read, write and fill a month as in UI SDK" {
+    provide { std.sys.Host } {
+        assert table_differences("date") { question, words => date_answer(question, words) catch { _ => "not a date" } }? == ""
+    }
+}

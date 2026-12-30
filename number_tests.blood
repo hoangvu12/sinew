@@ -1,0 +1,79 @@
+namespace sinew
+
+priv fn format_named(name: str) -> NumberFormat {
+    match name {
+        "whole" => NumberFormat { max_decimals: .Some(0) }
+        "exact" => NumberFormat { max_decimals: .Some(10) }
+        "cents" => NumberFormat { min_decimals: .Some(2) }
+        "loose" => NumberFormat { grouping: false }
+        "percent" => NumberFormat { style: .Percent }
+        "tenths" => NumberFormat { style: .Percent, max_decimals: .Some(1) }
+        "dollars" => NumberFormat { style: .Currency { symbol: "$$" } }
+        "yen" => NumberFormat { style: .Currency { symbol: "¥" }, max_decimals: .Some(0) }
+        "kilos" => NumberFormat { style: .Unit { name: "kg" } }
+        "german" => NumberFormat { decimal: ",", group: "." }
+        "french" => NumberFormat { decimal: ",", group: " " }
+        _ => NumberFormat {}
+    }
+}
+
+priv fn exact(value: f64) -> str {
+    let text = ""
+    text.push_f64_shortest(value)
+    if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text }
+}
+
+priv fn exact_or_none(value: Option<f64>) -> str {
+    if value is .Some(found) { exact(found) } else { "-" }
+}
+
+priv fn range_named(text: str) -> NumberRange {
+    let words = text.split(" ")
+    NumberRange {
+        min: if words[0] == "-" { std.f64.NEG_INFINITY } else { parsed(words[0]) }
+        max: if words[1] == "-" { std.f64.INFINITY } else { parsed(words[1]) }
+        step: parsed(words[2])
+        large_step: if words.len() > 3 { .Some(parsed(words[3])) } else { .None }
+        small_step: if words.len() > 4 { .Some(parsed(words[4])) } else { .None }
+    }
+}
+
+priv fn number_answer(question: str, words: [str]) -> str {
+    match question {
+        "write" => format_number(parsed(words[0]), format_named(words[1]))
+        "parts" => std.text.join([part.text.clone() for part in format_number_to_parts(parsed(words[0]), format_named(words[1]))], "·")
+        "range" => format_number_range(parsed(words[0]), parsed(words[1]), format_named(words[2]))
+        "read" => exact_or_none(parse_number(words[0], format_named(words[1])))
+        "typing" => "${is_partial_number(words[0], format_named(words[1]), words[2] == "yes")}"
+        "step" => exact(step_value(parsed(words[0]), parsed(words[1]), range_named(words[2])))
+        "key" => {
+            let names = words[0].split("+")
+            let mods = ui.Mods { shift: names.contains("Shift"), opt: names.contains("Alt") }
+            let asked = step_from_key(key_named(names[names.len() - 1]), mods, .All, names.contains("rtl"))
+            if asked is .Some(move_) { exact(step_by(parsed(words[1]), move_, range_named(words[2]))) } else { "-" }
+        }
+        "snap" => {
+            let range = NumberRange { min: 0.0, max: 100.0, snap_points: [25.0, 50.0], snap_distance: 3.0 }
+            let value = parsed(words[0])
+            if words[1] == "up" || words[1] == "down" { return exact(step_by(value, .Step { is_up: words[1] == "up", size: .Large }, range)) }
+            let ease: Option<fn(f64) -> f64> = if words[1] == "ease" { .Some(even_ease) } else { .None }
+            let scrub = scrub_to(value, range, words[1] != "free", ease)
+            "${exact(scrub.value)} ${exact_or_none(scrub.point)}"
+        }
+        "place" => {
+            let scale: NumberScale = if words[3] == "log" { .Log } else { .Linear }
+            let (min, max) = (parsed(words[1]), parsed(words[2]))
+            let fraction = fraction_of(parsed(words[0]), min, max, scale)
+            "${std.text.fmt_f64_fixed(fraction, 3)} ${std.text.fmt_f64_fixed(value_at(fraction, min, max, scale), 3)}"
+        }
+        _ => exact(wrap(parsed(words[0]), 0.0, 360.0))
+    }
+}
+
+priv fn even_ease(closeness: f64) -> f64 { closeness }
+
+test "numbers step, read and write as in UI SDK" {
+    provide { std.sys.Host } {
+        assert table_differences("number", number_answer)? == ""
+    }
+}
