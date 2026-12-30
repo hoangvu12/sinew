@@ -1,0 +1,74 @@
+namespace sinew
+
+/// How typed text narrows a list. Upper and lower case count as the same.
+@derive(Copy, Eq, Show)
+pub enum Filter {
+    /// Keeps the items whose label or keywords contain the text.
+    Contains
+    /// Keeps the items whose label or keywords start with the text.
+    StartsWith
+    /// Keeps every item, for results that something else already searched.
+    Everything
+}
+
+@derive(Eq)
+priv struct RankedItem {
+    item: Item
+    score: f32
+}
+
+@derive(Eq)
+priv struct RankedGroup {
+    name: str
+    score: f32
+    items: Vec<RankedItem>
+}
+
+/// The items to show for `query`, in their own order. An empty query keeps them all.
+pub fn matching(items: [Item], query: str, filter: Filter) -> Vec<Item> {
+    if query.trim().is_empty() || filter is .Everything { return items.to_vec() }
+    let needle = fold(query)
+    [item.clone() for item in items if item_matches(item, needle, filter)]
+}
+
+/// The items `score` gives more than 0 for `query`, best first. A group stays together and goes
+/// where its best item would. An empty query keeps every item in its own order.
+pub fn ranked(items: [Item], query: str, score: (Item, str) -> f32) -> Vec<Item> {
+    if query.trim().is_empty() { return items.to_vec() }
+    let groups: Vec<RankedGroup> = []
+    for item in items {
+        let points = score(item, query)
+        if points <= 0.0 { continue }
+        let last = groups.len()
+        let joins = last > 0 && !item.group.is_empty() && groups[last - 1].name == item.group
+        if !joins { groups.push(RankedGroup { name: item.group.clone(), score: points, items: [] }) }
+        let at = groups.len() - 1
+        groups[at].score = std.num.max(groups[at].score, points)
+        groups[at].items.push(RankedItem { item: item.clone(), score: points })
+    }
+    groups.sort_by { (a: RankedGroup, b: RankedGroup) -> Ordering => best_first(a.score, b.score) }
+    let shown: Vec<Item> = []
+    for group in move groups {
+        let members = move group.items
+        members.sort_by { (a: RankedItem, b: RankedItem) -> Ordering => best_first(a.score, b.score) }
+        for one in members { shown.push(one.item.clone()) }
+    }
+    shown
+}
+
+priv fn best_first(a: f32, b: f32) -> Ordering {
+    if a > b { .Less } else if a < b { .Greater } else { .Equal }
+}
+
+priv fn item_matches(item: Item, needle: str, filter: Filter) -> bool {
+    if text_matches(item.label, needle, filter) { return true }
+    for word in item.keywords {
+        if text_matches(word, needle, filter) { return true }
+    }
+    false
+}
+
+priv fn text_matches(text: str, needle: str, filter: Filter) -> bool {
+    let folded = fold(text)
+    if filter is .StartsWith { folded.starts_with(needle) } else { folded.contains(needle) }
+}
