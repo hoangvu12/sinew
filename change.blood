@@ -34,6 +34,10 @@ pub struct Item {
     pub value: str
     pub label: str
     pub disabled: bool = false
+    /// More words that filtering finds it by.
+    pub keywords: Vec<str> = []
+    /// The group it is in. Items of one group follow each other.
+    pub group: str = ""
 }
 
 pub fn index_of(items: [Item], value: str) -> Option<u64> {
