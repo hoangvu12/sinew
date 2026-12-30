@@ -1,0 +1,16 @@
+namespace sinew
+
+priv fn layout_answer(question: str, words: [str]) -> str {
+    let limits = [panel_limits(panel_named(panel), 100.0) for panel in words[0].split(";")]
+    let sizes = [parsed(size) for size in words[1].split("+")]
+    if question == "fit" { return sizes_text(fit_layout(sizes, limits)) }
+    let locked: Vec<u64> = if words[5] == "-" { [] } else { [number(words[5]).to_u64()] }
+    sizes_text(resize_at(sizes, limits, number(words[2]).to_u64(), parsed(words[3]), parsed(words[4]), locked))
+}
+
+test "panels take the sizes UI SDK gives them" {
+    provide { std.sys.Host } {
+        let found = table_differences("resizable_layout") { question, given => layout_answer(question, given) }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

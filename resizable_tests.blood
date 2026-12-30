@@ -1,0 +1,189 @@
+namespace sinew
+
+@derive(Eq)
+priv enum PanelsMsg {
+    Panels(Resizable.Event)
+    Inner(Resizable.Event)
+    Show { panels: Vec<str> }
+    Disable
+    Nothing
+}
+
+priv struct PanelsPage {
+    group: Resizable
+    inner: Option<Resizable>
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn size_named(text: str) -> PanelSize {
+    if text.ends_with("px") { .Points(parsed(text[0..text.len() - 2])) } else { .Percent(parsed(text.replace("%", ""))) }
+}
+
+priv fn panel_named(text: str) -> ResizablePanel {
+    let words = text.split(" ")
+    let panel = ResizablePanel { id: words[0].clone() }
+    for word in words.view_of()[1..words.len()] {
+        let sides = word.split("=")
+        let size = size_named(sides[1])
+        match sides[0] {
+            "start" => panel.start = .Some(size)
+            "min" => panel.min = size
+            "max" => panel.max = size
+            _ => {
+                panel.collapsible = true
+                panel.collapsed = size
+            }
+        }
+    }
+    panel
+}
+
+priv fn PanelsPage.open(settings: Settings) -> PanelsPage {
+    let group = Resizable.new("group", [panel_named(text) for text in settings.words("panels")], [parsed(size) for size in settings.words("saved")])
+    group.handle_size = 4.0
+    if settings.is_given("step") { group.step = parsed(settings.text("step")) }
+    if settings.is_given("largeStep") { group.large_step = parsed(settings.text("largeStep")) }
+    if settings.text("orientation") == "vertical" { group.orientation = .Vertical }
+    for index in settings.numbers("handlesOff") { group.disabled_handles.push(index.to_u64()) }
+    let inner = Resizable.new("nested", [ResizablePanel { id: "top" }, ResizablePanel { id: "bottom" }])
+    inner.orientation = .Vertical
+    inner.handle_size = 4.0
+    PanelsPage { group, inner: if settings.is_on("nested") { .Some(inner) } else { .None }, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<PanelsMsg> for PanelsPage {
+    fn part(p: PanelsPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "before" { return page.child("before") }
+        if name == "after" { return page.child("last").child("after") }
+        let panels = page.child("line").child("way").child("group").child("panels")
+        if name == "inner" { return panels.child(p.group.panels[1].id).child("nested").child("panels").child("handle0") }
+        if name.starts_with("in-") { panels.child(after(name, "in-")).child("in") } else { panels.child(name) }
+    }
+
+    fn step(_p: PanelsPage, word: str, rest: str) -> Option<PanelsMsg> {
+        let words = rest.split(" ")
+        match word {
+            "disable" => .Some(.Disable)
+            "panels" => .Some(.Show { panels: rest.split(";") })
+            "set" => .Some(.Panels(.Set { layout: [parsed(size) for size in rest.split("+")] }))
+            "size" => .Some(.Panels(.SetPanel { panel: words[0].clone(), size: size_named(words[1]) }))
+            "collapse" => .Some(.Panels(.Collapse { panel: rest.clone() }))
+            "expand" => .Some(.Panels(.Expand { panel: rest.clone() }))
+            _ => .None
+        }
+    }
+}
+
+priv fn PanelsPage.draw(p: PanelsPage, mut v: ui.View<PanelsMsg>) needs { Places } {
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box { w: .Fill, h: .Fixed { pt: 224.0 }, pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("way", ui.Box { w: .Fixed { pt: 404.0 }, h: .Fixed { pt: 204.0 }, style: inner }) { mut v =>
+                p.group.group(mut v, ui.Box.fill(), { move e => .Panels(e) }) { mut v =>
+                    for index in 0..p.group.panels.len() {
+                        if index > 0 { p.group.handle(mut v, index - 1, "", { move e => .Panels(e) }) { mut v => v.space() } }
+                        p.group.panel(mut v, index, ui.StyleId.none()) { mut v => p.draw_panel(mut v, index) }
+                    }
+                }
+            }
+        }
+        v.space()
+        v.row("last", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn PanelsPage.draw_panel(p: PanelsPage, mut v: ui.View<PanelsMsg>, index: u64) needs { Places } {
+    if p.inner is .Some(inner) && index == 1 {
+        inner.group(mut v, ui.Box.fill(), { move e => .Inner(e) }) { mut v =>
+            inner.panel(mut v, 0, ui.StyleId.none()) { mut v => v.space() }
+            inner.handle(mut v, 0, "", { move e => .Inner(e) }) { mut v => v.space() }
+            inner.panel(mut v, 1, ui.StyleId.none()) { mut v => v.space() }
+        }
+    } else {
+        v.rect("in", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+    }
+}
+
+priv fn sizes_text(sizes: [f64]) -> str {
+    std.text.join([format_number(size, NumberFormat { max_decimals: .Some(2) }) for size in sizes], "+")
+}
+
+priv fn PanelsPage.note(mut p: PanelsPage, name: str, change: Resizable.Change) {
+    let how = "${reason_word(change.reason)} ${source_word(change.source)}"
+    if change.layout is .Some(layout) { p.log.push("$name${sizes_text(layout)} $how") }
+    if change.commit is .Some(commit) { p.log.push("${name}commit ${sizes_text(commit.value)} $how") }
+}
+
+priv fn PanelsPage.on(mut p: PanelsPage, move msg: PanelsMsg, mut cmds: ui.Cmds<PanelsMsg>) needs { Places } {
+    match move msg {
+        .Panels(event) => {
+            let change = p.group.on(event.clone(), mut cmds)
+            p.note("", change)
+            if event is .Mouse { .. } { p.on_inner(event, mut cmds) }
+        }
+        .Inner(event) => p.on_inner(event, mut cmds)
+        .Show { panels } => p.group.set_panels([panel_named(text) for text in panels])
+        .Disable => p.group.disabled = true
+        .Nothing => ()
+    }
+}
+
+priv fn PanelsPage.on_inner(mut p: PanelsPage, event: Resizable.Event, mut cmds: ui.Cmds<PanelsMsg>) needs { Places } {
+    let .Some(inner) = p.inner.clone() else { return }
+    let change = inner.on(event.clone(), mut cmds)
+    p.inner = .Some(inner)
+    p.note("inner ", change)
+}
+
+priv fn PanelsPage.snapshot(mut p: PanelsPage, scene: ui.Scene<PanelsMsg>) -> str needs { Places } {
+    let (handles, values, folded): (Vec<str>, Vec<str>, Vec<str>) = ([], [], [])
+    let (hovering, dragging): (Vec<str>, Vec<str>) = ([], [])
+    let names: Vec<str> = ["before", "after"]
+    let groups: Vec<Resizable> = [p.group.clone()]
+    if p.inner is .Some(inner) { groups.push(inner.clone()) }
+    for group in groups {
+        for index in 0..group.panels.len() {
+            names.push("in-${group.panels[index].id}")
+            if group.is_collapsed(index) { folded.push(group.panels[index].id.clone()) }
+            if index + 1 == group.panels.len() { continue }
+            let name = if group.name == "nested" { "inner" } else { "handle$index" }
+            names.push(name.clone())
+            let id = p.part(name)
+            let rect = scene.rect_of(id) ?? ui.Rect.zero()
+            handles.push("${whole(rect.x)},${whole(rect.y)}")
+            values.push(scene.a11y.speak(id).replace("group, ", ""))
+            if group.is_hovering(index) { hovering.push(name.clone()) }
+            if group.is_dragging(index) { dragging.push(name) }
+        }
+    }
+    let cursor = match cursor_now(scene) {
+        .ResizeEW => "ew"
+        .ResizeNS => "ns"
+        _ => "-"
+    }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${std.text.join(handles, " ")} | ${std.text.join(values, " ")} | ${joined(folded, "+")} | ${joined(hovering, "+")} | ${joined(dragging, "+")} | $cursor | ${focused_name(p, scene, names)} | $events"
+}
+
+test "panels do what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("resizable")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, PanelsPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

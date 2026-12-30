@@ -1,0 +1,306 @@
+case escape puts it back, and focus stays
+set panels a,b
+do 410 press in-a
+is 240,40 | 50% | - | - | - | - | in-a | -
+do 479 move 242,100
+is 240,40 | 50% | - | handle0 | - | ew | in-a | -
+do 595 down
+is 240,40 | 50% | - | handle0 | handle0 | ew | - | -
+do 645 move 282,100
+is 280,40 | 60% | - | handle0 | handle0 | ew | - | 52.5+47.5 drag mouse; 55+45 drag mouse; 57.5+42.5 drag mouse; 60+40 drag mouse
+do 761 key Escape
+is 240,40 | 50% | - | handle0 | - | ew | in-a | 50+50 drag mouse
+do 811 move 246,100
+is 240,40 | 50% | - | handle0 | - | ew | in-a | -
+do 927 up
+is 240,40 | 50% | - | handle0 | - | ew | in-a | -
+do 977 key Tab
+is 240,40 | 50% | - | handle0 | - | ew | handle0 | -
+case keys move it, and it is saved when they come up
+set panels a,b
+set step 2
+set largeStep 20
+do 404 press before
+is 240,40 | 50% | - | - | - | - | before | -
+do 473 key Tab
+is 240,40 | 50% | - | - | - | - | in-a | -
+do 523 key Tab
+is 240,40 | 50% | - | - | - | - | handle0 | -
+do 572 key ArrowRight
+is 248,40 | 52% | - | - | - | - | handle0 | 52+48 step-key keyboard; commit 52+48 step-key keyboard
+do 622 key ArrowDown
+is 248,40 | 52% | - | - | - | - | handle0 | -
+do 671 key Control+ArrowRight
+is 248,40 | 52% | - | - | - | - | handle0 | -
+do 721 key Shift+ArrowLeft
+is 168,40 | 32% | - | - | - | - | handle0 | 32+68 step-key keyboard; commit 32+68 step-key keyboard
+do 771 hold ArrowRight
+is 176,40 | 34% | - | - | - | - | handle0 | 34+66 step-key keyboard
+do 822 hold ArrowRight
+is 184,40 | 36% | - | - | - | - | handle0 | 36+64 step-key keyboard
+do 871 release ArrowRight
+is 184,40 | 36% | - | - | - | - | handle0 | commit 36+64 step-key keyboard
+do 922 hold ArrowRight
+is 192,40 | 38% | - | - | - | - | handle0 | 38+62 step-key keyboard
+do 971 hold ArrowLeft
+is 184,40 | 36% | - | - | - | - | handle0 | 36+64 step-key keyboard
+do 1022 release ArrowLeft
+is 184,40 | 36% | - | - | - | - | handle0 | -
+do 1071 key Home
+is 40,40 | 0% | - | - | - | - | handle0 | 0+100 step-key keyboard; commit 0+100 step-key keyboard
+do 1120 key End
+is 440,40 | 100% | - | - | - | - | handle0 | 100+0 step-key keyboard; commit 100+0 step-key keyboard
+do 1170 key Enter
+is 440,40 | 100% | - | - | - | - | handle0 | -
+do 1221 hold ArrowLeft
+is 432,40 | 98% | - | - | - | - | handle0 | 98+2 step-key keyboard
+do 1271 key Tab
+is 432,40 | 98% | - | - | - | - | in-b | commit 98+2 step-key keyboard
+case a panel folds when it is dragged past half the way
+set panels a min=20 folds=5,b
+do 292 press before
+is 240,40 | 50% | - | - | - | - | before | -
+do 357 key Tab
+is 240,40 | 50% | - | - | - | - | in-a | -
+do 408 key Tab
+is 240,40 | 50% | - | - | - | - | handle0 | -
+do 457 move 242,100
+is 240,40 | 50% | - | handle0 | - | ew | handle0 | -
+do 573 down
+is 240,40 | 50% | - | handle0 | handle0 | ew | - | -
+do 624 move 102,100
+is 120,40 | 20% | - | handle0 | handle0 | ew | - | 41.25+58.75 drag mouse; 32.5+67.5 drag mouse; 23.75+76.25 drag mouse; 20+80 drag mouse
+do 739 move 98,100
+is 120,40 | 20% | - | handle0 | handle0 | ew | - | -
+do 856 move 82,100
+is 60,40 | 5% | a | handle0 | handle0 | ew | - | 5+95 drag mouse
+do 972 move 90,100
+is 60,40 | 5% | a | handle0 | handle0 | ew | - | -
+do 1088 move 94,100
+is 120,40 | 20% | - | handle0 | handle0 | ew | - | 20+80 drag mouse
+do 1205 move 82,100
+is 60,40 | 5% | a | handle0 | handle0 | ew | - | 5+95 drag mouse
+do 1322 move 62,100
+is 60,40 | 5% | a | handle0 | handle0 | ew | - | -
+do 1439 up
+is 60,40 | 5% | a | handle0 | - | ew | handle0 | commit 5+95 drag mouse
+do 1489 move 20,300
+is 60,40 | 5% | a | - | - | - | handle0 | -
+do 1606 key Shift+Tab
+is 60,40 | 5% | a | - | - | - | in-a | -
+do 1656 key Tab
+is 60,40 | 5% | a | - | - | - | handle0 | -
+do 1706 key Enter
+is 240,40 | 50% | - | - | - | - | handle0 | 50+50 collapse keyboard; commit 50+50 collapse keyboard
+do 1756 key Enter
+is 60,40 | 5% | a | - | - | - | handle0 | 5+95 collapse keyboard; commit 5+95 collapse keyboard
+do 1805 key ArrowRight
+is 120,40 | 20% | - | - | - | - | handle0 | 20+80 step-key keyboard; commit 20+80 step-key keyboard
+do 1855 key ArrowLeft
+is 60,40 | 5% | a | - | - | - | handle0 | 5+95 step-key keyboard; commit 5+95 step-key keyboard
+case a panel that starts folded to nothing
+set panels a,b start=40 min=30 folds=0
+set saved 100,0
+do 321 press before
+is 440,40 | 100% | b | - | - | - | before | -
+do 388 key Tab
+is 440,40 | 100% | b | - | - | - | in-a | -
+do 439 key Tab
+is 440,40 | 100% | b | - | - | - | handle0 | -
+do 489 key Tab
+is 440,40 | 100% | b | - | - | - | after | -
+do 538 key Shift+Tab
+is 440,40 | 100% | b | - | - | - | handle0 | -
+do 588 key Enter
+is 280,40 | 60% | - | - | - | - | handle0 | 60+40 collapse keyboard; commit 60+40 collapse keyboard
+case a double press puts it back
+set panels a,b,c
+set saved 30,30,40
+do 302 move 160,100
+is 159,40 282,40 | 30% 30% | - | handle0 | - | ew | - | -
+do 424 down
+is 159,40 282,40 | 30% 30% | - | handle0 | handle0 | ew | - | -
+do 470 move 164,100
+is 163,40 282,40 | 31% 29% | - | handle0 | handle0 | ew | - | 30.25+29.75+40 drag mouse; 30.51+29.49+40 drag mouse; 30.76+29.24+40 drag mouse; 31.01+28.99+40 drag mouse
+do 586 up
+is 163,40 282,40 | 31% 29% | - | handle0 | - | ew | - | commit 31.01+28.99+40 drag mouse
+do 637 wait 500
+is 163,40 282,40 | 31% 29% | - | handle0 | - | ew | - | -
+do 1169 press 164,100
+is 163,40 282,40 | 31% 29% | - | handle0 | - | ew | - | -
+do 1219 move 283,100
+is 163,40 282,40 | 31% 29% | - | handle1 | - | ew | - | -
+do 1336 down
+is 163,40 282,40 | 31% 29% | - | handle1 | handle1 | ew | - | -
+do 1386 move 287,100
+is 163,40 286,40 | 31% 30% | - | handle1 | handle1 | ew | - | 31.01+29.24+39.75 drag mouse; 31.01+29.49+39.49 drag mouse; 31.01+29.75+39.24 drag mouse; 31.01+30+38.99 drag mouse
+do 1502 up
+is 163,40 286,40 | 31% 30% | - | handle1 | - | ew | - | commit 31.01+30+38.99 drag mouse
+do 1553 double 287,100
+is 163,40 282,40 | 31% 29% | - | handle1 | - | ew | - | 31.01+28.99+40 handle-reset mouse; commit 31.01+28.99+40 handle-reset mouse
+case two handles side by side
+set panels a,b start=0,c
+do 301 move 241,100
+is 238,40 242,40 | 50% 0% | - | handle0 | - | ew | - | -
+do 423 move 246,100
+is 238,40 242,40 | 50% 0% | - | handle1 | - | ew | - | -
+do 535 down
+is 238,40 242,40 | 50% 0% | - | handle1 | handle1 | ew | - | -
+do 585 move 286,100
+is 238,40 282,40 | 50% 10% | - | handle1 | handle1 | ew | - | 50+2.53+47.47 drag mouse; 50+5.05+44.95 drag mouse; 50+7.58+42.42 drag mouse; 50+10.1+39.9 drag mouse
+do 702 up
+is 238,40 282,40 | 50% 10% | - | handle1 | - | ew | - | commit 50+10.1+39.9 drag mouse
+case a handle that is off keeps the panels past it
+set panels a,b min=10 folds=0,c
+set handlesOff 1
+do 317 move 306,100
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | - | -
+do 438 press before
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | before | -
+do 500 key Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | in-a | -
+do 551 key Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | handle0 | -
+do 601 key Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | in-b | -
+do 651 key Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | in-c | -
+do 700 key Shift+Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | in-b | -
+do 753 key Shift+Tab
+is 172,40 308,40 | 33% 33%, dimmed | - | - | - | - | handle0 | -
+do 800 key Enter
+is 304,40 308,40 | 67% 0%, dimmed | b | - | - | - | handle0 | 66.67+0+33.33 collapse keyboard; commit 66.67+0+33.33 collapse keyboard
+do 851 move 309,100
+is 304,40 308,40 | 67% 0%, dimmed | b | handle0 | - | ew | handle0 | -
+case from the right
+set panels a start=25,b
+set rtl true
+do 266 move 342,100
+is 340,40 | 25% | - | handle0 | - | ew | - | -
+do 382 down
+is 340,40 | 25% | - | handle0 | handle0 | ew | - | -
+do 432 move 302,100
+is 300,40 | 35% | - | handle0 | handle0 | ew | - | 27.5+72.5 drag mouse; 30+70 drag mouse; 32.5+67.5 drag mouse; 35+65 drag mouse
+do 549 up
+is 300,40 | 35% | - | handle0 | - | ew | - | commit 35+65 drag mouse
+do 599 press before
+is 300,40 | 35% | - | - | - | - | before | -
+do 665 key Tab
+is 300,40 | 35% | - | - | - | - | in-a | -
+do 714 key Tab
+is 300,40 | 35% | - | - | - | - | handle0 | -
+do 765 key ArrowRight
+is 304,40 | 34% | - | - | - | - | handle0 | 34+66 step-key keyboard; commit 34+66 step-key keyboard
+do 815 key ArrowLeft
+is 300,40 | 35% | - | - | - | - | handle0 | 35+65 step-key keyboard; commit 35+65 step-key keyboard
+case stacked
+set panels a,b
+set orientation vertical
+do 282 move 100,142
+is 40,140 | 50% | - | handle0 | - | ns | - | -
+do 397 down
+is 40,140 | 50% | - | handle0 | handle0 | ns | - | -
+do 447 move 100,182
+is 40,180 | 70% | - | handle0 | handle0 | ns | - | 55+45 drag mouse; 60+40 drag mouse; 65+35 drag mouse; 70+30 drag mouse
+do 563 up
+is 40,180 | 70% | - | handle0 | - | ns | - | commit 70+30 drag mouse
+do 613 press before
+is 40,180 | 70% | - | - | - | - | before | -
+do 678 key Tab
+is 40,180 | 70% | - | - | - | - | in-a | -
+do 729 key Tab
+is 40,180 | 70% | - | - | - | - | handle0 | -
+do 779 key ArrowUp
+is 40,178 | 69% | - | - | - | - | handle0 | 69+31 step-key keyboard; commit 69+31 step-key keyboard
+do 828 key ArrowLeft
+is 40,178 | 69% | - | - | - | - | handle0 | -
+case handles that meet move together
+set panels a,b,c,d
+set nested true
+do 327 move 140,142
+is 138,40 240,40 342,40 142,140 | 25% 25% 25% 50% | - | handle0+inner | - | ew | - | -
+do 449 down
+is 138,40 240,40 342,40 142,140 | 25% 25% 25% 50% | - | handle0+inner | handle0+inner | ew | - | -
+do 493 move 160,182
+is 158,40 240,40 342,40 162,180 | 30% 20% 25% 70% | - | handle0+inner | handle0+inner | ew | - | 26.28+23.72+25+25 drag mouse; inner 55+45 drag mouse; 27.55+22.45+25+25 drag mouse; inner 60+40 drag mouse; 28.83+21.17+25+25 drag mouse; inner 65+35 drag mouse; 30.1+19.9+25+25 drag mouse; inner 70+30 drag mouse
+do 611 up
+is 158,40 240,40 342,40 162,180 | 30% 20% 25% 70% | - | handle0+inner | - | ew | - | commit 30.1+19.9+25+25 drag mouse; inner commit 70+30 drag mouse
+do 660 move 160,80
+is 158,40 240,40 342,40 162,180 | 30% 20% 25% 70% | - | handle0 | - | ew | - | -
+do 776 down
+is 158,40 240,40 342,40 162,180 | 30% 20% 25% 70% | - | handle0 | handle0 | ew | - | -
+do 825 move 164,100
+is 162,40 240,40 342,40 166,180 | 31% 19% 25% 70% | - | handle0 | handle0 | ew | - | 30.36+19.64+25+25 drag mouse; 30.61+19.39+25+25 drag mouse; 30.87+19.13+25+25 drag mouse; 31.12+18.88+25+25 drag mouse
+do 944 up
+is 162,40 240,40 342,40 166,180 | 31% 19% 25% 70% | - | handle0 | - | ew | - | commit 31.12+18.88+25+25 drag mouse
+do 992 move 200,182
+is 162,40 240,40 342,40 166,180 | 31% 19% 25% 70% | - | inner | - | ns | - | -
+do 1108 down
+is 162,40 240,40 342,40 166,180 | 31% 19% 25% 70% | - | inner | inner | ns | - | -
+do 1159 move 200,142
+is 162,40 240,40 342,40 166,140 | 31% 19% 25% 50% | - | inner | inner | ns | - | inner 65+35 drag mouse; inner 60+40 drag mouse; inner 55+45 drag mouse; inner 50+50 drag mouse
+do 1275 up
+is 162,40 240,40 342,40 166,140 | 31% 19% 25% 50% | - | inner | - | ns | - | inner commit 50+50 drag mouse
+do 1326 move 344,142
+is 162,40 240,40 342,40 166,140 | 31% 19% 25% 50% | - | handle2 | - | ew | - | -
+case from code
+set panels a start=40 min=20 folds=5,b,c
+do 304 collapse a
+is 60,40 321,40 | 5% 65% | a | - | - | - | - | 5+65+30 imperative programmatic; commit 5+65+30 imperative programmatic
+do 359 collapse a
+is 60,40 321,40 | 5% 65% | a | - | - | - | - | -
+do 404 size c 45
+is 60,40 262,40 | 5% 50% | a | - | - | - | - | 5+50+45 imperative programmatic; commit 5+50+45 imperative programmatic
+do 455 expand a
+is 198,40 262,40 | 40% 15% | - | - | - | - | - | 40+15+45 imperative programmatic; commit 40+15+45 imperative programmatic
+do 504 expand b
+is 198,40 262,40 | 40% 15% | - | - | - | - | - | -
+do 555 size a 80px
+is 120,40 262,40 | 20% 35% | - | - | - | - | - | 20.2+34.8+45 imperative programmatic; commit 20.2+34.8+45 imperative programmatic
+do 605 set 10+20+30
+is 119,40 242,40 | 20% 30% | - | - | - | - | - | 20+30+50 imperative programmatic; commit 20+30+50 imperative programmatic
+do 654 set 10+90
+is 119,40 242,40 | 20% 30% | - | - | - | - | - | -
+case panels come and go
+set panels a start=20,b,c
+do 302 panels a start=20;c
+is 173,40 | 33% | - | - | - | - | - | -
+do 355 move 174,100
+is 173,40 | 33% | - | handle0 | - | ew | - | -
+do 469 down
+is 173,40 | 33% | - | handle0 | handle0 | ew | - | -
+do 519 move 178,100
+is 177,40 | 34% | - | handle0 | handle0 | ew | - | 33.58+66.42 drag mouse; 33.83+66.17 drag mouse; 34.08+65.92 drag mouse; 34.33+65.67 drag mouse
+do 636 up
+is 177,40 | 34% | - | handle0 | - | ew | - | commit 34.33+65.67 drag mouse
+do 685 double 178,100
+is 173,40 | 33% | - | handle0 | - | ew | - | 33.33+66.67 handle-reset mouse; commit 33.33+66.67 handle-reset mouse
+do 737 move 20,300
+is 173,40 | 33% | - | - | - | - | - | -
+do 853 panels a start=20;d start=25;c
+is 139,40 242,40 | 25% 25% | - | - | - | - | - | -
+do 905 panels e start=20;f
+is 120,40 | 20% | - | - | - | - | - | -
+case disabled in a drag
+set panels a,b
+do 349 press before
+is 240,40 | 50% | - | - | - | - | before | -
+do 417 move 242,100
+is 240,40 | 50% | - | handle0 | - | ew | before | -
+do 534 down
+is 240,40 | 50% | - | handle0 | handle0 | ew | - | -
+do 584 move 250,100
+is 248,40 | 52% | - | handle0 | handle0 | ew | - | 50.5+49.5 drag mouse; 51+49 drag mouse; 51.5+48.5 drag mouse; 52+48 drag mouse
+do 699 disable
+is 248,40 | 52%, dimmed | - | - | - | ew | - | -
+do 749 move 290,100
+is 248,40 | 52%, dimmed | - | - | - | - | before | commit 52+48 drag mouse
+do 866 up
+is 248,40 | 52%, dimmed | - | - | - | - | before | -
+do 915 move 246,100
+is 248,40 | 52%, dimmed | - | - | - | - | before | -
+do 1032 key Tab
+is 248,40 | 52%, dimmed | - | - | - | - | in-a | -
+do 1082 key Tab
+is 248,40 | 52%, dimmed | - | - | - | - | in-b | -
