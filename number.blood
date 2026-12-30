@@ -1,0 +1,421 @@
+namespace sinew
+
+/// The bounds and steps of a number. The steps start at `min` when it is finite, and at 0 otherwise.
+/// A `step` of 0 takes every value between the bounds.
+@derive(Eq, Show)
+pub struct NumberRange {
+    pub min: f64 = std.f64.NEG_INFINITY
+    pub max: f64 = std.f64.INFINITY
+    pub step: f64 = 1.0
+    /// What Shift, Page Up and Page Down move by. Without it, ten steps.
+    pub large_step: Option<f64> = .None
+    /// What Alt moves by, in steps of its own. Without it, one step.
+    pub small_step: Option<f64> = .None
+    /// Points that [[scrub_to]] and [[step_by]] land on when they come closer than `snap_distance`.
+    pub snap_points: Vec<f64> = []
+    pub snap_distance: f64 = 0.0
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum StepSize {
+    Step
+    Large
+    Small
+}
+
+/// What a key or a gesture asks of a number. [[step_from_key]] reads one from a key.
+@derive(Copy, Eq, Hash, Show)
+pub enum NumberMove {
+    Step { is_up: bool, size: StepSize }
+    ToMin
+    ToMax
+}
+
+/// Where a drag left a number, and the snap point it is pulled to.
+@derive(Copy, Eq, Show)
+pub struct NumberScrub {
+    pub value: f64
+    pub point: Option<f64> = .None
+}
+
+/// How many decimals a number has.
+pub fn decimals_of(value: f64) -> u64 {
+    let text = ""
+    text.push_f64_shortest(value)
+    let point = find_from(text, ".", 0) ?? text.len()
+    let decimals = std.num.max(text.len(), point + 1) - point - 1
+    if decimals == 1 && text.ends_with(".0") { 0 } else { decimals }
+}
+
+/// Rounds to a number of decimals, which also drops noise like that of 0.1 + 0.2.
+pub fn round_to(value: f64, decimals: u64) -> f64 {
+    if !std.f64.is_finite(value) { return value }
+    parsed(std.text.fmt_f64_fixed(value, std.num.min(decimals, 18)))
+}
+
+/// The highest value a step lands on: 9 for steps of 2 from 1 to 10.
+pub fn max_on_grid(range: NumberRange) -> f64 {
+    if !std.f64.is_finite(range.max) || !(range.step > 0.0) { return range.max }
+    let steps = std.f64.floor(step_count(range.max, step_base(range), range.step))
+    let top = on_step(range, steps)
+    if top > range.max { on_step(range, steps - 1.0) } else { top }
+}
+
+/// The value `steps` steps away, down when negative, within the bounds. A value between two steps
+/// goes to the next one first, so 1.5 goes up to 2.
+pub fn step_value(value: f64, steps: f64, range: NumberRange) -> f64 {
+    if !(range.step > 0.0) { return std.num.clamp(value + steps, range.min, range.max) }
+    let position = step_count(value, step_base(range), range.step)
+    let from = if steps > 0.0 { std.f64.floor(position) } else { std.f64.ceil(position) }
+    std.num.clamp(on_step(range, from + steps), range.min, max_on_grid(range))
+}
+
+/// The value a move lands on. It stops at the first snap point on its way, unless `snaps` is false.
+pub fn step_by(value: f64, move_: NumberMove, range: NumberRange, snaps: bool = true) -> f64 {
+    let (is_up, size) = match move_ {
+        .Step { is_up, size } => (is_up, size)
+        .ToMin => return range.min
+        .ToMax => return max_on_grid(range)
+    }
+    let way: f64 = if is_up { 1.0 } else { -1.0 }
+    let next = step_sized(value, way, size, range)
+    if !snaps { return next }
+    let stop: Option<f64> = .None
+    for point in range.snap_points {
+        let is_ahead = (point - value) * way > 0.0
+        let is_reached = (next + way * range.snap_distance - point) * way >= 0.0
+        if is_ahead && is_reached && !(stop is .Some(first) && (point - first) * way >= 0.0) { stop = .Some(point) }
+    }
+    if stop is .Some(point) { std.num.clamp(point, range.min, range.max) } else { next }
+}
+
+/// Where a dragged value lands: on the nearest snap point within reach, or else on the nearest
+/// step. With `ease` it moves toward the point as it comes closer, instead of jumping there: `ease`
+/// gets how close it is, from 0 to 1, and answers how far it is pulled.
+pub fn scrub_to(value: f64, range: NumberRange, snaps: bool = true, ease: Option<fn(f64) -> f64> = .None) -> NumberScrub {
+    let nearest: Option<f64> = .None
+    if snaps {
+        for point in range.snap_points {
+            let distance = std.f64.abs(point - value)
+            let is_nearer = !(nearest is .Some(other) && distance >= std.f64.abs(other - value))
+            if distance <= range.snap_distance && is_nearer { nearest = .Some(point) }
+        }
+    }
+    let .Some(near) = nearest else { return NumberScrub { value: snap_to_step(value, range) } }
+    let point = std.num.clamp(near, range.min, range.max)
+    let pulled = if ease is .Some(pull) && range.snap_distance > 0.0 {
+        std.num.clamp(value + (point - value) * pull(1.0 - std.f64.abs(point - value) / range.snap_distance), range.min, range.max)
+    } else {
+        point
+    }
+    NumberScrub { value: pulled, point: .Some(point) }
+}
+
+/// Wraps a value into the loop from `min` up to `max`, like an angle: `wrap(370.0, 0.0, 360.0)` is 10.
+pub fn wrap(value: f64, min: f64, max: f64) -> f64 {
+    let span = max - min
+    if !(span > 0.0) { return min }
+    let turns = std.f64.floor((value - min) / span)
+    value - turns * span
+}
+
+priv fn step_base(range: NumberRange) -> f64 {
+    if std.f64.is_finite(range.min) { range.min } else { 0.0 }
+}
+
+priv fn on_step(range: NumberRange, steps: f64) -> f64 {
+    let base = step_base(range)
+    round_to(base + steps * range.step, std.num.max(decimals_of(range.step), decimals_of(base)))
+}
+
+priv fn step_count(value: f64, base: f64, step: f64) -> f64 {
+    let count = (value - base) / step
+    let nearest = std.f64.floor(count + 0.5)
+    let noise = 2.0 * std.f64.EPSILON * (std.f64.abs(value) + std.f64.abs(base)) / step
+    if std.f64.abs(count - nearest) <= noise { nearest } else { parsed(std.text.fmt_f64_sci(count, 14)) }
+}
+
+priv fn step_sized(value: f64, way: f64, size: StepSize, range: NumberRange) -> f64 {
+    match size {
+        .Large => snap_to_step(std.num.clamp(value + way * (range.large_step ?? range.step * 10.0), range.min, range.max), range)
+        .Small => step_value(value, way, NumberRange { step: range.small_step ?? range.step, ..range.clone() })
+        .Step => step_value(value, way, range)
+    }
+}
+
+priv fn snap_to_step(value: f64, range: NumberRange) -> f64 {
+    if !(range.step > 0.0) { return std.num.clamp(value, range.min, range.max) }
+    let nearest = std.f64.floor(step_count(value, step_base(range), range.step) + 0.5)
+    std.num.clamp(on_step(range, nearest), range.min, max_on_grid(range))
+}
+
+priv fn parsed(text: str) -> f64 {
+    std.num.parse_f64(text) catch { _ => 0.0 }
+}
+
+/// Which arrow keys change a number.
+@derive(Copy, Eq, Hash, Show)
+pub enum NumberArrows {
+    All
+    /// Up and Down stay with the page.
+    Horizontal
+    /// Left and Right stay with the caret, as in a number field.
+    Vertical
+}
+
+/// What a key asks of a number, or `.None` for a key it leaves alone. Up and Right step up, Down and
+/// Left step down, Shift takes the large step and Alt the small one, Page Up and Page Down take the
+/// large step, and Home and End go to the bounds. `is_flipped` turns Left and Right around, for a
+/// horizontal control that is read from the right.
+pub fn step_from_key(key: ui.KeyIn, mods: ui.Mods, arrows: NumberArrows = .All, is_flipped: bool = false) -> Option<NumberMove> {
+    let size: StepSize = if mods.shift { .Large } else if mods.opt { .Small } else { .Step }
+    match key {
+        .Home => .Some(.ToMin)
+        .End => .Some(.ToMax)
+        .PageUp | .PageDown => .Some(.Step { is_up: key is .PageUp, size: .Large })
+        .Up | .Down => if arrows is .Horizontal { .None } else { .Some(.Step { is_up: key is .Up, size }) }
+        .Left | .Right => if arrows is .Vertical { .None } else { .Some(.Step { is_up: (key is .Right) != is_flipped, size }) }
+        _ => .None
+    }
+}
+
+/// How positions map to values: evenly, by ratio (for volume, frequency or zoom, with a positive
+/// `min`), or by functions of your own that map values into an even space and back.
+@derive(Copy)
+pub enum NumberScale {
+    Linear
+    Log
+    Custom { to: fn(f64) -> f64, from_even: fn(f64) -> f64 }
+}
+
+/// Where a value sits between `min` and `max`, from 0 to 1: how far to fill a bar.
+pub fn fraction_of(value: f64, min: f64, max: f64, scale: NumberScale = .Linear) -> f64 {
+    let low = scale_to(scale, min)
+    let fraction = (scale_to(scale, std.num.clamp(value, min, max)) - low) / (scale_to(scale, max) - low)
+    if std.f64.is_finite(fraction) { std.num.clamp(fraction, 0.0, 1.0) } else { 0.0 }
+}
+
+/// The value at a fraction from 0 to 1 between `min` and `max`: where a press on a track lands.
+pub fn value_at(fraction: f64, min: f64, max: f64, scale: NumberScale = .Linear) -> f64 {
+    let low = scale_to(scale, min)
+    let even = low + std.num.clamp(fraction, 0.0, 1.0) * (scale_to(scale, max) - low)
+    let value = match scale {
+        .Linear => even
+        .Log => std.f64.exp(even)
+        .Custom { from_even, .. } => from_even(even)
+    }
+    std.num.clamp(value, min, max)
+}
+
+priv fn scale_to(scale: NumberScale, value: f64) -> f64 {
+    match scale {
+        .Linear => value
+        .Log => std.f64.ln(value)
+        .Custom { to, .. } => to(value)
+    }
+}
+
+@derive(Eq, Show)
+pub enum NumberStyle {
+    Plain
+    /// A fraction, so 0.5 shows as 50%.
+    Percent
+    Currency { symbol: str }
+    /// A number with a unit behind it, like "5 kg".
+    Unit { name: str }
+}
+
+/// How a number is written. The separators are the English ones unless you set them.
+@derive(Eq, Show)
+pub struct NumberFormat {
+    pub style: NumberStyle = .Plain
+    pub min_decimals: Option<u64> = .None
+    /// Without it, 3 decimals, 2 for a currency, and none for percents.
+    pub max_decimals: Option<u64> = .None
+    /// Whether thousands are set apart, as in 1,234.
+    pub grouping: bool = true
+    pub decimal: str = "."
+    pub group: str = ","
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum NumberPartKind {
+    Minus
+    Currency
+    Integer
+    Group
+    Decimal
+    Fraction
+    Percent
+    Unit
+    Space
+}
+
+/// A piece of a written number, for a style of its own.
+@derive(Eq, Show)
+pub struct NumberPart {
+    pub kind: NumberPartKind
+    pub text: str
+}
+
+/// A number as people read it, like "$1,234.50" or "45%". Empty for one that isn't finite.
+pub fn format_number(value: f64, format: NumberFormat = NumberFormat {}) -> str {
+    let text = ""
+    for part in format_number_to_parts(value, format) { text.push(part.text) }
+    text
+}
+
+/// The pieces of a written number, such as each group of digits and the currency sign.
+pub fn format_number_to_parts(value: f64, format: NumberFormat = NumberFormat {}) -> Vec<NumberPart> {
+    let parts: Vec<NumberPart> = []
+    if !std.f64.is_finite(value) { return parts }
+    let shown = if format.style is .Percent { value * 100.0 } else { value }
+    let (integer, fraction) = written_digits(std.f64.abs(shown), least_decimals(format), most_decimals(format))
+    if value < 0.0 { parts.push(NumberPart { kind: .Minus, text: "-" }) }
+    if format.style is .Currency { symbol } { parts.push(NumberPart { kind: .Currency, text: symbol.clone() }) }
+    let first = if format.grouping { (integer.len() - 1) % 3 + 1 } else { integer.len() }
+    parts.push(NumberPart { kind: .Integer, text: integer[0..first].clone() })
+    let at = first
+    while at < integer.len() {
+        parts.push(NumberPart { kind: .Group, text: format.group.clone() })
+        parts.push(NumberPart { kind: .Integer, text: integer[at..at + 3].clone() })
+        at += 3
+    }
+    if !fraction.is_empty() {
+        parts.push(NumberPart { kind: .Decimal, text: format.decimal.clone() })
+        parts.push(NumberPart { kind: .Fraction, text: fraction })
+    }
+    if format.style is .Percent { parts.push(NumberPart { kind: .Percent, text: "%" }) }
+    if format.style is .Unit { name } {
+        parts.push(NumberPart { kind: .Space, text: " " })
+        parts.push(NumberPart { kind: .Unit, text: name.clone() })
+    }
+    parts
+}
+
+/// Two numbers as one range, like "$5.00 – $10.00" or "5–10 kg".
+pub fn format_number_range(start: f64, end: f64, format: NumberFormat = NumberFormat {}) -> str {
+    let (from_text, to_text) = (format_number(start, format), format_number(end, format))
+    if from_text.is_empty() || to_text.is_empty() { return "" }
+    if start < 0.0 && end < 0.0 { return "$from_text – $to_text" }
+    if from_text == to_text { return "~$from_text" }
+    match format.style {
+        .Plain => "$from_text–$to_text"
+        .Unit { name } => "${from_text[0..from_text.len() - name.len() - 1]}–$to_text"
+        _ => "$from_text – $to_text"
+    }
+}
+
+priv fn least_decimals(format: NumberFormat) -> u64 {
+    let usual: u64 = if format.style is .Currency { 2 } else { 0 }
+    format.min_decimals ?? std.num.min(usual, format.max_decimals ?? usual)
+}
+
+priv fn most_decimals(format: NumberFormat) -> u64 {
+    let usual: u64 = match format.style {
+        .Currency => 2
+        .Percent => 0
+        _ => 3
+    }
+    format.max_decimals ?? std.num.max(usual, format.min_decimals ?? 0)
+}
+
+priv fn written_digits(value: f64, least: u64, most: u64) -> (str, str) {
+    let exact = ""
+    exact.push_f64_shortest(value)
+    let point = find_from(exact, ".", 0) ?? exact.len()
+    let decimals = std.num.max(exact.len(), point + 1) - point - 1
+    let rounds_up = decimals > most && exact.byte(point + 1 + most) >= '5'
+    let kept = std.num.min(decimals, most)
+    let digits = "${exact[0..point]}${if kept == 0 { "" } else { exact[point + 1..point + 1 + kept].clone() }}"
+    if rounds_up { digits = plus_one(digits) }
+    let whole = digits.len() - kept
+    let fraction = digits[whole..digits.len()].clone()
+    while fraction.len() > least && fraction.ends_with("0") { fraction = fraction[0..fraction.len() - 1].clone() }
+    while fraction.len() < least { fraction.push("0") }
+    (digits[0..whole].clone(), fraction)
+}
+
+priv fn plus_one(digits: str) -> str {
+    let at = digits.len()
+    while at > 0 && digits.byte(at - 1) == '9' { at -= 1 }
+    let zeros = ""
+    for _ in at..digits.len() { zeros.push("0") }
+    if at == 0 { return "1$zeros" }
+    "${digits[0..at - 1]}${digits.byte(at - 1) - '0' + 1}$zeros"
+}
+
+/// Reads a number as people type it: with separators, a minus sign, and the currency, percent sign
+/// or unit of `format`. `.None` for text that isn't a number.
+pub fn parse_number(text: str, format: NumberFormat = NumberFormat {}) -> Option<f64> {
+    let digits = plain_digits(text, format, false)?
+    if !has_digit(digits) { return .None }
+    let value = std.num.parse_f64(digits) catch { _ => return .None }
+    if !std.f64.is_finite(value) { return .None }
+    let divisor: f64 = if format.style is .Percent { 100.0 } else { 1.0 }
+    .Some(round_to(value / divisor, decimals_of(value) + 2))
+}
+
+/// Whether text can still become a number as someone goes on typing, like "-", "1." or "$$1,2".
+pub fn is_partial_number(text: str, format: NumberFormat = NumberFormat {}, allows_negative: bool = true) -> bool {
+    let Option.Some(digits) = plain_digits(text, format, true) else { return false }
+    allows_negative || !digits.starts_with("-")
+}
+
+priv fn has_digit(text: str) -> bool {
+    for i in 0..text.len() {
+        if std.text.is_ascii_digit(text.byte(i)) { return true }
+    }
+    false
+}
+
+priv const MINUS_SIGNS: str = "\u{2212}\u{2012}\u{2013}\u{FE63}\u{FF0D}"
+priv const SPACES: str = " \u{A0}\u{202F}\u{2009}\t"
+
+priv fn typed_letter(letter: std.text.Char) -> str {
+    let one = std.text.from_scalar(letter)
+    if MINUS_SIGNS.contains(one) { return "-" }
+    if SPACES.contains(one) { return " " }
+    let code: u32 = letter
+    if code >= 0xFF0B && code <= 0xFF19 { return std.text.from_scalar(code - 0xFEE0) }
+    one
+}
+
+priv fn plain_digits(text: str, format: NumberFormat, is_typing: bool) -> Option<str> {
+    let typed = ""
+    for letter in text.chars() { typed.push(typed_letter(letter)) }
+    typed = typed.trim()
+    let is_bracketed = typed.starts_with("(") && typed.ends_with(")")
+    if is_bracketed { typed = typed[1..typed.len() - 1].clone() }
+    let sign = match format.style {
+        .Currency { symbol } => symbol.trim()
+        .Unit { name } => name.trim()
+        .Percent => "%"
+        .Plain => ""
+    }
+    if !sign.is_empty() { typed = typed.replace(sign, "").trim() }
+    if !format.group.trim().is_empty() { typed = typed.replace(" ", "") }
+    let group = if format.group.trim().is_empty() { " " } else { format.group.clone() }
+    let is_negative = is_bracketed || typed.starts_with("-") || typed.ends_with("-") && typed.len() > 1
+    let unsigned = if typed.starts_with("-") || typed.starts_with("+") { typed[1..typed.len()].clone() } else if is_negative && !is_bracketed { typed[0..typed.len() - 1].clone() } else { typed }
+    let point = find_from(unsigned, format.decimal, 0)
+    let integer = unsigned[0..point ?? unsigned.len()].clone()
+    let fraction = if point is .Some(at) { unsigned[at + format.decimal.len()..unsigned.len()].clone() } else { "" }
+    if !is_grouped(integer, group, is_typing && point is .None) { return .None }
+    integer = integer.replace(group, "")
+    if !integer.is_empty() && !is_all(integer, std.text.is_ascii_digit) { return .None }
+    if !fraction.is_empty() && !is_all(fraction, std.text.is_ascii_digit) { return .None }
+    let point_text = if point is .Some(_) { "." } else { "" }
+    .Some("${if is_negative { "-" } else { "" }}$integer$point_text$fraction")
+}
+
+priv fn is_grouped(integer: str, group: str, is_last_open: bool) -> bool {
+    let groups = integer.split(group)
+    if groups.len() == 1 { return true }
+    let last = groups[groups.len() - 1].len()
+    if groups[0].is_empty() || groups[0].len() > 3 { return false }
+    for i in 1..groups.len() - 1 {
+        if groups[i].len() != 3 { return false }
+    }
+    if is_last_open { last <= 3 } else { last == 3 }
+}
