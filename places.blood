@@ -134,6 +134,8 @@ pub struct Awaited {
     pub key: str
     /// Where focus was when the wait began. It ends when focus goes somewhere else.
     pub from: Option<ui.Id> = .None
+    /// Whether a press moves it there, so that it gets no outline.
+    pub is_from_pointer: bool = false
 }
 
 /// When Tab goes past a part.

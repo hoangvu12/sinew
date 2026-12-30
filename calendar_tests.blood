@@ -1,0 +1,225 @@
+namespace sinew
+
+@derive(Eq)
+priv enum CalendarMsg {
+    Calendar(Calendar.Event)
+    Nothing
+}
+
+priv struct CalendarTestPage {
+    calendar: Calendar
+    has_choices: bool
+    direction: ui.Direction
+    refuse: Vec<str>
+    log: Vec<str> = []
+}
+
+priv fn date_in(text: str) -> std.time.Date {
+    std.time.parse_date(text) catch { _ => std.time.Date { year: 1, month: 1, day: 1 } }
+}
+
+priv fn short_date(date: std.time.Date) -> str {
+    after(std.time.format_date(date), "20")
+}
+
+priv fn short_dates(dates: [std.time.Date]) -> str {
+    if dates.is_empty() { "none" } else { std.text.join([short_date(date) for date in dates], "+") }
+}
+
+priv fn date_given(settings: Settings, name: str) -> Option<std.time.Date> {
+    if settings.is_given(name) { .Some(date_in(settings.text(name))) } else { .None }
+}
+
+priv fn number_given(settings: Settings, name: str) -> Option<u64> {
+    if settings.is_given(name) { .Some(number(settings.text(name)).to_u64()) } else { .None }
+}
+
+priv fn matcher_named(word: str) -> DateMatcher {
+    let parts = word.split(":")
+    match parts[0] {
+        "on" => .On { date: date_in(parts[1]) }
+        "between" => .Between { from: date_in(parts[1]), to: date_in(parts[2]) }
+        "before" => .Before { date: date_in(parts[1]) }
+        "after" => .After { date: date_in(parts[1]) }
+        _ => .Weekdays { days: [.Sat, .Sun] }
+    }
+}
+
+priv fn CalendarTestPage.open(settings: Settings) -> CalendarTestPage {
+    let calendar = Calendar.new("days", date_in("2026-10-16"))
+    calendar.mode = match settings.text("mode") { "multiple" => .Multiple, "range" => .Range, _ => .Single }
+    calendar.values = [date_in(word) for word in settings.words("values")]
+    if settings.is_given("defaultMonth") { calendar.month = .Some(date_in("${settings.text("defaultMonth")}-01")) }
+    calendar.min = date_given(settings, "min")
+    calendar.max = date_given(settings, "max")
+    calendar.unavailable = [matcher_named(word) for word in settings.words("unavailable")]
+    calendar.disabled = settings.is_on("disabled")
+    calendar.read_only = settings.is_on("readOnly")
+    calendar.deselectable = settings.is_on("deselectable")
+    calendar.months = number_given(settings, "months") ?? 1
+    if settings.text("pageBy") == "page" { calendar.page_by = .Page }
+    if settings.text("weekStartsOn") == "1" { calendar.week_starts_on = .Mon }
+    calendar.weekday_format = match settings.text("weekdayFormat") { "narrow" => .Narrow, "two-letter" => .TwoLetter, "long" => .Long, _ => .Short }
+    calendar.month_format = match settings.text("monthFormat") { "narrow" => .Narrow, "short" => .Short, _ => .Long }
+    calendar.has_fixed_weeks = settings.is_on("fixedWeeks")
+    calendar.shows_outside_days = settings.text("showOutsideDays") != "false"
+    calendar.min_days = number_given(settings, "minDays")
+    calendar.max_days = number_given(settings, "maxDays")
+    calendar.allow_unavailable = settings.is_on("allowUnavailable")
+    CalendarTestPage {
+        calendar, has_choices: settings.is_on("selects"), refuse: settings.words("refuse")
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+priv fn CalendarTestPage.cells(p: CalendarTestPage) -> Vec<(u64, u64, CalendarCell)> {
+    let found: Vec<(u64, u64, CalendarCell)> = []
+    for offset in 0..p.calendar.months {
+        let weeks = p.calendar.weeks(offset)
+        for week in 0..weeks.len() { for cell in weeks[week] { found.push((offset, week, cell)) } }
+    }
+    found
+}
+
+impl TestPage<CalendarMsg> for CalendarTestPage {
+    fn part(p: CalendarTestPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        for (offset, week, cell) in p.cells() {
+            if !cell.hidden && name == "day:${short_date(cell.date)}" { return page.child("grids").child("$offset").child("$week").child(name) }
+        }
+        if name == "after" { page.child(name) } else { page.child("bar").child(name) }
+    }
+
+    fn step(_p: CalendarTestPage, word: str, rest: str) -> Option<CalendarMsg> {
+        match word {
+            "focus" => .Some(.Calendar(.Focus { date: date_in(rest) }))
+            "next" => .Some(.Calendar(.Step { step: .Next, source: .Programmatic }))
+            "select" => .Some(.Calendar(.Select { values: if rest.is_empty() { [] } else { [date_in(date) for date in rest.split(",")] } }))
+            "month" => .Some(.Calendar(.Month { value: rest.clone() }))
+            "year" => .Some(.Calendar(.Year { value: rest.clone() }))
+            _ => .None
+        }
+    }
+}
+
+priv fn CalendarTestPage.draw(p: CalendarTestPage, mut v: ui.View<CalendarMsg>) needs { Places } {
+    let c = p.calendar.clone()
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0 }) { mut v =>
+            v.row("bar", ui.Box { gap: 20.0 }) { mut v =>
+                v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+                v.row("previous", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                c.step(mut v, .Previous) { move event => .Calendar(event) }
+                v.row("next", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                c.step(mut v, .Next) { move event => .Calendar(event) }
+            }
+            v.row("grids", ui.Box { style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+                for offset in 0..c.months {
+                    v.col("$offset", ui.Box { w: .Fixed { pt: 210.0 }, h: .Hug }) { mut v =>
+                        v.spacer("weekdays", .Fill, .Fixed { pt: 30.0 })
+                        let weeks = c.weeks(offset)
+                        for week in 0..weeks.len() {
+                            v.row("$week", ui.Box { w: .Fill, h: .Hug }) { mut v => for cell in weeks[week] { draw_test_day(c, mut v, cell) } }
+                        }
+                    }
+                    c.grid(mut v, offset) { move event => .Calendar(event) }
+                }
+            }
+            v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn draw_test_day(c: Calendar, mut v: ui.View<CalendarMsg>, cell: CalendarCell) needs { Places } {
+    let name = "day:${short_date(cell.date)}"
+    v.row(if cell.hidden { "none:$name" } else { name }, ui.Box.fixed(30.0, 30.0)) { mut v => v.space() }
+    if !cell.hidden { c.day(mut v, cell) { move event => .Calendar(event) } }
+}
+
+priv fn CalendarTestPage.on(mut p: CalendarTestPage, move msg: CalendarMsg, mut cmds: ui.Cmds<CalendarMsg>) needs { Places } {
+    match move msg {
+        .Calendar(event) => {
+            let change = p.calendar.propose(move event)
+            let reason = reason_word(change.reason)
+            if change.anchor is .Some(anchor) {
+                p.log.push("start ${if anchor is .Some(date) { short_date(date) } else { "none" }} $reason")
+                if anchor is .None && p.refuse.contains("start none $reason") { change.anchor = .None }
+            }
+            if change.values is .Some(values) && !p.refuse.contains("start none $reason") { p.log.push("value ${short_dates(values)} $reason") }
+            let is_refused = change.focused is .Some(_) && p.refuse.contains("focus")
+            if change.focused is .Some(date) { p.log.push("focus ${short_date(date)} $reason") }
+            if is_refused { change.focused = .None }
+            if change.month is .Some(month) && !is_refused {
+                p.log.push("month ${short_date(month)[0..5]} $reason")
+                if p.refuse.contains("month") { change.month = .None }
+            }
+            p.calendar.apply(change, mut cmds)
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn CalendarTestPage.runs(p: CalendarTestPage, matches: (CalendarCell, CalendarDay) -> bool) -> str {
+    let found: Vec<(str, str)> = []
+    let is_open = false
+    for (_, _, cell) in p.cells() {
+        let is_match = !cell.hidden && matches(cell, p.calendar.day_state(cell.date))
+        let date = short_date(cell.date)
+        if is_match && is_open { found[found.len() - 1] = (found[found.len() - 1].0.clone(), date) } else if is_match { found.push((date.clone(), date)) }
+        is_open = is_match
+    }
+    joined([if run.0 == run.1 { run.0.clone() } else { "${run.0}..${run.1}" } for run in found], "+")
+}
+
+priv fn choices_word(choices: [Item], chosen: str) -> str {
+    let usable = choices.to_vec().filter { choice => !choice.disabled }
+    let label = if index_of(choices, chosen) is .Some(at) { choices[at].label.clone() } else { "-" }
+    "$label of ${usable[0].label}..${usable[usable.len() - 1].label}"
+}
+
+priv fn CalendarTestPage.snapshot(mut p: CalendarTestPage, scene: ui.Scene<CalendarMsg>, said: str) -> str needs { Places } {
+    let c = p.calendar.clone()
+    let focused = focused_part(scene)
+    let (focus, heard) = ("-", "-")
+    for name in ["before", "previous", "next", "after"] { if focused == p.part(name) { focus = name.clone() } }
+    for (_, _, cell) in p.cells() {
+        let name = "day:${short_date(cell.date)}"
+        if cell.hidden || focused != p.part(name) { continue }
+        focus = name
+        heard = "${scene.a11y.speak(focused).split(", button")[0]}${if part_says(scene, focused, ui.SELECTED) { " selected" } else { "" }}"
+    }
+    if focus != "-" && !scene.eph.pointer_focus { focus.push(" ring") }
+    let steps = joined([after("$step", "CalendarStep.") for step in [CalendarStep.Previous, .Next] if c.can_step(step)], "+")
+    let heads = std.text.join([head.label.clone() for head in c.weekdays()], " ")
+    let grids: Vec<str> = []
+    for offset in 0..c.months {
+        let name = scene.a11y.speak(ui.key("layers").child("page").child("grids").child("$offset")).split(", ")[0].clone()
+        grids.push("$name $heads ${c.weeks(offset).len()}")
+    }
+    let ends = "${p.runs { _, day => day.range_start }} ${p.runs { _, day => day.in_range && !day.range_start && !day.range_end }} ${p.runs { _, day => day.range_end }}"
+    let choices = if p.has_choices { "${choices_word(c.month_choices(), c.month_choice())}, ${choices_word(c.year_choices(), c.year_choice())}" } else { "-" }
+    let days: Vec<str> = [
+        p.runs { _, _ => true }, p.runs { cell, _ => cell.outside }, p.runs { _, day => day.today }, p.runs { _, day => day.selected }, ends
+        p.runs { _, day => day.preview }, p.runs { _, day => day.disabled },
+    ]
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$focus | $heard | ${c.heading()} | ${std.text.ascii_lower_str(steps)} | ${std.text.join(grids, "+")} | ${std.text.join(days, " | ")} | $choices | $said | $events"
+}
+
+test "a calendar does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("calendar")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, CalendarTestPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(w.scene, said)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
