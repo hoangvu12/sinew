@@ -1,0 +1,30 @@
+case a problem shows once the form is sent, and hides when it is solved or the form starts over
+do 159 problem Too short
+is - | - | Name, As on your card | - | 0
+do 210 submit
+is control | Too short | Name, As on your card, Too short | - | 0
+do 261 problem Too long
+is control | Too long | Name, As on your card, Too long | Too long | 0
+do 310 problem 
+is control | - | Name, As on your card | - | 0
+do 360 problem Too short
+is control | Too short | Name, As on your card, Too short | Too short | 0
+do 410 reset
+is control | - | Name, As on your card | - | 0
+do 461 problem Too long
+is control | - | Name, As on your card | - | 0
+case the app shows the problem at once
+set invalid true
+do 158 problem Taken
+is - | Taken | Name, As on your card, Taken | Taken | 0
+do 209 problem 
+is - | - | Name, As on your card | - | 0
+case the label gives focus to the control
+do 157 press label
+is control | - | Name, As on your card | - | 1
+case a disabled field
+set disabled true
+do 155 press label
+is - | - | Name, As on your card | - | 0
+do 224 key Tab
+is - | - | Name, As on your card | - | 0

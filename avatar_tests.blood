@@ -1,0 +1,49 @@
+namespace sinew
+
+priv struct AvatarPage {
+    avatar: Avatar
+    events: Vec<str> = []
+}
+
+impl TestPage<Avatar.Event> for AvatarPage {
+    fn part(_p: AvatarPage, name: str) -> ui.Id {
+        ui.key(name)
+    }
+
+    fn step(_p: AvatarPage, word: str, _rest: str) -> Option<Avatar.Event> {
+        match word {
+            "source" => .Some(.Started)
+            "loads" => .Some(.Loaded)
+            "fails" => .Some(.Failed)
+            "remove" => .Some(.Removed)
+            _ => .None
+        }
+    }
+}
+
+priv fn avatar_on(mut p: AvatarPage, event: Avatar.Event, mut cmds: ui.Cmds<Avatar.Event>) {
+    if event is .Started { p.avatar.start(mut cmds) { move event => event } }
+    let change = p.avatar.on(event)
+    if change.status is .Some(status) { p.events.push("${std.text.ascii_lower_str(after("$status", "LoadingStatus."))} ${reason_word(change.reason)}") }
+}
+
+priv fn avatar_snapshot(mut p: AvatarPage) -> str {
+    let events = joined(p.events, "; ")
+    p.events = []
+    "${if p.avatar.shows_image() { "image" } else { "-" }} | ${if p.avatar.shows_fallback() { "fallback" } else { "-" }} | $events"
+}
+
+test "an avatar does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("avatar")? {
+            let delay: f32 = 0.0
+            for given in one.settings.numbers("delay") { delay = given }
+            let page = AvatarPage { avatar: Avatar { fallback_delay: std.time.millis(delay.to_i64()) } }
+            provide { Places.Live } {
+                found.push(first_difference(one, move page, { _, mut v => v.row("page", ui.Box {}) { mut v => v.space() } }, { mut p, move msg, mut cmds => avatar_on(mut p, msg, mut cmds) }) { mut w => avatar_snapshot(mut w.page) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

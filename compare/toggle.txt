@@ -1,0 +1,34 @@
+case the mouse, enter and space press it and let it go
+do 233 press button
+is button | true | press mouse
+do 301 key Enter
+is button | false | press keyboard
+do 355 key Space
+is button | true | press keyboard
+case a partly pressed one becomes pressed
+set pressed mixed
+do 247 key Tab
+is before | mixed | -
+do 299 press button
+is button | true | press mouse
+do 364 press button
+is button | false | press mouse
+case a disabled one
+set disabled true
+do 246 key Tab
+is before | false | -
+do 297 key Tab
+is after | false | -
+do 346 press button
+is - | false | -
+case tab stops at it although it is disabled
+set disabled true
+set focusable true
+do 168 key Tab
+is before | false | -
+do 219 key Tab
+is button | false | -
+do 269 key Enter
+is button | false | -
+do 319 press button
+is button | false | -

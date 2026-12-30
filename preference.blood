@@ -1,0 +1,41 @@
+namespace sinew
+
+/// A value people choose from a list, kept between visits in `storage`.
+@derive(Eq)
+pub struct Preference {
+    /// Every value people can choose.
+    pub values: Vec<str>
+    /// The value while nothing allowed is saved.
+    pub default_value: str
+    pub storage: Option<ValueStorage>
+    pub value: str
+    priv saved: Option<str> = .None
+}
+
+/// Starts with the saved value, or with `default_value`.
+pub fn Preference.new(move values: Vec<str>, default_value: str, move storage: Option<ValueStorage>) -> Preference needs { Storage } {
+    let p = Preference { values: move values, default_value: default_value.clone(), storage: move storage, value: default_value.clone() }
+    let _ = p.read()
+    p
+}
+
+/// Changes the value and saves it. Returns whether it changed. A value that can't be saved still
+/// counts until the app closes.
+pub fn Preference.set(mut p: Preference, value: str) -> bool needs { Storage } {
+    if value == p.value || !p.values.contains(value) { return false }
+    p.value = value.clone()
+    if p.storage is .Some(storage) && Storage.set(storage, value) { p.saved = .Some(value.clone()) }
+    true
+}
+
+/// Takes over what another window or another copy of the app saved since. Returns whether the
+/// value changed. Call it when your window comes to the front.
+pub fn Preference.read(mut p: Preference) -> bool needs { Storage } {
+    let .Some(storage) = p.storage else { return false }
+    let saved = Storage.get(storage)
+    if saved == p.saved { return false }
+    let before = p.value.clone()
+    p.value = if saved is .Some(value) && p.values.contains(value) { value.clone() } else { p.default_value.clone() }
+    p.saved = saved
+    p.value != before
+}

@@ -1,0 +1,78 @@
+namespace sinew
+
+/// A quarter turn clockwise.
+@derive(Copy, Eq, Hash, Show)
+pub enum ImageRotation { None, Right, Half, Left }
+
+/// A part of an image, in the image's own pixels, as it shows after its rotation and flips.
+@derive(Copy, Eq, Show)
+pub struct ImageCrop {
+    pub x: u32
+    pub y: u32
+    pub width: u32
+    pub height: u32
+    pub rotation: ImageRotation = .None
+    /// Mirrors the turned image left to right.
+    pub flip_x: bool = false
+    /// Mirrors the turned image top to bottom.
+    pub flip_y: bool = false
+}
+
+/// Cuts a part out of an image. Without a `width` or a `height` the result follows the other at the
+/// crop's ratio, or keeps the crop's size. With `is_circle` the corners can be seen through.
+pub fn crop_image(source: image.Image, crop: ImageCrop, width: Option<u32> = .None, height: Option<u32> = .None, is_circle: bool = false) -> image.Image fails { image.Error } {
+    let is_sideways = crop.rotation is .Right || crop.rotation is .Left
+    let (shown_w, shown_h) = if is_sideways { (source.h, source.w) } else { (source.w, source.h) }
+    if crop.x > shown_w || crop.width > shown_w - crop.x || crop.y > shown_h || crop.height > shown_h - crop.y { fail image.Error.Malformed }
+    let x = if crop.flip_x { shown_w - crop.x - crop.width } else { crop.x }
+    let y = if crop.flip_y { shown_h - crop.y - crop.height } else { crop.y }
+    let part = image.crop(source, match crop.rotation {
+        .None => image.Rect { x, y, w: crop.width, h: crop.height }
+        .Right => image.Rect { x: y, y: source.h - x - crop.width, w: crop.height, h: crop.width }
+        .Half => image.Rect { x: source.w - x - crop.width, y: source.h - y - crop.height, w: crop.width, h: crop.height }
+        .Left => image.Rect { x: source.w - y - crop.height, y: x, w: crop.height, h: crop.width }
+    })?
+    let ratio = crop.width.to_f64() / crop.height.to_f64()
+    let out_w = width ?? if height is .Some(h) { whole_pixels(h.to_f64() * ratio) } else { crop.width }
+    let out_h = height ?? if width is .Some(w) { whole_pixels(w.to_f64() / ratio) } else { crop.height }
+    let cut = image.resample(turned(part, crop), out_w, out_h, .Bicubic)?
+    if is_circle { round_off(mut cut) }
+    cut
+}
+
+priv fn whole_pixels(size: f64) -> u32 {
+    std.num.max(1.0, std.f64.floor(size + 0.5)).to_u32()
+}
+
+priv fn turned(part: image.Image, crop: ImageCrop) -> image.Image {
+    let pixels: Vec<u8> = Vec.with_capacity_u8(part.pixels.len())
+    for row in 0..crop.height {
+        for column in 0..crop.width {
+            let x = if crop.flip_x { crop.width - 1 - column } else { column }
+            let y = if crop.flip_y { crop.height - 1 - row } else { row }
+            let (from_x, from_y) = match crop.rotation {
+                .None => (x, y)
+                .Right => (y, part.h - 1 - x)
+                .Half => (part.w - 1 - x, part.h - 1 - y)
+                .Left => (part.w - 1 - y, x)
+            }
+            let at = (from_y.to_u64() * part.w.to_u64() + from_x.to_u64()) * 4
+            pixels.push_bytes(part.pixels.view_of()[at..at + 4])
+        }
+    }
+    image.Image { w: crop.width, h: crop.height, pixels }
+}
+
+priv fn round_off(mut cut: image.Image) {
+    let (radius_x, radius_y) = (cut.w.to_f64() / 2.0, cut.h.to_f64() / 2.0)
+    for row in 0..cut.h {
+        for column in 0..cut.w {
+            let (x, y) = ((column.to_f64() + 0.5 - radius_x) / radius_x, (row.to_f64() + 0.5 - radius_y) / radius_y)
+            let reach = std.f64.hypot(x, y)
+            let steepness = std.f64.hypot(x / radius_x, y / radius_y)
+            let covered = if steepness == 0.0 { 1.0 } else { std.num.clamp(0.5 - (reach - 1.0) * reach / steepness, 0.0, 1.0) }
+            let alpha = (row.to_u64() * cut.w.to_u64() + column.to_u64()) * 4 + 3
+            cut.pixels[alpha] = std.f64.floor(cut.pixels[alpha].to_f64() * covered + 0.5).to_u8()
+        }
+    }
+}

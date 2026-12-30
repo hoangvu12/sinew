@@ -1,0 +1,55 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum PressedState {
+    Unpressed
+    Pressed
+    /// Partly pressed, like Bold over text that is only partly bold.
+    Mixed
+}
+
+/// A button that stays pressed, like Bold. For several that belong together, use [[ToggleGroup]].
+@derive(Copy, Eq)
+pub struct Toggle {
+    pub pressed: PressedState = .Unpressed
+    pub disabled: bool = false
+    /// Whether Tab still stops at it while it is disabled, so that a tooltip can say why it is.
+    pub focusable_when_disabled: bool = false
+}
+
+/// A press on the part.
+@derive(Copy, Eq)
+pub struct Toggle.Event { pub source: Source }
+
+/// What a press does. Set `pressed` to `.None` to refuse it.
+@derive(Copy, Eq)
+pub struct Toggle.Change {
+    pub pressed: Option<PressedState>
+    pub reason: Reason
+    pub source: Source
+}
+
+/// What `event` would change, without changing it. A mixed one becomes pressed.
+pub fn Toggle.propose(t: Toggle, event: Toggle.Event) -> Toggle.Change {
+    let next = if t.pressed is .Pressed { PressedState.Unpressed } else { PressedState.Pressed }
+    Toggle.Change { pressed: if t.disabled { .None } else { .Some(next) }, reason: .Press, source: event.source }
+}
+
+/// Carries out what [[Toggle.propose]] returned.
+pub fn Toggle.apply(mut t: Toggle, change: Toggle.Change) {
+    t.pressed = change.pressed ?? t.pressed
+}
+
+/// [[Toggle.propose]] and [[Toggle.apply]] in one, for an app that refuses nothing.
+pub fn Toggle.on(mut t: Toggle, event: Toggle.Event) -> Toggle.Change {
+    let change = t.propose(event)
+    t.apply(change)
+    change
+}
+
+/// Makes the part drawn last the toggle.
+pub fn Toggle.part<Msg>(t: Toggle, mut v: ui.View<Msg>, wrap: (move Toggle.Event) -> Msg) {
+    v.describe_switch(t.pressed is .Pressed)
+    v.describe(if t.disabled && !t.focusable_when_disabled { ui.DISABLED } else { 0u8 }, if t.pressed is .Mixed { "mixed" } else { "" })
+    press_part(mut v, { source => Toggle.Event { source } }, wrap)
+}
