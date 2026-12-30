@@ -8,19 +8,19 @@ window.steps = {
   one: (name) => controller.open(name),
 }
 
-const said = (word) => (value, { reason, source }) => report(`${word}${[value].flat().join("+") || "-"} ${reason} ${source}`)
+const said = (value, { reason, source }) => report(`${value} ${reason} ${source}`)
 
 function Page({ alone, stuck, ...options }) {
   return (
     <>
       <button data-part="before" />
       {alone ? (
-        <Collapsible onOpenChange={said("")} disabled={stuck}>
+        <Collapsible onOpenChange={said} disabled={stuck}>
           <CollapsibleTrigger data-part="alone" />
           <CollapsiblePanel data-part="alone:panel" />
         </Collapsible>
       ) : (
-        <Accordion {...options} controller={controller} onValueChange={said("")}>
+        <Accordion {...options} controller={controller} onValueChange={(value, details) => details.reason !== "imperative" && said(value.join("+") || "-", details)}>
           {["one", "two", "three"].map((name) => (
             <AccordionItem key={name} value={name} disabled={name === "two"}>
               <AccordionHeader><AccordionTrigger data-part={name} /></AccordionHeader>
