@@ -1,0 +1,139 @@
+namespace sinew
+
+/// Where parts are in the window, as they were last drawn. Sinew's parts ask it while they are
+/// drawn and when something happens to them, and so can the app's own. [[run]] keeps it up to
+/// date; an app with a loop of its own calls [[look]].
+///
+/// A part is known from the frame after the first time someone asked for it.
+pub service Places {
+    fn of(id: ui.Id) -> Option<ui.Rect>
+    fn content_of(id: ui.Id) -> Option<Content>
+    fn set_content(id: ui.Id, content: Content)
+    fn asked() -> Vec<ui.Id>
+    fn put(id: ui.Id, rect: Option<ui.Rect>)
+    /// Whether something moved since the last call.
+    fn take_moved() -> bool
+}
+
+/// What a scrolling part holds.
+@derive(Copy, Eq)
+pub struct Content {
+    /// With what is scrolled out of view.
+    pub size: ui.Size
+    /// The padding around its rows.
+    pub pad: ui.Insets
+    /// How much of its height can be seen at once.
+    pub view: f32
+}
+
+@derive(Copy, Eq)
+priv struct Place {
+    rect: Option<ui.Rect> = .None
+    content: Option<Content> = .None
+    is_asked: bool = true
+}
+
+priv struct Known {
+    places: Map<ui.Id, Place> = Map.new()
+    has_moved: bool = false
+}
+
+priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
+    let before = k.places.lookup(id) ?? Place {}
+    if before.rect != place.rect || before.content != place.content { k.has_moved = true }
+    k.places.insert(id, place)
+}
+
+pub layer Places.Live: Places {
+    let known: std.sync.Mutex<Known> = std.sync.Mutex.new<Known>(Known {})
+    fn of(id: ui.Id) -> Option<ui.Rect> {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.places.insert(id, Place { is_asked: true, ..place })
+            place.rect
+        }
+    }
+    fn content_of(id: ui.Id) -> Option<Content> {
+        known.with { mut k => (k.places.lookup(id) ?? Place {}).content }
+    }
+    fn set_content(id: ui.Id, content: Content) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.change(id, Place { content: .Some(content), ..place })
+        }
+    }
+    fn asked() -> Vec<ui.Id> {
+        known.with { mut k => k.places.keys() }
+    }
+    fn put(id: ui.Id, rect: Option<ui.Rect>) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            if rect is .None && !place.is_asked {
+                k.places.remove(id)
+                return
+            }
+            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false })
+        }
+    }
+    fn take_moved() -> bool {
+        known.with { mut k =>
+            let has_moved = k.has_moved
+            k.has_moved = false
+            has_moved
+        }
+    }
+}
+
+/// Notes where a scene's parts were just drawn. When it returns true something moved, so
+/// invalidate the scene and draw it once more.
+pub fn look_at<Msg>(scene: ui.Scene<Msg>) -> bool needs { Places } {
+    for id in Places.asked() { Places.put(id, scene.rect_of(id)) }
+    Places.take_moved()
+}
+
+/// [[look_at]] for a runner's window. Call it after every [[ui.app.Runner.next]].
+pub fn look<WinId, Msg>(mut runner: ui.app.Runner<WinId, Msg>) needs { Places } {
+    let leased = runner.take_slot(0)
+    if move leased is .Some(window) {
+        let has_moved = look_at(window.session.scene)
+        if has_moved { window.session.scene.invalidate() }
+        runner.restore_slot(0, move window)
+        if has_moved { runner.wake_now() }
+    }
+}
+
+/// The part drawn last in the open container. [[ui.View.last_id]] is the last thing inside it.
+priv fn last_part<Msg>(v: ui.View<Msg>) -> ui.Id {
+    let around = if v.open.is_empty() { ui.NO_NODE } else { v.open[v.open.len() - 1] }
+    let at = v.decl.id.len().to_u32() - 1
+    while v.decl.parent[at.to_u64()] != around { at = v.decl.parent[at.to_u64()] }
+    v.decl.id[at.to_u64()]
+}
+
+/// Opens a window and runs the app in it until it closes: [[ui.app.run]], for an app that draws
+/// Sinew's parts. Returns 0, or 2 when the window could not be opened.
+@inline
+pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
+    title: str,
+    w: f32,
+    h: f32,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> u8 from {} needs { ui.WindowHost, Places } {
+    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer runner.close()
+    let app = move state
+    let has_opened = false
+    while runner.next(
+        mut app,
+        { _, mut shell => shell.window(ui.app.MAIN, title, w, h) },
+        { _, now, mut v => draw(now, mut v) },
+        { mut now, move msg, mut cmds => on(mut now, move msg, mut cmds) },
+    ) {
+        if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
+        has_opened = true
+        look(mut runner)
+    }
+    0
+}

@@ -20,13 +20,13 @@ priv fn row_height(kind: str, at: u64) -> f32 {
     if kind == "lopsided" && at < 20 { 200.0 } else { 28.0 }
 }
 
-priv fn page_draw(p: Page, mut v: ui.View<Msg>) {
+priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
     layers(mut v) { mut v =>
         v.col("page", ui.Box.fill()) { mut v =>
             v.spacer("above", .Fill, .Fixed { pt: p.trigger.y })
             v.row("line", ui.Box {}) { mut v =>
                 v.spacer("beside", .Fixed { pt: p.trigger.x }, .Fixed { pt: 0.0 })
-                v.rect("trigger", ui.Box.fixed(p.trigger.w, p.trigger.h))
+                v.row("trigger", ui.Box.fixed(p.trigger.w, p.trigger.h)) { mut v => v.rect("arrow", ui.Box.fixed(12.0, 12.0)) }
                 p.fruit.trigger(mut v) { move e => .Fruit(e) }
             }
         }
@@ -41,7 +41,7 @@ priv fn page_draw(p: Page, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn page_on(mut p: Page, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+priv fn page_on(mut p: Page, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { Places } {
     match move msg {
         .Fruit(event) => {
             let change = p.fruit.propose(event, p.items)
@@ -76,35 +76,40 @@ priv struct Rig {
     now_ns: u64
 }
 
-priv fn Rig.open(move page: Page) -> Rig {
+priv fn Rig.open(move page: Page) -> Rig needs { Places } {
     let r = Rig { page: move page, scene: ui.Scene.open<Msg>(256, 640.0, 480.0), shell: ui.FakeShell {}, now_ns: 1_000_000_000 }
     r.settle()
     r
 }
 
-/// Lets the window go on only as long as Blood itself would before it sleeps.
-priv fn Rig.settle(mut r: Rig) {
+/// Lets the window go on only as long as [[run]] would before Blood sleeps.
+priv fn Rig.settle(mut r: Rig) needs { Places } {
     for _ in 0..12u64 {
-        let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}, page_draw)
+        let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}) { p, mut v => page_draw(p, mut v) }
         let is_due = r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns
-        if !is_due && !r.scene.wants_frame_now() { return }
-        r.now_ns += 100_000
-        r.scene.input_with(mut r.page, .Tick { now_ns: r.now_ns }, page_draw, page_on)
+        if is_due || r.scene.wants_frame_now() {
+            r.now_ns += 100_000
+            r.route(.Tick { now_ns: r.now_ns })
+        }
+        if look_at(r.scene) { r.scene.invalidate() } else if !is_due && !r.scene.wants_frame_now() { return }
     }
-    let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}, page_draw)
 }
 
-priv fn Rig.send(mut r: Rig, input: ui.Input) {
-    r.scene.input_with(mut r.page, input, page_draw, page_on)
+priv fn Rig.route(mut r: Rig, input: ui.Input) needs { Places } {
+    r.scene.input_with(mut r.page, input, { p, mut v => page_draw(p, mut v) }, { mut p, move m, move c => page_on(mut p, move m, move c) })
+}
+
+priv fn Rig.send(mut r: Rig, input: ui.Input) needs { Places } {
+    r.route(input)
     r.settle()
 }
 
-priv fn Rig.wait_until(mut r: Rig, ms: u64) {
+priv fn Rig.wait_until(mut r: Rig, ms: u64) needs { Places } {
     r.now_ns = std.num.max(r.now_ns, 1_000_000_000 + ms * 1_000_000)
     r.send(.Tick { now_ns: r.now_ns })
 }
 
-priv fn Rig.pass(mut r: Rig, ms: u64) {
+priv fn Rig.pass(mut r: Rig, ms: u64) needs { Places } {
     r.now_ns += ms * 1_000_000
     r.send(.Tick { now_ns: r.now_ns })
 }
@@ -143,7 +148,7 @@ priv fn key_named(name: str) -> ui.KeyIn {
     }
 }
 
-priv fn Rig.play(mut r: Rig, step: str) {
+priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
     let words = step.split(" ")
     let (x, y) = r.pointer()
     match words[0] {
@@ -289,19 +294,18 @@ priv fn differences(is_wanted: str -> bool) -> str needs { std.sys.Fs } fails { 
             let page = page_with(one.settings)
             page.fades = fades
             if fades { page.fruit.popup.exit = std.time.millis(150) }
-            found.push(difference(one, move page))
+            provide { Places.Live } { found.push(difference(one, move page)) }
         }
     }
     found
 }
 
-priv fn difference(one: Case, move page: Page) -> str {
+priv fn difference(one: Case, move page: Page) -> str needs { Places } {
     let kind = if page.fades { "with a fade" } else { "without a fade" }
     let rig = Rig.open(move page)
     for recorded in one.steps {
         rig.wait_until(recorded.at_ms)
         rig.play(recorded.step)
-        while scroll_is_seeking(rig.page.fruit.scroll) { rig.pass(50) }
         let seen = rig.snapshot()
         if seen != recorded.wanted {
             return "${one.name} $kind, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"

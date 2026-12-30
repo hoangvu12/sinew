@@ -11,18 +11,6 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () {
     v.stack(LAYERS, ui.Box.fill()) { mut v => body(mut v) }
 }
 
-/// The window a part was drawn in.
-@derive(Copy, Eq)
-pub struct Frame {
-    pub size: ui.Size = ui.Size { w: 0.0, h: 0.0 }
-    pub is_rtl: bool = false
-}
-
-/// The window being drawn. It is drawn again when its size changes.
-priv fn frame_of<Msg>(mut v: ui.View<Msg>) -> Frame {
-    Frame { size: ui.Size { w: v.width(), h: v.height() }, is_rtl: v.rtl() }
-}
-
 /// Where a popup is between closed and open.
 @derive(Copy, Eq, Hash, Show)
 pub enum Phase {
@@ -38,11 +26,9 @@ pub enum Popup.Event {
     Trigger { id: ui.Id, input: ui.InputEvent }
     /// Assistive technology pressed the trigger.
     Activated { id: ui.Id }
-    /// It is drawn and has focus, so its size is known.
-    Shown { size: ui.Size, frame: Frame }
-    Content { input: ui.InputEvent, frame: Frame }
-    /// A press beside the popup, in window coordinates.
-    Outside { x: f32, y: f32 }
+    Content { input: ui.InputEvent }
+    /// A press beside the popup, on its trigger or elsewhere.
+    Outside { is_trigger: bool }
     /// Nothing happened. It keeps Blood from sleeping before a part that was given focus says so.
     Woke
     Left { turn: u64 }
@@ -74,11 +60,7 @@ pub struct Popup {
     pub max_height: Option<f32> = .None
     pub phase: Phase = .Closed
     priv trigger: Option<ui.Id> = .None
-    priv anchor: ui.Rect = ui.Rect.zero()
-    priv natural: ui.Size = ui.Size { w: 0.0, h: 0.0 }
-    priv frame: Frame = Frame {}
     priv takes_wheel: bool = false
-    priv is_ready: bool = false
     priv has_focus: bool = false
     priv turn: u64 = 0
 }
@@ -88,27 +70,27 @@ pub fn Popup.is_open(p: Popup) -> bool {
 }
 
 /// The trigger's width, for a popup that is at least as wide.
-pub fn Popup.anchor_width(p: Popup) -> f32 {
-    p.anchor.w
+pub fn Popup.anchor_width(p: Popup) -> f32 needs { Places } {
+    popup_anchor(p).w
 }
 
 /// The room the popup has on its side of the trigger.
-pub fn Popup.available<Msg>(p: Popup, mut v: ui.View<Msg>) -> ui.Size {
-    popup_in(p, frame_of(mut v)).placed().available
+pub fn Popup.available<Msg>(p: Popup, mut v: ui.View<Msg>) -> ui.Size needs { Places } {
+    popup_place(p, mut v).available
 }
 
 /// The point the popup grows from, as fractions of its size, for `Style.anchor_x` and `anchor_y`.
-pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) {
-    let place = popup_in(p, frame_of(mut v)).placed()
+pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Places } {
+    let place = popup_place(p, mut v)
     (place.origin_x, place.origin_y)
 }
 
 /// How far it is open, from 0 to 1, on its way there with `token`: for the app's own fade, slide
 /// or scale. Give [[Popup.exit]] the time `token` takes to leave. It starts just above 0, because
 /// Blood takes focus from a fully transparent part.
-pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 {
-    let shown = v.spring(p.name, if p.is_open() && p.is_ready { 1.0 } else { 0.0 }, token)
-    if p.is_ready { std.num.max(shown, FAINT) } else { 1.0 }
+pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 needs { Places } {
+    let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, token)
+    std.num.max(shown, FAINT)
 }
 
 /// What `event` would change, without changing it.
@@ -117,7 +99,6 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change {
     match move event {
         .Trigger { id, input } => {
             change.next.trigger = .Some(id)
-            change.next.anchor = input.rect
             match input.kind {
                 .Down { button: .Left, .. } => change.ask(!p.is_open(), .TriggerPress, .Mouse)
                 .Key { key: .Enter | .Space, .. } => change.ask(!p.is_open(), .TriggerPress, .Keyboard)
@@ -128,24 +109,14 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change {
             change.next.trigger = .Some(id)
             change.ask(!p.is_open(), .TriggerPress, .Programmatic)
         }
-        .Shown { size, frame } => {
-            if !p.is_ready { change.next.natural = size }
-            change.next.is_ready = true
-            change.next.has_focus = true
-            change.next.frame = frame
+        .Content { input } => match input.kind {
+            .Focus => change.next.has_focus = true
+            .Blur => change.next.has_focus = false
+            .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
+            .Key { key: .Tab, .. } => change.dismiss(.FocusOut, .Keyboard)
+            _ => ()
         }
-        .Content { input, frame } => {
-            change.next.frame = frame
-            match input.kind {
-                .Blur => change.next.has_focus = false
-                .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
-                .Key { key: .Tab, .. } => change.dismiss(.FocusOut, .Keyboard)
-                _ => ()
-            }
-        }
-        .Outside { x, y } => {
-            if p.anchor.contains(x, y) { change.ask(false, .TriggerPress, .Mouse) } else { change.dismiss(.OutsidePress, .Mouse) }
-        }
+        .Outside { is_trigger } => if is_trigger { change.ask(false, .TriggerPress, .Mouse) } else { change.dismiss(.OutsidePress, .Mouse) }
         .Woke => ()
         .Left { turn } => if turn == p.turn && p.is_open() && !p.has_focus {
             change.returns_focus = false
@@ -182,8 +153,9 @@ pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Ms
 }
 
 /// Attaches the trigger to the part drawn last.
-pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) {
-    let id = v.last_id()
+pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    let _ = Places.of(id)
     v.describe(if p.is_open() { ui.EXPANDED } else { 0u8 }, "")
     v.on_click(wrap(.Activated { id }))
     v.on_input { move input =>
@@ -196,39 +168,40 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event
 
 /// Draws the popup beside its trigger while it is open or closing. Call it as a direct child of
 /// [[layers]].
-pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () {
+pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     if p.phase is .Closed { return }
-    let frame = frame_of(mut v)
     let is_open = p.is_open()
-    let is_above = p.is_ready && popup_in(p, frame).placed().side is .Top
-    let rect = if p.is_ready { popup_rect(popup_in(p, frame)) } else { ui.Rect.zero() }
-    let direction: ui.Direction = if frame.is_rtl { .RightToLeft } else { .LeftToRight }
+    let is_placed = popup_is_placed(p)
+    let place = popup_place(p, mut v)
+    let is_above = place.side is .Top
+    let below = v.height() - place.y - popup_height(p, place)
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
     let takes_wheel = p.takes_wheel
     let layer = v.style(ui.Style { overlay: true, blocks_input: is_open, direction: .LeftToRight })
-    let shown = v.style(ui.Style { direction, opacity: if p.is_ready { 1.0 } else { FAINT } })
+    let shown = v.style(ui.Style { direction, opacity: if is_placed { 1.0 } else { FAINT } })
     v.col(p.name, ui.Box { w: .Fill, h: .Fill, style: layer }) { mut v =>
-        if is_above { v.space() } else { v.spacer("above", .Fill, .Fixed { pt: std.num.max(0.0, rect.y) }) }
-        v.row("line", ui.Box {}) { mut v =>
-            v.spacer("beside", .Fixed { pt: std.num.max(0.0, rect.x) }, .Fixed { pt: 0.0 })
+        if is_above { v.space() } else { v.spacer("above", .Fill, .Fixed { pt: std.num.max(0.0, place.y) }) }
+        let room = v.vp().w
+        v.row("line", ui.Box { w: .Fixed { pt: std.num.max(0.0, place.x) + room } }) { mut v =>
+            v.spacer("beside", .Fixed { pt: std.num.max(0.0, place.x) }, .Fixed { pt: 0.0 })
             v.col("content", ui.Box { w: .Hug, h: .Hug, style: shown }) { mut v => body(mut v) }
             if is_open {
                 v.on_input { move input =>
                     match input.kind {
                         .Down { .. } => .Take
-                        .Focus => .Send(wrap(.Shown { size: ui.Size { w: input.rect.w, h: input.rect.h }, frame }))
-                        .Wheel { .. } => if takes_wheel { .Send(wrap(.Content { input, frame })) } else { .Pass }
-                        .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Content { input, frame }))
+                        .Wheel { .. } => if takes_wheel { .Send(wrap(.Content { input })) } else { .Pass }
+                        .Focus | .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Content { input }))
                         _ => .Pass
                     }
                 }
             }
         }
-        if is_above { v.spacer("below", .Fill, .Fixed { pt: std.num.max(0.0, frame.size.h - rect.y - rect.h) }) }
+        if is_above { v.spacer("below", .Fill, .Fixed { pt: std.num.max(0.0, below) }) }
     }
     if !is_open { return }
     v.on_input { move input =>
         match input.kind {
-            .Down { .. } => .Send(wrap(.Outside { x: input.rect.x + input.x, y: input.rect.y + input.y }))
+            .Down { .. } => .Send(wrap(.Outside { is_trigger: popup_anchor(p).contains(input.rect.x + input.x, input.rect.y + input.y) }))
             _ => .Pass
         }
     }
@@ -251,7 +224,6 @@ priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id, wrap: (move Popup.Ev
 }
 
 priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
-    if p.phase is .Closed { p.is_ready = false }
     p.phase = .Open
     p.turn += 1
     p.has_focus = false
@@ -269,26 +241,35 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
     if returns_focus && p.trigger is .Some(id) { cmds.focus(id) }
 }
 
-/// `p` as it stands in a window that is now `frame`.
-priv fn popup_in(p: Popup, frame: Frame) -> Popup {
-    Popup { frame, ..p.clone() }
+priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {
+    let .Some(id) = p.trigger else { return ui.Rect.zero() }
+    Places.of(id) ?? ui.Rect.zero()
 }
 
-/// Where a measured popup is drawn, in window coordinates.
-priv fn popup_rect(p: Popup) -> ui.Rect {
-    let place = p.placed()
-    let size = p.fitted(place)
-    ui.Rect.new(place.x, place.y, size.w, size.h)
+/// Whether its size is known, so it can be seen in its place.
+priv fn popup_is_placed(p: Popup) -> bool needs { Places } {
+    Places.of(popup_content_id(p)) is .Some(_)
 }
 
-priv fn Popup.placed(p: Popup) -> Placement {
-    let place = p.position.place(p.anchor, p.natural, p.frame.size, p.frame.is_rtl)
-    p.position.place(p.anchor, p.fitted(place), p.frame.size, p.frame.is_rtl)
+/// The size it would have with nothing scrolled out of view.
+priv fn popup_size(p: Popup) -> ui.Size needs { Places } {
+    let id = popup_content_id(p)
+    if Places.content_of(id) is .Some(content) { return content.size }
+    let rect = Places.of(id) ?? ui.Rect.zero()
+    ui.Size { w: rect.w, h: rect.h }
 }
 
-priv fn Popup.fitted(p: Popup, place: Placement) -> ui.Size {
-    let .Some(most) = p.max_height else { return p.natural }
-    ui.Size { w: p.natural.w, h: std.num.min(p.natural.h, std.num.min(most, place.available.h)) }
+/// How tall it is at `place`.
+priv fn popup_height(p: Popup, place: Placement) -> f32 needs { Places } {
+    let whole = popup_size(p).h
+    let .Some(most) = p.max_height else { return whole }
+    std.num.min(whole, std.num.min(most, place.available.h))
+}
+
+priv fn popup_place<Msg>(p: Popup, mut v: ui.View<Msg>) -> Placement needs { Places } {
+    let (anchor, whole, window, is_rtl) = (popup_anchor(p), popup_size(p), ui.Size { w: v.width(), h: v.height() }, v.rtl())
+    let place = p.position.place(anchor, whole, window, is_rtl)
+    p.position.place(anchor, ui.Size { w: whole.w, h: popup_height(p, place) }, window, is_rtl)
 }
 
 priv fn Popup.Change.ask(mut c: Popup.Change, open: bool, reason: Reason, source: Source) {

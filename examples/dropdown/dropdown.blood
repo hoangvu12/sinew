@@ -42,7 +42,7 @@ fn start() -> State {
     State { fields: [fruit, city, toppings] }
 }
 
-fn draw(s: State, mut v: ui.View<Msg>) {
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
         let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
         v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0, style: page }) { mut v =>
@@ -52,7 +52,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn button(mut v: ui.View<Msg>, field: u64, f: Field) {
+fn button(mut v: ui.View<Msg>, field: u64, f: Field) needs { sinew.Places } {
     let title = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 13.0 } })
     let face = v.style(ui.Style {
         bg: color(0x1a1a1d), hover_bg: color(0x222226), pressed_bg: color(0x222226), border: color(LINE), border_w: 1.0
@@ -74,7 +74,7 @@ fn button(mut v: ui.View<Msg>, field: u64, f: Field) {
     }
 }
 
-fn list(mut v: ui.View<Msg>, field: u64, f: Field) {
+fn list(mut v: ui.View<Msg>, field: u64, f: Field) needs { sinew.Places } {
     let one = f.select.clone()
     let shown = one.popup.progress(mut v, motion.SWIFT)
     let (anchor_x, anchor_y) = one.popup.origin(mut v)
@@ -104,13 +104,14 @@ fn list(mut v: ui.View<Msg>, field: u64, f: Field) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     let .Picked { field, event } = move msg
     let items = s.fields[field].items.clone()
     let _ = s.fields[field].select.on(event, items, mut cmds) { move event => .Picked { field, event } }
-    move cmds
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } { ui.run("Sinew dropdown", 520.0, 520.0, start(), draw, on) }
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew dropdown", 520.0, 520.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
 }

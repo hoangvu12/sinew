@@ -60,6 +60,7 @@ const written = [
   ["the window gets shorter and taller", {}, ["press trigger", "resize 640x300", "key End", "resize 640x480", "key ArrowUp", "resize 640x300", "key ArrowUp", "resize 640x480", "key Home", "resize 640x180", "key ArrowDown", "resize 640x480", "key Enter"]],
   ["the window gets shorter around a long list", { items: "towns", values: ["town30"], trigger: [40, 300, 160, 32] }, ["press trigger", "resize 640x380", "key ArrowDown", "key End", "resize 640x700", "key ArrowUp", "key Home", "press 80,340"]],
   ["the window gets narrower", { trigger: [400, 100, 160, 32] }, ["press trigger", "resize 500x480", "key ArrowDown", "resize 640x480", "press item:cherry"]],
+  ["the window gets narrower than a long list", { items: "towns" }, ["key Tab", "key Enter", "key End", "resize 640x300", "resize 120x480", "key ArrowUp", "resize 640x480", "key Home"]],
   ["centers", { align: "center", trigger: [300, 100, 40, 32] }, ["press trigger"]],
 ]
 
