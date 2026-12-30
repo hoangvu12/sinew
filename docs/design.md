@@ -83,7 +83,7 @@ blood test
 ### Adding a component
 
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
-2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written.
+2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
 3. `<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `select_tests.blood` is the example.
 
 `first_difference` in `compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
@@ -98,6 +98,7 @@ blood test
 | `resize 640x380` | Changes the window's size |
 | `window inactive`, `window active`, `back at 5,40` | Another window comes to the front, goes away, or this one is pressed |
 | `activate trigger` | A press by a screen reader |
+| `system dark` | The system is set to dark or light. Your page handles it |
 
 Any other word is the page's own: a function in `window.steps`, and a message from `TestPage.step`.
 

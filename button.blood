@@ -22,6 +22,10 @@ pub enum Button.Event {
     Waited { turn: u64 }
 }
 
+pub fn Button.new() -> Button {
+    Button {}
+}
+
 /// Follows an event. Returns how the button was pressed when its action has to run.
 pub fn Button.on(mut b: Button, event: Button.Event) -> Option<Source> needs { Places } {
     match event {
