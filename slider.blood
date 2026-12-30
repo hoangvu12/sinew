@@ -189,8 +189,7 @@ priv fn slider_name(s: Slider, part: str) -> ui.Id {
 }
 
 priv fn slider_rect(s: Slider, part: str) -> Option<ui.Rect> needs { Places } {
-    let .Some(id) = Places.part_named(slider_name(s, part)) else { return .None }
-    Places.of(id)
+    named_place(slider_name(s, part))
 }
 
 priv fn Slider.is_locked(s: Slider) -> bool {

@@ -1,0 +1,195 @@
+namespace sinew
+
+/// A point in an area, in the area's own units.
+@derive(Copy, Eq, Show)
+pub struct AreaValue {
+    pub x: f64
+    pub y: f64
+}
+
+/// The range of one side of an area. `label` is what a screen reader calls it, like "Saturation".
+@derive(Eq)
+pub struct AreaAxis {
+    pub label: str
+    pub min: f64 = 0.0
+    pub max: f64 = 1.0
+    pub step: f64 = 0.01
+}
+
+/// What happened to an area. `Set` is for code.
+@derive(Eq)
+pub enum Area.Event {
+    Surface { input: ui.InputEvent, is_rtl: bool }
+    Thumb { input: ui.InputEvent, is_rtl: bool }
+    Set { value: AreaValue }
+}
+
+/// What an area wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct Area.Change {
+    /// The new point, also in the middle of a drag.
+    pub value: Option<AreaValue>
+    pub reason: Reason
+    pub source: Source
+    /// The point a drag or a key ended on, to save it once.
+    pub commit: Option<Commit<AreaValue>> = .None
+    priv drag: Drag
+    priv grab: Option<Reason>
+}
+
+/// Lets a person pick a point on a surface: a color's saturation and brightness, the focal point of
+/// an image, a sound filter. A press moves the thumb there, and a drag moves it on. With focus on
+/// the thumb, the arrows move it along each side, ten times as far with Shift, Page Up and Page Down
+/// a tenth of the way up or down, Home and End to the ends of a line. `name` tells the area from the
+/// window's others.
+@derive(Eq)
+pub struct Area {
+    pub name: str
+    pub value: AreaValue
+    pub x: AreaAxis = AreaAxis { label: "X" }
+    /// The highest value is at the top, like in a chart.
+    pub y: AreaAxis = AreaAxis { label: "Y" }
+    /// Disabled in the middle of a drag, it lets go at the next move of the mouse.
+    pub disabled: bool = false
+    priv drag: Drag = Drag {}
+    priv grab: Option<Reason> = .None
+}
+
+pub fn Area.new(name: str, value: AreaValue) -> Area {
+    Area { name: name.clone(), value }
+}
+
+/// Where the point is, from 0 to 1 along each side, with 0 at the start and at the bottom.
+pub fn Area.fractions(a: Area) -> AreaValue {
+    AreaValue { x: fraction_of(a.value.x, a.x.min, a.x.max), y: fraction_of(a.value.y, a.y.min, a.y.max) }
+}
+
+pub fn Area.is_dragging(a: Area) -> bool {
+    a.grab is .Some(_) && !a.disabled
+}
+
+/// The point as a screen reader says it, like "X 30%, Y 60%".
+pub fn Area.text(a: Area) -> str {
+    let at = a.fractions()
+    "${a.x.label} ${percent_text(at.x)}, ${a.y.label} ${percent_text(at.y)}"
+}
+
+/// Draws the surface, with what it shows and the thumb in `body`.
+pub fn Area.surface<Msg>(a: Area, mut v: ui.View<Msg>, box: ui.Box, wrap: (move Area.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    Places.name_part(ui.key(a.name), v.scope_id().child(a.name))
+    v.stack(a.name, box) { mut v => body(mut v) }
+    Places.pass_over(last_part(v), .Always)
+    v.on_input { move input => if a.drag.wants(input) { .Send(wrap(.Surface { input, is_rtl })) } else { .Pass } }
+}
+
+/// Draws the thumb with its center on the point. `label` is what a screen reader calls it, and
+/// `value_text` what it says of the point, or [[Area.text]] without one.
+pub fn Area.thumb<Msg>(a: Area, mut v: ui.View<Msg>, size: ui.Size, label: str, value_text: Option<str>, wrap: (move Area.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let .Some(surface) = named_place(ui.key(a.name)) else { return }
+    let is_rtl = v.rtl()
+    let at = a.fractions()
+    let across = (if is_rtl { 1.0 - at.x } else { at.x }).to_f32() * surface.w
+    let down = (1.0 - at.y).to_f32() * surface.h
+    placed(mut v, "thumb", ui.Rect.new(across - size.w / 2.0, down - size.h / 2.0, size.w, size.h)) { mut v =>
+        Places.name_part(ui.key(a.name).child("thumb"), v.scope_id().child("thumb"))
+        v.stack("thumb", ui.Box.fill()) { mut v => body(mut v) }
+        v.describe_label(label)
+        v.describe(if a.disabled && a.grab is .None { ui.DISABLED } else { 0 }, value_text ?? a.text())
+        v.on_input { move input =>
+            if a.drag.wants(input) { return .Send(wrap(.Surface { input, is_rtl })) }
+            if input.kind is .Key { key, .. } && area_step(a, key, input.mods, is_rtl) is .Some(_) { .Send(wrap(.Thumb { input, is_rtl })) } else { .Pass }
+        }
+    }
+}
+
+/// What `event` would change, without changing it.
+pub fn Area.propose(a: Area, move event: Area.Event) -> Area.Change needs { Places } {
+    let change = Area.Change { value: .None, reason: .Imperative, source: .Programmatic, drag: a.drag, grab: a.grab }
+    match move event {
+        .Surface { input, is_rtl } => change.on_mouse(a, input, is_rtl)
+        .Thumb { input, is_rtl } => if input.kind is .Key { key, .. } && !a.disabled && area_step(a, key, input.mods, is_rtl) is .Some(to) {
+            change.move_to(a, to, .StepKey, .Keyboard)
+            if change.value is .Some(value) { change.commit = .Some(Commit { value, reason: .StepKey, source: .Keyboard }) }
+        }
+        .Set { value } => change.move_to(a, value, .Imperative, .Programmatic)
+    }
+    change
+}
+
+/// Carries out what [[Area.propose]] returned.
+pub fn Area.apply<Msg>(mut a: Area, change: Area.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.grab is .Some(_) && a.grab is .None && Places.part_named(ui.key(a.name).child("thumb")) is .Some(thumb) { cmds.focus(thumb) }
+    a.drag = change.drag
+    a.grab = change.grab
+    if change.value is .Some(value) { a.value = value }
+}
+
+/// [[Area.propose]] and [[Area.apply]] in one, for an app that refuses nothing.
+pub fn Area.on<Msg>(mut a: Area, move event: Area.Event, mut cmds: ui.Cmds<Msg>) -> Area.Change needs { Places } {
+    let change = a.propose(move event)
+    a.apply(change, mut cmds)
+    change
+}
+
+priv fn percent_text(fraction: f64) -> str {
+    format_number(fraction, NumberFormat { style: .Percent, max_decimals: .Some(0) })
+}
+
+priv fn AreaAxis.range(axis: AreaAxis) -> NumberRange {
+    NumberRange { min: axis.min, max: axis.max, step: axis.step }
+}
+
+priv fn area_step(a: Area, key: ui.KeyIn, mods: ui.Mods, is_rtl: bool) -> Option<AreaValue> {
+    if mods.opt || mods.ctrl || mods.cmd { return .None }
+    let times: f64 = if mods.shift { 10.0 } else { 1.0 }
+    let (across, up) = (a.x.step * if is_rtl { -times } else { times }, a.y.step * times)
+    let page = (a.y.max - a.y.min) / 10.0
+    let (x, y) = (a.value.x, a.value.y)
+    match key {
+        .Left => .Some(AreaValue { x: x - across, y })
+        .Right => .Some(AreaValue { x: x + across, y })
+        .Up => .Some(AreaValue { x, y: y + up })
+        .Down => .Some(AreaValue { x, y: y - up })
+        .PageUp => .Some(AreaValue { x, y: y + page })
+        .PageDown => .Some(AreaValue { x, y: y - page })
+        .Home => .Some(AreaValue { x: a.x.min, y })
+        .End => .Some(AreaValue { x: a.x.max, y })
+        _ => .None
+    }
+}
+
+priv fn Area.value_under(a: Area, x: f32, y: f32, is_rtl: bool) -> AreaValue needs { Places } {
+    let surface = named_place(ui.key(a.name)) ?? ui.Rect.zero()
+    let across = ((x - surface.x) / surface.w).to_f64()
+    let up = ((surface.bottom() - y) / surface.h).to_f64()
+    AreaValue { x: value_at(if is_rtl { 1.0 - across } else { across }, a.x.min, a.x.max), y: value_at(up, a.y.min, a.y.max) }
+}
+
+priv fn Area.Change.move_to(mut c: Area.Change, a: Area, to: AreaValue, reason: Reason, source: Source) {
+    let snapped = AreaValue { x: snap_to_step(to.x, a.x.range()), y: snap_to_step(to.y, a.y.range()) }
+    if snapped == a.value { return }
+    c.value = .Some(snapped)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Area.Change.on_mouse(mut c: Area.Change, a: Area, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    if a.disabled { c.drag.stop() }
+    match if a.disabled { Drag.Report.Ended { canceled: true, is_click: false } } else { c.drag.follow(input) } {
+        .Pressed { x, y } => {
+            c.grab = .Some(.TrackPress)
+            c.move_to(a, a.value_under(x, y, is_rtl), .TrackPress, .Mouse)
+        }
+        .Moved(moved) => {
+            c.move_to(a, a.value_under(moved.x, moved.y, is_rtl), .Drag, .Mouse)
+            if c.value is .Some(_) { c.grab = .Some(.Drag) }
+        }
+        .Ended { .. } => {
+            let .Some(reason) = c.grab else { return }
+            c.grab = .None
+            c.commit = .Some(Commit { value: a.value, reason, source: .Mouse })
+        }
+        .Nothing => ()
+    }
+}

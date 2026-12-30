@@ -71,7 +71,7 @@ pub struct ScrollArea {
     priv turn: u64 = 0
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct ScrollTrack {
     offset: f32 = 0.0
     glide: Option<motion.WheelEase> = .None
@@ -284,25 +284,20 @@ priv fn wheel_by(dx: f32, dy: f32, is_turned: bool, is_rtl: bool) -> (f32, f32) 
 }
 
 priv fn ScrollArea.track(s: ScrollArea, axis: ScrollArea.Axis) -> ScrollTrack {
-    if axis is .Vertical { s.vertical } else { s.horizontal }
+    if axis is .Vertical { s.vertical.clone() } else { s.horizontal.clone() }
 }
 
-priv fn ScrollArea.set_track(mut s: ScrollArea, axis: ScrollArea.Axis, track: ScrollTrack) {
+priv fn ScrollArea.set_track(mut s: ScrollArea, axis: ScrollArea.Axis, move track: ScrollTrack) {
     if axis is .Vertical { s.vertical = track } else { s.horizontal = track }
 }
 
 priv fn ScrollArea.room(s: ScrollArea, axis: ScrollArea.Axis) -> ScrollRoom needs { Places } {
-    let area = named_rect(ui.key(s.name))
-    let content = named_rect(ui.key(s.name).child("content"))
+    let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
+    let content = named_place(ui.key(s.name).child("content")) ?? ui.Rect.zero()
     let has_corner = s.scrolls_sideways && content.w - area.w >= 1.0 && content.h - area.h >= 1.0
     let corner = if has_corner { s.bar_size } else { 0.0 }
     if axis is .Vertical { return ScrollRoom { visible: area.h, full: content.h, track: area.h - corner } }
     ScrollRoom { visible: area.w, full: content.w, track: area.w - corner }
-}
-
-priv fn named_rect(name: ui.Id) -> ui.Rect needs { Places } {
-    let .Some(id) = Places.part_named(name) else { return ui.Rect.zero() }
-    Places.of(id) ?? ui.Rect.zero()
 }
 
 priv fn ScrollArea.main_axis(s: ScrollArea) -> ScrollArea.Axis needs { Places } {
@@ -427,7 +422,7 @@ priv fn ScrollArea.on_key<Msg>(mut s: ScrollArea, key: ui.KeyIn, is_rtl: bool, m
 }
 
 priv fn ScrollArea.point_on(s: ScrollArea, axis: ScrollArea.Axis, x: f32, y: f32, is_rtl: bool) -> f32 needs { Places } {
-    let area = named_rect(ui.key(s.name))
+    let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
     if axis is .Vertical { y - area.y } else if is_rtl { area.right() - x } else { x - area.x }
 }
 

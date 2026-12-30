@@ -14,3 +14,8 @@ pub fn placed<Msg>(mut v: ui.View<Msg>, key: str, rect: ui.Rect, body: |mut ui.V
         }
     }
 }
+
+priv fn named_place(name: ui.Id) -> Option<ui.Rect> needs { Places } {
+    let .Some(id) = Places.part_named(name) else { return .None }
+    Places.of(id)
+}
