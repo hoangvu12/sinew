@@ -1,0 +1,20 @@
+namespace sinew
+
+test "a pagination shows the pages UI SDK's shows" {
+    provide { std.sys.Host } {
+        let found = table_differences("pagination_range") { _question, given =>
+            let of = [number(word).to_u64() for word in given]
+            let shown = [entry_word(item) for item in pagination_range(of[0], of[1], of[2], of[3])]
+            if shown.is_empty() { "-" } else { joined(shown, " ") }
+        }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+priv fn entry_word(item: PaginationItem) -> str {
+    match item {
+        .Page { page } => "$page"
+        .EllipsisStart => "<"
+        .EllipsisEnd => ">"
+    }
+}

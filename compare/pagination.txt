@@ -1,0 +1,34 @@
+case steps and pages
+set pageCount 10
+do 246 press previous
+is previous | page:1 | first previous | -
+do 313 press next
+is next | page:2 | - | 2 next-press mouse
+do 362 press page:3
+is page:3 | page:3 | - | 3 item-press mouse
+do 412 press page:4
+is page:4 | page:4 | - | 4 item-press mouse
+do 462 press page:4
+is page:4 | page:4 | - | -
+do 512 key Tab
+is page:5 | page:4 | - | -
+do 562 key Enter
+is page:5 | page:5 | - | 5 item-press keyboard
+do 613 press last
+is last | page:10 | next last | 10 last-press mouse
+do 662 press next
+is next | page:10 | next last | -
+do 713 key Space
+is next | page:10 | next last | -
+do 762 press previous
+is previous | page:9 | - | 9 previous-press mouse
+do 812 press first
+is first | page:1 | first previous | 1 first-press mouse
+case disabled
+set pageCount 3
+set defaultPage 2
+set disabled true
+do 243 press next
+is next | page:2 | first previous page:1 page:2 page:3 next last | -
+do 310 press page:3
+is page:3 | page:2 | first previous page:1 page:2 page:3 next last | -

@@ -1,7 +1,7 @@
 const cases = [
-  ["one at a time", {}, ["press one", "key Tab", "key Enter", "key Tab", "key Space", "key ArrowUp", "key Space", "press two"]],
+  ["one at a time", {}, ["press one", "key Tab", "key Enter", "key Tab", "key Space", "key ArrowUp", "key Space", "press two", "all open"]],
   ["one stays open", { collapsible: false, defaultValue: ["one"] }, ["press one", "press three", "all close"]],
-  ["several at once", { multiple: true, defaultValue: ["two"] }, ["press three", "press one", "press three", "all open", "all close", "one one"]],
+  ["several at once", { multiple: true }, ["press three", "press one", "press three", "all open", "one two", "all close"]],
   ["disabled", { disabled: true }, ["key Tab", "key Tab", "key Enter", "press three"]],
   ["a collapsible", { alone: true }, ["press alone", "key Space", "key Enter"]],
   ["a disabled collapsible", { alone: true, stuck: true }, ["press alone", "key Enter"]],
