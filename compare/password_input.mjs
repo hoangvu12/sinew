@@ -14,6 +14,7 @@ export default {
     ["typing and showing it", {}, ["press icon", "type héllo", "key Backspace", "key ArrowLeft", "key ArrowLeft", "press toggle", "type x", "press toggle", "type y"]],
     ["sending hides it", {}, ["press icon", "press toggle", "type abc", "key ArrowLeft", "key ArrowLeft", "submit", "type x", "submit"]],
     ["the toggle by keyboard keeps focus", { value: "abc" }, ["press before", "key Tab", "key Tab", "key Space"]],
+    ["what is hidden can't be cut", { value: "abc" }, ["key Tab", "key Tab", "key Control+x", "press toggle", "key Control+a", "key Control+x"]],
     ["disabled", { value: "abc", disabled: true }, ["press field", "press icon", "press toggle"]],
     ["a refused look", { value: "abc", refuse: true }, ["press toggle"]],
   ],

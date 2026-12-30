@@ -1,0 +1,235 @@
+namespace sinew
+
+/// Which characters a code is made of.
+@derive(Copy)
+pub enum OtpPattern {
+    Digits
+    Letters
+    Alphanumeric
+    Matching(fn(std.text.Char) -> bool)
+}
+
+/// One box of the code, as it is drawn.
+@derive(Eq, Show)
+pub struct OtpSlot {
+    /// Its character, empty until it is typed.
+    pub text: str
+    /// Whether typing goes here.
+    pub is_active: bool
+    /// Whether to draw a caret in it: typing goes here, and it is empty.
+    pub has_caret: bool
+}
+
+/// What happened to a code input. Hand it to [[OtpInput.on]] or [[OtpInput.propose]]. `Set` is for
+/// code.
+pub enum OtpInput.Event {
+    Field(ui.FieldChange)
+    Control { input: ui.InputEvent, is_rtl: bool }
+    Set { value: str }
+}
+
+/// What a code input wants to change. Set `value` to `.None` to refuse it.
+pub struct OtpInput.Change {
+    pub value: Option<str>
+    pub reason: Reason
+    pub source: Source
+    /// The whole code, once a change fills the last slot. It is not for a `value` you refuse.
+    pub commit: Option<Commit<str>>
+    priv next: OtpInput
+}
+
+/// A field for a code that was sent to the person, drawn as one box for every character. A pasted
+/// "123-456" loses its dash, and a text that isn't a code is ignored.
+pub struct OtpInput {
+    pub name: str
+    pub length: u64 = 6
+    pub pattern: OtpPattern = .Digits
+    pub disabled: bool = false
+    /// The code, and `read_only`.
+    pub field: ui.TextField = ui.TextField {}
+    priv is_focused: bool = false
+}
+
+pub fn OtpInput.new(name: str, length: u64 = 6, pattern: OtpPattern = .Digits, text: str = "") -> OtpInput {
+    let input = OtpInput { name: name.clone(), length, pattern }
+    input.field.set(input.cleaned(text))
+    input
+}
+
+pub fn OtpInput.is_complete(o: OtpInput) -> bool { o.field.value.len() == o.length }
+
+pub fn OtpInput.slots(o: OtpInput) -> Vec<OtpSlot> {
+    let (start, end) = (o.field.selection.start(), o.field.selection.end())
+    let slots: Vec<OtpSlot> = []
+    for index in 0..o.length {
+        let text = if index < o.field.value.len() { o.field.value[index..index + 1].clone() } else { "" }
+        let is_active = o.is_focused && index >= start && (index < end || start == end && index == start)
+        slots.push(OtpSlot { has_caret: is_active && text.is_empty(), text, is_active })
+    }
+    slots
+}
+
+/// What `event` would change, without changing it.
+pub fn OtpInput.propose(o: OtpInput, move event: OtpInput.Event) -> OtpInput.Change needs { Places } {
+    let change = OtpInput.Change { value: .None, reason: .InputChange, source: .Keyboard, commit: .None, next: o.clone() }
+    match move event {
+        .Field(edit) => change.edit(edit)
+        .Control { input, is_rtl } => change.next.on_input(input, is_rtl)
+        .Set { value } => {
+            change.next.field.set(o.cleaned(value))
+            change.next.select_slot(o.length)
+            change.reason = .Imperative
+            change.source = .Programmatic
+        }
+    }
+    if change.next.field.value == o.field.value { return change }
+    let value = change.next.field.value.clone()
+    if change.next.is_complete() { change.commit = .Some(Commit { value: value.clone(), reason: change.reason, source: change.source }) }
+    change.value = .Some(value)
+    change
+}
+
+/// Carries out what [[OtpInput.propose]] returned.
+pub fn OtpInput.apply(mut o: OtpInput, move change: OtpInput.Change) {
+    if change.value is .None && change.next.field.value != o.field.value { return }
+    o = change.next
+}
+
+/// [[OtpInput.propose]] and [[OtpInput.apply]] in one, for an app that refuses nothing.
+pub fn OtpInput.on(mut o: OtpInput, move event: OtpInput.Event) -> OtpInput.Change needs { Places } {
+    let change = o.propose(move event)
+    o.apply(change.clone())
+    change
+}
+
+/// Moves focus to the field.
+pub fn OtpInput.focus<Msg>(o: OtpInput, mut cmds: ui.Cmds<Msg>) needs { Places } { focus_field(o.name, mut cmds) }
+
+/// Draws the slots in `body`, and over them the field that takes the typing, which can't be seen.
+/// `label` names it for a screen reader.
+pub fn OtpInput.root<Msg>(o: OtpInput, mut v: ui.View<Msg>, key: str, label: str, box: ui.Box, wrap: (move OtpInput.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    v.stack(key, box) { mut v =>
+        body(mut v)
+        v.text_field("field", label, o.field, ui.FieldSpec { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: UNSEEN_BUT_PRESSABLE }) }) { move edit => wrap(.Field(edit)) }
+        Places.name_part(field_name(o.name), v.last_id())
+        v.on_input { move input => if o.wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
+        if o.disabled { v.describe(ui.DISABLED, "") }
+    }
+}
+
+/// Attaches to the part drawn last, which shows `slots()[index]`. A press on it goes to that
+/// character.
+pub fn OtpInput.slot<Msg>(o: OtpInput, v: ui.View<Msg>, index: u64) needs { Places } {
+    Places.name_part(slot_name(o.name, index), last_part(v))
+}
+
+priv const UNSEEN_BUT_PRESSABLE: f32 = 0.001
+
+priv fn slot_name(name: str, index: u64) -> ui.Id { ui.key("slot").child(name).child("$index") }
+
+priv fn OtpInput.wants(_o: OtpInput, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Focus | .Blur | .Down { button: .Left, .. } => true
+        .Key { key: .Left | .Right | .Home | .End, .. } => !(input.mods.shift || input.mods.ctrl || input.mods.opt || input.mods.cmd)
+        .Key { key: .Char { ch: 'a' }, .. } => input.mods.ctrl || input.mods.cmd
+        _ => false
+    }
+}
+
+priv fn OtpInput.on_input(mut o: OtpInput, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    let (start, end) = (o.field.selection.start(), o.field.selection.end())
+    match input.kind {
+        .Blur => o.is_focused = false
+        .Focus => {
+            o.is_focused = true
+            o.select_slot(o.length)
+        }
+        .Down { .. } => o.select_slot(o.slot_under(input.rect.x + input.x, input.rect.y + input.y))
+        .Key { key: .Char { .. }, .. } => o.field.select_all()
+        .Key { key: .Home, .. } => o.select_slot(0)
+        .Key { key, .. } if key is .End || (key is .Right) != is_rtl => o.select_slot(if key is .End { o.length } else if start == end { start } else { start + 1 })
+        _ => o.select_slot(if end - start <= 1 { std.num.max(start, 1) - 1 } else { start })
+    }
+}
+
+priv fn OtpInput.slot_under(o: OtpInput, x: f32, y: f32) -> u64 needs { Places } {
+    for index in 0..o.length {
+        if Places.part_named(slot_name(o.name, index)) is .Some(id) && Places.of(id) is .Some(rect) && rect.contains(x, y) { return index }
+    }
+    o.length
+}
+
+priv fn OtpInput.select_slot(mut o: OtpInput, index: u64) {
+    let at = std.num.min(index, std.num.min(o.field.value.len(), o.length - 1))
+    o.field.select(at, std.num.min(at + 1, o.field.value.len()))
+}
+
+priv fn OtpInput.fits(o: OtpInput, letter: std.text.Char) -> bool {
+    match o.pattern {
+        .Digits => is_digit(letter)
+        .Letters => is_latin(letter)
+        .Alphanumeric => is_digit(letter) || is_latin(letter)
+        .Matching(fits) => fits(letter)
+    }
+}
+
+priv fn is_digit(letter: std.text.Char) -> bool { letter >= '0' && letter <= '9' }
+
+priv fn is_latin(letter: std.text.Char) -> bool { letter >= 'a' && letter <= 'z' || letter >= 'A' && letter <= 'Z' }
+
+priv fn OtpInput.cleaned(o: OtpInput, text: str) -> str {
+    let code = ""
+    for letter in text.chars() {
+        if o.fits(letter) && code.len() < o.length { code.push(std.text.from_scalar(letter)) }
+    }
+    code
+}
+
+priv const CODE_BREAKS: str = "-\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\n\r"
+priv const DIGIT_ZEROS: [u32; 5] = [0x660, 0x6F0, 0x966, 0x9E6, 0xE50]
+
+priv fn latin_digit(letter: str) -> str {
+    let code: u32 = std.text.decode_char(letter, 0).c
+    for zero in DIGIT_ZEROS { if code >= zero && code <= zero + 9 { return "${code - zero}" } }
+    letter.clone()
+}
+
+priv fn OtpInput.code_in(o: OtpInput, text: str) -> str {
+    let code = ""
+    for letter in text.chars() {
+        let one = typed_letter(letter)
+        if SPACES.contains(one) || CODE_BREAKS.contains(one) { continue }
+        if !o.fits(std.text.decode_char(one, 0).c) { one = latin_digit(one) }
+        if !o.fits(std.text.decode_char(one, 0).c) { return "" }
+        code.push(one)
+    }
+    code
+}
+
+priv fn OtpInput.Change.edit(mut c: OtpInput.Change, edit: ui.FieldChange) {
+    let is_insert = edit.operation is .Type | .Commit | .Paste
+    if !is_insert {
+        let _ = c.next.field.apply_change(edit)
+        if edit.operation is .Undo | .Redo {
+            c.reason = if edit.operation is .Undo { .Undo } else { .Redo }
+            if c.next.field.selection.is_empty() { c.next.select_slot(c.next.field.selection.start()) }
+        }
+        return
+    }
+    if edit.operation is .Paste { c.reason = .Paste }
+    let code = c.next.code_in(edit.text)
+    if code.is_empty() || c.next.field.read_only { return }
+    let before = c.next.field.value.clone()
+    let (start, end) = (edit.selection.start(), edit.selection.end())
+    if code.len() == 1 && (start < end || before.len() < c.next.length) {
+        c.next.field.select(start, end)
+        let _ = c.next.field.commit(code, edit.time_ns)
+        c.next.select_slot(start + 1)
+        return
+    }
+    let whole = if code.len() >= c.next.length { code } else { "${before[0..start]}$code${before[end..before.len()]}" }
+    c.next.field.select_all()
+    let _ = c.next.field.paste(whole[0..std.num.min(whole.len(), c.next.length)].clone())
+    c.next.select_slot(c.next.length)
+}
