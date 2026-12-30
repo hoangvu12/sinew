@@ -1,0 +1,138 @@
+case the wheel picks what passes
+set animated true
+do 163 move 60,150
+is - | h9 | -9 | -
+do 281 wait 100
+is - | h9 | -9 | -
+do 414 wheel 40
+is - | h10 | -10 | -
+do 965 wait 900
+is - | h10 | -10 | -
+do 1897 wheel 100 100
+is - | h17 | -17 | -
+do 2465 wait 900
+is - | h17 | -17 | -
+do 3397 wheel -10
+is - | h17 | -17 | -
+do 3948 wait 900
+is - | h17 | -17 | -
+do 4882 wheel -2000
+is - | h0 | 0 | -
+do 5431 wait 1200
+is - | h0 | 0 | -
+case presses and keys
+set animated true
+do 162 press h10
+is h10 | h10 | -10 | h10 item-press
+do 229 wait 900
+is h10 | h10 | -10 | h10 item-press
+do 1164 key ArrowDown
+is h11 | h11 | -11 | h10 item-press; h11 list-navigation
+do 1213 wait 900
+is h11 | h11 | -11 | h10 item-press; h11 list-navigation
+do 2146 key End
+is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation
+do 2196 wait 1300
+is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation
+do 3529 key PageUp
+is h19 | h19 | -19 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key
+do 3580 wait 900
+is h19 | h19 | -19 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key
+do 4512 key PageDown
+is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key
+do 4563 key PageDown
+is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key
+do 4614 wait 900
+is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key
+do 5546 key Home
+is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key; h0 list-navigation
+do 5596 wait 1300
+is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key; h0 list-navigation
+do 6929 key PageUp
+is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key; h0 list-navigation
+do 6980 wait 900
+is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 key; h23 key; h0 list-navigation
+case a drag
+set animated true
+do 194 move 60,150
+is - | h9 | -9 | -
+do 312 down
+is - | h9 | -9 | -
+do 362 move 60,148
+is - | h9 | -9 | -
+do 479 move 60,110
+is - | h10 | -10.333 | h10 drag
+do 595 wait 200
+is - | h10 | -10.333 | h10 drag
+do 828 up
+is - | h10 | -10 | h10 drag
+do 879 wait 900
+is - | h10 | -10 | h10 drag
+do 1812 press h10
+is h10 | h10 | -10 | h10 drag
+do 1878 wait 900
+is h10 | h10 | -10 | h10 drag
+do 2812 down
+is h10 | h10 | -10 | h10 drag
+do 2862 move 60,214
+is h8 | h8 | -7.867 | h10 drag; h9 drag; h8 drag
+do 2978 wait 200
+is h8 | h8 | -7.867 | h10 drag; h9 drag; h8 drag
+do 3212 up
+is h8 | h8 | -8 | h10 drag; h9 drag; h8 drag
+do 3261 wait 900
+is h8 | h8 | -8 | h10 drag; h9 drag; h8 drag
+do 4195 down
+is h8 | h8 | -8 | h10 drag; h9 drag; h8 drag
+do 4245 move 60,-300
+is h23 | h23 | -23 | h10 drag; h9 drag; h8 drag; h12 drag; h17 drag; h21 drag; h23 drag
+do 4361 up
+is h23 | h23 | -23 | h10 drag; h9 drag; h8 drag; h12 drag; h17 drag; h21 drag; h23 drag
+do 4411 wait 2500
+is h23 | h23 | -23 | h10 drag; h9 drag; h8 drag; h12 drag; h17 drag; h21 drag; h23 drag
+case disabled options
+set animated true
+set disabledItems h10,h11,h12
+do 209 move 60,150
+is - | h9 | -9 | -
+do 327 wheel 40
+is - | h9 | -9 | -
+do 877 wait 900
+is - | h9 | -9 | -
+do 1811 wheel 60
+is - | h13 | -13 | -
+do 2360 wait 900
+is - | h13 | -13 | -
+do 3293 press h13
+is h13 | h13 | -13 | -
+do 3360 wait 900
+is h13 | h13 | -13 | -
+do 4293 key PageUp
+is h9 | h9 | -9 | h9 key
+do 4343 wait 900
+is h9 | h9 | -9 | h9 key
+do 5277 key ArrowUp
+is h8 | h8 | -8 | h9 key; h8 list-navigation
+do 5326 wait 900
+is h8 | h8 | -8 | h9 key; h8 list-navigation
+case from code
+set animated true
+set value h0
+do 191 wait 100
+is - | h0 | 0 | -
+do 325 set h20
+is - | h20 | -20 | -
+do 375 wait 1300
+is - | h20 | -20 | -
+do 1709 press h19
+is h19 | h19 | -19 | h19 item-press
+do 1775 wait 900
+is h19 | h19 | -19 | h19 item-press
+do 2710 set h3
+is h3 | h3 | -3 | h19 item-press
+do 2758 wait 1300
+is h3 | h3 | -3 | h19 item-press
+do 4092 key Tab
+is - | h3 | -3 | h19 item-press
+do 4141 wait 100
+is - | h3 | -3 | h19 item-press
