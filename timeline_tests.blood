@@ -36,12 +36,11 @@ priv fn TimelinePage.draw(p: TimelinePage, mut v: ui.View<TimelineMsg>) needs { 
         v.col("page", ui.Box.fill()) { mut v =>
             plain_button(mut v, "before", .Nothing)
             for i in 0..TIMELINE_EVENTS.len() {
-                v.row(TIMELINE_EVENTS[i], ui.Box.fixed(200.0, 30.0)) { mut v =>
+                let status: Option<TimelineStatus> = if statuses.is_empty() { .None } else if statuses[i] == "current" { .Some(.Current) } else { .Some(.Upcoming) }
+                p.timeline.item(mut v, TIMELINE_EVENTS[i], status, ui.Box.fixed(200.0, 30.0), { move event => .Moved(event) }) { mut v =>
                     v.spacer("title", .Fixed { pt: 60.0 }, .Fill)
                     plain_button(mut v, "more", .Nothing)
                 }
-                let status: Option<TimelineStatus> = if statuses.is_empty() { .None } else if statuses[i] == "current" { .Some(.Current) } else { .Some(.Upcoming) }
-                p.timeline.item(mut v, TIMELINE_EVENTS[i], status) { move event => .Moved(event) }
             }
             plain_button(mut v, "after", .Nothing)
         }
@@ -53,7 +52,7 @@ test "a timeline does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("timeline")? {
             provide { Places.Live } {
-                found.push(first_difference(one, TimelinePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => if msg is .Moved(event) { p.timeline.on(event.clone(), mut cmds) } }) { mut w =>
+                found.push(first_difference(one, TimelinePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => if msg is .Moved(event) { p.timeline.on(event, mut cmds) } }) { mut w =>
                     let names: Vec<str> = ["before", "after"]
                     for name in TIMELINE_EVENTS {
                         names.push(name.clone())
