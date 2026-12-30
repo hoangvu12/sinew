@@ -1,6 +1,9 @@
 namespace sinew
 
-priv struct BoardMsg { event: Lasso.Event }
+priv enum BoardMsg {
+    Lasso(Lasso.Event)
+    Nothing
+}
 
 priv struct BoardPage {
     lasso: Lasso = Lasso.new("board")
@@ -10,7 +13,7 @@ priv struct BoardPage {
 }
 
 impl TestPage<BoardMsg> for BoardPage {
-    fn part(_p: BoardPage, name: str) -> ui.Id { ui.key(name) }
+    fn part(_p: BoardPage, name: str) -> ui.Id { ui.key("layers").child("page").child(name) }
 
     fn step(_p: BoardPage, _word: str, _rest: str) -> Option<BoardMsg> { .None }
 }
@@ -31,27 +34,29 @@ priv fn BoardPage.draw(p: BoardPage, mut v: ui.View<BoardMsg>) needs { Places } 
                         }
                     }
                 }
-                p.lasso.surface(mut v) { move event => BoardMsg { event } }
+                p.lasso.surface(mut v) { move event => .Lasso(event) }
             }
+            plain_button(mut v, "after", .Nothing)
         }
     }
 }
 
-priv fn BoardPage.on(mut p: BoardPage, msg: BoardMsg) needs { Places } {
-    let change = p.lasso.on(msg.event, p.items, p.selected)
+priv fn BoardPage.on(mut p: BoardPage, move msg: BoardMsg) needs { Places } {
+    let .Lasso(event) = move msg else { return }
+    let change = p.lasso.on(event, p.items, p.selected)
     let .Some(selected) = change.selected else { return }
     p.selected = selected.clone()
     p.log.push("${joined(selected, " ")} ${reason_word(change.reason)}")
     Places.announce(lasso_message(selected.len()), .Polite)
 }
 
-priv fn BoardPage.snapshot(mut w: TestWindow<BoardPage, BoardMsg>) -> str {
+priv fn BoardPage.snapshot(mut w: TestWindow<BoardPage, BoardMsg>) -> str needs { Places } {
     let lasso = w.page.lasso.clone()
     let touched = [item.value.clone() for item in w.page.items if lasso.touches(item.value)]
     let place = if lasso.draft is .Some(draft) { rect_text(draft.rect) } else { "-" }
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
-    "$place | ${joined(touched, " ")} | $events | ${take_said(mut w)}"
+    "${name_of_focused(w, ["after"])} | $place | ${joined(touched, " ")} | $events | ${take_said(mut w)}"
 }
 
 test "a rectangle drawn around items selects what UI SDK's does" {
@@ -60,7 +65,7 @@ test "a rectangle drawn around items selects what UI SDK's does" {
         let items = [Item { value: name.clone(), label: name.clone(), disabled: name == "c" } for name in ["a", "b", "c", "d"]]
         for one in recorded_cases("lasso")? {
             provide { Places.Live } {
-                found.push(first_difference(one, BoardPage { items: items.clone() }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(msg) }) { mut w => BoardPage.snapshot(mut w) })
+                found.push(first_difference(one, BoardPage { items: items.clone() }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => BoardPage.snapshot(mut w) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)

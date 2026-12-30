@@ -38,16 +38,20 @@ const Box = () => usePart(board, "lasso", {}, { "data-box": "" }, "div")
 
 function Page() {
   return (
-    <Root data-part="board">
-      {Object.keys(places).map((value) => <Card key={value} value={value} />)}
-      <Box />
-    </Root>
+    <>
+      <Root data-part="board">
+        {Object.keys(places).map((value) => <Card key={value} value={value} />)}
+        <Box />
+      </Root>
+      <button data-part="after" />
+    </>
   )
 }
 
 window.snapshot = () => {
   const { left, top, width, height, display } = document.querySelector("[data-box]").style
   return {
+    focus: partOf(document.activeElement),
     box: display === "none" ? "-" : rounded([left, top, width, height].map(parseFloat)),
     touched: [...document.querySelectorAll("[data-touched]")].map(partOf).join(" ") || "-",
     events: takeReports(),

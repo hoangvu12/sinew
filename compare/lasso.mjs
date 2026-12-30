@@ -2,7 +2,7 @@ const cases = [
   ["a rectangle", {}, ["move 50,30", "down", "move 52,31", "move 130,90", "move 230,330", "move 150,75", "up"]],
   ["to the left", {}, ["move 330,30", "down", "move 130,100", "up"]],
   ["Shift adds to it", {}, ["move 50,30", "hold Shift", "down", "move 150,130", "up"]],
-  ["Escape lets go", {}, ["move 50,30", "down", "move 130,90", "key Escape", "move 230,330", "up"]],
+  ["Escape lets go", {}, ["key Tab", "move 50,30", "down", "move 130,90", "key Escape", "move 230,330", "up"]],
   ["a press on an item", {}, ["move 70,50", "down", "move 230,330", "up"]],
 ]
 
