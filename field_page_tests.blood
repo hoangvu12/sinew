@@ -18,12 +18,6 @@ priv fn test_page<Msg: std.Clone>(mut v: ui.View<Msg>, move pressed: Msg, body: 
     }
 }
 
-priv fn focused_name<P: TestPage<Msg>, Msg>(page: P, scene: ui.Scene<Msg>, names: [str]) -> str needs { Places } {
-    let focused = focused_part(scene)
-    for name in names { if focused == page.part(name) { return name.clone() } }
-    "-"
-}
-
 priv fn caret_text<Msg>(scene: ui.Scene<Msg>, field: ui.TextField) -> str {
     if field.read_only { return "-" }
     let (start, end) = (field.selection.start(), field.selection.end())

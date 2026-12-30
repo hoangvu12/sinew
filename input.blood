@@ -65,7 +65,7 @@ pub fn Input.propose(i: Input, move event: Input.Event) -> Input.Change needs { 
 
 /// Carries out what [[Input.propose]] returned. A refused change leaves the text and the caret alone.
 pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Input.Event) -> Msg) needs { Places } {
-    if change.takes_focus { i.focus(mut cmds) }
+    if change.takes_focus { focus_field(i.name, mut cmds) }
     if change.is_settling { cmds.after(std.time.millis(0), wrap(.Settled)) }
     if change.value is .None && change.next.value != i.field.value { return }
     i.field = change.next
@@ -80,14 +80,16 @@ pub fn Input.on<Msg>(mut i: Input, move event: Input.Event, mut cmds: ui.Cmds<Ms
 }
 
 /// Moves focus to the field.
-pub fn Input.focus<Msg>(i: Input, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    if Places.part_named(field_name(i.name)) is .Some(id) {
+pub fn Input.focus<Msg>(i: Input, mut cmds: ui.Cmds<Msg>) needs { Places } { focus_field(i.name, mut cmds) }
+
+priv fn field_name(name: str) -> ui.Id { ui.key("field").child(name) }
+
+priv fn focus_field<Msg>(name: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if Places.part_named(field_name(name)) is .Some(id) {
         Places.move_focus(id)
         cmds.focus(id)
     }
 }
-
-priv fn field_name(name: str) -> ui.Id { ui.key("field").child(name) }
 
 /// Draws the field. `label` names it for a screen reader, and shows while it is empty.
 pub fn Input.text_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) needs { Places } {

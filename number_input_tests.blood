@@ -1,0 +1,103 @@
+namespace sinew
+
+priv enum NumberInputMsg {
+    Number(NumberInput.Event)
+    Pressed
+}
+
+priv struct NumberInputPage {
+    input: NumberInput
+    refuse: str
+    is_vertical: bool
+    points: f32
+    log: Vec<str> = []
+}
+
+priv fn NumberInputPage.open(settings: Settings) -> NumberInputPage {
+    let range = NumberRange {}
+    if settings.is_given("min") { range.min = parsed(settings.text("min")) }
+    if settings.is_given("max") { range.max = parsed(settings.text("max")) }
+    if settings.is_given("step") { range.step = parsed(settings.text("step")) }
+    let style: NumberStyle = match settings.text("format") {
+        "dollars" => .Currency { symbol: "$$" }
+        "percent" => .Percent
+        _ => .Plain
+    }
+    let value: Option<f64> = if settings.is_given("value") { .Some(parsed(settings.text("value"))) } else { .None }
+    let input = NumberInput.new("price", value, range, NumberFormat { style })
+    input.disabled = settings.is_on("disabled")
+    input.field.read_only = settings.is_on("readOnly")
+    input.wheel = settings.is_on("wheel")
+    let points = if settings.is_given("points") { number(settings.text("points")) } else { 2.0f32 }
+    NumberInputPage { input, refuse: settings.text("refuse"), is_vertical: settings.is_on("vertical"), points }
+}
+
+impl TestPage<NumberInputMsg> for NumberInputPage {
+    fn part(_p: NumberInputPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => page.child("line").child("group").child(name)
+        }
+    }
+
+    fn step(_p: NumberInputPage, _word: str, _rest: str) -> Option<NumberInputMsg> { .None }
+}
+
+priv fn NumberInputPage.draw(p: NumberInputPage, mut v: ui.View<NumberInputMsg>) needs { Places } {
+    test_page(mut v, .Pressed) { mut v =>
+        v.row("group", ui.Box.fixed(200.0, 32.0)) { mut v =>
+            v.rect("scrub", ui.Box.fixed(32.0, 32.0))
+            p.input.scrub_area(mut v, p.is_vertical, p.points) { move e => .Number(e) }
+            p.input.text_field(mut v, "field", "Price", ui.FieldSpec { w: .Fixed { pt: 104.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Number(e) }
+            v.rect("down", ui.Box.fixed(32.0, 32.0))
+            p.input.button(mut v, false) { move e => .Number(e) }
+            v.rect("up", ui.Box.fixed(32.0, 32.0))
+            p.input.button(mut v, true) { move e => .Number(e) }
+        }
+    }
+}
+
+priv fn number_word(value: Option<f64>) -> str {
+    if value is .Some(number) { format_number(number, NumberFormat { max_decimals: .Some(6), grouping: false }) } else { "null" }
+}
+
+priv fn NumberInputPage.on(mut p: NumberInputPage, move msg: NumberInputMsg, mut cmds: ui.Cmds<NumberInputMsg>) needs { Places } {
+    let .Number(event) = move msg else { return }
+    let change = p.input.propose(move event)
+    if change.value is .Some(value) {
+        p.log.push("value ${number_word(value)} ${reason_word(change.reason)}")
+        if number_word(value) == p.refuse {
+            change.value = .None
+            change.commit = .None
+        }
+    }
+    if change.commit is .Some(commit) { p.log.push("commit ${number_word(commit.value)} ${reason_word(commit.reason)}") }
+    p.input.apply(move change, mut cmds) { move e => .Number(e) }
+}
+
+priv fn NumberInputPage.snapshot(mut p: NumberInputPage, scene: ui.Scene<NumberInputMsg>) -> str needs { Places } {
+    let focus = focused_name(p, scene, ["field", "before", "after", "down", "up"])
+    let caret = if focus == "field" { caret_text(scene, p.input.field) } else { "-" }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let text = if p.input.field.value.is_empty() { "-" } else { p.input.field.value.clone() }
+    let steps: Vec<str> = []
+    if p.input.can_step(false) { steps.push("down") }
+    if p.input.can_step(true) { steps.push("up") }
+
+    "$text | $caret | $focus | ${joined(steps, " ")} | ${if p.input.is_scrubbing() { "scrubbing" } else { "-" }} | $events"
+}
+
+test "a number input does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("number_input")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, NumberInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

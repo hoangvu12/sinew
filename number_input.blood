@@ -1,0 +1,365 @@
+namespace sinew
+
+/// What happened to a number input. Hand it to [[NumberInput.on]] or [[NumberInput.propose]]. `Set`
+/// and `Step` are for code, like a menu that sets a size.
+pub enum NumberInput.Event {
+    Field(ui.FieldChange)
+    Control(ui.InputEvent)
+    Button { is_up: bool, input: ui.InputEvent }
+    /// Assistive technology pressed a button.
+    Activated { is_up: bool }
+    Scrub { input: ui.InputEvent, is_vertical: bool, points_per_step: f32 }
+    /// Focus came to the field or left it, and nothing sent it back.
+    Settled
+    /// A held button steps again, or the wheel has come to rest.
+    Due { turn: u64 }
+    Set { value: Option<f64> }
+    Step { is_up: bool, size: StepSize }
+}
+
+/// What a number input wants to change. Set `value` to `.None` to refuse it, or to another number to
+/// take that.
+pub struct NumberInput.Change {
+    /// The number, itself `.None` when the field was emptied.
+    pub value: Option<Option<f64>>
+    pub reason: Reason
+    pub source: Source
+    /// The value once it is finished: at Enter, when focus leaves, when a key or a button comes up.
+    /// It is not for a `value` you refuse.
+    pub commit: Option<Commit<Option<f64>>>
+    priv next: NumberInput
+    priv takes_focus: bool = false
+    priv later: Option<NumberInput.Later> = .None
+}
+
+@derive(Copy)
+priv enum NumberInput.Later {
+    Settle
+    Count { ms: i64 }
+}
+
+/// A field for a number. It takes only what can become one, and shows it formatted. The arrows, Page
+/// Up and Page Down, Home and End, buttons, the wheel and a drag beside the field step it. What is
+/// typed becomes the value at once while it is within the bounds, and is brought within them and to
+/// a step at Enter or when focus leaves. `name` tells it from the window's other fields.
+pub struct NumberInput {
+    pub name: str
+    /// `.None` while the field is empty. Code changes it with the events `Set` and `Step`.
+    pub value: Option<f64>
+    pub range: NumberRange = NumberRange {}
+    pub format: NumberFormat = NumberFormat {}
+    /// Whether the mouse wheel steps it while it has focus.
+    pub wheel: bool = false
+    pub disabled: bool = false
+    /// The text it shows, and `read_only`.
+    pub field: ui.TextField = ui.TextField {}
+    priv is_focused: bool = false
+    priv is_leaving: bool = false
+    priv is_edited: bool = false
+    priv started_from: Option<f64> = .None
+    priv pending: Option<(Reason, Source)> = .None
+    priv held: Option<bool> = .None
+    priv is_over: bool = false
+    priv turn: u64 = 0
+    priv drag: Drag = Drag {}
+    priv scrubbed: f32 = 0.0
+}
+
+/// A percent is a fraction, so give it a step of 0.01.
+pub fn NumberInput.new(name: str, value: Option<f64>, range: NumberRange = NumberRange {}, format: NumberFormat = NumberFormat {}) -> NumberInput {
+    let input = NumberInput { name: name.clone(), value, range: range.clone(), format: format.clone() }
+    input.show()
+    input
+}
+
+/// Whether the button that raises it, or the one that lowers it, does anything now.
+pub fn NumberInput.can_step(n: NumberInput, is_up: bool) -> bool {
+    n.can_step_by(is_up, n.range.step)
+}
+
+/// Whether a drag on its scrub area is changing it.
+pub fn NumberInput.is_scrubbing(n: NumberInput) -> bool { n.drag.is_pressed() }
+
+/// What `event` would change, without changing it.
+pub fn NumberInput.propose(n: NumberInput, move event: NumberInput.Event) -> NumberInput.Change needs { Places } {
+    let change = NumberInput.Change { value: .None, reason: .Imperative, source: .Programmatic, commit: .None, next: n.clone() }
+    match move event {
+        .Field(edit) => change.type_text(edit)
+        .Control(input) => change.on_input(input)
+        .Button { is_up, input } => change.on_button(is_up, input)
+        .Activated { is_up } => {
+            change.step(is_up, 1.0, .Step, press_reason(is_up), .Virtual)
+            change.finish()
+        }
+        .Scrub { input, is_vertical, points_per_step } => change.on_scrub(input, is_vertical, points_per_step)
+        .Settled => if n.is_leaving {
+            change.next.is_leaving = false
+            change.next.is_focused = false
+            change.finish_text()
+        } else if Places.is_focus_from_keyboard() {
+            change.next.field.select_all()
+        }
+        .Due { turn } => if turn == n.turn { change.on_due() }
+        .Set { value } => {
+            let kept: Option<f64> = if value is .Some(number) { .Some(snap_to_step(number, n.range)) } else { .None }
+            change.set(kept, .Imperative, .Programmatic)
+            change.next.pending = n.pending
+        }
+        .Step { is_up, size } => {
+            change.step(is_up, 1.0, size, .Imperative, .Programmatic)
+            change.next.pending = n.pending
+        }
+    }
+    change
+}
+
+/// Carries out what [[NumberInput.propose]] returned. Typed text stays when its number is refused.
+pub fn NumberInput.apply<Msg>(mut n: NumberInput, move change: NumberInput.Change, mut cmds: ui.Cmds<Msg>, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
+    if change.takes_focus { focus_field(n.name, mut cmds) }
+    let value = change.value ?? n.value
+    n = change.next
+    match change.later {
+        .Some(.Settle) => cmds.after(std.time.millis(0), wrap(.Settled))
+        .Some(.Count { ms }) => {
+            n.turn += 1
+            cmds.after(std.time.millis(ms), wrap(.Due { turn: n.turn }))
+        }
+        .None => ()
+    }
+    if value == n.value { return }
+    n.value = value
+    if !n.is_edited || change.value is .Some(_) { n.show() }
+}
+
+/// [[NumberInput.propose]] and [[NumberInput.apply]] in one, for an app that refuses nothing.
+pub fn NumberInput.on<Msg>(mut n: NumberInput, move event: NumberInput.Event, mut cmds: ui.Cmds<Msg>, wrap: (move NumberInput.Event) -> Msg) -> NumberInput.Change needs { Places } {
+    let change = n.propose(move event)
+    n.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Moves focus to the field.
+pub fn NumberInput.focus<Msg>(n: NumberInput, mut cmds: ui.Cmds<Msg>) needs { Places } { focus_field(n.name, mut cmds) }
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn NumberInput.text_field<Msg>(n: NumberInput, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
+    v.text_field(key, label, n.field, spec) { move edit => wrap(.Field(edit)) }
+    Places.name_part(field_name(n.name), v.last_id())
+    v.on_input { move input => if n.wants(input) { .Send(wrap(.Control(input))) } else { .Pass } }
+    if n.disabled { v.describe(ui.DISABLED, n.field.value) }
+}
+
+/// Attaches to the part drawn last, which raises or lowers the number at a press, and goes on while
+/// it is held.
+pub fn NumberInput.button<Msg>(n: NumberInput, mut v: ui.View<Msg>, is_up: bool, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
+    v.on_click(wrap(.Activated { is_up }))
+    v.on_input { move input => if input.kind is .Down { button: .Left, .. } || n.held is .Some(_) { .Send(wrap(.Button { is_up, input })) } else { .Pass } }
+    if !n.can_step(is_up) && n.held != .Some(is_up) { v.describe(ui.DISABLED, "") }
+    Places.pass_over(last_part(v))
+}
+
+/// Attaches to the part drawn last, like an icon or a label: a drag to the right changes the number,
+/// or upward when it `is_vertical`, and a click focuses the field.
+pub fn NumberInput.scrub_area<Msg>(n: NumberInput, mut v: ui.View<Msg>, is_vertical: bool, points_per_step: f32, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
+    v.on_input { move input => if n.drag.wants(input) { .Send(wrap(.Scrub { input, is_vertical, points_per_step })) } else { .Pass } }
+    Places.pass_over(last_part(v))
+}
+
+priv fn NumberInput.is_locked(n: NumberInput) -> bool { n.disabled || n.field.read_only }
+
+priv fn NumberInput.small_step(n: NumberInput) -> f64 {
+    n.range.small_step ?? round_to(n.range.step / 10.0, decimals_of(n.range.step) + 1)
+}
+
+priv fn NumberInput.can_step_by(n: NumberInput, is_up: bool, step: f64) -> bool {
+    if n.is_locked() { return false }
+    let .Some(value) = n.value else { return true }
+    if is_up { value < max_on_grid(NumberRange { step, ..n.range.clone() }) } else { value > n.range.min }
+}
+
+priv fn NumberInput.show(mut n: NumberInput) {
+    let format = format_for_step(n.format, std.num.min(n.range.step, n.small_step()))
+    if n.is_focused { format.grouping = false }
+    let text = if n.value is .Some(value) { format_number(value, format) } else { "" }
+    if text != n.field.value { n.field.set(text) }
+}
+
+priv fn NumberInput.typed(n: NumberInput) -> Option<f64> {
+    if !n.is_edited { return n.value }
+    if n.field.value.trim().is_empty() { return .None }
+    let number = parse_number(n.field.value, n.format)
+    if number is .Some(_) { number } else { n.value }
+}
+
+priv fn NumberInput.move_of(n: NumberInput, key: ui.KeyIn, mods: ui.Mods) -> Option<NumberMove> {
+    if mods.ctrl || mods.cmd { return .None }
+    let way = step_from_key(key, mods, .Vertical)?
+    let has_bound = match way {
+        .Step { .. } => true
+        .ToMin => std.f64.is_finite(n.range.min) && !n.is_locked()
+        .ToMax => std.f64.is_finite(n.range.max) && !n.is_locked()
+    }
+    if has_bound { .Some(way) } else { .None }
+}
+
+priv fn NumberInput.wants(n: NumberInput, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Focus | .Blur => true
+        .Key { key: .Enter, .. } => n.is_edited || n.pending is .Some(_)
+        .Key { key, .. } => n.move_of(key, input.mods) is .Some(_)
+        .KeyUp { .. } => n.pending is .Some((.StepKey, _))
+        .Wheel { dx, dy, .. } => n.wheel && n.is_focused && !input.mods.ctrl && dy != 0.0 && std.f32.abs(dx) <= std.f32.abs(dy)
+        _ => false
+    }
+}
+
+priv fn press_reason(is_up: bool) -> Reason {
+    if is_up { .IncrementPress } else { .DecrementPress }
+}
+
+priv fn size_held(mods: ui.Mods) -> StepSize {
+    if mods.shift { .Large } else if mods.opt { .Small } else { .Step }
+}
+
+priv fn NumberInput.Change.set(mut c: NumberInput.Change, value: Option<f64>, reason: Reason, source: Source) {
+    if value == c.next.value { return }
+    if c.next.pending is .None { c.next.started_from = c.next.value }
+    c.next.pending = .Some((reason, source))
+    c.next.value = value
+    c.value = .Some(value)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn NumberInput.Change.finish(mut c: NumberInput.Change) {
+    let .Some((reason, source)) = c.next.pending else { return }
+    c.next.pending = .None
+    if c.next.value != c.next.started_from { c.commit = .Some(Commit { value: c.next.value, reason, source }) }
+}
+
+priv fn NumberInput.Change.step(mut c: NumberInput.Change, is_up: bool, steps: f64, size: StepSize, reason: Reason, source: Source) {
+    let small = c.next.small_step()
+    if !c.next.can_step_by(is_up, if size is .Small { small } else { c.next.range.step }) { return }
+    let way = if is_up { steps } else { -steps }
+    let to = step_sized(c.next.typed() ?? 0.0, way, size, NumberRange { small_step: .Some(small), ..c.next.range.clone() })
+    c.set(.Some(to), reason, source)
+    c.next.is_edited = false
+    c.next.show()
+}
+
+priv fn NumberInput.Change.type_text(mut c: NumberInput.Change, edit: ui.FieldChange) {
+    let before = c.next.field.clone()
+    if !(c.next.field.apply_change(edit) is .Changed) { return }
+    let text = c.next.field.value.clone()
+    let is_typed = edit.operation is .Type | .Commit | .Paste
+    if is_typed && !is_partial_number(text, c.next.format, c.next.range.min < 0.0) {
+        c.next.field = before
+        return
+    }
+    c.next.is_edited = true
+    let is_empty = text.trim().is_empty()
+    let number = parse_number(text, c.next.format)
+    if is_empty || (number is .Some(value) && value >= c.next.range.min && value <= c.next.range.max) {
+        c.set(if is_empty { .None } else { number }, .InputChange, .Keyboard)
+    }
+}
+
+priv fn NumberInput.Change.finish_text(mut c: NumberInput.Change) {
+    if c.next.is_locked() { return }
+    if c.next.is_edited {
+        let typed = c.next.typed()
+        c.next.is_edited = false
+        let kept: Option<f64> = if typed is .Some(number) { .Some(snap_to_step(std.num.clamp(number, c.next.range.min, c.next.range.max), c.next.range)) } else { .None }
+        c.set(kept, .InputCommit, .Keyboard)
+    }
+    c.next.show()
+    c.finish()
+}
+
+priv fn NumberInput.Change.on_input(mut c: NumberInput.Change, input: ui.InputEvent) {
+    match input.kind {
+        .Focus => {
+            c.next.is_focused = true
+            c.next.is_leaving = false
+            if !c.next.is_edited { c.next.show() }
+            c.later = .Some(.Settle)
+        }
+        .Blur => {
+            c.next.is_leaving = true
+            c.later = .Some(.Settle)
+        }
+        .Key { key: .Enter, .. } => c.finish_text()
+        .KeyUp { .. } => c.finish()
+        .Wheel { dy, .. } => {
+            c.step(dy < 0.0, 1.0, size_held(input.mods), .Wheel, .Mouse)
+            c.later = .Some(.Count { ms: 300 })
+        }
+        .Key { key, .. } => match c.next.move_of(key, input.mods) {
+            .Some(.Step { is_up, size }) => c.step(is_up, 1.0, size, .StepKey, .Keyboard)
+            .Some(bound) => {
+                c.set(.Some(if bound is .ToMin { c.next.range.min } else { max_on_grid(c.next.range) }), .StepKey, .Keyboard)
+                c.next.show()
+            }
+            .None => ()
+        }
+        _ => ()
+    }
+}
+
+priv fn NumberInput.Change.on_button(mut c: NumberInput.Change, is_up: bool, input: ui.InputEvent) {
+    match input.kind {
+        .Down { .. } => if c.next.can_step(is_up) {
+            c.next.held = .Some(is_up)
+            c.next.is_over = true
+            c.takes_focus = true
+            c.step(is_up, 1.0, if input.mods.shift { .Large } else { .Step }, press_reason(is_up), .Mouse)
+            c.later = .Some(.Count { ms: 400 })
+        }
+        .Move => c.next.is_over = is_over(input)
+        .Up { .. } | .Cancel => {
+            c.next.held = .None
+            c.finish()
+        }
+        _ => ()
+    }
+}
+
+priv fn NumberInput.Change.on_due(mut c: NumberInput.Change) {
+    let .Some(is_up) = c.next.held else {
+        c.finish()
+        return
+    }
+    if c.next.is_over { c.step(is_up, 1.0, .Step, press_reason(is_up), .Mouse) }
+    c.later = .Some(.Count { ms: 60 })
+}
+
+priv fn NumberInput.Change.on_scrub(mut c: NumberInput.Change, input: ui.InputEvent, is_vertical: bool, points_per_step: f32) {
+    if c.next.is_locked() {
+        c.next.drag.stop()
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { .. } => {
+            c.next.scrubbed = 0.0
+            c.takes_focus = c.next.is_focused
+        }
+        .Moved(moved) => {
+            c.next.scrubbed += if is_vertical { -moved.movement_y } else { moved.movement_x }
+            let steps = std.f32.floor(std.f32.abs(c.next.scrubbed) / points_per_step)
+            if steps == 0.0 { return }
+            let is_up = c.next.scrubbed > 0.0
+            c.next.scrubbed -= if is_up { steps * points_per_step } else { -steps * points_per_step }
+            c.step(is_up, steps.to_f64(), size_held(input.mods), .Scrub, .Mouse)
+        }
+        .Ended { is_click, .. } => {
+            c.finish()
+            if is_click {
+                c.takes_focus = true
+                c.next.is_focused = true
+                c.next.show()
+                c.next.field.select_all()
+            }
+        }
+        .Nothing => ()
+    }
+}
