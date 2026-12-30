@@ -445,7 +445,7 @@ pub layer Places.Live: Places, System {
     fn pointer_kind() -> PointerKind { PointerKind {} }
 }
 
-priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
+priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
@@ -458,8 +458,8 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Places.note_focus_path(path_to(scene, scene.focused()))
-    watch_scene(scene)
-    Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
+    let is_busy = watch_scene(mut scene, now_ns)
+    is_busy || Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
 }
 
 priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
@@ -539,24 +539,26 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 /// [[ui.app.Runner.next]].
 pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
     Places.follow_system(System.color_scheme(), System.pointer_kind())
-    let is_active = runner.window(id) is .Some(info) && info.focused
+    let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
         let focused = window.session.scene.focused()
         let was_light = window.sh.core.theme is .Light
         let is_light = Places.is_light() ?? was_light
         if is_light != was_light { let _ = window.sh.set_theme(if is_light { .Light } else { .Dark }) }
-        let has_changed = look_at(mut window.session.scene, is_active) || is_light != was_light
+        let has_changed = look_at(mut window.session.scene, is_active, runner.now_ns()) || is_light != was_light
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
             let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
         }
+        for input in take_agent_inputs() { post_input(window.sh, input) }
         let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
+        runner.set_idle_wait_ms(if is_agent_waiting() { 250 } else { ui.app.DEFAULT_IDLE_WAIT_MS })
     }
 }
 
@@ -593,7 +595,7 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-    heard: (ObservedChange) -> Option<Msg>,
+    heard: (WindowEvent) -> Option<Msg>,
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
@@ -610,7 +612,7 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
         look(mut runner, ui.app.MAIN)
         let leased = runner.take_slot(0)
         if move leased is .Some(window) {
-            let has_told = tell_changes(mut window.session.scene, heard)
+            let has_told = tell_events(mut window.session.scene, heard)
             runner.restore_slot(0, move window)
             if has_told { runner.wake_now() }
         }
