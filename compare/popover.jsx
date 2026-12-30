@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { Popover, PopoverArrow, PopoverClose, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover"
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle"
 import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name}${open ? "open" : "close"} ${reason}`)
 
-function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, untitled, dismissible, initialFocus }) {
+function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, grouped, untitled, dismissible, initialFocus }) {
   const [payload, setPayload] = useState("one")
   const [isGone, setIsGone] = useState(false)
   window.steps = { gone: () => setIsGone(true) }
@@ -23,6 +24,12 @@ function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160
           {!untitled && <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>}
           {!untitled && <PopoverDescription data-part="description" style={at([80, 72, 60, 24])}>More</PopoverDescription>}
           <PopoverArrow data-part="arrow" style={{ width: 10, height: 10 }} />
+          {grouped && (
+            <ToggleGroup aria-label="Align">
+              <Toggle value="left" data-part="left" style={at([10, 74, 20, 24])} />
+              <Toggle value="right" data-part="right" style={at([40, 74, 20, 24])} />
+            </ToggleGroup>
+          )}
           {!empty && (
             <>
               <button data-part="first" style={at([10, 10, 60, 24])} />

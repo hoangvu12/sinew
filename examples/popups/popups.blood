@@ -10,7 +10,7 @@ enum Msg {
 
 struct State {
     popups: Vec<sinew.Popup>
-    delete: sinew.Button = sinew.Button {}
+    delete: sinew.Button
     is_deleted: bool = false
 }
 
@@ -37,7 +37,7 @@ fn start() -> State {
     ]
     for popup in mut popups { popup.exit = std.time.millis(150) }
     popups[EDIT].dismissible = false
-    State { popups }
+    State { popups, delete: sinew.Button.new() }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {

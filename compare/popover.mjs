@@ -18,6 +18,7 @@ const cases = [
   ["hover moves to another trigger", { openOnHover: true }, ["move trigger", "wait 400", "move other", "wait 100", "wait 400"]],
   ["it may not be dismissed", { dismissible: false }, ["press trigger", "key Escape", "press 40,300", "press after", "press trigger"]],
   ["nothing inside takes focus", { empty: true }, ["press trigger", "key Shift+Tab", "key Tab", "key Tab"]],
+  ["tab passes a group at once", { grouped: true }, ["press trigger", "key ArrowRight", "key Tab", "key Shift+Tab", "key Shift+Tab"]],
   ["it leaves focus alone", { initialFocus: "none" }, ["press trigger", "key Tab", "key Escape"]],
   ["another window comes to the front", {}, ["press trigger", "window inactive", "window active", "key Escape"]],
   ["its arrow stays off the corners", { trigger: [624, 200, 16, 32] }, ["press trigger"]],

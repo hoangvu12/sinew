@@ -4,6 +4,7 @@ namespace sinew
 priv enum PopoverMsg {
     Outer(Popup.Event)
     Inner(Popup.Event)
+    Align(ToggleGroup.Event)
     Gone
     Nothing
 }
@@ -12,7 +13,10 @@ priv struct PopoverPage {
     outer: Popup
     inner: Popup = popover("inner")
     trigger: ui.Rect
+    align: ToggleGroup = ToggleGroup.new("align")
+    sides: Vec<Item> = [Item { value: "left", label: "" }, Item { value: "right", label: "" }]
     is_empty: bool
+    is_grouped: bool
     is_untitled: bool
     is_gone: bool = false
     log: Vec<str> = []
@@ -28,7 +32,7 @@ priv fn PopoverPage.open(settings: Settings) -> PopoverPage {
     if settings.text("align") == "end" { outer.position.align = .End }
     outer.dismissible = settings.text("dismissible") != "false"
     if settings.text("initialFocus") == "none" { outer.initial_focus = .None }
-    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_untitled: settings.is_on("untitled") }
+    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_grouped: settings.is_on("grouped"), is_untitled: settings.is_on("untitled") }
 }
 
 impl TestPage<PopoverMsg> for PopoverPage {
@@ -38,7 +42,7 @@ impl TestPage<PopoverMsg> for PopoverPage {
             "inner" => popup_content_id(p.inner)
             "deep" => placed_id(popup_content_id(p.inner).child("box"), name)
             "arrow" => popup_content_id(p.outer).child("box").child("arrow").child("line").child("tip")
-            "first" | "nest" | "close" | "title" => placed_id(popup_content_id(p.outer).child("box"), name)
+            "left" | "right" | "first" | "nest" | "close" | "title" => placed_id(popup_content_id(p.outer).child("box"), name)
             _ => placed_id(ui.key(LAYERS).child("page"), name)
         }
     }
@@ -64,6 +68,10 @@ priv fn PopoverPage.draw(p: PopoverPage, mut v: ui.View<PopoverMsg>) needs { Pla
                     place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
                 }
                 p.outer.arrow(mut v, ui.Size { w: 10.0, h: 10.0 }) { mut v, _ => v.space() }
+                if p.is_grouped {
+                    place(mut v, "left", "", ui.Rect.new(10.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[0]) { move event => .Align(event) } }
+                    place(mut v, "right", "", ui.Rect.new(40.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[1]) { move event => .Align(event) } }
+                }
                 if !p.is_empty {
                     placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
                     place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
@@ -81,6 +89,7 @@ priv fn PopoverPage.on(mut p: PopoverPage, move msg: PopoverMsg, mut cmds: ui.Cm
     match move msg {
         .Outer(event) => p.log.push(popup_said("", p.outer.on(move event, mut cmds) { move event => .Outer(event) }))
         .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
+        .Align(event) => { let _ = p.align.on(event, p.sides, mut cmds) }
         .Gone => p.is_gone = true
         .Nothing => ()
     }
@@ -95,7 +104,7 @@ priv fn PopoverPage.snapshot(mut p: PopoverPage, scene: ui.Scene<PopoverMsg>) ->
     }
     let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
     p.log.clear()
-    let focus = name_among(p, scene, ["trigger", "other", "before", "after", "popup", "first", "nest", "close", "inner", "deep"])
+    let focus = name_among(p, scene, ["trigger", "other", "before", "after", "popup", "left", "right", "first", "nest", "close", "inner", "deep"])
     let says = if popup is .Some(_) { scene.a11y.speak(p.part("popup")) } else { "-" }
     "${rect_or_dash(popup)} | $arrow | $says | ${rect_or_dash(shown_rect(p.inner, scene))} | $focus | ${p.outer.payload} | $events"
 }
