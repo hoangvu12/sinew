@@ -329,7 +329,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     if change.tab is .Some(way) && (open == .Some(false) || !(tab_mode(p) is .Close)) { Places.pass_tab(way) }
     if open == .Some(false) && change.reason is .WindowBlur && takes_focus(p) { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     if change.waits is .Some(time) { cmds.after(time, wrap(.Waited { wait: change.next.wait })) }
-    if open is .Some(_) { Places.note_mover(change.source is .Mouse || (!(change.source is .Keyboard) && Places.seen().is_from_pointer)) }
+    if change.source is .Mouse | .Keyboard { Places.note_mover(change.source is .Mouse) }
     let payload = change.payload.clone()
     p = change.next
     if payload is .Some(chosen) { p.payload = chosen.clone() }
@@ -624,6 +624,7 @@ priv fn Popup.Change.ask(mut c: Popup.Change, open: bool, reason: Reason, source
 }
 
 priv fn Popup.Change.dismiss(mut c: Popup.Change, reason: Reason, source: Source) {
+    c.source = source
     if c.next.dismissible { c.ask(false, reason, source) } else if reason is .EscapeKey | .OutsidePress { c.refused = .Some(reason) }
 }
 
