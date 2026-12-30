@@ -1,0 +1,13 @@
+import { createRoot } from "react-dom/client"
+import { flushSync } from "react-dom"
+
+const reports = []
+
+export const report = (text) => reports.push(text)
+export const takeReports = () => reports.splice(0).join("; ") || "-"
+export const rounded = (numbers) => numbers.map(Math.round).join(",")
+export const partOf = (element) => element?.closest("[data-part]")?.dataset.part ?? "-"
+
+export function show(Page) {
+  window.start = (settings) => flushSync(() => createRoot(document.getElementById("app")).render(<Page {...settings} />))
+}
