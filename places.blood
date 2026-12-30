@@ -392,11 +392,11 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
             if input is .Key { key: .Hotkey { id }, .. } { let _ = window.sh.post_event(ui.engine.EV_HOTKEY, 0, id.to_i32(), 0) }
             if input is .Tick { .. } { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         }
-        let has_changed = looked.has_changed
+        let will_draw = window.session.has_work()
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
-        if has_changed { runner.wake_now() }
+        if will_draw { runner.wake_now() }
     }
 }
 
