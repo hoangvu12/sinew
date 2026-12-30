@@ -142,6 +142,7 @@ priv fn popup_unchanged(p: Popup) -> Popup.Change {
 
 /// Carries out what [[Popup.propose]] returned, and queues the focus moves and timers it needs.
 pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
+    if change.open is .Some(_) { report(change.reason, change.source) }
     let had_focus = p.has_focus
     let was_open = p.is_open()
     let (open, returns_focus) = (change.open, change.returns_focus)
@@ -167,7 +168,7 @@ pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Ms
 pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     let id = last_part(v)
     watch(id)
-    v.describe(if p.is_open() { ui.EXPANDED } else { 0u8 }, "")
+    describe_opener(mut v, p.is_open(), popup_content_id(p))
     v.on_click(wrap(.Activated { id }))
     v.on_input { move input =>
         match input.kind {
