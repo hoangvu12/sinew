@@ -1,0 +1,65 @@
+case typing and clearing
+do 298 press icon
+is - | 0,0 | field | - | -
+do 367 type ab c
+is ab c | 4,4 | field | can clear | value a input-change; value ab input-change; value ab  input-change; value ab c input-change
+do 415 key ArrowLeft
+is ab c | 3,3 | field | can clear | -
+do 465 key Backspace
+is abc | 2,2 | field | can clear | value abc input-change
+do 515 press before
+is abc | - | before | can clear | -
+do 564 press clear
+is - | 0,0 | field | - | value - clear-press
+do 617 type x
+is x | 1,1 | field | can clear | value x input-change
+do 665 key Escape
+is - | 0,0 | field | - | value - clear-press
+do 715 key Escape
+is - | 0,0 | field | - | Escape passed on
+case a letter and a clear refused
+set value abc
+set refuse x
+do 295 press 190,116
+is abc | 3,3 | field | can clear | -
+do 345 key Home
+is abc | 0,0 | field | can clear | -
+do 394 key ArrowRight
+is abc | 1,1 | field | can clear | -
+do 445 type x
+is abc | 1,1 | field | can clear | value axbc input-change
+do 495 type b
+is abbc | 2,2 | field | can clear | value abbc input-change
+do 545 press clear
+is abbc | 2,2 | field | can clear | value - clear-press
+case disabled
+set value abc
+set disabled true
+do 185 press field
+is abc | - | - | - | -
+do 252 press icon
+is abc | - | - | - | -
+do 302 key Tab
+is abc | - | after | - | -
+case read-only
+set value abc
+set readOnly true
+do 199 press icon
+is abc | - | field | - | -
+do 267 type x
+is abc | - | field | - | -
+do 316 key Escape
+is abc | - | field | - | Escape passed on
+case without a clear button
+set value abc
+set bare true
+do 182 press 190,116
+is abc | 3,3 | field | - | -
+do 249 key Escape
+is abc | 3,3 | field | - | Escape passed on
+do 298 key Tab
+is abc | - | after | - | -
+do 351 key Shift+Tab
+is abc | 0,3 | field | - | -
+do 400 type z
+is z | 1,1 | field | - | value z input-change

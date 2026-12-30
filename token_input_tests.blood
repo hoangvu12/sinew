@@ -1,0 +1,111 @@
+namespace sinew
+
+priv enum TokenInputMsg {
+    Tokens(TokenInput.Event)
+    Pressed
+    Paste { text: str }
+    Cut
+    Load { label: str }
+    Take
+}
+
+priv struct TokenInputPage {
+    input: TokenInput
+    refuse: str
+    log: Vec<str> = []
+}
+
+priv fn TokenInputPage.open(settings: Settings) -> TokenInputPage {
+    let trigger = settings.text("trigger")
+    let parts = [match part { .Text(_) => part.clone(), .Token(token) => TokenPart.Token(Token { trigger: trigger.clone(), ..token.clone() }) } for part in parse_tokens(settings.text("value"))]
+    let input = TokenInput.new("prompt", parts)
+    input.disabled = settings.is_on("disabled")
+    input.read_only = settings.is_on("readOnly")
+    input.deletion = match settings.text("tokenDeletion") { "select" => .Select, "revert" => .Revert, _ => .Whole }
+    TokenInputPage { input, refuse: if settings.is_given("refuse") { settings.text("refuse") } else { "nothing" } }
+}
+
+impl TestPage<TokenInputMsg> for TokenInputPage {
+    fn part(_p: TokenInputPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "field" { page.child("line").child("field") } else { page.child("corner").child("after") }
+    }
+
+    fn step(_p: TokenInputPage, word: str, rest: str) -> Option<TokenInputMsg> {
+        .Some(match word {
+            "paste" => .Paste { text: rest.clone() }
+            "cut" => .Cut
+            "insert" => .Tokens(.Insert { parts: parse_tokens(rest), range: .None })
+            "attach" => .Tokens(.Insert { parts: [.Token(Token { kind: "file", value: rest.clone(), label: rest.clone(), status: .Pending })], range: .None })
+            "load" => .Load { label: rest.clone() }
+            "remove" => .Take
+            "set" => .Tokens(.Set { parts: parse_tokens(rest) })
+            _ => .Tokens(.Undo)
+        })
+    }
+}
+
+priv fn TokenInputPage.draw(p: TokenInputPage, mut v: ui.View<TokenInputMsg>) needs { Places } {
+    test_page(mut v, .Pressed) { mut v =>
+        p.input.text_field(mut v, "field", "Prompt", ui.FieldSpec { w: .Fixed { pt: 400.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Tokens(e) }
+    }
+}
+
+priv fn TokenInputPage.on(mut p: TokenInputPage, move msg: TokenInputMsg) needs { Places } {
+    let selection = ui.TextField {}.selection
+    if Places.caret() is .Some(caret) {
+        selection.anchor = caret.anchor
+        selection.caret = caret.head
+    }
+    let first = tokens_in(p.input.value())
+    let event = match move msg {
+        .Tokens(event) => event
+        .Paste { text } => TokenInput.Event.Field(ui.FieldChange { operation: .Paste, selection, text })
+        .Cut => TokenInput.Event.Field(ui.FieldChange { operation: .Cut, selection })
+        .Load { label } => TokenInput.Event.Update { token: Token { label, status: .Ready, ..first[0].clone() } }
+        .Take => TokenInput.Event.Remove { id: first[0].id, undoable: true }
+        .Pressed => return
+    }
+    let change = p.input.propose(move event)
+    if change.value.clone() is .Some(value) {
+        p.log.push("${reason_word(change.reason)}${std.text.join([" -${token.label}" for token in change.removed], "")}")
+        if token_text(value) == p.refuse { change.value = .None }
+    }
+    p.input.apply(move change)
+}
+
+priv fn marked_tokens(parts: [TokenPart], caret: Option<Caret>) -> str {
+    let letters: Vec<str> = []
+    for part in parts {
+        match part {
+            .Text(text) => for letter in text.chars() { letters.push(std.text.from_scalar(letter)) }
+            .Token(token) => letters.push("[${token.label}${if token.status is .Pending { "…" } else { "" }}]")
+        }
+    }
+    let Option.Some(at) = caret else { return if letters.is_empty() { "-" } else { std.text.join(letters, "") } }
+    let (before, inside, after) = (joined_between(letters, 0, at.start()), joined_between(letters, at.start(), at.end()), joined_between(letters, at.end(), letters.len()))
+    if at.is_empty() { "$before|$after" } else { "$before<$inside>$after" }
+}
+
+priv fn joined_between(letters: [str], from: u64, to: u64) -> str { std.text.join(letters[from..to].to_vec(), "") }
+
+test "a token input does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("token_input")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TokenInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w =>
+                    let is_focused = focused_name(w.page, w.scene, ["field"]) == "field"
+                    let value = w.page.input.value()
+                    let text = token_text(value)
+                    let caret = w.page.input.caret()
+                    let is_whole = Places.caret() is .Some(live) && live.head == token_label(slice_parts(value, 0, caret.head)).len()
+                    let events = joined(w.page.log, "; ")
+                    w.page.log.clear()
+                    "${marked_tokens(value, if is_focused && is_whole { .Some(caret) } else { .None })} | ${if text.is_empty() { "-" } else { text }} | $events | ${take_said(mut w)}"
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

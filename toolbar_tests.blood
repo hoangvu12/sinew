@@ -84,7 +84,7 @@ priv fn ToolbarPage.enter(mut p: ToolbarPage, moved: RovingFocus.Change, event: 
 
 priv fn ToolbarPage.snapshot(mut w: TestWindow<ToolbarPage, ToolbarMsg>) -> str needs { Places } {
     let focus = name_of_focused(w, ["before", "after", "bold", "italic", "code", "left", "right", "find", "more"])
-    let caret = if focus == "find" && Places.caret() is .Some(at) { "${at.end}" } else { "-" }
+    let caret = if focus == "find" && Places.caret() is .Some(at) { "${at.end()}" } else { "-" }
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
     "$focus | $caret | ${w.page.sides.value ?? "-"} | $events"

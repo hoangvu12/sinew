@@ -1,0 +1,208 @@
+case typing a date
+do 539 press root
+is _/_/_ | month | - | -
+do 645 type /
+is _/_/_ | month | - | -
+do 692 type 12
+is 12/_/_ | day | - | -
+do 756 type /
+is 12/_/_ | day | - | -
+do 804 type 3
+is 12/3/_ | day | - | -
+do 855 type /
+is 12/03/_ | year | - | -
+do 902 key Backspace
+is 12/03/_ | day | - | -
+do 953 type 9
+is 12/09/_ | year | - | -
+do 1005 type 202
+is 12/09/202 | year | - | -
+do 1052 press before
+is 12/09/0202 | before | - | value 0202-12-09 input-change
+case a day its month doesn't have
+set value 2024-01-31
+do 580 press month
+is 01/31/2024 | month | - | -
+do 666 type 2
+is 02/29/2024 | day | - | value 2024-02-29 input-change
+do 715 key ArrowRight
+is 02/29/2024 | year | - | -
+do 766 type 9
+is 02/29/9 | year | - | -
+do 814 key ArrowRight
+is 02/29/9 | year | - | -
+do 865 type 2023
+is 02/28/3 | year | - | value 9202-02-28 input-change
+case the arrows
+set value 2026-12-31
+do 548 press month
+is 12/31/2026 | month | - | -
+do 619 key ArrowUp
+is 01/31/2026 | month | - | value 2026-01-31 step-key
+do 683 key ArrowDown
+is 12/31/2026 | month | - | value 2026-12-31 step-key
+do 729 key PageDown
+is 09/30/2026 | month | - | value 2026-09-30 step-key
+do 780 key Tab
+is 09/30/2026 | day | - | -
+do 829 key Home
+is 09/01/2026 | day | - | value 2026-09-01 step-key
+do 880 key ArrowDown
+is 09/30/2026 | day | - | value 2026-09-30 step-key
+do 929 key PageUp
+is 09/07/2026 | day | - | value 2026-09-07 step-key
+do 978 key ArrowRight
+is 09/07/2026 | year | - | -
+do 1029 key PageUp
+is 09/07/2031 | year | - | value 2031-09-07 step-key
+do 1079 key ArrowLeft
+is 09/07/2031 | day | - | -
+do 1131 key End
+is 09/30/2031 | day | - | value 2031-09-30 step-key
+case the arrows in an empty one
+set granularity minute
+do 526 press month
+is _/_/_, _:_ _ | month | - | -
+do 614 key ArrowUp
+is 12/_/_, _:_ _ | month | - | -
+do 661 key ArrowRight
+is 12/_/_, _:_ _ | day | - | -
+do 710 key ArrowUp
+is 12/30/_, _:_ _ | day | - | -
+do 759 key ArrowRight
+is 12/30/_, _:_ _ | year | - | -
+do 809 key ArrowUp
+is 12/30/2026, _:_ _ | year | - | -
+do 859 key ArrowRight
+is 12/30/2026, _:_ _ | hour | - | -
+do 909 key ArrowUp
+is 12/30/2026, 01:_ _ | hour | - | -
+do 960 key PageUp
+is 12/30/2026, 04:_ _ | hour | - | -
+do 1010 key ArrowRight
+is 12/30/2026, 04:_ _ | minute | - | -
+do 1059 key ArrowDown
+is 12/30/2026, 04:59 _ | minute | - | -
+do 1109 key PageDown
+is 12/30/2026, 04:44 _ | minute | - | -
+do 1159 key ArrowRight
+is 12/30/2026, 04:44 _ | dayPeriod | - | -
+do 1210 key ArrowDown
+is 12/30/2026, 04:44 PM | dayPeriod | - | value 2026-12-30T16:44 step-key
+do 1260 key PageUp
+is 12/30/2026, 04:44 AM | dayPeriod | - | value 2026-12-30T04:44 step-key
+case deleting
+set value 2026-10-16
+do 492 press year
+is 10/16/2026 | year | - | -
+do 567 type 19
+is 10/16/19 | year | - | -
+do 625 key Backspace
+is 10/16/1 | year | - | -
+do 675 key Backspace
+is 10/16/_ | year | - | value null input-change
+do 725 key Backspace
+is 10/16/_ | day | - | -
+do 776 key Delete
+is 10/_/_ | day | - | -
+do 825 type 1
+is 10/1/_ | day | - | -
+do 874 key Enter
+is 10/01/_ | day | - | -
+case pasting
+do 522 press day
+is _/_/_ | day | - | -
+do 607 paste 16 Oct 2026
+is 10/16/2026 | day | - | value 2026-10-16 paste
+do 673 paste hello
+is 10/16/2026 | day | - | -
+do 723 paste 2025-01-02T10:30
+is 01/02/2025 | day | - | value 2025-01-02 paste
+case day first, a day clock
+set uk true
+set value 2026-10-16T21:05
+set granularity second
+do 538 press day
+is 16/10/2026, 21:05:00 | day | - | -
+do 626 type 35
+is 05/10/2026, 21:05:00 | month | - | value 2026-10-05T21:05:00 input-change
+do 688 press hour
+is 05/10/2026, 21:05:00 | hour | - | -
+do 739 type 7
+is 05/10/2026, 07:05:00 | minute | - | value 2026-10-05T07:05:00 input-change
+do 788 type :
+is 05/10/2026, 07:05:00 | minute | - | -
+do 841 type 61
+is 05/10/2026, 07:06:1 | second | - | value 2026-10-05T07:06:00 input-change
+case a time
+set time true
+do 519 press hour
+is _:_ _ | hour | - | -
+do 609 type 1
+is 1:_ _ | hour | - | -
+do 655 type :
+is 01:_ _ | minute | - | -
+do 704 type 5
+is 01:5 _ | minute | - | -
+do 753 type  
+is 01:05 _ | dayPeriod | - | -
+do 803 type p
+is 01:05 PM | dayPeriod | - | value 13:05 input-change
+do 852 press hour
+is 01:05 PM | hour | - | -
+do 903 type a
+is 01:05 AM | hour | - | value 01:05 input-change
+do 953 paste 7:05 pm
+is 07:05 PM | hour | - | value 19:05 paste
+do 1003 paste 13:05 am
+is 07:05 PM | hour | - | -
+case outside its bounds
+set value 2026-10-16
+set min 2026-10-10
+set max 2026-10-20
+set taken 2026-10-18
+do 501 press day
+is 10/16/2026 | day | - | -
+do 586 type 09
+is 10/09/2026 | year | invalid | value 2026-10-09 input-change
+do 635 press day
+is 10/09/2026 | day | invalid | -
+do 687 type 18
+is 10/18/2026 | year | invalid | value 2026-10-18 input-change
+do 734 press day
+is 10/18/2026 | day | invalid | -
+do 786 type 21
+is 10/21/2026 | year | invalid | value 2026-10-21 input-change
+do 835 press day
+is 10/21/2026 | day | invalid | -
+do 887 type 20
+is 10/20/2026 | year | - | value 2026-10-20 input-change
+case read-only
+set value 2026-10-16
+set readOnly true
+do 616 press day
+is 10/16/2026 | day | - | -
+do 685 type 1
+is 10/16/2026 | day | - | -
+do 733 key ArrowUp
+is 10/16/2026 | day | - | -
+do 783 key ArrowRight
+is 10/16/2026 | year | - | -
+case disabled
+set value 2026-10-16
+set disabled true
+do 565 press day
+is 10/16/2026 | - | - | -
+case a refused date
+set value 2026-10-16
+set refuse 2026-10-17
+do 529 press day
+is 10/16/2026 | day | - | -
+do 613 key ArrowUp
+is 10/16/2026 | day | - | value 2026-10-17 step-key
+case a press between the parts
+set value 2026-10-16
+do 493 press 87,116
+is 10/16/2026 | day | - | -
+do 547 press 400,116
+is 10/16/2026 | year | - | -

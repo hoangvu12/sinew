@@ -159,11 +159,12 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
         let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
-        if is_due || w.scene.wants_frame_now() {
+        let wants_tick = is_due || w.scene.wants_frame_now()
+        let looked = look_at(mut w.scene, w.is_active)
+        if wants_tick {
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
-        let looked = look_at(mut w.scene, w.is_active)
         if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
         for priority in [Priority.Polite, Priority.Assertive] {
             let text = Places.take_announcement(priority)
