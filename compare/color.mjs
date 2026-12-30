@@ -18,7 +18,7 @@ export default {
       answer: (text, space, precision) => formatColor(parseColor(text), space, { precision: Number(precision) }),
       rows: [
         ["tomato", "hex", "5"], ["rgb(255 99 71 / 50%)", "hex", "5"], ["tomato", "hsl", "5"], ["tomato", "hwb", "5"], ["tomato", "lch", "5"], ["tomato", "oklch", "5"],
-        ["tomato", "srgb-linear", "5"], ["tomato", "display-p3", "5"], ["tomato", "xyz-d50", "5"], ["seagreen", "hsl", "3"], ["blueviolet", "hsl", "5"], ["gray", "oklch", "5"], ["oklch(0.6 0 0)", "hsl", "5"], ["gray", "lab", "5"], ["hsl(210 140% 30%)", "hsl", "5"], ["color(srgb -0.2 0.5 0.9)", "display-p3", "5"], ["#010203", "lab", "5"],
+        ["tomato", "srgb-linear", "5"], ["tomato", "display-p3", "5"], ["tomato", "xyz-d50", "5"], ["seagreen", "hsl", "3"], ["blueviolet", "hsl", "5"], ["gray", "oklch", "5"], ["oklch(0.6 0 0)", "hsl", "5"], ["gray", "oklab", "5"], ["hsl(210 140% 30%)", "hsl", "5"], ["color(srgb -0.2 0.5 0.9)", "display-p3", "5"], ["#010203", "lab", "5"],
         ["oklch(0.7 0.3 150)", "hex", "5"], ["hsl(210 40% 30%)", "hex", "5"], ["hwb(200 60% 80%)", "hex", "5"], ["hwb(200 10% 20%)", "hex", "5"], ["lab(5 10 -10)", "srgb", "5"], ["color(display-p3 0.2 0.5 0.8)", "srgb", "5"],
       ],
     },
