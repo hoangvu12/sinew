@@ -54,6 +54,7 @@ pub fn ToggleGroup.propose(g: ToggleGroup, move event: ToggleGroup.Event, items:
 
 /// Carries out what [[ToggleGroup.propose]] returned.
 pub fn ToggleGroup.apply<Msg>(mut g: ToggleGroup, change: ToggleGroup.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.values is .Some(_) { report(change.reason, change.source) }
     if change.values is .Some(values) { g.values = values.clone() }
     if change.focus is .Some(moved) { g.roving.apply(moved, mut cmds) }
 }
