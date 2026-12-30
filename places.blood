@@ -81,6 +81,9 @@ pub service Places {
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
     fn is_light() -> Option<bool>
+    /// Takes out what [[observe]] and agents keep about the window. Put it back when you are done.
+    fn take_watched() -> Watched
+    fn put_watched(move watched: Watched)
 }
 
 /// How soon a screen reader says a text.
@@ -193,6 +196,7 @@ priv struct Known {
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
     is_light: Option<bool> = .None
+    watched: Watched = Watched {}
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -431,6 +435,12 @@ pub layer Places.Live: Places, System {
     fn is_light() -> Option<bool> {
         known.with { mut k => k.is_light }
     }
+    fn take_watched() -> Watched {
+        known.with { mut k => std.mem.replace(mut k.watched, Watched {}) }
+    }
+    fn put_watched(move watched: Watched) {
+        known.with { mut k => k.watched = watched.clone() }
+    }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
 }
@@ -448,6 +458,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Places.note_focus_path(path_to(scene, scene.focused()))
+    watch_scene(scene)
     Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
 }
 
@@ -571,6 +582,19 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
+    run_telling(title, w, h, move state, draw, on, { _ => .None })
+}
+
+@inline
+priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
+    title: str,
+    w: f32,
+    h: f32,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+    heard: (ObservedChange) -> Option<Msg>,
+) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let app = move state
@@ -584,6 +608,12 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
         if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
         has_opened = true
         look(mut runner, ui.app.MAIN)
+        let leased = runner.take_slot(0)
+        if move leased is .Some(window) {
+            let has_told = tell_changes(mut window.session.scene, heard)
+            runner.restore_slot(0, move window)
+            if has_told { runner.wake_now() }
+        }
     }
     0
 }
