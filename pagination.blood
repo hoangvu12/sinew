@@ -1,0 +1,129 @@
+namespace sinew
+
+/// An entry of a pagination: a page, or a gap before or after the current page's neighbours.
+@derive(Copy, Eq, Hash, Show)
+pub enum PaginationItem {
+    Page { page: u64 }
+    EllipsisStart
+    EllipsisEnd
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum PageStep {
+    First
+    Previous
+    Next
+    Last
+}
+
+/// What happened to a pagination. Hand it to [[Pagination.on]] or [[Pagination.propose]].
+@derive(Copy, Eq)
+pub enum Pagination.Event {
+    Page { page: u64, source: Source }
+    Step { step: PageStep, source: Source }
+}
+
+/// What a pagination wants to change. Set `page` to `.None` to refuse it.
+@derive(Copy, Eq)
+pub struct Pagination.Change {
+    pub page: Option<u64>
+    pub reason: Reason
+    pub source: Source
+}
+
+/// Pages and the buttons between them. Draw one part for each of [[Pagination.items]].
+@derive(Copy, Eq)
+pub struct Pagination {
+    /// The current page, from 1.
+    pub page: u64 = 1
+    pub page_count: u64 = 1
+    /// How many pages show on each side of the current one.
+    pub siblings: u64 = 1
+    /// How many pages always show at each end.
+    pub boundaries: u64 = 1
+    /// Whether every page and step does nothing.
+    pub disabled: bool = false
+}
+
+pub fn Pagination.items(p: Pagination) -> Vec<PaginationItem> {
+    pagination_range(p.page, p.page_count, p.siblings, p.boundaries)
+}
+
+/// Whether a step leads somewhere, to draw it as disabled while it doesn't.
+pub fn Pagination.can_step(p: Pagination, step: PageStep) -> bool {
+    !p.disabled && p.target(step) != p.page
+}
+
+/// What `event` would change, without changing it.
+pub fn Pagination.propose(p: Pagination, event: Pagination.Event) -> Pagination.Change {
+    let (page, reason, source): (u64, Reason, Source) = match event {
+        .Page { page, source } => (clamp_page(page, p.page_count), .ItemPress, source)
+        .Step { step, source } => (p.target(step), step_reason(step), source)
+    }
+    Pagination.Change { page: if p.disabled || page == p.page { .None } else { .Some(page) }, reason, source }
+}
+
+/// Carries out what [[Pagination.propose]] returned.
+pub fn Pagination.apply(mut p: Pagination, change: Pagination.Change) {
+    p.page = change.page ?? p.page
+}
+
+/// [[Pagination.propose]] and [[Pagination.apply]] in one, for an app that refuses nothing.
+pub fn Pagination.on(mut p: Pagination, event: Pagination.Event) -> Pagination.Change {
+    let change = p.propose(event)
+    p.apply(change)
+    change
+}
+
+/// Makes the part drawn last the button of a page.
+pub fn Pagination.link<Msg>(p: Pagination, mut v: ui.View<Msg>, page: u64, wrap: (move Pagination.Event) -> Msg) {
+    v.describe(if page == p.page { ui.SELECTED } else { 0u8 }, "")
+    press_button(mut v, Pagination.Event.Page { page, source: .Mouse }, Pagination.Event.Page { page, source: .Keyboard }, wrap)
+}
+
+/// Makes the part drawn last the button of a step. It keeps focus at its end.
+pub fn Pagination.step<Msg>(_p: Pagination, mut v: ui.View<Msg>, step: PageStep, wrap: (move Pagination.Event) -> Msg) {
+    press_button(mut v, Pagination.Event.Step { step, source: .Mouse }, Pagination.Event.Step { step, source: .Keyboard }, wrap)
+}
+
+/// The pages to show, with an ellipsis for each gap. It has as many entries on every page, so they
+/// never move under the pointer, and a gap of one page shows that page.
+pub fn pagination_range(page: u64, page_count: u64, siblings: u64 = 1, boundaries: u64 = 1) -> Vec<PaginationItem> {
+    if page_count <= 2 * boundaries + 2 * siblings + 3 { return [.Page { page: one } for one in 1..=page_count] }
+    let last = page_count - boundaries
+    let start = std.num.min(std.num.max(page, boundaries + 2 + siblings) - siblings, last - 1 - 2 * siblings)
+    let end = start + 2 * siblings
+    let items: Vec<PaginationItem> = [.Page { page: one } for one in 1..=boundaries]
+    items.push(if start > boundaries + 2 { .EllipsisStart } else { .Page { page: boundaries + 1 } })
+    for one in start..=end { items.push(.Page { page: one }) }
+    items.push(if end < last - 1 { .EllipsisEnd } else { .Page { page: last } })
+    for one in last + 1..=page_count { items.push(.Page { page: one }) }
+    items
+}
+
+priv fn clamp_page(page: u64, page_count: u64) -> u64 {
+    std.num.min(std.num.max(page, 1), std.num.max(page_count, 1))
+}
+
+/// How many pages `total` items fill, `page_size` to a page. Never less than 1.
+pub fn page_count_of(total: u64, page_size: u64) -> u64 {
+    if page_size == 0 { 1 } else { std.num.max(1, (total + page_size - 1) / page_size) }
+}
+
+priv fn Pagination.target(p: Pagination, step: PageStep) -> u64 {
+    match step {
+        .First => 1
+        .Previous => clamp_page(p.page - 1, p.page_count)
+        .Next => clamp_page(p.page + 1, p.page_count)
+        .Last => std.num.max(p.page_count, 1)
+    }
+}
+
+priv fn step_reason(step: PageStep) -> Reason {
+    match step {
+        .First => .FirstPress
+        .Previous => .PreviousPress
+        .Next => .NextPress
+        .Last => .LastPress
+    }
+}

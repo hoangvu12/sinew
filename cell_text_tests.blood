@@ -1,0 +1,21 @@
+namespace sinew
+
+test "cells turn into the text UI SDK's do, and back" {
+    provide { std.sys.Host } {
+        let found = table_differences("cell_text") { question, given =>
+            let text = with_signs(given[0], false)
+            if question == "write" {
+                with_signs(cells_to_text([row.split(",") for row in text.split("/")]), true)
+            } else {
+                with_signs(std.text.join([std.text.join(row, ",") for row in text_to_cells(text)], "/"), true)
+            }
+        }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+priv fn with_signs(text: str, is_shown: bool) -> str {
+    let changed = text.clone()
+    for (real, sign) in [("\t", "→"), ("\n", "↓"), ("\r", "←")] { changed = if is_shown { changed.replace(real, sign) } else { changed.replace(sign, real) } }
+    changed
+}

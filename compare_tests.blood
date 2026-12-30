@@ -294,7 +294,8 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         }
         "wheel" => {
             for turn in rest.split(" ") {
-                acts.push(.Input(.Wheel { x: from_x, y: from_y, dy: number(turn), notch: true }))
+                let ways = turn.split(",")
+                acts.push(.Input(.Wheel { x: from_x, y: from_y, dx: if ways.len() > 1 { number(ways[0]) } else { 0.0 }, dy: number(ways[ways.len() - 1]), notch: true }))
                 acts.push(.Settle)
                 acts.push(.Pass { ms: 8 })
             }
@@ -399,6 +400,16 @@ priv fn source_word(source: Source) -> str {
     std.text.ascii_lower_str(after("$source", "Source."))
 }
 
+priv fn direction_word(direction: Direction) -> str {
+    match direction {
+        .Still => "none"
+        .Left => "left"
+        .Right => "right"
+        .Up => "up"
+        .Down => "down"
+    }
+}
+
 priv fn plain_button<Msg>(mut v: ui.View<Msg>, name: str, move msg: Msg) {
     v.row(name, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
     v.on_click(move msg)
@@ -414,14 +425,4 @@ priv fn checked_word<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, name: str) ->
     let heard = w.scene.a11y.speak(w.page.part(name)).split(", ")
     let checked = if heard.contains("checked") { "true" } else if heard.contains("mixed") { "mixed" } else { "false" }
     if heard.contains("read-only") { "$checked read-only" } else { checked }
-}
-
-priv fn direction_word(direction: Direction) -> str {
-    match direction {
-        .Still => "none"
-        .Left => "left"
-        .Right => "right"
-        .Up => "up"
-        .Down => "down"
-    }
 }

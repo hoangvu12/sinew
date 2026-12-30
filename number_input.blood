@@ -156,14 +156,14 @@ pub fn NumberInput.button<Msg>(n: NumberInput, mut v: ui.View<Msg>, is_up: bool,
     v.on_click(wrap(.Activated { is_up }))
     v.on_input { move input => if input.kind is .Down { button: .Left, .. } || n.held is .Some(_) { .Send(wrap(.Button { is_up, input })) } else { .Pass } }
     if !n.can_step(is_up) && n.held != .Some(is_up) { v.describe(ui.DISABLED, "") }
-    Places.pass_over(last_part(v))
+    Places.pass_over(last_part(v), .Always)
 }
 
 /// Attaches to the part drawn last, like an icon or a label: a drag to the right changes the number,
 /// or upward when it `is_vertical`, and a click focuses the field.
 pub fn NumberInput.scrub_area<Msg>(n: NumberInput, mut v: ui.View<Msg>, is_vertical: bool, points_per_step: f32, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
     v.on_input { move input => if n.drag.wants(input) { .Send(wrap(.Scrub { input, is_vertical, points_per_step })) } else { .Pass } }
-    Places.pass_over(last_part(v))
+    Places.pass_over(last_part(v), .Always)
 }
 
 priv fn NumberInput.is_locked(n: NumberInput) -> bool { n.disabled || n.field.read_only }

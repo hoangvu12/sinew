@@ -156,6 +156,12 @@ priv fn arrow_direction(key: ui.KeyIn) -> Direction {
     }
 }
 
+/// Moves focus to the item that Tab goes to.
+pub fn RovingFocus.focus_stop<Msg>(r: RovingFocus, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    let group = ui.key(r.name)
+    if tab_stop(Places.members(group), group) is .Some(stop) { r.focus(stop.key, mut cmds) }
+}
+
 priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
     Places.await_member(.Some(Awaited { group, key: key.clone() }))
     for member in Places.members(group) { if member.key == key && member.focusable { cmds.focus(member.id) } }

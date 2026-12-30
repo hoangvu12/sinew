@@ -1,0 +1,297 @@
+namespace sinew
+
+/// A range from the cell it started at to the cell it reaches.
+@derive(Copy, Eq, Hash, Show)
+pub struct CellRange {
+    pub anchor: GridCell
+    pub end: GridCell
+}
+
+/// A range's rows and columns, counted from 0. The last ones are part of it.
+@derive(Copy, Eq, Hash, Show)
+pub struct CellBounds {
+    pub top: u64
+    pub left: u64
+    pub bottom: u64
+    pub right: u64
+}
+
+/// The sides of the range a cell sits on, for drawing its outline.
+@derive(Copy, Eq, Hash, Show)
+pub struct CellEdges {
+    pub top: bool
+    pub right: bool
+    pub bottom: bool
+    pub left: bool
+}
+
+/// What happened on a cell. Hand it to [[CellRangeSelection.on]] or [[CellRangeSelection.propose]].
+@derive(Eq)
+pub struct CellRangeSelection.Event {
+    priv cell: GridCell
+    priv input: ui.InputEvent
+    priv is_right_to_left: bool
+}
+
+/// What a selection wants to change. Set `to` to `from` to refuse it.
+@derive(Eq)
+pub struct CellRangeSelection.Change {
+    pub from: Option<CellRange>
+    /// `.None` when only the active cell is left.
+    pub to: Option<CellRange>
+    pub reason: Reason
+    pub source: Source
+    priv active: Option<GridCell>
+    priv focus: Option<GridFocus.Change> = .None
+    priv drag: Drag
+}
+
+/// Selects a rectangle of cells, as a spreadsheet does. Shift with an arrow grows it from the
+/// active cell, with Ctrl to the grid's edge. Shift+Space takes whole rows, Ctrl+Space whole
+/// columns, Ctrl+A everything, and Escape goes back to the active cell. A drag paints it, and Shift
+/// with a press stretches it.
+///
+/// Scroll to `range`'s `end` when it changes, as to `grid.active`.
+@derive(Eq)
+pub struct CellRangeSelection {
+    pub grid: GridFocus
+    /// `.None` while only the active cell is selected.
+    pub range: Option<CellRange> = .None
+    priv drag: Drag = Drag {}
+}
+
+pub fn CellRangeSelection.new(grid: GridFocus) -> CellRangeSelection {
+    CellRangeSelection { grid: grid.clone() }
+}
+
+pub fn CellRange.bounds(r: CellRange) -> CellBounds {
+    CellBounds {
+        top: std.num.min(r.anchor.row, r.end.row), left: std.num.min(r.anchor.col, r.end.col)
+        bottom: std.num.max(r.anchor.row, r.end.row), right: std.num.max(r.anchor.col, r.end.col)
+    }
+}
+
+pub fn CellBounds.contains(b: CellBounds, cell: GridCell) -> bool {
+    cell.row >= b.top && cell.row <= b.bottom && cell.col >= b.left && cell.col <= b.right
+}
+
+/// The selected rows and columns: the range, or the active cell alone.
+pub fn CellRangeSelection.bounds(s: CellRangeSelection) -> Option<CellBounds> {
+    if s.range is .Some(range) { return .Some(range.bounds()) }
+    let .Some(active) = s.grid.active else { return .None }
+    .Some(CellRange { anchor: active, end: active }.bounds())
+}
+
+/// Whether a drag is painting the range, for a grid that scrolls while it does.
+pub fn CellRangeSelection.is_dragging(s: CellRangeSelection) -> bool {
+    s.drag.is_dragging()
+}
+
+/// Which sides of the range `cell` sits on. `.None` when it isn't in one.
+pub fn CellRangeSelection.edges(s: CellRangeSelection, cell: GridCell) -> Option<CellEdges> {
+    let .Some(range) = s.range else { return .None }
+    let bounds = range.bounds()
+    if !bounds.contains(cell) { return .None }
+    .Some(CellEdges { top: cell.row == bounds.top, right: cell.col == bounds.right, bottom: cell.row == bounds.bottom, left: cell.col == bounds.left })
+}
+
+/// Makes the part drawn last a cell.
+pub fn CellRangeSelection.cell<Msg>(s: CellRangeSelection, mut v: ui.View<Msg>, cell: GridCell, wrap: (move CellRangeSelection.Event) -> Msg) needs { Places } {
+    s.grid.join(mut v, cell)
+    watch(last_part(v))
+    if s.edges(cell) is .Some(_) { v.describe(ui.SELECTED, "") }
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        if input.kind is .Key { key: .Tab, .. } { return leave_group(input) }
+        if s.wants(input) { .Send(wrap(CellRangeSelection.Event { cell, input, is_right_to_left })) } else { .Pass }
+    }
+}
+
+/// What `event` would change, without changing it. `is_disabled` says which cells can't take focus.
+pub fn CellRangeSelection.propose(s: CellRangeSelection, event: CellRangeSelection.Event, is_disabled: GridCell -> bool) -> CellRangeSelection.Change needs { Places } {
+    let change = CellRangeSelection.Change { from: s.range, to: s.range, reason: .ListNavigation, source: .Keyboard, active: s.grid.active, drag: s.drag }
+    let input = event.input.clone()
+    if input.kind is .Key { key, .. } {
+        if s.key_range(key, input.mods, event.is_right_to_left) is .Some(to) {
+            change.to = to
+            return change
+        }
+        let moved = s.grid.propose(.Key { input: input.clone(), is_right_to_left: event.is_right_to_left }, is_disabled)
+        change.focus = .Some(moved)
+        change.to = .None
+        return change
+    }
+    change.source = .Mouse
+    change.reason = .ItemPress
+    if input.kind is .Down { .. } && input.mods.shift && s.grid.active is .Some(_) {
+        change.to = .Some(CellRange { anchor: s.reach().anchor, end: event.cell })
+        change.focus = .Some(GridFocus.Change { from: s.grid.active, to: s.grid.active, reason: .ItemPress, source: .Mouse, shift: true })
+        return change
+    }
+    match change.drag.follow(input) {
+        .Pressed { .. } => {
+            change.to = .None
+            change.focus = .Some(s.grid.propose(.Pressed { cell: event.cell, shift: false }, is_disabled))
+        }
+        .Moved(moved) => {
+            change.reason = .Drag
+            if s.cell_under(moved.x, moved.y) is .Some(cell) { change.to = range_between(event.cell, cell) }
+        }
+        _ => ()
+    }
+    change
+}
+
+/// Carries out what [[CellRangeSelection.propose]] returned.
+pub fn CellRangeSelection.apply<Msg>(mut s: CellRangeSelection, change: CellRangeSelection.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    s.range = change.to
+    s.drag = change.drag
+    if change.focus is .Some(moved) { s.grid.apply(moved, mut cmds) }
+}
+
+/// [[CellRangeSelection.propose]] and [[CellRangeSelection.apply]] in one.
+pub fn CellRangeSelection.on<Msg>(mut s: CellRangeSelection, event: CellRangeSelection.Event, mut cmds: ui.Cmds<Msg>, is_disabled: GridCell -> bool) -> CellRangeSelection.Change needs { Places } {
+    let change = s.propose(event, is_disabled)
+    s.apply(change, mut cmds)
+    change
+}
+
+/// What to tell a screen reader after a key grew or shrank the range, for [[cell_range_message]].
+pub fn CellRangeSelection.Change.message(c: CellRangeSelection.Change) -> Option<CellBounds> {
+    if c.source != .Keyboard || c.focus is .Some(_) || c.to == c.from { return .None }
+    if c.to is .Some(range) { return .Some(range.bounds()) }
+    let .Some(active) = c.active else { return .None }
+    .Some(CellRange { anchor: active, end: active }.bounds())
+}
+
+/// The message in English, like "2 rows by 3 columns selected".
+pub fn cell_range_message(bounds: CellBounds) -> str {
+    let (rows, cols) = (bounds.bottom - bounds.top + 1, bounds.right - bounds.left + 1)
+    if rows * cols == 1 { return "1 cell selected" }
+    "$rows ${if rows == 1 { "row" } else { "rows" }} by $cols ${if cols == 1 { "column" } else { "columns" }} selected"
+}
+
+/// Selects every cell, and keeps the active one.
+pub fn CellRangeSelection.select_all(mut s: CellRangeSelection) {
+    s.select_rows(0, s.grid.rows - 1)
+}
+
+/// Selects whole rows, from one to another.
+pub fn CellRangeSelection.select_rows(mut s: CellRangeSelection, from: u64, to: u64) {
+    s.range = .Some(s.grid.rows_between(from, to))
+}
+
+/// Selects whole columns, from one to another.
+pub fn CellRangeSelection.select_columns(mut s: CellRangeSelection, from: u64, to: u64) {
+    s.range = .Some(s.grid.columns_between(from, to))
+}
+
+/// The selected cells as text a spreadsheet can paste. `read` gives the text of one cell.
+pub fn CellRangeSelection.text(s: CellRangeSelection, read: GridCell -> str) -> str {
+    let .Some(b) = s.bounds() else { return "" }
+    cells_to_text([[read(GridCell { row, col }) for col in b.left..=b.right] for row in b.top..=b.bottom])
+}
+
+/// Text with tabs between cells and line breaks between rows, quoted where a cell holds either.
+pub fn cells_to_text(rows: [Vec<str>]) -> str {
+    let lines = [std.text.join([quoted_cell(cell) for cell in row], "\t") for row in rows]
+    std.text.join(lines, "\n")
+}
+
+/// Reads text as spreadsheets copy it into rows of cells.
+pub fn text_to_cells(text: str) -> Vec<Vec<str>> {
+    let rows: Vec<Vec<str>> = [[]]
+    let cell = ""
+    let is_quoted = false
+    let at: u64 = 0
+    while at < text.len() {
+        let letter = letter_from(text, at)
+        at += letter.len()
+        let next = letter_from(text, at)
+        if is_quoted {
+            if letter != "\"" { cell.push(letter) } else if next == "\"" {
+                cell.push(letter)
+                at += 1
+            } else { is_quoted = false }
+        } else if letter == "\"" && cell.is_empty() {
+            is_quoted = true
+        } else if letter == "\t" || letter == "\n" || letter == "\r" {
+            if letter == "\r" && next == "\n" { at += 1 }
+            let last = rows.len() - 1
+            rows[last].push(cell.clone())
+            cell = ""
+            if letter != "\t" { rows.push([]) }
+        } else { cell.push(letter) }
+    }
+    let last = rows.len() - 1
+    if last > 0 && rows[last].is_empty() && cell.is_empty() { rows.truncate(last) } else { rows[last].push(cell) }
+    rows
+}
+
+priv fn letter_from(text: str, at: u64) -> str {
+    if at < text.len() { text[at..at + std.text.decode_char(text, at).len].clone() } else { "" }
+}
+
+priv fn quoted_cell(text: str) -> str {
+    let is_plain = !text.contains("\t") && !text.contains("\n") && !text.contains("\r") && !text.contains("\"")
+    if is_plain { text.clone() } else { "\"${text.replace("\"", "\"\"")}\"" }
+}
+
+priv fn CellRangeSelection.active(s: CellRangeSelection) -> GridCell {
+    s.grid.active ?? GridCell { row: 0, col: 0 }
+}
+
+priv fn CellRangeSelection.reach(s: CellRangeSelection) -> CellRange {
+    s.range ?? CellRange { anchor: s.active(), end: s.active() }
+}
+
+priv fn CellRangeSelection.wants(s: CellRangeSelection, input: ui.InputEvent) -> bool {
+    let .Key { key, .. } = input.kind else { return s.drag.wants(input) }
+    grid_takes(key, input.mods) || s.key_range(key, input.mods, false) is .Some(_)
+}
+
+priv fn CellRangeSelection.key_range(s: CellRangeSelection, key: ui.KeyIn, mods: ui.Mods, is_right_to_left: bool) -> Option<Option<CellRange>> {
+    if mods.opt { return .None }
+    let (is_whole, reach) = (mods.ctrl || mods.cmd, s.reach())
+    let (bounds, end) = (reach.bounds(), reach.end)
+    let (last_row, last_col) = (s.grid.rows - 1, s.grid.cols - 1)
+    if key is .Escape && s.range is .Some(_) { return .Some(.None) }
+    if key == SELECT_ALL && is_whole && !mods.shift { return .Some(.Some(s.grid.rows_between(0, last_row))) }
+    if key is .Space && mods.shift && !is_whole { return .Some(.Some(s.grid.rows_between(bounds.top, bounds.bottom))) }
+    if key is .Space && is_whole && !mods.shift { return .Some(.Some(s.grid.columns_between(bounds.left, bounds.right))) }
+    if !mods.shift { return .None }
+    let to = match key {
+        .Up => GridCell { row: if is_whole { 0 } else { std.num.max(end.row, 1) - 1 }, col: end.col }
+        .Down => GridCell { row: if is_whole { last_row } else { std.num.min(end.row + 1, last_row) }, col: end.col }
+        .Left | .Right => {
+            let is_forward = (key is .Right) != is_right_to_left
+            let near = if is_forward { std.num.min(end.col + 1, last_col) } else { std.num.max(end.col, 1) - 1 }
+            GridCell { row: end.row, col: if !is_whole { near } else if is_forward { last_col } else { 0 } }
+        }
+        .Home => GridCell { row: if is_whole { 0 } else { end.row }, col: 0 }
+        .End => GridCell { row: if is_whole { last_row } else { end.row }, col: last_col }
+        _ => return .None
+    }
+    .Some(range_between(reach.anchor, to))
+}
+
+priv const SELECT_ALL: ui.KeyIn = .Char { ch: 97 }
+
+priv fn range_between(anchor: GridCell, end: GridCell) -> Option<CellRange> {
+    if anchor == end { .None } else { .Some(CellRange { anchor, end }) }
+}
+
+priv fn GridFocus.rows_between(g: GridFocus, from: u64, to: u64) -> CellRange {
+    CellRange { anchor: GridCell { row: from, col: 0 }, end: GridCell { row: to, col: g.cols - 1 } }
+}
+
+priv fn GridFocus.columns_between(g: GridFocus, from: u64, to: u64) -> CellRange {
+    CellRange { anchor: GridCell { row: 0, col: from }, end: GridCell { row: g.rows - 1, col: to } }
+}
+
+priv fn CellRangeSelection.cell_under(s: CellRangeSelection, x: f32, y: f32) -> Option<GridCell> needs { Places } {
+    for member in Places.members(ui.key(s.grid.name)) {
+        if Places.of(member.id) is .Some(place) && place.contains(x, y) { return .Some(cell_named(member.key)) }
+    }
+    .None
+}

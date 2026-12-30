@@ -1,0 +1,86 @@
+namespace sinew
+
+/// A control in a toolbar.
+@derive(Eq)
+pub struct ToolbarItem {
+    pub key: str
+    pub disabled: bool = false
+    /// Whether arrow keys still reach it while it is disabled, so that a tooltip can say why it is.
+    pub focusable_when_disabled: bool = true
+}
+
+/// A row of controls with one Tab stop and arrow keys between them. Segments join it with
+/// [[RadioGroup.in_toolbar]]. Hand the keys its parts report to `roving`.
+@derive(Eq)
+pub struct Toolbar {
+    pub roving: RovingFocus
+    /// Stops every item from being used. They stay reachable.
+    pub disabled: bool = false
+}
+
+/// `name` tells it from the window's other groups.
+pub fn Toolbar.new(name: str) -> Toolbar {
+    Toolbar { roving: RovingFocus { name: name.clone(), orientation: .Horizontal, wrap: true } }
+}
+
+/// Makes the part drawn last a button of the toolbar, which sends `msg` when it is pressed.
+pub fn Toolbar.button<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem, move msg: Msg, wrap: (move RovingFocus.Event) -> Msg) needs { Places } {
+    let is_disabled = t.join(mut v, item)
+    if !is_disabled { v.on_click(move msg) }
+    let (is_right_to_left, orientation) = (v.rtl(), t.roving.orientation)
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if !input.mods.shift && roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_) {
+                .Send(wrap(RovingFocus.Event { key: item.key.clone(), input, is_right_to_left }))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Makes the text field drawn last a part of the toolbar. Arrows move its caret, and leave it only
+/// from the end they point at. While it is disabled, make the field `read_only`.
+pub fn Toolbar.field<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem, field: ui.TextField, wrap: (move RovingFocus.Event) -> Msg) needs { Places } {
+    let _ = t.join(mut v, item)
+    let (is_right_to_left, orientation) = (v.rtl(), t.roving.orientation)
+    let end = field.value.len()
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => {
+                let leaves = match roving_step(key, input.mods, orientation, is_right_to_left) {
+                    .Some(.By(by)) => !input.mods.shift && caret_is_at(if by > 0 { end } else { 0 })
+                    _ => false
+                }
+                if leaves { .Send(wrap(RovingFocus.Event { key: item.key.clone(), input, is_right_to_left })) } else { .Pass }
+            }
+            _ => .Pass
+        }
+    }
+}
+
+/// Puts the caret at the end that `event` came from, so the same arrow again moves on. Call it when
+/// the change of `event` goes to a field.
+pub fn Toolbar.place_caret(t: Toolbar, event: RovingFocus.Event, mut field: ui.TextField) {
+    let .Key { key, .. } = event.input.kind else { return }
+    let is_forward = match roving_step(key, event.input.mods, t.roving.orientation, event.is_right_to_left) {
+        .Some(.By(by)) => by > 0
+        .Some(.Last) => true
+        _ => false
+    }
+    let at = if is_forward { field.value.len() } else { 0 }
+    field.select(at, at)
+}
+
+priv fn Toolbar.join<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem) -> bool needs { Places } {
+    let is_disabled = t.disabled || item.disabled
+    let is_focusable = !is_disabled || item.focusable_when_disabled
+    t.roving.join(mut v, RovingItem { key: item.key.clone(), disabled: is_disabled, focusable: is_focusable })
+    if !is_focusable { v.describe(ui.DISABLED, "") }
+    is_disabled
+}
+
+priv fn caret_is_at(at: u64) -> bool needs { Places } {
+    !(Places.caret() is .Some(caret)) || (caret.start() == at && caret.end() == at)
+}

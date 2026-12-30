@@ -187,7 +187,7 @@ pub fn DateInput.root<Msg>(d: DateInput, mut v: ui.View<Msg>, wrap: (move DateIn
     v.on_input { move input =>
         if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Near { x: input.rect.x + input.x })) } else { .Pass }
     }
-    Places.pass_over(last_part(v))
+    Places.pass_over(last_part(v), .Always)
 }
 
 priv fn part_name(name: str, unit: DateUnit) -> str { "$name $unit" }

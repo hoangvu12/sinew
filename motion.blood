@@ -109,11 +109,15 @@ pub fn Presence.is_open(p: Presence) -> bool {
 
 /// Shows or hides it. The event comes back when the animation is over.
 pub fn Presence.set<Msg>(mut p: Presence, open: bool, mut cmds: ui.Cmds<Msg>, wrap: (Presence.Event) -> Msg) {
-    if open == p.is_open() { return }
+    if p.turned(open) is .Some((delay, event)) { cmds.after(delay, wrap(event)) }
+}
+
+fn Presence.turned(mut p: Presence, open: bool) -> Option<(std.time.Duration, Presence.Event)> {
+    if open == p.is_open() { return .None }
     p.turn += 1
     p.phase = if open { .Open } else if p.token is .Some(_) { .Closing } else { .Closed }
     let seconds = if p.token is .Some(token) { motion.settling(if open { token.enter } else { token.exit }, SETTLED) } else { 0.0 }
-    cmds.after(std.time.millis((seconds * 1000.0).to_i64()), wrap(Presence.Event { turn: p.turn }))
+    .Some((std.time.millis((seconds * 1000.0).to_i64()), Presence.Event { turn: p.turn }))
 }
 
 priv const SETTLED: f32 = 0.001

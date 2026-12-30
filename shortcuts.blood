@@ -36,6 +36,10 @@ pub struct Shortcuts {
     priv turn: u64 = 0
 }
 
+pub fn Shortcuts.new() -> Shortcuts {
+    Shortcuts {}
+}
+
 /// Hears the shortcuts while the part being drawn is there. Call it in the window's outermost part,
 /// and in a popup's content for shortcuts of its own. Text fields keep the keys they type and edit
 /// with, and a modal popup pauses the shortcuts behind it.
