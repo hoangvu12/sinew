@@ -1,0 +1,57 @@
+namespace sinew
+
+/// Earlier texts that Up and Down bring back, as in a terminal or a chat box. Down past the newest
+/// brings back what was being typed.
+@derive(Eq, Show)
+pub struct InputHistory {
+    priv entries: Vec<str> = []
+    priv keys: Vec<str> = []
+    priv at: u64 = 0
+    priv edits: Map<u64, str> = Map.new()
+}
+
+/// A text that a key brings back.
+@derive(Eq, Show)
+pub struct HistoryStep {
+    pub text: str
+    priv at: u64
+}
+
+/// The text `key` would bring back, or `.None` when the key is the field's own. `shown` is the text in
+/// the field and `entries` are the earlier ones, oldest first. With `keys`, one for each entry, like a
+/// message's id, the text shown keeps its place when entries come or go. Without them any change
+/// starts over. In a field of several lines, ask only when the caret is on the first or the last.
+pub fn InputHistory.propose(mut h: InputHistory, key: ui.KeyIn, mods: ui.Mods, entries: [str], keys: [str] = []) -> Option<HistoryStep> {
+    if !(key is .Up || key is .Down) || mods.shift || mods.ctrl || mods.opt || mods.cmd { return .None }
+    if h.entries.view_of() != entries || h.keys.view_of() != keys { h.follow(entries, keys) }
+    if if key is .Up { h.at == 0 } else { h.at == h.entries.len() } { return .None }
+    let at = if key is .Up { h.at - 1 } else { h.at + 1 }
+    let kept = if at < h.entries.len() { h.entries[at].clone() } else { "" }
+    .Some(HistoryStep { at, text: h.edits.lookup(at) ?? kept })
+}
+
+/// Goes along with a step. `shown` is the text it replaces, which comes back with its edits.
+pub fn InputHistory.apply(mut h: InputHistory, step: HistoryStep, shown: str) {
+    h.edits.insert(h.at, shown.clone())
+    h.at = step.at
+}
+
+/// Starts again from the newest text and forgets edits, as after a message is sent.
+pub fn InputHistory.reset(mut h: InputHistory) {
+    h = InputHistory {}
+}
+
+priv fn InputHistory.follow(mut h: InputHistory, entries: [str], keys: [str]) {
+    let next = InputHistory { entries: entries.to_vec(), keys: keys.to_vec(), at: entries.len() }
+    if !keys.is_empty() {
+        if h.edits.lookup(h.entries.len()) is .Some(draft) { next.edits.insert(next.at, draft) }
+        for old in 0..h.keys.len() {
+            for new in 0..keys.len() {
+                if h.keys[old] != keys[new] { continue }
+                if h.edits.lookup(old) is .Some(edit) { next.edits.insert(new, edit) }
+                if h.at == old { next.at = new }
+            }
+        }
+    }
+    h = next
+}
