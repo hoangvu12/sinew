@@ -110,10 +110,13 @@ priv fn SwipePage.snapshot(mut p: SwipePage, scene: ui.Scene<SwipeMsg>) -> str n
         let side = if !is_moved { "" } else if is_seen(scene, p.part(key).child("start")) { " start" } else { " end" }
         places.push("${whole(at.x)}${if p.swipe.is_swiping(key) { " swiping" } else { "" }}${if p.swipe.is_full(key) { " full" } else { "" }}$side")
     }
-    let open = if p.swipe.open is .Some(shown) { swipe_text(shown) } else { "-" }
+    let open: Vec<str> = []
+    for key in ["mail", "note", "locked"] {
+        for side in [SwipeSide.Start, SwipeSide.End] { if p.swipe.is_open(key, side) { open.push(swipe_text(SwipeOpen { key: key.clone(), side })) } }
+    }
     let events = joined(p.log, "; ")
     p.log.clear()
-    "${std.text.join(places, "; ")} | $open | ${focused_name(p, scene, ["before", "after", "mail", "note", "locked", "plain", "read", "later", "delete", "drop"])} | $events"
+    "${std.text.join(places, "; ")} | ${joined(open, "+")} | ${focused_name(p, scene, ["before", "after", "mail", "note", "locked", "plain", "read", "later", "delete", "drop"])} | $events"
 }
 
 priv fn is_seen(scene: ui.Scene<SwipeMsg>, id: ui.Id) -> bool {

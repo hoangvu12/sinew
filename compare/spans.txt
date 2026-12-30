@@ -1,0 +1,199 @@
+case a drag moves one along its track and to others
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+do 291 move 90,80
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 410 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 460 move 90,82
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 576 up
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 626 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 675 move 90,111
+is a mon 5-9 40,90,100,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 792 move 210,112
+is a tue 5-9 140,90,50,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 190,90,50,30; d wed 2-4 240,60,100,20 | - | - | -
+do 909 move 700,400
+is a wed 16-20 240,200,100,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 1027 move 210,50
+is a tue 0-4 140,40,100,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 1143 up
+is a tue 0-4 140,40,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | tue, 0 to 4. | drag move a
+do 1192 move 90,152
+is a tue 0-4 140,40,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 1309 down
+is a tue 0-4 140,40,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1359 move 210,152
+is a tue 0-4 140,40,100,40; b tue 10-14 140,140,100,40 dragging; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 1475 key Escape
+is a tue 0-4 140,40,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | Put back mon, 10 to 14. | -
+do 1525 up
+is a tue 0-4 140,40,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+case edges make one longer and shorter
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+set minSize 2
+set maxSize 7
+do 289 move 90,98
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 407 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 457 move 90,134
+is a mon 2-9 40,60,100,70 resizing; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 573 move 90,200
+is a mon 2-9 40,60,100,70 resizing; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 690 move 90,50
+is a mon 2-4 40,60,100,20 resizing; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 807 up
+is a mon 2-4 40,60,100,20; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 2 to 4. | drag resize a
+do 856 move 90,142
+is a mon 2-4 40,60,100,20; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 974 down
+is a mon 2-4 40,60,100,20; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1024 move 90,114
+is a mon 2-4 40,60,100,20; b mon 7-14 40,110,100,70 resizing; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1140 move 90,46
+is a mon 2-4 40,60,100,20; b mon 7-14 40,110,100,70 resizing; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1256 move 90,230
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20 resizing; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1373 up
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | mon, 12 to 14. | drag resize b
+do 1423 move 290,78
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1540 down
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | d | - | -
+do 1589 move 290,118
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | d | - | -
+do 1707 up
+is a mon 2-4 40,60,100,20; b mon 12-14 40,160,100,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | d | - | -
+case a drag on an empty stretch draws one
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+set draws true
+set size 3
+do 220 move 210,144
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 338 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 388 move 210,169
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 10-13 140,140,100,30 drawing | - | - | -
+do 504 move 210,128
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30 drawing | - | - | -
+do 621 up
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30 | - | Added tue, 8 to 11. | drag draw new0
+do 671 press 190,217
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30 | - | Added tue, 17 to 20. | drag draw new1
+do 721 move 210,60
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30 | - | - | -
+do 838 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30 | - | - | -
+do 889 move 210,72
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30; new2 tue 2-4 140,60,100,20 drawing | - | - | -
+do 1005 key Escape
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30 | - | - | -
+do 1055 up
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new0 tue 8-11 140,120,100,30; new1 tue 17-20 140,210,100,30 | - | - | -
+case a click makes none, and nothing is drawn over another
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+set draws true
+set overlap false
+do 203 press 190,217
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 253 move 90,124
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 370 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | - | -
+do 421 move 90,136
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 drawing | - | - | -
+do 536 move 90,152
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 drawing | - | - | -
+do 653 up
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | - | Added mon, 8 to 10. | drag draw new1
+do 703 move 90,72
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | - | - | -
+do 820 down
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | a | - | -
+do 870 move 90,84
+is a mon 3-7 40,70,100,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | a | - | -
+do 987 move 90,152
+is a mon 3-7 40,70,100,40 dragging; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | a | - | -
+do 1103 up
+is a mon 3-7 40,70,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | a | mon, 3 to 7. | drag move a
+do 1154 set b,4,8
+is a mon 3-7 40,70,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20; new1 mon 8-10 40,120,100,20 | a | - | -
+case keys
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+do 218 key Tab
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | before | - | -
+do 269 key Tab
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 319 key ArrowDown
+is a mon 3-7 40,70,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 3 to 7. | move-key move a
+do 369 key ArrowUp
+is a mon 2-6 40,60,100,40; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 2 to 6. | move-key move a
+do 420 key Shift+ArrowDown
+is a mon 2-7 40,60,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 2 to 7. | move-key resize a
+do 469 key Shift+ArrowRight
+is a mon 2-7 40,60,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 521 key ArrowRight
+is a tue 2-7 140,60,50,50; b mon 10-14 40,140,100,40; c tue 5-8 190,90,50,30; d wed 2-4 240,60,100,20 | a | tue, 2 to 7. | move-key move a
+do 569 key ArrowLeft
+is a mon 2-7 40,60,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 2 to 7. | move-key move a
+do 619 key ArrowLeft
+is a mon 2-7 40,60,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 670 key ArrowUp
+is a mon 1-6 40,50,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 1 to 6. | move-key move a
+do 719 key ArrowUp
+is a mon 0-5 40,40,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | mon, 0 to 5. | move-key move a
+do 769 key ArrowUp
+is a mon 0-5 40,40,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 819 key Control+ArrowDown
+is a mon 0-5 40,40,100,50; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | a | - | -
+do 869 key Delete
+is b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | Deleted mon, 0 to 5. | remove-press delete a
+do 918 press before
+is b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | before | - | -
+do 985 key Tab
+is b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | b | - | -
+do 1036 key Backspace
+is c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | Deleted mon, 10 to 14. | remove-press delete b
+case across, from the right
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+set across true
+set rtl true
+do 217 move 200,60
+is a mon 2-6 180,40,40,40; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,40; d wed 2-4 200,120,20,40 | - | - | -
+do 334 down
+is a mon 2-6 180,40,40,40; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,40; d wed 2-4 200,120,20,40 | a | - | -
+do 384 move 168,60
+is a mon 5-9 150,40,40,40 dragging; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,40; d wed 2-4 200,120,20,40 | a | - | -
+do 500 up
+is a mon 5-9 150,40,40,40; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,40; d wed 2-4 200,120,20,40 | a | mon, 5 to 9. | drag move a
+do 551 key ArrowLeft
+is a mon 6-10 140,40,40,40; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,40; d wed 2-4 200,120,20,40 | a | mon, 6 to 10. | move-key move a
+do 600 key ArrowDown
+is a tue 6-10 140,100,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,80,30,20; d wed 2-4 200,120,20,40 | a | tue, 6 to 10. | move-key move a
+do 651 key ArrowRight
+is a tue 5-9 150,80,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,100,30,20; d wed 2-4 200,120,20,40 | a | tue, 5 to 9. | move-key move a
+do 700 move 142,100
+is a tue 5-9 150,80,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,100,30,20; d wed 2-4 200,120,20,40 | a | - | -
+do 818 down
+is a tue 5-9 150,80,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,100,30,20; d wed 2-4 200,120,20,40 | - | - | -
+do 867 move 118,100
+is a tue 5-9 150,80,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,100,30,20; d wed 2-4 200,120,20,40 | - | - | -
+do 984 up
+is a tue 5-9 150,80,40,20; b mon 10-14 100,40,40,40; c tue 5-8 160,100,30,20; d wed 2-4 200,120,20,40 | - | - | -
+case from code
+set spans a mon 2 6,b mon 10 14,c tue 5 8,d wed 2 4 locked
+set minSize 2
+do 214 set a,2,9
+is a mon 2-9 40,60,100,70; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | mon, 2 to 9. | imperative resize a
+do 265 set a,1,9
+is a mon 1-9 40,50,100,80; b mon 10-14 40,140,100,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | mon, 1 to 9. | imperative resize a
+do 315 set a,12,30
+is a mon 2-20 40,60,50,180; b mon 10-14 90,140,50,40; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | mon, 2 to 20. | imperative resize a
+do 365 set b,10,11
+is a mon 2-20 40,60,50,180; b mon 10-12 90,140,50,20; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | mon, 10 to 12. | imperative resize b
+do 415 set b,3,14
+is a mon 2-20 40,60,50,180; b mon 3-14 90,70,50,110; c tue 5-8 140,90,100,30; d wed 2-4 240,60,100,20 | - | mon, 3 to 14. | imperative resize b
+do 465 remove c
+is a mon 2-20 40,60,50,180; b mon 3-14 90,70,50,110; d wed 2-4 240,60,100,20 | - | Deleted tue, 5 to 8. | imperative delete c

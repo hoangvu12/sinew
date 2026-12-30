@@ -83,7 +83,7 @@ function Page({ full }) {
   )
 }
 
-document.addEventListener("pointerdown", (event) => event.target === document.documentElement && !swipe.open() && report("page"), true)
+document.addEventListener("pointerdown", (event) => !event.target.closest("[data-part]") && !swipe.open() && report("page"), true)
 
 window.snapshot = () => ({
   places: ["mail", "note", "locked", "plain"].map((row) => {

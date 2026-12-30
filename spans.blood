@@ -1,0 +1,464 @@
+namespace sinew
+
+/// A range on a track, from `start` to `end` in the track's own units, like minutes from midnight:
+/// a booking of a room, a task on a day, a clip on a timeline.
+@derive(Eq, Show)
+pub struct Span {
+    pub id: str
+    pub track: str
+    pub start: f64
+    pub end: f64
+    pub disabled: bool = false
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum SpanAction {
+    Draw
+    Move
+    Resize
+    Delete
+}
+
+/// The end of a span that a handle drags.
+@derive(Copy, Eq, Hash, Show)
+pub enum SpanEdge {
+    Start
+    End
+}
+
+/// The way tracks run.
+@derive(Copy, Eq, Hash, Show)
+pub enum Spans.Axis {
+    /// Down, like the days of a calendar.
+    Vertical
+    /// Along the line of text, like the rows of a plan.
+    Horizontal
+}
+
+/// The span the mouse draws, moves or resizes, as it shows now.
+@derive(Eq, Show)
+pub struct Spans.Draft {
+    pub action: SpanAction
+    pub span: Span
+}
+
+/// What happened to spans. `Set` and `Remove` are for code.
+@derive(Eq)
+pub enum Spans.Event {
+    /// On an empty stretch of a track. `new_id` is what a span drawn there is called.
+    Track { track: str, new_id: str, input: ui.InputEvent, is_rtl: bool }
+    Span { id: str, edge: Option<SpanEdge>, input: ui.InputEvent, is_rtl: bool }
+    /// Changes the span with the same `id`, within the limits.
+    Set { span: Span }
+    Remove { id: str }
+}
+
+/// What spans want to change. Set `spans` to `.None` to refuse it.
+@derive(Eq)
+pub struct Spans.Change {
+    /// Every span as it is from now on.
+    pub spans: Option<Vec<Span>> = .None
+    pub draft: Option<Spans.Draft>
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    /// What a screen reader should hear about it. [[spans_message]] says it in English.
+    pub message: Option<SpansMessage> = .None
+    /// The span that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str> = .None
+    priv drag: Drag
+    priv grab: Option<SpanGrab>
+    priv follows: Option<str> = .None
+}
+
+/// What happened to a span, for a screen reader.
+@derive(Eq, Show)
+pub struct SpansMessage {
+    /// `.None` when Escape put it back.
+    pub action: Option<SpanAction>
+    pub span: Span
+    /// What it is called. Put a better one here, like "Standup, Tuesday 9:00 to 9:30".
+    pub label: str
+}
+
+/// Where a span sits beside those it overlaps: in lane `lane` of `lanes`.
+@derive(Copy, Eq, Show)
+pub struct SpanLane {
+    pub lane: u64 = 0
+    pub lanes: u64 = 1
+}
+
+/// Lets a person draw spans on tracks, move them, also to another track, and resize them by their
+/// edges. A drag changes a draft, and the spans change once, when it is let go. Escape puts them
+/// back. With focus on a span, the arrows move it, Shift with an arrow moves its end, and Delete
+/// removes it. `name` tells them from the window's others.
+@derive(Eq)
+pub struct Spans {
+    pub name: str
+    /// The tracks, in the order that arrow keys go through them.
+    pub tracks: Vec<str>
+    pub axis: Spans.Axis = .Vertical
+    /// Where tracks start, in their units.
+    pub min: f64 = 0.0
+    /// Where they end.
+    pub max: f64 = 100.0
+    /// What every start and end lands on, and how far an arrow goes.
+    pub step: f64 = 1.0
+    /// The shortest a span can be. Without it, one step.
+    pub min_size: Option<f64> = .None
+    pub max_size: Option<f64> = .None
+    /// Whether spans on one track can overlap. When they can't, a drag stops where they would.
+    pub overlaps: bool = true
+    /// How long a span a click on an empty stretch makes. Without it, a click makes none.
+    pub click_size: Option<f64> = .None
+    pub draft: Option<Spans.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv grab: Option<SpanGrab> = .None
+    priv follows: Option<str> = .None
+}
+
+@derive(Eq)
+priv struct SpanGrab {
+    span: Span
+    action: SpanAction
+    edge: Option<SpanEdge>
+    /// How far into the span it was pressed.
+    offset: f64
+}
+
+@derive(Copy, Eq)
+priv enum Kept {
+    Start
+    End
+    Size
+}
+
+pub fn Spans.new(name: str, tracks: [str]) -> Spans {
+    Spans { name: name.clone(), tracks: tracks.to_vec() }
+}
+
+/// The spans as they show now: with the one that is dragged where the mouse has it.
+pub fn Spans.shown(s: Spans, spans: [Span]) -> Vec<Span> {
+    let .Some(draft) = s.draft else { return spans.to_vec() }
+    if draft.action is .Draw || span_of(spans, draft.span.id) is .Some(_) { replaced_span(spans, draft.span) } else { spans.to_vec() }
+}
+
+/// What the mouse is doing to a span, if anything.
+pub fn Spans.action(s: Spans, id: str) -> Option<SpanAction> {
+    if s.draft is .Some(draft) && draft.span.id == id { .Some(draft.action) } else { .None }
+}
+
+/// The value under a point of the window on a track, on a step: for a line under the mouse.
+pub fn Spans.value_at(s: Spans, track: str, x: f32, y: f32, is_rtl: bool = false) -> f64 needs { Places } {
+    s.snapped(s.value_under(track, x, y, is_rtl), nearest)
+}
+
+/// Draws a track, which runs from `min` to `max` over its whole length, with its spans in `body`.
+/// A drag on an empty stretch draws a span called `new_id`. Without one, nothing is drawn.
+pub fn Spans.track<Msg>(s: Spans, mut v: ui.View<Msg>, track: str, box: ui.Box, new_id: Option<str>, wrap: (move Spans.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    Places.name_part(s.track_name(track), v.scope_id().child(track))
+    v.stack(track, box) { mut v => body(mut v) }
+    let .Some(new_id) = new_id else { return }
+    Places.pass_over(last_part(v), .Always)
+    v.on_input { move input =>
+        if s.drag.wants(input) { .Send(wrap(.Track { track: track.clone(), new_id: new_id.clone(), input, is_rtl })) } else { .Pass }
+    }
+}
+
+/// Draws a span in its track, with its [[Spans.edge]]s in `body`. `lane` is its place beside those
+/// it overlaps, from [[stack_spans]].
+pub fn Spans.span<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, lane: SpanLane, wrap: (move Spans.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let .Some(track) = named_place(s.track_name(span.track)) else { return }
+    let is_rtl = v.rtl()
+    let (from, to) = (fraction_of(span.start, s.min, s.max).to_f32(), fraction_of(span.end, s.min, s.max).to_f32())
+    let share = 1.0 / lane.lanes.to_f32()
+    let beside = lane.lane.to_f32() * share
+    let rect = if s.axis is .Vertical {
+        ui.Rect.new((if is_rtl { 1.0 - beside - share } else { beside }) * track.w, from * track.h, share * track.w, (to - from) * track.h)
+    } else {
+        ui.Rect.new((if is_rtl { 1.0 - to } else { from }) * track.w, beside * track.h, (to - from) * track.w, share * track.h)
+    }
+    placed(mut v, span.id, rect) { mut v =>
+        v.stack("span", ui.Box.fill()) { mut v => body(mut v) }
+        if s.follows == .Some(span.id.clone()) { Places.pass_focus(last_part(v)) }
+        v.on_input { move input =>
+            if s.wants(span, input, is_rtl) { .Send(wrap(.Span { id: span.id.clone(), edge: .None, input, is_rtl })) } else { .Pass }
+        }
+    }
+}
+
+/// Makes the part drawn last, inside a span, the handle that drags its start or its end.
+pub fn Spans.edge<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, edge: SpanEdge, wrap: (move Spans.Event) -> Msg) needs { Places } {
+    let is_rtl = v.rtl()
+    Places.pass_over(last_part(v), .Always)
+    Places.show_cursor(last_part(v), if s.axis is .Vertical { .ResizeNS } else { .ResizeEW })
+    v.on_input { move input =>
+        if s.drag.wants(input) && !span.disabled { .Send(wrap(.Span { id: span.id.clone(), edge: .Some(edge), input, is_rtl })) } else { .Pass }
+    }
+}
+
+/// What `event` would change, without changing it. `spans` are all the spans there are.
+pub fn Spans.propose(s: Spans, move event: Spans.Event, spans: [Span]) -> Spans.Change needs { Places } {
+    let change = Spans.Change { draft: s.draft.clone(), drag: s.drag, grab: s.grab.clone() }
+    match move event {
+        .Track { track, new_id, input, is_rtl } => change.on_mouse(s, spans, input, is_rtl) { (x: f32, y: f32) -> Option<SpanGrab> =>
+            let at = s.snapped(s.value_under(track, x, y, is_rtl), round_down)
+            .Some(SpanGrab { span: Span { id: new_id.clone(), track: track.clone(), start: at, end: at + s.step }, action: .Draw, edge: .None, offset: 0.0 })
+        }
+        .Span { id, edge, input, is_rtl } => {
+            let .Some(span) = span_of(spans, id) else { return change }
+            if input.kind is .Key { key, .. } && !(key is .Escape) {
+                change.on_key(s, spans, span, key, input.mods.shift, is_rtl)
+                return change
+            }
+            change.on_mouse(s, spans, input, is_rtl) { (x: f32, y: f32) -> Option<SpanGrab> =>
+                .Some(SpanGrab { offset: s.value_under(span.track, x, y, is_rtl) - span.start, action: if edge is .Some(_) { .Resize } else { .Move }, edge, span: span.clone() })
+            }
+        }
+        .Set { span } => {
+            let .Some(old) = span_of(spans, span.id) else { return change }
+            let size = std.num.clamp(span.end - span.start, s.shortest(), s.longest())
+            let next = if span.start == old.start { s.fit(span, .Start) } else if span.end == old.end { s.fit(span, .End) } else { s.fit(Span { end: span.start + size, ..span }, .Size) }
+            change.commit(s, spans, next, if next.end - next.start == old.end - old.start { .Move } else { .Resize })
+        }
+        .Remove { id } => if span_of(spans, id) is .Some(span) { change.remove(spans, span) }
+    }
+    change
+}
+
+/// Carries out what [[Spans.propose]] returned.
+pub fn Spans.apply(mut s: Spans, move change: Spans.Change, mut spans: Vec<Span>) {
+    s.draft = change.draft
+    s.drag = change.drag
+    s.grab = change.grab
+    s.follows = change.follows
+    if change.spans is .Some(next) { spans = next }
+}
+
+/// [[Spans.propose]] and [[Spans.apply]] in one, for an app that refuses nothing.
+pub fn Spans.on(mut s: Spans, move event: Spans.Event, mut spans: Vec<Span>) -> Spans.Change needs { Places } {
+    let change = s.propose(move event, spans)
+    s.apply(change.clone(), mut spans)
+    change
+}
+
+/// The message in English.
+pub fn spans_message(message: SpansMessage) -> str {
+    let label = message.label
+    match message.action {
+        .Some(.Draw) => "Added $label."
+        .Some(.Delete) => "Deleted $label."
+        .None => "Put back $label."
+        _ => "$label."
+    }
+}
+
+/// Where each span sits beside those it overlaps on its track, so that they share its width: one
+/// lane for each of `spans`. Spans that only touch don't overlap.
+pub fn stack_spans(spans: [Span]) -> Vec<SpanLane> {
+    let lanes: Vec<SpanLane> = [SpanLane {} for _ in spans]
+    let order: Vec<u64> = [index for index in 0..spans.len()]
+    order.sort_by { (a: u64, b: u64) -> Ordering => span_order(spans[a], spans[b]) }
+    let (group, ends): (Vec<u64>, Vec<f64>) = ([], [])
+    let group_end = 0.0f64
+    for at in 0..order.len() {
+        let span = spans[order[at]]
+        if at > 0 && (spans[order[at - 1]].track != span.track || span.start >= group_end) {
+            group.clear()
+            ends.clear()
+        }
+        group_end = if group.is_empty() { span.end } else { std.num.max(group_end, span.end) }
+        let free = ends.find_index { end => end <= span.start }
+        if free is .Some(lane) { ends[lane] = span.end } else { ends.push(span.end) }
+        lanes[order[at]].lane = free ?? ends.len() - 1
+        group.push(order[at])
+        for index in group { lanes[index].lanes = ends.len() }
+    }
+    lanes
+}
+
+/// Whether `span` overlaps no other span on its track.
+pub fn is_span_free(spans: [Span], span: Span) -> bool {
+    for other in spans {
+        if other.id != span.id && other.track == span.track && other.end > span.start && other.start < span.end { return false }
+    }
+    true
+}
+
+priv fn span_order(a: Span, b: Span) -> Ordering {
+    if a.track != b.track { return a.track.cmp(b.track) }
+    if a.start != b.start { return if a.start < b.start { .Less } else { .Greater } }
+    if a.end == b.end { .Equal } else if a.end > b.end { .Less } else { .Greater }
+}
+
+priv fn span_of(spans: [Span], id: str) -> Option<Span> {
+    for span in spans { if span.id == id { return .Some(span.clone()) } }
+    .None
+}
+
+priv fn replaced_span(spans: [Span], span: Span) -> Vec<Span> {
+    if span_of(spans, span.id) is .None {
+        let all = spans.to_vec()
+        all.push(span.clone())
+        return all
+    }
+    [if other.id == span.id { span.clone() } else { other.clone() } for other in spans]
+}
+
+priv fn round_down(steps: f64) -> f64 {
+    std.f64.floor(steps)
+}
+
+priv fn round_up(steps: f64) -> f64 {
+    std.f64.ceil(steps)
+}
+
+priv fn nearest(steps: f64) -> f64 {
+    std.f64.floor(steps + 0.5)
+}
+
+priv fn Spans.track_name(s: Spans, track: str) -> ui.Id {
+    ui.key(s.name).child(track)
+}
+
+priv fn Spans.snapped(s: Spans, value: f64, round: fn(f64) -> f64) -> f64 {
+    on_step(NumberRange { min: s.min, max: s.max, step: s.step }, round(step_count(value, s.min, s.step)))
+}
+
+priv fn Spans.shortest(s: Spans) -> f64 {
+    std.num.max(s.min_size ?? s.step, s.step)
+}
+
+priv fn Spans.longest(s: Spans) -> f64 {
+    s.max_size ?? s.max - s.min
+}
+
+priv fn Spans.fit(s: Spans, span: Span, kept: Kept) -> Span {
+    let (start, end) = (span.start, span.end)
+    match kept {
+        .Size => {
+            start = std.num.min(std.num.max(start, s.min), s.max - (span.end - span.start))
+            end = start + span.end - span.start
+        }
+        .Start => end = std.num.min(s.max, std.num.min(start + s.longest(), std.num.max(end, start + s.shortest())))
+        .End => start = std.num.max(s.min, std.num.max(end - s.longest(), std.num.min(start, end - s.shortest())))
+    }
+    Span { start, end, ..span.clone() }
+}
+
+priv fn Spans.value_under(s: Spans, track: str, x: f32, y: f32, is_rtl: bool) -> f64 needs { Places } {
+    let rect = named_place(s.track_name(track)) ?? ui.Rect.zero()
+    let along = if s.axis is .Vertical { (y - rect.y) / rect.h } else if is_rtl { (rect.right() - x) / rect.w } else { (x - rect.x) / rect.w }
+    value_at(along.to_f64(), s.min, s.max)
+}
+
+priv fn Spans.track_under(s: Spans, x: f32, y: f32) -> Option<str> needs { Places } {
+    let best: Option<(str, f32)> = .None
+    for track in s.tracks {
+        let .Some(rect) = named_place(s.track_name(track)) else { continue }
+        let (at, from, to) = if s.axis is .Vertical { (x, rect.x, rect.right()) } else { (y, rect.y, rect.bottom()) }
+        let distance = std.num.max(0.0, std.num.max(from - at, at - to))
+        if !(best is .Some(other) && other.1 <= distance) { best = .Some((track.clone(), distance)) }
+    }
+    if best is .Some(found) { .Some(found.0) } else { .None }
+}
+
+priv fn Spans.wants(s: Spans, span: Span, input: ui.InputEvent, is_rtl: bool) -> bool {
+    if span.disabled { return false }
+    if s.drag.wants(input) { return true }
+    let .Key { key, .. } = input.kind else { return false }
+    if s.drag.is_dragging() || input.mods.opt || input.mods.ctrl || input.mods.cmd { return false }
+    key is .Delete | .Backspace || s.keyed(span, key, input.mods.shift, is_rtl) is .Some(_)
+}
+
+priv fn Spans.keyed(s: Spans, span: Span, key: ui.KeyIn, is_shifted: bool, is_rtl: bool) -> Option<Span> {
+    let .Some((right, down)) = arrow(key) else { return .None }
+    let across = if is_rtl { -right } else { right }
+    let (along, beside) = if s.axis is .Vertical { (down, across) } else { (across, down) }
+    let by = along.to_f64() * s.step
+    if by != 0.0 {
+        return .Some(if is_shifted { s.fit(Span { end: span.end + by, ..span.clone() }, .Start) } else { s.fit(Span { start: span.start + by, end: span.end + by, ..span.clone() }, .Size) })
+    }
+    if is_shifted { return .None }
+    let .Some(at) = s.tracks.find_index({ track => track == span.track }) else { return .None }
+    let next = at.to_i64() + beside.to_i64()
+    if next < 0 || next >= s.tracks.len().to_i64() { return .None }
+    .Some(Span { track: s.tracks[next.to_u64()].clone(), ..span.clone() })
+}
+
+priv fn Spans.dragged(s: Spans, grab: SpanGrab, x: f32, y: f32, is_rtl: bool) -> Span needs { Places } {
+    let span = grab.span.clone()
+    if grab.action is .Move {
+        let track = s.track_under(x, y) ?? span.track.clone()
+        let start = s.snapped(s.value_under(track, x, y, is_rtl) - grab.offset, nearest)
+        return s.fit(Span { track, start, end: start + span.end - span.start, ..span }, .Size)
+    }
+    let value = s.value_under(span.track, x, y, is_rtl)
+    if grab.action is .Draw {
+        return if value >= span.start { s.fit(Span { end: s.snapped(value, round_up), ..span }, .Start) } else { s.fit(Span { start: s.snapped(value, round_down), ..span }, .End) }
+    }
+    if grab.edge is .Some(.Start) { s.fit(Span { start: s.snapped(value, nearest), ..span }, .End) } else { s.fit(Span { end: s.snapped(value, nearest), ..span }, .Start) }
+}
+
+priv fn Spans.Change.say(mut c: Spans.Change, action: Option<SpanAction>, span: Span) {
+    c.message = .Some(SpansMessage { action, span: span.clone(), label: "${span.track}, ${format_number(span.start)} to ${format_number(span.end)}" })
+}
+
+priv fn Spans.Change.commit(mut c: Spans.Change, s: Spans, spans: [Span], span: Span, action: SpanAction) {
+    if span_of(spans, span.id) == .Some(span.clone()) || !(s.overlaps || is_span_free(spans, span)) { return }
+    c.spans = .Some(replaced_span(spans, span))
+    c.say(.Some(action), span)
+}
+
+priv fn Spans.Change.remove(mut c: Spans.Change, spans: [Span], span: Span) {
+    c.spans = .Some([other.clone() for other in spans if other.id != span.id])
+    c.say(.Some(.Delete), span)
+}
+
+priv fn Spans.Change.on_key(mut c: Spans.Change, s: Spans, spans: [Span], span: Span, key: ui.KeyIn, is_shifted: bool, is_rtl: bool) {
+    c.source = .Keyboard
+    if key is .Delete | .Backspace {
+        c.reason = .RemovePress
+        c.remove(spans, span)
+        return
+    }
+    let .Some(next) = s.keyed(span, key, is_shifted, is_rtl) else { return }
+    c.reason = .MoveKey
+    c.commit(s, spans, next, if is_shifted { .Resize } else { .Move })
+    if next.track != span.track { c.follows = .Some(span.id.clone()) }
+}
+
+priv fn Spans.Change.on_mouse(mut c: Spans.Change, s: Spans, spans: [Span], input: ui.InputEvent, is_rtl: bool, grabbed: (f32, f32) -> Option<SpanGrab>) needs { Places } {
+    c.reason = .Drag
+    c.source = .Mouse
+    let was_dragging = c.drag.is_dragging()
+    match c.drag.follow(input) {
+        .Pressed { x, y } => c.grab = grabbed(x, y)
+        .Moved(moved) => {
+            let .Some(grab) = c.grab.clone() else { return }
+            let span = s.dragged(grab, moved.x, moved.y, is_rtl)
+            if s.overlaps || is_span_free(spans, span) { c.draft = .Some(Spans.Draft { action: grab.action, span }) }
+        }
+        .Ended { canceled, .. } => {
+            let .Some(grab) = c.grab.clone() else { return }
+            c.grab = .None
+            let dropped = c.draft.clone()
+            c.draft = .None
+            if canceled {
+                if was_dragging && !(grab.action is .Draw) { c.say(.None, grab.span) }
+                return
+            }
+            if dropped is .Some(draft) { c.commit(s, spans, draft.span, draft.action) } else if !was_dragging { c.click(s, spans, move grab) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Spans.Change.click(mut c: Spans.Change, s: Spans, spans: [Span], move grab: SpanGrab) {
+    if !(grab.action is .Draw) {
+        c.clicked = .Some(grab.span.id)
+        return
+    }
+    let .Some(size) = s.click_size else { return }
+    c.commit(s, spans, s.fit(Span { end: grab.span.start + size, ..grab.span }, .Size), .Draw)
+}
