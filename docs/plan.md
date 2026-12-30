@@ -11,8 +11,15 @@ Names keep UI SDK's words in Blood's spelling: `createRovingFocus` becomes `Rovi
 
 ## Batches
 
-1. The behaviors under everything else, in five groups that share no files: popups, lists and focus, the pointer, values and text, state.
-2. The components made from them.
+1. The behaviors, and the components that need only one group of them. The groups share no files:
+   - **Ground**: the test window, saving and undoing, the plain controls.
+   - **Popups**: layers, popover, tooltip, hover card, dialogs.
+   - **Focus**: arrow keys through rows, grids and tabs, shortcuts, cell ranges.
+   - **Lists**: filtering, long lists, trees, selecting ranges.
+   - **Drag**: reordering, moving between lists, the canvas.
+   - **Moving**: moving, resizing, sliders, motion.
+   - **Values**: numbers, dates, colors, languages, text fields.
+2. The components that need several groups: menus, comboboxes, calendars, drawers, toasts and the like.
 3. Watching changes, history, agents, the helper for testing your own app, and the skill that teaches coding agents to use Sinew.
 
 A group is finished when its cases are recorded in UI SDK, Sinew does the same in all of them, it was watched in a real window, and the tests passed on Windows. [What earns a case its place](design.md#checking-against-ui-sdk) is the same for every group.
@@ -87,7 +94,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `position` | Done for the four sides, flipping and shifting. Compared only through the dropdown so far, 1 |
 | `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for the kind a dropdown uses. Dialog, popover, tooltip, hover card and navigation kinds, 1 |
 | `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupViewport`, `popupSlots` | Planned, 1 |
-| `bindLayer`, `bindPersistentLayer`, `isDismissal`, `matchesSheet` | Planned, 1 |
+| `bindLayer`, `bindPersistentLayer`, `isDismissal` | Planned, 1 |
+| `matchesSheet` | Planned, 2 |
 | `supportsTopLayer` | Left out. A Blood window draws popups on top by itself |
 
 ### Preferences and storage
@@ -148,12 +156,13 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 2 |
-| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog`, `drawer`, `toast` | Planned, 1. They come with the popup behaviors |
+| `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 1 |
+| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Planned, 1 |
+| `listbox`, `tree`, `timeline`, `waterfall` | Planned, 1 |
+| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Planned, 1 |
+| `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `separator`, `field` | Planned, 1 |
+| `input`, `textarea`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Planned, 1 |
+| `slider`, `resizable`, `scroll-area` | Planned, 1 |
 | `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
-| `listbox`, `tree`, `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `stepper`, `pagination`, `timeline`, `waterfall` | Planned, 2 |
-| `button`, `toggle`, `checkbox`, `switch`, `radio`, `rating`, `slider`, `meter`, `progress` | Planned, 2 |
-| `input`, `textarea`, `label`, `field`, `number-input`, `password-input`, `otp-input`, `token-input` | Planned, 2 |
-| `date-input`, `time-input`, `calendar`, `date-picker`, `color-picker` | Planned, 2 |
-| `carousel`, `scroll-area`, `resizable`, `separator`, `avatar`, `image-cropper` | Planned, 2 |
+| `drawer`, `toast`, `carousel`, `image-cropper`, `calendar`, `date-picker`, `color-picker` | Planned, 2 |
 | `file-input` | Windows version, 2. Opens the file window of Windows |
