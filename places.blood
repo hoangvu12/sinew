@@ -25,6 +25,9 @@ pub service Places {
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
+    /// Notes where focus is, and says which part takes over the name of the one that had it, as
+    /// when an item moves to another list.
+    fn follow_focus(focused: ui.Id) -> Option<ui.Id>
 }
 
 @derive(Copy, Eq)
@@ -57,9 +60,16 @@ priv struct Place {
     name: Option<ui.Id> = .None
 }
 
+@derive(Copy)
+priv struct NamedPart {
+    name: ui.Id
+    part: ui.Id
+}
+
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     names: Map<ui.Id, ui.Id> = Map.new()
+    focused: Option<NamedPart> = .None
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
@@ -147,14 +157,31 @@ pub layer Places.Live: Places {
     fn part_named(name: ui.Id) -> Option<ui.Id> {
         known.with { mut k => k.names.lookup(name) }
     }
+    fn follow_focus(focused: ui.Id) -> Option<ui.Id> {
+        known.with { mut k =>
+            let heir: Option<ui.Id> = if focused.is_none() && k.focused is .Some(last) && k.names.lookup(last.name) != .Some(last.part) { k.names.lookup(last.name) } else { .None }
+            let now = heir ?? focused
+            k.focused = if (k.places.lookup(now) ?? Place {}).name is .Some(name) { .Some(NamedPart { name, part: now }) } else { .None }
+            heir
+        }
+    }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
+    let has_followed = is_active && follow_focus(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
     let holder = Places.take_holder()
     let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
-    Places.take_changed() || has_switched || is_held
+    Places.take_changed() || has_switched || has_followed || is_held
+}
+
+priv fn follow_focus<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let .Some(heir) = Places.follow_focus(scene.focused()) else { return false }
+    let is_from_pointer = scene.eph.pointer_focus
+    let _ = scene.eph.focus_to(heir)
+    scene.eph.pointer_focus = is_from_pointer
+    true
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {

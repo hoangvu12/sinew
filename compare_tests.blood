@@ -151,9 +151,9 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
-        if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
         let focused = w.scene.focused()
         let has_changed = look_at(mut w.scene, w.is_active)
+        if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
         is_woken = w.scene.focused() != focused
         if has_changed { w.scene.invalidate() } else if !is_woken && !is_due && !w.scene.wants_frame_now() { return }
     }
