@@ -1,4 +1,5 @@
 const cases = [
+  ["accents don't count", {}, ["press trigger", "results crème,leek", "type creme"]],
   ["keys in the search field", {}, ["press trigger", "key ArrowUp", "key ArrowDown", "key ArrowDown", "key PageDown", "key PageUp", "type ro", "key Home", "type b", "key End", "key Space", "key Backspace", "key Alt+ArrowUp"]],
   ["closing empties the search once the list has left", { animated: true }, ["press trigger", "type b", "wait 400", "key Escape", "wait 60", "wait 400"]],
   ["matching from the start", { filter: "startsWith" }, ["press trigger", "type b", "type r", "key Backspace", "key Backspace", "type sour", "type  l"]],
