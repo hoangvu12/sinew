@@ -1,0 +1,245 @@
+namespace sinew
+
+priv const LAYERS: str = "layers"
+
+priv const UNMEASURED_OPACITY: f32 = 0.001
+
+/// The window's root: the page, and every popup above it. Draw it outermost, with popups after
+/// the page as its direct children, so a popup covers the window and can find its own parts.
+pub fn layers<Msg>(mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.stack(LAYERS, ui.Box.fill()) { mut v => body(mut v) }
+}
+
+/// Where a popup is between closed and open.
+@derive(Copy, Eq, Hash, Show)
+pub enum Phase {
+    Closed
+    Open
+    /// Closed for the person, still drawn while the app animates it out for [[Popup.exit]].
+    Closing
+}
+
+/// What happened on a popup's parts. Hand it to [[Popup.propose]] or to the control that owns it.
+@derive(Eq)
+pub enum Popup.Event {
+    Trigger { id: ui.Id, input: ui.InputEvent }
+    /// Assistive technology pressed the trigger.
+    Activated { id: ui.Id }
+    Content { input: ui.InputEvent }
+    /// A press beside the popup, in window coordinates.
+    Outside { x: f32, y: f32 }
+    Left { turn: u64 }
+    Gone { turn: u64 }
+}
+
+/// What a popup wants to change. Set `open` to `.None` to refuse it.
+@derive(Eq)
+pub struct Popup.Change {
+    pub open: Option<bool>
+    pub reason: Reason
+    pub source: Source
+    priv next: Popup
+    priv returns_focus: bool = true
+}
+
+/// A layer beside its trigger: it opens, stays in view, takes focus, and closes on Escape, on a
+/// press outside and when focus leaves. `name` tells it from the window's other popups.
+@derive(Eq)
+pub struct Popup {
+    pub name: str
+    pub position: Position = Position {}
+    /// Whether Escape, an outside press and focus leaving may close it.
+    pub dismissible: bool = true
+    /// How long it stays drawn after closing, for an animation of the app's own.
+    pub exit: std.time.Duration = std.time.millis(0)
+    pub phase: Phase = .Closed
+    priv trigger: Option<ui.Id> = .None
+    priv anchor: ui.Rect = ui.Rect.zero()
+    priv rect: Option<ui.Rect> = .None
+    priv has_focus: bool = false
+    priv turn: u64 = 0
+}
+
+pub fn Popup.is_open(p: Popup) -> bool {
+    p.phase is .Open
+}
+
+/// The trigger's width, for a popup that is at least as wide.
+pub fn Popup.anchor_width(p: Popup) -> f32 {
+    p.anchor.w
+}
+
+/// The room the popup has on its side of the trigger.
+pub fn Popup.available<Msg>(p: Popup, mut v: ui.View<Msg>) -> ui.Size {
+    p.placement(mut v).available
+}
+
+/// What `event` would change, without changing it.
+pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change {
+    let change = popup_unchanged(p)
+    match move event {
+        .Trigger { id, input } => {
+            change.next.trigger = .Some(id)
+            change.next.anchor = input.rect
+            match input.kind {
+                .Down { button: .Left, .. } => change.ask(!p.is_open(), .TriggerPress, .Mouse)
+                .Key { key: .Enter | .Space, .. } => change.ask(!p.is_open(), .TriggerPress, .Keyboard)
+                _ => ()
+            }
+        }
+        .Activated { id } => {
+            change.next.trigger = .Some(id)
+            change.ask(!p.is_open(), .TriggerPress, .Programmatic)
+        }
+        .Content { input } => match input.kind {
+            .Focus => {
+                change.next.rect = .Some(input.rect)
+                change.next.has_focus = true
+            }
+            .Blur => change.next.has_focus = false
+            .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
+            .Key { key: .Tab, .. } => change.dismiss(.FocusOut, .Keyboard)
+            _ => ()
+        }
+        .Outside { x, y } => {
+            if p.anchor.contains(x, y) { change.ask(false, .TriggerPress, .Mouse) } else { change.dismiss(.OutsidePress, .Mouse) }
+        }
+        .Left { turn } => if turn == p.turn && p.is_open() && !p.has_focus {
+            change.returns_focus = false
+            change.dismiss(.FocusOut, .Programmatic)
+        }
+        .Gone { turn } => if turn == p.turn && p.phase is .Closing { change.next.phase = .Closed }
+    }
+    change
+}
+
+priv fn popup_unchanged(p: Popup) -> Popup.Change {
+    Popup.Change { open: .None, reason: .Imperative, source: .Programmatic, next: p.clone() }
+}
+
+/// Carries out what [[Popup.propose]] returned, and queues the focus moves and timers it needs.
+pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+    let had_focus = p.has_focus
+    let was_open = p.is_open()
+    let (open, returns_focus) = (change.open, change.returns_focus)
+    p = change.next
+    if had_focus && !p.has_focus && was_open { cmds.after(std.time.millis(0), wrap(.Left { turn: p.turn })) }
+    match open {
+        .Some(true) => p.show(mut cmds)
+        .Some(false) => p.hide(returns_focus, mut cmds, wrap)
+        .None => ()
+    }
+}
+
+/// [[Popup.propose]] and [[Popup.apply]] in one, for an app that refuses nothing.
+pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) -> Popup.Change {
+    let change = p.propose(move event)
+    p.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Attaches the trigger to the part drawn last.
+pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) {
+    let id = v.last_id()
+    v.describe(if p.is_open() { ui.EXPANDED } else { 0u8 }, "")
+    v.on_click(wrap(.Activated { id }))
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } | .Key { key: .Enter | .Space, .. } => .Send(wrap(.Trigger { id, input }))
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws the popup beside its trigger while it is open or closing. Call it as a direct child of
+/// [[layers]].
+pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () {
+    if p.phase is .Closed { return }
+    let window = v.vp()
+    let is_rtl = v.rtl()
+    let (position, anchor) = (p.position, p.anchor)
+    let is_open = p.is_open()
+    let place = if p.rect is .Some(_) { p.placement(mut v) } else { Placement { x: 0.0, y: 0.0, side: .Bottom, available: window } }
+    let is_above = place.side is .Top
+    let below = window.h - place.y - popup_size(p).h
+    let direction: ui.Direction = if is_rtl { .RightToLeft } else { .LeftToRight }
+    let layer = v.style(ui.Style { overlay: true, blocks_input: is_open, direction: .LeftToRight })
+    let shown = v.style(ui.Style { direction, opacity: if p.rect is .Some(_) { 1.0 } else { UNMEASURED_OPACITY } })
+    v.col(p.name, ui.Box { w: .Fill, h: .Fill, style: layer }) { mut v =>
+        if is_above { v.space() } else { v.spacer("above", .Fill, .Fixed { pt: std.num.max(0.0, place.y) }) }
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: std.num.max(0.0, place.x) }, .Fixed { pt: 0.0 })
+            v.col("content", ui.Box { w: .Hug, h: .Hug, style: shown }) { mut v => body(mut v) }
+            v.on_input { move input =>
+                match input.kind {
+                    .Down { .. } => .Take
+                    .Focus => {
+                        let size = ui.Size { w: input.rect.w, h: input.rect.h }
+                        let at = position.place(anchor, size, window, is_rtl)
+                        let rect = ui.Rect.new(at.x, at.y, size.w, size.h)
+                        .Send(wrap(.Content { input: ui.InputEvent { rect, ..input } }))
+                    }
+                    .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Content { input }))
+                    _ => .Pass
+                }
+            }
+        }
+        if is_above { v.spacer("below", .Fill, .Fixed { pt: std.num.max(0.0, below) }) }
+    }
+    if !is_open { return }
+    v.on_input { move input =>
+        match input.kind {
+            .Down { .. } => .Send(wrap(.Outside { x: input.rect.x + input.x, y: input.rect.y + input.y }))
+            _ => .Pass
+        }
+    }
+}
+
+/// Opens it from code, beside the trigger drawn at `trigger`.
+pub fn Popup.open<Msg>(mut p: Popup, trigger: ui.Id, mut cmds: ui.Cmds<Msg>) {
+    p.trigger = .Some(trigger)
+    p.show(mut cmds)
+}
+
+priv fn popup_content_id(p: Popup) -> ui.Id {
+    ui.key(LAYERS).child(p.name).child("line").child("content")
+}
+
+priv fn popup_size(p: Popup) -> ui.Size {
+    let rect = p.rect ?? ui.Rect.zero()
+    ui.Size { w: rect.w, h: rect.h }
+}
+
+priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>) {
+    p.phase = .Open
+    p.turn += 1
+    p.rect = .None
+    p.has_focus = false
+    cmds.focus(popup_content_id(p))
+}
+
+priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+    p.has_focus = false
+    if p.exit > std.time.millis(0) {
+        p.phase = .Closing
+        cmds.after(p.exit, wrap(.Gone { turn: p.turn }))
+    } else {
+        p.phase = .Closed
+    }
+    if returns_focus && p.trigger is .Some(id) { cmds.focus(id) }
+}
+
+priv fn Popup.placement<Msg>(p: Popup, mut v: ui.View<Msg>) -> Placement {
+    let window = v.vp()
+    p.position.place(p.anchor, popup_size(p), window, v.rtl())
+}
+
+priv fn Popup.Change.ask(mut c: Popup.Change, open: bool, reason: Reason, source: Source) {
+    c.open = .Some(open)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Popup.Change.dismiss(mut c: Popup.Change, reason: Reason, source: Source) {
+    if c.next.dismissible { c.ask(false, reason, source) }
+}

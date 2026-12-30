@@ -1,0 +1,89 @@
+namespace sinew
+
+@derive(Eq, Show)
+priv struct RangeAnchor {
+    value: str
+    base: Vec<str>
+}
+
+/// The selected values of a list: one, or several with `multiple`, with ranges that start at the
+/// value chosen last.
+@derive(Eq, Show, std.Default)
+pub struct Selection {
+    pub values: Vec<str> = []
+    pub multiple: bool = false
+    priv anchor: Option<RangeAnchor> = .None
+}
+
+pub fn Selection.contains(s: Selection, value: str) -> bool {
+    s.values.contains(value)
+}
+
+/// Selects only `value`, and starts the next range there.
+pub fn Selection.choose(mut s: Selection, value: str) {
+    s.values = [value.clone()]
+    s.set_anchor(value)
+}
+
+/// Adds or removes `value`, and starts the next range there. Without `multiple` it selects
+/// `value`, or clears it.
+pub fn Selection.toggle(mut s: Selection, value: str) {
+    if s.contains(value) {
+        s.values = s.values.filter { held => held != value }
+    } else if s.multiple {
+        s.values.push(value.clone())
+    } else {
+        s.values = [value.clone()]
+    }
+    s.set_anchor(value)
+}
+
+/// Selects every enabled item between the anchor and `to`. `from` is where a range starts when
+/// nothing was chosen yet. With `additive` the range adds to what was selected when it started.
+/// Without `multiple` it chooses `to`.
+pub fn Selection.extend(mut s: Selection, items: [Item], to: str, from: Option<str>, additive: bool) {
+    if !s.multiple {
+        s.choose(to)
+        return
+    }
+    let is_stale = match s.anchor {
+        .Some(anchor) => index_of(items, anchor.value) is .None
+        .None => true
+    }
+    if is_stale { s.set_anchor(from ?? to) }
+    let .Some(anchor) = s.anchor.clone() else { return }
+    let .Some(start) = index_of(items, anchor.value) else { return }
+    let .Some(end) = index_of(items, to) else { return }
+    let next: Vec<str> = if additive { anchor.base } else { [] }
+    for i in std.num.min(start, end)..=std.num.max(start, end) {
+        if !items[i].disabled && !next.contains(items[i].value) { next.push(items[i].value.clone()) }
+    }
+    s.values = next
+}
+
+/// Selects every enabled item, or none of them once they all are.
+pub fn Selection.toggle_all(mut s: Selection, items: [Item]) {
+    let is_full = true
+    for item in items {
+        if !item.disabled && !s.contains(item.value) { is_full = false }
+    }
+    let next = s.values.filter { held =>
+        let at = index_of(items, held)
+        !is_full || at is .None || (at is .Some(i) && items[i].disabled)
+    }
+    if !is_full {
+        for item in items {
+            if !item.disabled && !next.contains(item.value) { next.push(item.value.clone()) }
+        }
+    }
+    s.values = next
+}
+
+pub fn Selection.clear(mut s: Selection) {
+    s.values = []
+    s.anchor = .None
+}
+
+priv fn Selection.set_anchor(mut s: Selection, value: str) {
+    s.anchor = .Some(RangeAnchor { value: value.clone(), base: s.values.clone() })
+}

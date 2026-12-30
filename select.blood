@@ -1,0 +1,383 @@
+namespace sinew
+
+priv const HOLD_NS: u64 = 200_000_000
+priv const DRAG_DISTANCE: f32 = 4.0
+
+/// What happened on a select's parts. Hand it to [[Select.on]] or [[Select.propose]].
+@derive(Eq)
+pub enum Select.Event {
+    Popup(Popup.Event)
+    Item { index: u64, input: ui.InputEvent }
+    Chosen { index: u64 }
+}
+
+/// What a select wants to change. Set `values` or `open` to `.None` to refuse that part of it.
+@derive(Eq)
+pub struct Select.Change {
+    pub values: Option<Vec<str>>
+    pub open: Option<bool>
+    pub reason: Reason
+    pub source: Source
+    priv next: Select
+    priv popup: Popup.Change
+    priv start: Option<str> = .None
+    priv focus: Option<ui.Id> = .None
+}
+
+/// A press on the trigger that is still held, and where it is now.
+@derive(Copy, Eq)
+priv struct Press {
+    from_x: f32
+    from_y: f32
+    since_ns: u64
+    x: f32
+    y: f32
+    is_released: bool = false
+}
+
+@derive(Copy, Eq)
+priv struct Mark {
+    index: u64
+    rect: ui.Rect
+}
+
+/// A control that picks one item from a popup list, or several with `selection.multiple`: a
+/// [[Popup]], a [[Listbox]] and a [[Selection]] that share one set of keys.
+@derive(Eq)
+pub struct Select {
+    pub popup: Popup
+    pub list: Listbox = Listbox {}
+    pub selection: Selection = Selection {}
+    /// Whether an arrow key goes around the ends of the list.
+    pub wrap: bool = true
+    pub disabled: bool = false
+    /// Opens and moves, but keeps its value.
+    pub read_only: bool = false
+    priv press: Option<Press> = .None
+    priv mark: Option<Mark> = .None
+    priv pointer: Option<(f32, f32)> = .None
+}
+
+/// A closed select. `name` tells its popup from the window's others.
+pub fn Select.new(name: str) -> Select {
+    Select { popup: Popup { name: name.clone() } }
+}
+
+pub fn Select.is_open(s: Select) -> bool {
+    s.popup.is_open()
+}
+
+/// The labels of the selected items, in the order they were selected.
+pub fn Select.labels(s: Select, items: [Item]) -> Vec<str> {
+    let labels: Vec<str> = []
+    for value in s.selection.values {
+        if index_of(items, value) is .Some(at) { labels.push(items[at].label.clone()) }
+    }
+    labels
+}
+
+/// What `event` would change, without changing it. `items` are the ones the list shows.
+pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Select.Change {
+    let change = Select.Change {
+        values: .None, open: .None, reason: .Imperative, source: .Programmatic,
+        next: s.clone(), popup: popup_unchanged(s.popup),
+    }
+    match move event {
+        .Popup(e) => change.on_popup(s, move e, items)
+        .Item { index, input } => change.on_item(index, input, items)
+        .Chosen { index } => change.choose(items, index, .Mouse)
+    }
+    change
+}
+
+/// Carries out what [[Select.propose]] returned.
+pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) {
+    let focus = change.focus
+    let was_open = s.is_open()
+    s = change.next
+    if change.values is .Some(values) { s.selection.values = values }
+    change.popup.open = change.open
+    s.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
+    if s.is_open() && !was_open {
+        s.list.highlighted = change.start
+        s.mark = .None
+    } else if !s.is_open() && was_open {
+        s.list.highlighted = .None
+        s.list.typeahead.reset()
+    }
+    if s.is_open() && focus is .Some(id) { cmds.focus(id) }
+}
+
+/// [[Select.propose]] and [[Select.apply]] in one, for an app that refuses nothing.
+pub fn Select.on<Msg>(mut s: Select, move event: Select.Event, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) -> Select.Change {
+    let change = s.propose(move event, items)
+    s.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Attaches the trigger to the part drawn last.
+pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Event) -> Msg) {
+    let id = v.last_id()
+    let is_held = s.press is .Some(_)
+    v.describe((if s.is_open() { ui.EXPANDED } else { 0u8 }) | (if s.disabled { ui.DISABLED } else { 0u8 }), "")
+    if s.disabled { return }
+    v.on_click(wrap(.Popup(.Activated { id })))
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Down { button: .Left, .. } | .Up { .. } | .Cancel | .Focus | .Text { .. } => true
+            .Move => is_held
+            .Key { key, .. } => key is .Enter | .Space | .Up | .Down | .Home | .End
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Popup(.Trigger { id, input }))) } else { .Pass }
+    }
+}
+
+/// Draws the list beside the trigger while it is open. Call it as a direct child of [[layers]],
+/// and draw every item with [[Select.item]] directly in `body`.
+@inline
+pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () {
+    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v =>
+        v.col("items", surface) { mut v => body(mut v) }
+    }
+}
+
+/// Draws item `index` of the list the app hands to [[Select.on]].
+pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, index: u64, item: Item, row: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.row_ix(index, row) { mut v => body(mut v) }
+    let selected = if s.selection.contains(item.value) { ui.SELECTED } else { 0u8 }
+    let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
+    v.describe(ui.SELECTABLE | selected | disabled, "")
+    if item.disabled { return }
+    v.on_click(wrap(.Chosen { index }))
+    v.on_input { move input =>
+        match input.kind {
+            .Move | .Focus | .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Item { index, input }))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn select_item_id(s: Select, index: u64) -> ui.Id {
+    popup_content_id(s.popup).child("items").index(index)
+}
+
+priv fn Select.Change.on_popup(mut c: Select.Change, s: Select, move event: Popup.Event, items: [Item]) {
+    c.popup = s.popup.propose(event.clone())
+    match move event {
+        .Trigger { input, .. } => c.on_trigger(input, items)
+        .Content { input } => match input.kind {
+            .Focus => {
+                if c.next.list.index(items) is .Some(at) { c.focus = .Some(select_item_id(c.next, at)) }
+            }
+            .Key { key: .Escape | .Tab, .. } | .Blur => c.take_popup()
+            _ => c.on_list_input(input, items)
+        }
+        .Activated { .. } => {
+            c.take_popup()
+            c.start = initial(s, items, .Selected)
+        }
+        _ => c.take_popup()
+    }
+}
+
+priv fn Select.Change.take_popup(mut c: Select.Change) {
+    c.open = c.popup.open
+    c.reason = c.popup.reason
+    c.source = c.popup.source
+}
+
+@derive(Copy, Eq)
+priv enum Start {
+    Selected
+    First
+    Last
+}
+
+priv fn initial(s: Select, items: [Item], start: Start) -> Option<str> {
+    let first: Option<str> = .None
+    let last: Option<str> = .None
+    for item in items {
+        if item.disabled { continue }
+        if start is .Selected && s.selection.contains(item.value) { return .Some(item.value.clone()) }
+        if first is .None { first = .Some(item.value.clone()) }
+        last = .Some(item.value.clone())
+    }
+    if start is .Last { last } else { first }
+}
+
+priv fn Select.Change.open_list(mut c: Select.Change, items: [Item], start: Start, source: Source) {
+    c.open = .Some(true)
+    c.reason = .TriggerPress
+    c.source = source
+    c.start = initial(c.next, items, start)
+}
+
+priv fn Select.Change.on_trigger(mut c: Select.Change, input: ui.InputEvent, items: [Item]) {
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    match input.kind {
+        .Down { .. } => {
+            c.next.press = .Some(Press { from_x: x, from_y: y, since_ns: input.time_ns, x, y })
+            c.open_list(items, .Selected, .Mouse)
+        }
+        .Move => if c.next.press is .Some(press) {
+            c.next.press = .Some(Press { x, y, ..press })
+            c.follow_press(items)
+        }
+        .Up { .. } => if c.next.press is .Some(press) {
+            let is_held = input.time_ns >= press.since_ns + HOLD_NS
+            let (dx, dy) = (x - press.from_x, y - press.from_y)
+            let is_dragged = dx * dx + dy * dy > DRAG_DISTANCE * DRAG_DISTANCE
+            if (is_held || is_dragged) && !input.rect.contains(x, y) {
+                c.next.press = .Some(Press { x, y, is_released: true, ..press })
+                c.follow_press(items)
+            } else {
+                c.next.press = .None
+            }
+        }
+        .Cancel => c.next.press = .None
+        .Key { key, .. } => match key {
+            .Up | .Down => c.open_list(items, .Selected, .Keyboard)
+            .Home => c.open_list(items, .First, .Keyboard)
+            .End => c.open_list(items, .Last, .Keyboard)
+            .Space => {
+                if c.next.list.typeahead.is_typing(input.time_ns) {
+                    c.type_on_trigger(items, " ", input.time_ns)
+                } else {
+                    c.open_list(items, .Selected, .Keyboard)
+                }
+            }
+            _ => c.open_list(items, .Selected, .Keyboard)
+        }
+        .Text { text } => c.type_on_trigger(items, text, input.time_ns)
+        _ => ()
+    }
+}
+
+priv fn Select.Change.type_on_trigger(mut c: Select.Change, items: [Item], typed: str, now_ns: u64) {
+    if c.next.selection.multiple || c.next.read_only { return }
+    let current: Option<str> = if c.next.selection.values.is_empty() { .None } else { .Some(c.next.selection.values[0].clone()) }
+    let list = Listbox { highlighted: current.clone(), typeahead: c.next.list.typeahead.clone() }
+    let is_found = list.type_text(items, typed, now_ns)
+    c.next.list.typeahead = list.typeahead
+    if !is_found || list.highlighted == current { return }
+    if list.highlighted is .Some(value) {
+        c.values = .Some([value.clone()])
+        c.reason = .ListNavigation
+        c.source = .Keyboard
+    }
+}
+
+priv fn Select.Change.on_item(mut c: Select.Change, index: u64, input: ui.InputEvent, items: [Item]) {
+    match input.kind {
+        .Focus => {
+            c.popup.next.has_focus = true
+            c.next.mark = .Some(Mark { index, rect: input.rect })
+            c.follow_press(items)
+        }
+        .Blur => {
+            c.popup = c.next.popup.propose(.Content { input: input.clone() })
+        }
+        .Move => {
+            let at = (input.rect.x + input.x, input.rect.y + input.y)
+            let is_still = c.next.pointer is .Some(before) && before == at
+            c.next.pointer = .Some(at)
+            if !is_still || c.next.list.highlighted is .None { c.highlight(items, index) }
+        }
+        _ => c.on_list_input(input, items)
+    }
+}
+
+priv fn Select.Change.highlight(mut c: Select.Change, items: [Item], index: u64) {
+    c.next.list.highlighted = .Some(items[index].value.clone())
+    c.focus = .Some(select_item_id(c.next, index))
+}
+
+priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, items: [Item]) {
+    match input.kind {
+        .Key { key, .. } => match key {
+            .Escape | .Tab => {
+                c.popup = c.next.popup.propose(.Content { input: input.clone() })
+                c.take_popup()
+            }
+            .Enter => if c.next.list.index(items) is .Some(at) { c.choose(items, at, .Keyboard) }
+            .Space => {
+                if c.next.list.typeahead.is_typing(input.time_ns) && c.next.list.type_text(items, " ", input.time_ns) {
+                    c.focus_highlighted(items)
+                } else if c.next.list.index(items) is .Some(at) {
+                    c.next.list.typeahead.reset()
+                    c.choose(items, at, .Keyboard)
+                }
+            }
+            .Down if input.mods.opt => ()
+            .Up if input.mods.opt => {
+                let at = c.next.list.index(items)
+                if at is .Some(index) && !c.next.selection.multiple { c.choose(items, index, .Keyboard) } else { c.close(.ItemPress, .Keyboard) }
+            }
+            _ => if list_step(key) is .Some(step) {
+                let whole = match step {
+                    .By(count) => if count > 1 { Step.Last } else if count < -1 { Step.First } else { step }
+                    _ => step
+                }
+                c.next.list.move_by(items, whole, c.next.wrap)
+                c.focus_highlighted(items)
+            }
+        }
+        .Text { text } => if c.next.list.type_text(items, text, input.time_ns) { c.focus_highlighted(items) }
+        _ => ()
+    }
+}
+
+priv fn Select.Change.focus_highlighted(mut c: Select.Change, items: [Item]) {
+    if c.next.list.index(items) is .Some(at) { c.focus = .Some(select_item_id(c.next, at)) }
+}
+
+priv fn Select.Change.choose(mut c: Select.Change, items: [Item], index: u64, source: Source) {
+    c.next.press = .None
+    if items[index].disabled || c.next.read_only { return }
+    let selection = c.next.selection.clone()
+    if selection.multiple {
+        selection.toggle(items[index].value)
+    } else {
+        selection.choose(items[index].value)
+        c.close(.ItemPress, source)
+    }
+    c.reason = .ItemPress
+    c.source = source
+    if selection.values != c.next.selection.values { c.values = .Some(selection.values.clone()) }
+}
+
+priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source) {
+    c.open = .Some(false)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Select.Change.follow_press(mut c: Select.Change, items: [Item]) {
+    let .Some(press) = c.next.press else { return }
+    let .Some(mark) = c.next.mark else { return }
+    let list = c.next.popup.rect ?? ui.Rect.zero()
+    if !list.contains(press.x, press.y) { return c.end_press(press) }
+    if mark.rect.contains(press.x, press.y) {
+        if press.is_released { c.choose(items, mark.index, .Mouse) }
+        return
+    }
+    let rows = (press.y - mark.rect.y) / mark.rect.h
+    let count = if rows < 0.0 { rows.to_i64() - 1 } else { rows.to_i64() }
+    let to = std.num.clamp(mark.index.to_i64() + count, 0, items.len().to_i64() - 1).to_u64()
+    if nearest_enabled(items, to, mark.index) is .Some(at) { c.highlight(items, at) } else { c.end_press(press) }
+}
+
+priv fn Select.Change.end_press(mut c: Select.Change, press: Press) {
+    if press.is_released { c.next.press = .None }
+}
+
+/// The enabled item closest to `to` on the way back to `from`, or `.None` when that is `from`.
+priv fn nearest_enabled(items: [Item], to: u64, from: u64) -> Option<u64> {
+    let at = to
+    while at != from {
+        if !items[at].disabled { return .Some(at) }
+        at = if at > from { at - 1 } else { at + 1 }
+    }
+    .None
+}

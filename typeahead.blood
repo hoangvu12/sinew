@@ -1,0 +1,58 @@
+namespace sinew
+
+/// How long a typed query waits for its next letter before it starts over.
+pub const TYPEAHEAD_TIMEOUT_NS: u64 = 500_000_000
+
+/// Finds an item as someone types its name. Letters build a query that clears after
+/// [[TYPEAHEAD_TIMEOUT_NS]]. The same letter again steps through the items that start with it.
+@derive(Eq, Show, std.Default)
+pub struct Typeahead {
+    priv query: str = ""
+    priv last: str = ""
+    priv stepping: bool = false
+    priv typed_ns: u64 = 0
+}
+
+/// Whether a query is under way, so Space continues it instead of choosing.
+pub fn Typeahead.is_typing(t: Typeahead, now_ns: u64) -> bool {
+    !t.query.is_empty() && now_ns < t.typed_ns + TYPEAHEAD_TIMEOUT_NS
+}
+
+pub fn Typeahead.reset(mut t: Typeahead) {
+    t = Typeahead {}
+}
+
+/// The next label that starts with what was typed, searching from `current` and around the end.
+/// An empty label never matches, so pass one for an item that can't be reached.
+pub fn Typeahead.search(mut t: Typeahead, typed: str, labels: [str], current: Option<u64>, now_ns: u64) -> Option<u64> {
+    if !t.is_typing(now_ns) { t.reset() }
+    if typed == " " && t.query.is_empty() { return .None }
+    t.typed_ns = now_ns
+    let letter = fold(typed)
+    t.stepping = letter == t.last && (t.stepping || t.query == t.last)
+    t.query.push(letter)
+    let is_first = t.query == letter
+    let here = current ?? 0
+    let after = if current is .Some(at) { at + 1 } else { 0 }
+    let found = if t.stepping {
+        let whole = scan(labels, t.query, here)
+        if whole is .Some(_) { whole } else { scan(labels, letter, after) }
+    } else {
+        scan(labels, t.query, if is_first { after } else { here })
+    }
+    t.last = letter
+    found
+}
+
+priv fn scan(labels: [str], prefix: str, start: u64) -> Option<u64> {
+    for step in 0..labels.len() {
+        let at = (start + step) % labels.len()
+        if fold(labels[at]).starts_with(prefix) { return .Some(at) }
+    }
+    .None
+}
+
+priv fn fold(text: str) -> str {
+    let folded = std.text.lower(text).trim()
+    if folded.is_empty() { text.clone() } else { folded }
+}

@@ -1,0 +1,42 @@
+namespace sinew
+
+/// Why something changed, in the words UI SDK uses.
+@derive(Copy, Eq, Hash, Show)
+pub enum Reason {
+    /// A press, Enter or Space on the part that opens and closes.
+    TriggerPress
+    /// An item was chosen.
+    ItemPress
+    /// Arrow keys or typing moved the selection.
+    ListNavigation
+    /// A press beside the popup.
+    OutsidePress
+    EscapeKey
+    /// Focus went somewhere else.
+    FocusOut
+    /// The app asked for it.
+    Imperative
+}
+
+/// What the person used to cause a change.
+@derive(Copy, Eq, Hash, Show)
+pub enum Source {
+    Mouse
+    Keyboard
+    Programmatic
+}
+
+/// One entry of a list. `value` identifies it, `label` is what typing searches.
+@derive(Eq, Show)
+pub struct Item {
+    pub value: str
+    pub label: str
+    pub disabled: bool = false
+}
+
+pub fn index_of(items: [Item], value: str) -> Option<u64> {
+    for i in 0..items.len() {
+        if items[i].value == value { return .Some(i) }
+    }
+    .None
+}

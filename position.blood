@@ -1,0 +1,157 @@
+namespace sinew
+
+/// The side of its trigger a popup opens on. `Start` and `End` follow the reading direction.
+@derive(Copy, Eq, Hash, Show)
+pub enum Side {
+    Top
+    Bottom
+    Left
+    Right
+    Start
+    End
+}
+
+/// How a popup lines up along that side. `Start` and `End` follow the reading direction above and
+/// below a trigger.
+@derive(Copy, Eq, Hash, Show)
+pub enum Align {
+    Start
+    Center
+    End
+}
+
+/// Where a popup goes beside its trigger, in points.
+@derive(Copy, Eq, Show)
+pub struct Position {
+    pub side: Side = .Bottom
+    pub align: Align = .Start
+    /// The gap between the trigger and the popup.
+    pub side_offset: f32 = 4.0
+    /// A shift along the trigger.
+    pub align_offset: f32 = 0.0
+    /// The room kept free at the window's edges.
+    pub collision_padding: f32 = 8.0
+}
+
+/// Where a popup ended up, and the room it has there.
+@derive(Copy, Eq, Show)
+pub struct Placement {
+    pub x: f32
+    pub y: f32
+    pub side: Side
+    pub available: ui.Size
+}
+
+/// Places a popup of `size` beside `anchor` in a `window`: it flips to the other side when that
+/// overflows less, then shifts along the trigger to stay in view.
+pub fn Position.place(p: Position, anchor: ui.Rect, size: ui.Size, window: ui.Size, rtl: bool) -> Placement {
+    let side = physical_side(p.side, rtl)
+    let align = physical_align(side, p.align, rtl)
+    let (x, y) = p.beside(anchor, size, side, align)
+    let over = p.overflow(side, x, y, size, window)
+    if over > 0.0 {
+        let other = opposite(side)
+        let (other_x, other_y) = p.beside(anchor, size, other, align)
+        if p.overflow(other, other_x, other_y, size, window) < over {
+            side = other
+            x = other_x
+            y = other_y
+        }
+    }
+    let pad = p.collision_padding
+    let available = p.available(side, anchor, window)
+    let bottom = window.h - size.h - pad
+    let right = window.w - size.w - pad
+    if p.overflow(side, x, y, size, window) > 0.0 {
+        if is_vertical(side) && anchor.h >= size.h && size.h > 0.0 {
+            y = clamp(clamp(y, pad, bottom), anchor.y, anchor.y + anchor.h - size.h)
+            available.h = std.num.max(0.0, window.h - pad * 2.0)
+        } else if !is_vertical(side) && anchor.w >= size.w && size.w > 0.0 {
+            x = clamp(clamp(x, pad, right), anchor.x, anchor.x + anchor.w - size.w)
+            available.w = std.num.max(0.0, window.w - pad * 2.0)
+        }
+    }
+    if is_vertical(side) {
+        let shifted = clamp(x, pad, right)
+        if shifted != x { x = clamp(shifted, anchor.x - size.w, anchor.x + anchor.w) }
+    } else {
+        let shifted = clamp(y, pad, bottom)
+        if shifted != y { y = clamp(shifted, anchor.y - size.h, anchor.y + anchor.h) }
+    }
+    Placement { x, y, side, available }
+}
+
+priv fn Position.beside(p: Position, anchor: ui.Rect, size: ui.Size, side: Side, align: Align) -> (f32, f32) {
+    let x = match align {
+        .Start => anchor.x + p.align_offset
+        .Center => anchor.x + anchor.w / 2.0 - size.w / 2.0 + p.align_offset
+        .End => anchor.x + anchor.w - size.w - p.align_offset
+    }
+    let y = match align {
+        .Start => anchor.y + p.align_offset
+        .Center => anchor.y + anchor.h / 2.0 - size.h / 2.0 + p.align_offset
+        .End => anchor.y + anchor.h - size.h - p.align_offset
+    }
+    match side {
+        .Top => (x, anchor.y - size.h - p.side_offset)
+        .Left | .Start => (anchor.x - size.w - p.side_offset, y)
+        .Right | .End => (anchor.x + anchor.w + p.side_offset, y)
+        .Bottom => (x, anchor.y + anchor.h + p.side_offset)
+    }
+}
+
+priv fn Position.overflow(p: Position, side: Side, x: f32, y: f32, size: ui.Size, window: ui.Size) -> f32 {
+    let pad = p.collision_padding
+    match side {
+        .Top => pad - y
+        .Left | .Start => pad - x
+        .Right | .End => x + size.w - (window.w - pad)
+        .Bottom => y + size.h - (window.h - pad)
+    }
+}
+
+priv fn Position.available(p: Position, side: Side, anchor: ui.Rect, window: ui.Size) -> ui.Size {
+    let pad = p.collision_padding
+    let room = ui.Size { w: window.w - pad * 2.0, h: window.h - pad * 2.0 }
+    match side {
+        .Top => room.h = anchor.y - p.side_offset - pad
+        .Left | .Start => room.w = anchor.x - p.side_offset - pad
+        .Right | .End => room.w = window.w - pad - (anchor.x + anchor.w + p.side_offset)
+        .Bottom => room.h = window.h - pad - (anchor.y + anchor.h + p.side_offset)
+    }
+    ui.Size { w: std.num.max(0.0, room.w), h: std.num.max(0.0, room.h) }
+}
+
+priv fn physical_side(side: Side, rtl: bool) -> Side {
+    match side {
+        .Start => if rtl { .Right } else { .Left }
+        .End => if rtl { .Left } else { .Right }
+        _ => side
+    }
+}
+
+priv fn physical_align(side: Side, align: Align, rtl: bool) -> Align {
+    if !rtl || !is_vertical(side) { return align }
+    match align {
+        .Start => .End
+        .End => .Start
+        .Center => .Center
+    }
+}
+
+priv fn opposite(side: Side) -> Side {
+    match side {
+        .Top => .Bottom
+        .Bottom => .Top
+        .Left | .Start => .Right
+        .Right | .End => .Left
+    }
+}
+
+priv fn is_vertical(side: Side) -> bool {
+    side is .Top | .Bottom
+}
+
+priv fn clamp(value: f32, low: f32, high: f32) -> f32 {
+    std.num.min(std.num.max(value, low), std.num.max(low, high))
+}
