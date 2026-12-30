@@ -1,0 +1,247 @@
+namespace sinew
+
+/// The connection that is being drawn.
+@derive(Eq, Show)
+pub struct Connect.Draft {
+    /// The port it starts from.
+    pub from: str
+    /// The port it would land on.
+    pub to: Option<str>
+    /// Its loose end in the window. [[Viewport.to_canvas]] turns it into canvas units.
+    pub x: f32
+    pub y: f32
+    /// Whether the mouse draws it, rather than the keyboard.
+    pub is_dragged: bool
+}
+
+/// A port's part in the connection that is being drawn.
+@derive(Copy, Eq, Hash, Show)
+pub enum Connect.Role {
+    Source
+    Target
+    /// It could take the connection.
+    Candidate
+}
+
+/// What happened to a connection. Everything but `Port` and `Key` is for code.
+@derive(Eq)
+pub enum Connect.Event {
+    Port { value: str, input: ui.InputEvent }
+    /// An input that [[Connect.wants]], on the part that has focus while a line is drawn.
+    Key { input: ui.InputEvent }
+    /// Starts from a port with the keyboard. Nothing happens when no port can take it.
+    Start { from: str }
+    PointAt { to: Option<str> }
+    Commit
+    Cancel
+}
+
+/// What a screen reader should hear about a connection. [[connect_message]] says it in English.
+@derive(Eq, Show)
+pub enum ConnectMessage {
+    Start { from: Item }
+    Target { from: Item, to: Item }
+    Connect { from: Item, to: Item }
+    Cancel { from: Item }
+}
+
+/// Two ports to connect.
+@derive(Eq, Show)
+pub struct Connect.Pair {
+    pub from: str
+    pub to: str
+}
+
+/// What an event came to. Add `made` to the app's connections, or set it to `.None` to refuse it.
+@derive(Eq)
+pub struct Connect.Change {
+    pub made: Option<Connect.Pair>
+    pub reason: Reason
+    pub source: Source
+    priv next: Connect
+    priv tab: Option<TabWay> = .None
+    priv said: Option<ConnectMessage> = .None
+}
+
+/// Lets a person connect ports, like steps of a flow. They drag a line out of a port, and it snaps
+/// to a port near the mouse that can take it. From the keyboard, the app sends `Start`, for Enter
+/// on a step for example. The arrows then go to the nearest port that can take the line, Enter or
+/// Space connects, and Escape or Tab lets go.
+///
+/// The app draws the line from [[Connect.draft]], and keeps the connections. `name` tells the ports
+/// from the window's others.
+@derive(Eq)
+pub struct Connect {
+    pub name: str
+    /// How near the mouse comes to the middle of a port before the line snaps to it.
+    pub radius: f32 = 28.0
+    pub draft: Option<Connect.Draft> = .None
+    priv drag: Drag = Drag {}
+}
+
+pub fn Connect.new(name: str) -> Connect {
+    Connect { name: name.clone() }
+}
+
+/// Makes the part drawn last a port.
+pub fn Connect.port<Msg>(c: Connect, mut v: ui.View<Msg>, value: str, wrap: (move Connect.Event) -> Msg) needs { Places } {
+    Places.name_part(ui.key(c.name).child(value), last_part(v))
+    v.on_input { move input => if c.drag.wants(input) || c.wants(input) { .Send(wrap(.Port { value: value.clone(), input })) } else { .Pass } }
+}
+
+/// What a port is to the line being drawn, for its look. `takes` says whether the second port can
+/// take a line from the first.
+pub fn Connect.role(c: Connect, value: str, takes: (str, str) -> bool) -> Option<Connect.Role> {
+    let draft = c.draft?
+    if draft.from == value { return .Some(.Source) }
+    if draft.to == .Some(value.clone()) { return .Some(.Target) }
+    if can_take(draft.from, value, takes) { .Some(.Candidate) } else { .None }
+}
+
+/// Whether an input on the part that has focus is for the connection being drawn.
+pub fn Connect.wants(c: Connect, input: ui.InputEvent) -> bool {
+    c.draft is .Some(_) && input.kind is .Key { key: .Up | .Down | .Left | .Right | .Enter | .Space | .Escape | .Tab, .. }
+}
+
+/// What `event` would change, without changing it. `ports` are all of them, with their names for a
+/// screen reader. `takes` says whether the second port can take a line from the first.
+pub fn Connect.propose(c: Connect, move event: Connect.Event, ports: [Item], takes: (str, str) -> bool) -> Connect.Change needs { Places } {
+    let change = Connect.Change { made: .None, reason: .ConnectKey, source: .Programmatic, next: c.clone() }
+    match move event {
+        .Port { value, input } => if c.drag.wants(input) { change.on_mouse(value, input, ports, takes) } else { change.on_key(input, ports, takes) }
+        .Key { input } => change.on_key(input, ports, takes)
+        .Start { from } => {
+            let can_start = ports.any { port => can_take(from, port.value, takes) }
+            if can_start && c.center(from) is .Some(at) {
+                change.next.draft = .Some(Connect.Draft { from: from.clone(), to: .None, x: at.0, y: at.1, is_dragged: false })
+                change.said = .Some(.Start { from: port_named(ports, from) })
+            }
+        }
+        .PointAt { to } => change.point_at(to, ports, takes)
+        .Commit => change.commit(ports)
+        .Cancel => change.cancel(ports)
+    }
+    change
+}
+
+/// Carries out what [[Connect.propose]] returned.
+pub fn Connect.apply(mut c: Connect, move change: Connect.Change) needs { Places } {
+    if change.tab is .Some(way) { Places.pass_tab(way) }
+    c = change.next
+}
+
+/// [[Connect.propose]] and [[Connect.apply]] in one.
+pub fn Connect.on(mut c: Connect, move event: Connect.Event, ports: [Item], takes: (str, str) -> bool) -> Connect.Change needs { Places } {
+    let change = c.propose(move event, ports, takes)
+    c.apply(change.clone())
+    change
+}
+
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
+pub fn Connect.Change.message(c: Connect.Change) -> Option<ConnectMessage> {
+    if c.made is .None && c.said is .Some(.Connect { .. }) { .None } else { c.said.clone() }
+}
+
+/// The message in English.
+pub fn connect_message(message: ConnectMessage) -> str {
+    match message {
+        .Start { from } => "Connecting from ${from.label}. Arrows choose a port, Enter connects, Escape cancels."
+        .Target { to, .. } => "To ${to.label}."
+        .Connect { from, to } => "Connected ${from.label} to ${to.label}."
+        .Cancel { .. } => "Canceled."
+    }
+}
+
+priv fn Connect.center(c: Connect, port: str) -> Option<(f32, f32)> needs { Places } {
+    let rect = rect_named(ui.key(c.name).child(port))?
+    .Some((rect.x + rect.w / 2.0, rect.y + rect.h / 2.0))
+}
+
+priv fn can_take(from: str, to: str, takes: (str, str) -> bool) -> bool {
+    from != to && takes(from, to)
+}
+
+priv fn port_named(ports: [Item], value: str) -> Item {
+    if index_of(ports, value) is .Some(at) { ports[at].clone() } else { Item { value: value.clone(), label: value.clone() } }
+}
+
+priv fn Connect.Change.on_mouse(mut c: Connect.Change, from: str, input: ui.InputEvent, ports: [Item], takes: (str, str) -> bool) needs { Places } {
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => c.next.draft = .Some(Connect.Draft { from: from.clone(), to: .None, x, y, is_dragged: true })
+        .Moved(moved) => {
+            let draft = Connect.Draft { from: from.clone(), to: .None, x: moved.x, y: moved.y, is_dragged: true }
+            let nearest = c.next.radius
+            for port in ports {
+                if !can_take(from, port.value, takes) { continue }
+                let .Some((x, y)) = c.next.center(port.value) else { continue }
+                let distance = std.f32.sqrt((x - moved.x) * (x - moved.x) + (y - moved.y) * (y - moved.y))
+                if distance >= nearest { continue }
+                nearest = distance
+                draft = Connect.Draft { from: from.clone(), to: .Some(port.value.clone()), x, y, is_dragged: true }
+            }
+            c.next.draft = .Some(draft)
+        }
+        .Ended { canceled, .. } => {
+            c.reason = .Drag
+            c.source = .Mouse
+            if canceled { c.cancel(ports) } else { c.commit(ports) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Connect.Change.on_key(mut c: Connect.Change, input: ui.InputEvent, ports: [Item], takes: (str, str) -> bool) needs { Places } {
+    let .Key { key, .. } = input.kind else { return }
+    c.source = .Keyboard
+    match key {
+        .Enter | .Space => if c.next.draft is .Some(draft) && draft.to is .Some(_) { c.commit(ports) }
+        .Escape => c.cancel(ports)
+        .Tab => {
+            c.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
+            c.cancel(ports)
+        }
+        _ => c.step(arrow_direction(key), ports, takes)
+    }
+}
+
+priv fn Connect.Change.step(mut c: Connect.Change, direction: Direction, ports: [Item], takes: (str, str) -> bool) needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    let name = ui.key(c.next.name)
+    let now = draft.to ?? draft.from
+    let .Some(here) = rect_named(name.child(now)) else { return }
+    let candidates: Vec<(str, ui.Rect)> = []
+    for port in ports {
+        if port.value != now && rect_named(name.child(port.value)) is .Some(rect) && can_take(draft.from, port.value, takes) { candidates.push((port.value.clone(), rect)) }
+    }
+    if nearest_in_direction(here, candidates, direction) is .Some(to) { c.point_at(.Some(to), ports, takes) }
+}
+
+priv fn Connect.Change.point_at(mut c: Connect.Change, to: Option<str>, ports: [Item], takes: (str, str) -> bool) needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    if to is .Some(port) {
+        if !can_take(draft.from, port, takes) { return }
+        if c.next.center(port) is .Some(at) {
+            draft.x = at.0
+            draft.y = at.1
+        }
+        c.said = .Some(.Target { from: port_named(ports, draft.from), to: port_named(ports, port) })
+    }
+    draft.to = to.clone()
+    c.next.draft = .Some(draft)
+}
+
+priv fn Connect.Change.commit(mut c: Connect.Change, ports: [Item]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    let .Some(to) = draft.to else { return }
+    c.said = .Some(.Connect { from: port_named(ports, draft.from), to: port_named(ports, to) })
+    c.made = .Some(Connect.Pair { from: draft.from, to })
+}
+
+priv fn Connect.Change.cancel(mut c: Connect.Change, ports: [Item]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.next.drag.stop()
+    if !draft.is_dragged { c.said = .Some(.Cancel { from: port_named(ports, draft.from) }) }
+}
