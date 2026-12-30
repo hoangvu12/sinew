@@ -143,14 +143,7 @@ pub fn Reorder.handle<Msg>(r: Reorder, mut v: ui.View<Msg>, item: Item, wrap: (m
 
 /// Whether an input on `item` is for the move. The arrow keys are the app's until it is picked up.
 pub fn Reorder.wants(r: Reorder, item: Item, input: ui.InputEvent) -> bool {
-    if r.drag.wants(input) { return true }
-    let is_modified = input.mods.opt || input.mods.ctrl || input.mods.cmd
-    match input.kind {
-        .Key { key: .Enter | .Space, .. } => r.draft is .Some(_) || (!is_modified && !item.disabled)
-        .Key { .. } | .Text { .. } => r.draft is .Some(_)
-        .Blur => r.draft is .Some(draft) && !draft.is_dragged && draft.key == item.value
-        _ => false
-    }
+    r.drag.wants(input) || wants_key(item, input, r.draft is .Some(_), r.draft is .Some(draft) && !draft.is_dragged && draft.key == item.value)
 }
 
 /// Draws the item in `draft` under the mouse, in the size it had. Call it as a direct child of
@@ -218,7 +211,11 @@ priv fn reorder_name(r: Reorder, value: str) -> ui.Id {
 }
 
 priv fn reorder_rect(r: Reorder, value: str) -> Option<ui.Rect> needs { Places } {
-    let .Some(part) = Places.part_named(reorder_name(r, value)) else { return .None }
+    rect_named(reorder_name(r, value))
+}
+
+priv fn rect_named(name: ui.Id) -> Option<ui.Rect> needs { Places } {
+    let .Some(part) = Places.part_named(name) else { return .None }
     Places.of(part)
 }
 
@@ -253,7 +250,7 @@ priv fn Reorder.Change.on_item(mut c: Reorder.Change, value: str, input: ui.Inpu
             c.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
             c.put_back(items)
         }
-        .Key { key, .. } => if !input.mods.opt && !input.mods.ctrl && !input.mods.cmd { c.on_step(key, is_rtl, items) }
+        .Key { key, .. } => if !has_shortcut(input) { c.on_step(key, is_rtl, items) }
         _ => ()
     }
 }
@@ -448,4 +445,17 @@ priv fn moved_to(order: [str], keys: Vec<str>, index: u64) -> Vec<str> {
     }
     if !is_placed { moved.append_cloned(keys) }
     moved
+}
+
+priv fn wants_key(item: Item, input: ui.InputEvent, is_moving: bool, is_lifted: bool) -> bool {
+    match input.kind {
+        .Key { key: .Enter | .Space, .. } => is_moving || (!has_shortcut(input) && !item.disabled)
+        .Key { .. } | .Text { .. } => is_moving
+        .Blur => is_lifted
+        _ => false
+    }
+}
+
+priv fn has_shortcut(input: ui.InputEvent) -> bool {
+    input.mods.opt || input.mods.ctrl || input.mods.cmd
 }

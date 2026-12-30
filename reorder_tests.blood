@@ -26,9 +26,11 @@ priv fn ReorderPage.open(settings: Settings) -> ReorderPage {
         "grid" => .Grid
         _ => .Vertical
     }
-    let fixed = settings.words("fixed")
-    let items = [Item { value: value.clone(), label: animal_name(value), disabled: fixed.contains(value) } for value in settings.words("order")]
-    ReorderPage { sort, items, refuses: settings.is_on("refuse"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    ReorderPage { sort, items: animals(settings.words("order"), settings.words("fixed")), refuses: settings.is_on("refuse"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+priv fn animals(values: Vec<str>, fixed: Vec<str>) -> Vec<Item> {
+    [Item { value: value.clone(), label: animal_name(value), disabled: fixed.contains(value) } for value in values]
 }
 
 priv fn animal_name(value: str) -> str {

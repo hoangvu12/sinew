@@ -1,0 +1,149 @@
+namespace sinew
+
+@derive(Eq)
+priv enum TransferMsg {
+    Board(Transfer.Event)
+    Remove { value: str }
+    Add { value: str, list: str, then_drop: bool }
+    Nothing
+}
+
+priv struct TransferPage {
+    board: Transfer
+    lists: Vec<ItemList>
+    limit: u64
+    hidden: Vec<str>
+    refuses: bool
+    direction: ui.Direction
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn TransferPage.open(settings: Settings) -> TransferPage {
+    let board = Transfer.new("board")
+    board.group = settings.words("group")
+    let lists: Vec<ItemList> = []
+    for (key, label) in [("todo", "To do"), ("doing", "Doing"), ("done", "Done")] {
+        lists.push(ItemList { key: key.clone(), label: label.clone(), items: animals(settings.words(key), settings.words("fixed")) })
+    }
+    TransferPage {
+        board
+        lists
+        limit: if settings.text("limit").is_empty() { 9 } else { number(settings.text("limit")).to_u64() }
+        hidden: settings.words("hidden")
+        refuses: settings.is_on("refuse")
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+impl TestPage<TransferMsg> for TransferPage {
+    fn part(p: TransferPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" { return page.child("before") }
+        if name == "after" { return page.child("corner").child("after") }
+        let shown = p.board.lists(p.lists)
+        page.child("columns").child(shown[list_with(shown, name) ?? 0].key).child(name)
+    }
+
+    fn step(_p: TransferPage, word: str, rest: str) -> Option<TransferMsg> {
+        let place = rest.split(",")
+        match word {
+            "remove" => .Some(.Remove { value: rest.clone() })
+            "add" | "fill" => .Some(.Add { value: place[0].clone(), list: place[1].clone(), then_drop: word == "fill" })
+            "lift" => .Some(.Board(.Grab { value: rest.clone() }))
+            "to" => .Some(.Board(.MoveTo { list: place[0].clone(), index: number(place[1]).to_u64() }))
+            "drop" => .Some(.Board(.Drop))
+            "cancel" => .Some(.Board(.PutBack))
+            "send" => .Some(.Board(.Move { value: place[0].clone(), list: place[1].clone(), index: number(place[2]).to_u64() }))
+            _ => .None
+        }
+    }
+}
+
+priv fn TransferPage.draw(p: TransferPage, mut v: ui.View<TransferMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 40.0 })
+            v.row("columns", ui.Box { w: .Fill, gap: 40.0 }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 0.0 }, .Fixed { pt: 0.0 })
+                for list in p.board.lists(p.lists) { p.draw_list(mut v, list) }
+            }
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
+        }
+        p.board.floating(mut v, p.lists) { mut v => v.rect("item", ui.Box.fill()) }
+    }
+}
+
+priv fn TransferPage.draw_list(p: TransferPage, mut v: ui.View<TransferMsg>, list: ItemList) needs { Places } {
+    v.col(list.key, ui.Box { w: .Fixed { pt: 120.0 }, h: .Fixed { pt: 300.0 }, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+        for item in list.items {
+            if p.hidden.contains(item.value) { continue }
+            v.row(item.value, ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v => v.space() }
+            p.board.item(mut v, item) { move event => .Board(event) }
+        }
+        p.board.list(mut v, list) { move event => .Board(event) }
+    }
+}
+
+priv fn TransferPage.on(mut p: TransferPage, move msg: TransferMsg) needs { Places } {
+    match move msg {
+        .Board(event) => {
+            let others = p.lists[1].items.clone()
+            let limit = p.limit
+            let change = p.board.propose(event, p.lists) { value, list => list != "doing" || others.filter { item => item.value != value }.len() < limit }
+            if change.landing is .Some(landing) {
+                let moved = ["${one.key}<${one.from}" for one in landing.moved]
+                p.log.push("${landing.key} ${landing.from} ${landing.to} ${landing.index} ${std.text.join(moved, "+")} ${reason_word(change.reason)}")
+                if p.refuses { change.landing = .None }
+            }
+            if change.clicked is .Some(value) { p.log.push("click $value") }
+            if change.message() is .Some(message) { p.said = transfer_message(message) }
+            p.board.apply(change, mut p.lists)
+        }
+        .Remove { value } => for at in 0..p.lists.len() { p.lists[at].items = p.lists[at].items.filter { item => item.value != value } }
+        .Add { value, list, then_drop } => {
+            let at = list_at(p.lists, list) ?? 0
+            let items = animals([value], [])
+            items.append_cloned(p.lists[at].items)
+            p.lists[at].items = items
+            if then_drop { p.on(.Board(.Drop)) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn TransferPage.snapshot(mut p: TransferPage, scene: ui.Scene<TransferMsg>) -> str needs { Places } {
+    let shown = p.board.lists(p.lists)
+    let all: Vec<str> = []
+    for list in shown { all.append_cloned(values_of(list.items)) }
+    let copy = if scene.rect_of(ui.key("layers").child("board").child("reach").child("copy")) is .Some(rect) { "${whole(rect.x)},${whole(rect.y)}" } else { "-" }
+    let focus = "-"
+    let parts: Vec<str> = ["before", "after"]
+    parts.append_cloned(all)
+    for name in parts { if copy == "-" && focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let orders = std.text.join([joined(values_of(list.items), "+") for list in shown], " | ")
+    let moving = all.filter { value => p.board.is_moving(value) }
+    let seen = "$orders | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "moving items between lists does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("transfer")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TransferPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
