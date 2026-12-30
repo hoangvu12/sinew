@@ -1,0 +1,278 @@
+case the keyboard moves a row between rows and levels
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 224 press bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | click bee
+do 296 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 338 key ArrowDown
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | bee | Bee, level 2 in Ant, position 2 of 2. | -
+do 387 key ArrowDown
+is ant0+cat1+dog0+bee1+eel1+fox0 | bee | - | bee | Bee, level 2 in Dog, position 1 of 2. | -
+do 437 key ArrowRight
+is ant0+cat1+dog0+bee1+eel1+fox0 | bee | - | bee | - | -
+do 487 key ArrowLeft
+is ant0+cat1+dog0+bee1+eel1+fox0 | bee | - | bee | - | -
+do 537 key ArrowDown
+is ant0+cat1+dog0+eel1+bee1+fox0 | bee | - | bee | Bee, level 2 in Dog, position 2 of 2. | -
+do 587 key ArrowRight
+is ant0+cat1+dog0+eel1+bee2+fox0 | bee | - | bee | Bee, level 3 in Eel, position 1 of 1. | -
+do 637 key ArrowRight
+is ant0+cat1+dog0+eel1+bee2+fox0 | bee | - | bee | - | -
+do 688 key ArrowDown
+is ant0+cat1+dog0+eel1+fox0+bee1 | bee | - | bee | Bee, level 2 in Fox, position 1 of 1. | -
+do 737 key ArrowUp
+is ant0+cat1+dog0+eel1+bee2+fox0 | bee | - | bee | Bee, level 3 in Eel, position 1 of 1. | -
+do 787 key Enter
+is ant0+cat1+dog0+eel1+bee2+fox0 | - | - | bee | Dropped Bee at level 3 in Eel, position 1 of 1. | bee eel 0 move-key
+do 991 key Space
+is ant0+cat1+dog0+eel1+bee2+fox0 | bee | - | bee | Picked up Bee, level 3 in Eel, position 1 of 1. | -
+do 1022 key Home
+is bee0+ant0+cat1+dog0+eel1+fox0 | bee | - | bee | Bee, level 1, position 1 of 4. | -
+do 1070 key ArrowUp
+is bee0+ant0+cat1+dog0+eel1+fox0 | bee | - | bee | - | -
+do 1120 key End
+is ant0+cat1+dog0+eel1+fox0+bee1 | bee | - | bee | Bee, level 2 in Fox, position 1 of 1. | -
+do 1170 key ArrowDown
+is ant0+cat1+dog0+eel1+fox0+bee1 | bee | - | bee | - | -
+do 1221 key Escape
+is ant0+cat1+dog0+eel1+bee2+fox0 | - | - | bee | Moved Bee back to level 3 in Eel, position 1 of 1. | -
+case the mouse moves a row up, down and sideways
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 285 press fox
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | click fox
+do 352 move bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | -
+do 470 down
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 520 move 50,150
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | 40,130 | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 635 move 71,175
+is ant0+cat1+bee2+dog0+eel1+fox0 | bee | 61,155 | bee | Bee, level 3 in Cat, position 1 of 1. | -
+do 752 move 69,175
+is ant0+cat1+bee2+dog0+eel1+fox0 | bee | 59,155 | bee | - | -
+do 869 move 20,230
+is ant0+cat1+dog0+bee1+eel1+fox0 | bee | 10,210 | bee | Bee, level 2 in Dog, position 1 of 2. | -
+do 985 move 50,90
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | 40,70 | bee | Bee, level 2 in Ant, position 1 of 2. | -
+do 1102 up
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | Dropped Bee at level 2 in Ant, position 1 of 2. | -
+case right to left
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+set rtl true
+do 251 press fox
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | click fox
+do 323 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | fox | - | fox | Picked up Fox, level 1, position 3 of 3. | -
+do 368 key ArrowLeft
+is ant0+bee1+cat1+dog0+eel1+fox1 | fox | - | fox | Fox, level 2 in Dog, position 2 of 2. | -
+do 421 key ArrowRight
+is ant0+bee1+cat1+dog0+eel1+fox0 | fox | - | fox | Fox, level 1, position 3 of 3. | -
+do 469 key Escape
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | Moved Fox back to level 1, position 3 of 3. | -
+do 519 down
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | -
+do 568 move 20,270
+is ant0+bee1+cat1+dog0+eel1+fox2 | fox | 10,250 | fox | Fox, level 3 in Eel, position 1 of 1. | -
+do 685 up
+is ant0+bee1+cat1+dog0+eel1+fox2 | - | - | fox | Dropped Fox at level 3 in Eel, position 1 of 1. | fox eel 0 drag
+case escape and another window end a drag
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 300 move bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | - | - | -
+do 420 down
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 467 move 50,150
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | 40,130 | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 584 key Escape
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | Moved Bee back to level 2 in Ant, position 1 of 2. | -
+do 634 up
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 684 move bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 800 down
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 849 move 50,150
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | 40,130 | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 966 window inactive
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | Moved Bee back to level 2 in Ant, position 1 of 2. | -
+case tab and a press elsewhere put a row back
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 248 press bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | click bee
+do 321 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 366 key ArrowDown
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | bee | Bee, level 2 in Ant, position 2 of 2. | -
+do 418 key Tab
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | cat | Moved Bee back to level 2 in Ant, position 1 of 2. | -
+do 468 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | cat | - | cat | Picked up Cat, level 2 in Ant, position 2 of 2. | -
+do 517 key ArrowDown
+is ant0+bee1+dog0+cat1+eel1+fox0 | cat | - | cat | Cat, level 2 in Dog, position 1 of 2. | -
+do 566 press after
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | after | Moved Cat back to level 2 in Ant, position 2 of 2. | -
+case no deeper than allowed, with everything under it
+set rows ant0,bee1,cat1,dog0,eel1
+set deepest 1
+do 264 press dog
+is ant0+bee1+cat1+dog0+eel1 | - | - | dog | - | click dog
+do 333 key Space
+is ant0+bee1+cat1+dog0+eel1 | dog+eel | - | dog | Picked up Dog, level 1, position 2 of 2. | -
+do 381 key ArrowRight
+is ant0+bee1+cat1+dog0+eel1 | dog+eel | - | dog | - | -
+do 431 key ArrowUp
+is dog0+eel1+ant0+bee1+cat1 | dog+eel | - | dog | Dog, level 1, position 1 of 2. | -
+do 482 key ArrowDown
+is ant0+bee1+cat1+dog0+eel1 | dog+eel | - | dog | Dog, level 1, position 2 of 2. | -
+do 531 key Escape
+is ant0+bee1+cat1+dog0+eel1 | - | - | dog | Moved Dog back to level 1, position 2 of 2. | -
+do 581 press eel
+is ant0+bee1+cat1+dog0+eel1 | - | - | eel | - | click eel
+do 632 key Space
+is ant0+bee1+cat1+dog0+eel1 | eel | - | eel | Picked up Eel, level 2 in Dog, position 1 of 1. | -
+do 682 key ArrowUp
+is ant0+bee1+cat1+eel1+dog0 | eel | - | eel | Eel, level 2 in Ant, position 3 of 3. | -
+do 732 key ArrowRight
+is ant0+bee1+cat1+eel1+dog0 | eel | - | eel | - | -
+do 781 key Escape
+is ant0+bee1+cat1+dog0+eel1 | - | - | eel | Moved Eel back to level 2 in Dog, position 1 of 1. | -
+case closed rows are stepped over
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+set closed dog
+do 279 press fox
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | click fox
+do 347 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | fox | - | fox | Picked up Fox, level 1, position 3 of 3. | -
+do 395 key ArrowUp
+is ant0+bee1+cat1+fox0+dog0+eel1 | fox | - | fox | Fox, level 1, position 2 of 3. | -
+do 445 key ArrowRight
+is ant0+bee1+cat1+fox1+dog0+eel1 | fox | - | fox | Fox, level 2 in Ant, position 3 of 3. | -
+do 496 key ArrowDown
+is ant0+bee1+cat1+dog0+eel1+fox1 | - | - | - | Fox, level 2 in Dog, position 2 of 2. | -
+do 546 key Space
+is ant0+bee1+cat1+dog0+eel1+fox1 | - | - | - | - | -
+do 596 press dog
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | dog | Moved Fox back to level 1, position 3 of 3. | click dog
+do 648 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | dog | - | dog | Picked up Dog, level 1, position 2 of 3. | -
+do 696 key Home
+is dog0+eel1+ant0+bee1+cat1+fox0 | dog | - | dog | Dog, level 1, position 1 of 3. | -
+do 746 key Space
+is dog0+eel1+ant0+bee1+cat1+fox0 | - | - | dog | Dropped Dog at level 1, position 1 of 3. | dog top 0 move-key
+case a row that can't be picked up
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+set fixed bee
+do 261 press bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | click bee
+do 329 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 378 key Control+Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 427 down
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 478 move 50,150
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+do 594 up
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | -
+case a refused move
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+set refuse true
+do 307 press bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | - | click bee
+do 376 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | bee | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 425 key ArrowDown
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | bee | Bee, level 2 in Ant, position 2 of 2. | -
+do 475 key Control+ArrowDown
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | bee | - | -
+do 526 key Space
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | bee | Moved Bee back to level 2 in Ant, position 1 of 2. | bee ant 1 move-key
+case code lifts, moves, drops and sends
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 289 press fox
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | fox | - | click fox
+do 356 lift bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | fox | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 409 lift cat
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | fox | - | -
+do 456 key ArrowDown
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | fox | Bee, level 2 in Ant, position 2 of 2. | -
+do 507 to 3,1
+is ant0+cat1+dog0+bee1+eel1+fox0 | bee | - | fox | Bee, level 2 in Dog, position 1 of 2. | -
+do 556 drop
+is ant0+cat1+dog0+bee1+eel1+fox0 | - | - | fox | Dropped Bee at level 2 in Dog, position 1 of 2. | bee dog 0 move-key
+do 606 lift ant
+is ant0+cat1+dog0+bee1+eel1+fox0 | ant+cat | - | fox | Picked up Ant, level 1, position 1 of 3. | -
+do 656 to 9,9
+is dog0+bee1+eel1+fox0+ant1+cat2 | ant+cat | - | fox | Ant, level 2 in Fox, position 1 of 1. | -
+do 706 cancel
+is ant0+cat1+dog0+bee1+eel1+fox0 | - | - | fox | Moved Ant back to level 1, position 1 of 3. | -
+do 756 send eel,ant,3
+is eel0+ant0+cat1+dog0+bee1+fox0 | - | - | fox | Dropped Eel at level 1, position 1 of 4. | eel top 0 imperative
+do 805 send eel,,1
+is ant0+cat1+dog0+bee1+fox0+eel1 | - | - | fox | Dropped Eel at level 2 in Fox, position 1 of 1. | eel fox 0 imperative
+do 856 send eel,,1
+is ant0+cat1+dog0+bee1+fox0+eel1 | - | - | fox | - | -
+case the rows change while one is up
+set rows ant0,bee1,cat1,dog0,eel1,fox0
+do 236 press before
+is ant0+bee1+cat1+dog0+eel1+fox0 | - | - | before | - | -
+do 306 lift bee
+is ant0+bee1+cat1+dog0+eel1+fox0 | bee | - | before | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 353 to 2,1
+is ant0+cat1+bee1+dog0+eel1+fox0 | bee | - | before | Bee, level 2 in Ant, position 2 of 2. | -
+do 405 become ant0,cat1,gnu2,bee1,dog0
+is ant0+cat1+gnu2+bee1+dog0 | bee | - | before | - | -
+do 453 become dog0,ant0,cat1,bee1
+is dog0+ant0+cat1+bee1 | bee | - | before | - | -
+do 503 become dog0,cat0,ant0,hen1,bee1
+is dog0+cat0+ant0+bee1+hen1 | bee | - | before | - | -
+do 553 to 3,1
+is dog0+cat0+ant0+bee1+hen1 | bee | - | before | - | -
+do 604 become dog0,ant0,bee0,fox0
+is dog0+ant0+bee1+fox0 | bee | - | before | - | -
+do 653 to 2,1
+is dog0+ant0+bee1+fox0 | bee | - | before | - | -
+do 702 become fox0,dog0,bee0
+is bee0+fox0+dog0 | bee | - | before | - | -
+do 752 drop
+is bee0+fox0+dog0 | - | - | before | Dropped Bee at level 1, position 1 of 3. | bee top 0 move-key
+do 802 become ant0,bee1,cat1
+is ant0+bee1+cat1 | - | - | before | - | -
+do 852 lift bee
+is ant0+bee1+cat1 | bee | - | before | Picked up Bee, level 2 in Ant, position 1 of 2. | -
+do 902 to 2,1
+is ant0+cat1+bee1 | bee | - | before | Bee, level 2 in Ant, position 2 of 2. | -
+do 952 to 1,1
+is ant0+bee1+cat1 | bee | - | before | Bee, level 2 in Ant, position 1 of 2. | -
+do 1004 become ant0,gnu1,cat1,bee1
+is ant0+gnu1+bee1+cat1 | bee | - | before | - | -
+do 1052 become ant0,dog0
+is ant0+dog0 | - | - | before | - | -
+do 1102 lift ant
+is ant0+dog0 | ant | - | before | Picked up Ant, level 1, position 1 of 2. | -
+do 1152 to 1,0
+is dog0+ant0 | ant | - | before | Ant, level 1, position 2 of 2. | -
+do 1202 to 0,0
+is ant0+dog0 | ant | - | before | Ant, level 1, position 1 of 2. | -
+do 1252 become gnu0,ant0
+is ant0+gnu0 | ant | - | before | - | -
+case a long tree scrolls while a row is held near its edge
+set rows ant0,bee1,cat1,dog0,eel1,fox0,gnu1,hen0,ibe0
+set scroll true
+do 0 move bee
+is ant0+bee1+cat1+dog0+eel1+fox0+gnu1+hen0+ibe0 | - | - | - | - | - | 0
+do 0 down
+is ant0+bee1+cat1+dog0+eel1+fox0+gnu1+hen0+ibe0 | - | - | bee | - | - | 0
+do 0 move 50,244
+is ant0+cat1+dog0+eel1+bee1+fox0+gnu1+hen0+ibe0 | bee | 40,224 | bee | Bee, level 2 in Dog, position 2 of 2. | - | 0
+do 0 frames 4
+is ant0+cat1+dog0+eel1+fox0+bee1+gnu1+hen0+ibe0 | bee | 40,224 | bee | Bee, level 2 in Fox, position 1 of 2. | - | 48
+do 0 frames 30
+is ant0+cat1+dog0+eel1+fox0+gnu1+hen0+ibe0+bee1 | bee | 40,224 | bee | Bee, level 2 in Ibe, position 1 of 1. | - | 160
+do 0 move 50,84
+is ant0+cat1+dog0+eel1+fox0+bee1+gnu1+hen0+ibe0 | bee | 40,64 | bee | Bee, level 2 in Fox, position 1 of 2. | - | 160
+do 0 frames 5
+is ant0+cat1+dog0+bee1+eel1+fox0+gnu1+hen0+ibe0 | bee | 40,64 | bee | Bee, level 2 in Dog, position 1 of 2. | - | 115
+do 0 up
+is ant0+cat1+dog0+bee1+eel1+fox0+gnu1+hen0+ibe0 | - | - | bee | Dropped Bee at level 2 in Dog, position 1 of 2. | bee dog 0 drag | 115

@@ -37,6 +37,9 @@ pub service Places {
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
+    /// Notes where focus is, and says which part takes over the name of the one that had it, as
+    /// when an item moves to another list.
+    fn follow_name(focused: ui.Id) -> Option<ui.Id>
     /// Has a screen reader say `text`, for a change on screen that focus doesn't move to. The same
     /// text twice is said twice. A newer text takes the place of one that was not said yet.
     fn announce(text: str, priority: Priority)
@@ -72,6 +75,13 @@ pub service Places {
     /// The part that focus is on or inside of now, of those.
     fn recovering() -> Option<Recovery>
     fn note_recovering(recovery: Option<Recovery>)
+    fn ask_auto_scroll(asked: AutoScroll)
+    fn take_auto_scroll() -> Option<AutoScroll>
+    fn roll() -> Option<Roll>
+    fn note_roll(roll: Option<Roll>)
+    /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
+    fn repeat_move()
+    fn take_repeat() -> bool
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
@@ -124,6 +134,8 @@ pub struct Awaited {
     pub key: str
     /// Where focus was when the wait began. It ends when focus goes somewhere else.
     pub from: Option<ui.Id> = .None
+    /// Whether a press moves it there, so that it gets no outline.
+    pub is_from_pointer: bool = false
 }
 
 /// When Tab goes past a part.
@@ -167,9 +179,16 @@ priv struct Place {
     cursor: ui.PointerCursor = .Default
 }
 
+@derive(Copy)
+priv struct NamedPart {
+    name: ui.Id
+    part: ui.Id
+}
+
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     names: Map<ui.Id, ui.Id> = Map.new()
+    named_focus: Option<NamedPart> = .None
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
@@ -189,6 +208,9 @@ priv struct Known {
     focused_group: Option<ui.Id> = .None
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
+    auto_scroll: Option<AutoScroll> = .None
+    roll: Option<Roll> = .None
+    repeats_move: bool = false
     caret: Option<Caret> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
@@ -316,6 +338,14 @@ pub layer Places.Live: Places, System {
     fn part_named(name: ui.Id) -> Option<ui.Id> {
         known.with { mut k => k.names.lookup(name) }
     }
+    fn follow_name(focused: ui.Id) -> Option<ui.Id> {
+        known.with { mut k =>
+            let heir: Option<ui.Id> = if focused.is_none() && k.named_focus is .Some(last) && k.names.lookup(last.name) != .Some(last.part) { k.names.lookup(last.name) } else { .None }
+            let now = heir ?? focused
+            k.named_focus = if (k.places.lookup(now) ?? Place {}).name is .Some(name) { .Some(NamedPart { name, part: now }) } else { .None }
+            heir
+        }
+    }
     fn announce(text: str, priority: Priority) {
         known.with { mut k =>
             match priority {
@@ -412,6 +442,32 @@ pub layer Places.Live: Places, System {
     fn note_recovering(recovery: Option<Recovery>) {
         known.with { mut k => k.recovering = recovery.clone() }
     }
+    fn ask_auto_scroll(asked: AutoScroll) {
+        known.with { mut k => k.auto_scroll = .Some(asked.clone()) }
+    }
+    fn take_auto_scroll() -> Option<AutoScroll> {
+        known.with { mut k =>
+            let asked = k.auto_scroll.clone()
+            k.auto_scroll = .None
+            asked
+        }
+    }
+    fn roll() -> Option<Roll> {
+        known.with { mut k => k.roll }
+    }
+    fn note_roll(roll: Option<Roll>) {
+        known.with { mut k => k.roll = roll }
+    }
+    fn repeat_move() {
+        known.with { mut k => k.repeats_move = true }
+    }
+    fn take_repeat() -> bool {
+        known.with { mut k =>
+            let repeats = k.repeats_move
+            k.repeats_move = false
+            repeats
+        }
+    }
     fn caret() -> Option<Caret> {
         known.with { mut k => k.caret }
     }
@@ -437,6 +493,7 @@ pub layer Places.Live: Places, System {
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
+    let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
     let has_moved = is_active && rove(mut scene)
@@ -447,8 +504,17 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    let is_rolling = roll(mut scene)
     Places.note_focus_path(path_to(scene, scene.focused()))
-    Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
+    Places.take_changed() || has_switched || has_followed || has_recovered || has_moved || has_passed || is_held || is_rolling
+}
+
+priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let .Some(heir) = Places.follow_name(scene.focused()) else { return false }
+    let is_from_pointer = scene.eph.pointer_focus
+    let _ = scene.eph.focus_to(heir)
+    scene.eph.pointer_focus = is_from_pointer
+    true
 }
 
 priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
@@ -540,6 +606,10 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
             let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
+        }
+        if Places.take_repeat() {
+            let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
+            let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
         }
         let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)

@@ -1,0 +1,398 @@
+case the keyboard picks up, moves, drops and puts back
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 402 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 472 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 525 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 571 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 620 key ArrowDown
+is bee+cat+ant+dog+eel | ant | - | ant | Ant, position 3 of 5. | -
+do 672 key ArrowUp
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 722 key Enter
+is bee+ant+cat+dog+eel | - | - | ant | Dropped Ant at position 2 of 5. | order bee+ant+cat+dog+eel move-key
+do 770 key Enter
+is bee+ant+cat+dog+eel | ant | - | ant | Picked up Ant, position 2 of 5. | -
+do 821 key End
+is bee+cat+dog+eel+ant | ant | - | ant | Ant, position 5 of 5. | -
+do 870 key ArrowDown
+is bee+cat+dog+eel+ant | ant | - | ant | - | -
+do 920 key Home
+is ant+bee+cat+dog+eel | ant | - | ant | Ant, position 1 of 5. | -
+do 970 key ArrowUp
+is ant+bee+cat+dog+eel | ant | - | ant | - | -
+do 1020 key Escape
+is bee+ant+cat+dog+eel | - | - | ant | Moved Ant back to position 2 of 5. | -
+do 1223 key Space
+is bee+ant+cat+dog+eel | ant | - | ant | Picked up Ant, position 2 of 5. | -
+do 1255 key Space
+is bee+ant+cat+dog+eel | - | - | ant | Dropped Ant at position 2 of 5. | -
+case other keys do nothing while an item is up
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 401 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 468 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 519 key Control+Space
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 568 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 617 key ArrowRight
+is ant+bee+cat+dog+eel | ant | - | ant | - | -
+do 667 key Control+ArrowDown
+is ant+bee+cat+dog+eel | ant | - | ant | - | -
+do 724 type x
+is ant+bee+cat+dog+eel | ant | - | ant | - | -
+do 767 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 816 key Tab
+is ant+bee+cat+dog+eel | - | - | bee | Moved Ant back to position 1 of 5. | -
+do 871 type x
+is ant+bee+cat+dog+eel | - | - | bee | - | typed x
+do 919 key Space
+is ant+bee+cat+dog+eel | bee | - | bee | Picked up Bee, position 2 of 5. | -
+do 966 key ArrowDown
+is ant+cat+bee+dog+eel | bee | - | bee | Bee, position 3 of 5. | -
+do 1016 key Shift+Tab
+is ant+bee+cat+dog+eel | - | - | ant | Moved Bee back to position 2 of 5. | -
+case pressing elsewhere puts a lifted item back
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 336 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 393 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 438 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 487 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 537 press after
+is ant+bee+cat+dog+eel | - | - | after | Moved Ant back to position 1 of 5. | -
+case a lifted item waits while another window is in front
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 302 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 370 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 424 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 469 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 520 window inactive
+is bee+ant+cat+dog+eel | ant | - | ant | - | -
+do 571 window active
+is bee+ant+cat+dog+eel | ant | - | ant | - | -
+do 621 key ArrowDown
+is bee+cat+ant+dog+eel | ant | - | ant | Ant, position 3 of 5. | -
+do 671 key Space
+is bee+cat+ant+dog+eel | - | - | ant | Dropped Ant at position 3 of 5. | order bee+cat+ant+dog+eel move-key
+case a press that stays is a click, and a drag is not
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 334 press cat
+is ant+bee+cat+dog+eel | - | - | cat | - | click cat
+do 402 down
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 450 move 51,161
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 570 up
+is ant+bee+cat+dog+eel | - | - | cat | - | click cat
+do 620 move cat
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 734 down
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 783 move 50,220
+is ant+bee+dog+cat+eel | cat | 40,200 | cat | Cat, position 4 of 5. | -
+do 900 move 50,160
+is ant+bee+cat+dog+eel | cat | 40,140 | cat | Cat, position 3 of 5. | -
+do 1017 up
+is ant+bee+cat+dog+eel | - | - | cat | Dropped Cat at position 3 of 5. | -
+case a second drag starts afresh
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 301 move bee
+is ant+bee+cat+dog+eel | - | - | - | - | -
+do 449 down
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 500 move 50,150
+is ant+cat+bee+dog+eel | bee | 40,130 | bee | Bee, position 3 of 5. | -
+do 619 up
+is ant+cat+bee+dog+eel | - | - | bee | Dropped Bee at position 3 of 5. | order ant+cat+bee+dog+eel drag
+do 667 move 50,178
+is ant+cat+bee+dog+eel | - | - | bee | - | -
+do 783 down
+is ant+cat+bee+dog+eel | - | - | bee | - | -
+do 833 move 50,155
+is ant+bee+cat+dog+eel | bee | 40,117 | bee | Bee, position 2 of 5. | -
+do 951 up
+is ant+bee+cat+dog+eel | - | - | bee | Dropped Bee at position 2 of 5. | order ant+bee+cat+dog+eel drag
+case code lifts, moves, drops and sends
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 325 press ant
+is ant+bee+cat+dog+eel | - | - | ant | - | click ant
+do 400 lift bee
+is ant+bee+cat+dog+eel | bee | - | ant | Picked up Bee, position 2 of 5. | -
+do 447 to 3
+is ant+cat+dog+bee+eel | bee | - | ant | Bee, position 4 of 5. | -
+do 498 drop
+is ant+cat+dog+bee+eel | - | - | ant | Dropped Bee at position 4 of 5. | order ant+cat+dog+bee+eel move-key
+do 549 lift ant
+is ant+cat+dog+bee+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 598 to 2
+is cat+dog+ant+bee+eel | ant | - | ant | Ant, position 3 of 5. | -
+do 647 cancel
+is ant+cat+dog+bee+eel | - | - | ant | Moved Ant back to position 1 of 5. | -
+do 697 send eel,0
+is eel+ant+cat+dog+bee | - | - | ant | Dropped Eel at position 1 of 5. | order eel+ant+cat+dog+bee imperative
+case escape and another window end a drag
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 379 move bee
+is ant+bee+cat+dog+eel | - | - | - | - | -
+do 497 down
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 547 move 50,200
+is ant+cat+dog+bee+eel | bee | 40,180 | bee | Bee, position 4 of 5. | -
+do 664 key ArrowDown
+is ant+cat+dog+bee+eel | bee | 40,180 | bee | - | -
+do 714 key Escape
+is ant+bee+cat+dog+eel | - | - | bee | Moved Bee back to position 2 of 5. | -
+do 763 up
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 814 move bee
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 930 down
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 979 move 50,200
+is ant+cat+dog+bee+eel | bee | 40,180 | bee | Bee, position 4 of 5. | -
+do 1096 window inactive
+is ant+bee+cat+dog+eel | - | - | bee | Moved Bee back to position 2 of 5. | -
+case an item that can't be picked up
+set order ant,bee,cat,dog,eel
+set orientation vertical
+set fixed bee
+do 327 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 384 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 428 key Tab
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 479 key Space
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 528 move bee
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 644 down
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 693 move 50,200
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 812 up
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 861 move ant
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 977 down
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 1027 move 50,150
+is bee+cat+ant+dog+eel | ant | 40,130 | ant | Ant, position 3 of 5. | -
+do 1144 up
+is bee+cat+ant+dog+eel | - | - | ant | Dropped Ant at position 3 of 5. | order bee+cat+ant+dog+eel drag
+case a group moves as one
+set order ant,bee,cat,dog,eel
+set orientation vertical
+set group ant,cat,eel
+set fixed eel
+do 360 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 413 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 460 key Tab
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 511 key Tab
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 566 key Space
+is bee+ant+cat+dog+eel | ant+cat | - | cat | Picked up 2 items, position 3 of 5. | -
+do 612 key ArrowDown
+is bee+dog+ant+cat+eel | ant+cat | - | cat | 2 items, position 4 of 5. | -
+do 660 key End
+is bee+dog+eel+ant+cat | ant+cat | - | cat | 2 items, position 5 of 5. | -
+do 710 key Enter
+is bee+dog+eel+ant+cat | - | - | cat | Dropped 2 items at position 5 of 5. | order bee+dog+eel+ant+cat move-key
+do 760 move cat
+is bee+dog+eel+ant+cat | - | - | cat | - | -
+do 875 down
+is bee+dog+eel+ant+cat | - | - | cat | - | -
+do 926 move 50,70
+is ant+cat+bee+dog+eel | ant+cat | 40,50 | cat | 2 items, position 2 of 5. | -
+do 1042 up
+is ant+cat+bee+dog+eel | - | - | cat | Dropped 2 items at position 2 of 5. | order ant+cat+bee+dog+eel drag
+do 1092 move bee
+is ant+cat+bee+dog+eel | - | - | cat | - | -
+do 1209 down
+is ant+cat+bee+dog+eel | - | - | bee | - | -
+do 1260 move 50,250
+is ant+cat+dog+eel+bee | bee | 40,230 | bee | Bee, position 5 of 5. | -
+do 1376 up
+is ant+cat+dog+eel+bee | - | - | bee | Dropped Bee at position 5 of 5. | order ant+cat+dog+eel+bee drag
+case a refused order
+set order ant,bee,cat,dog,eel
+set orientation vertical
+set refuse true
+do 357 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 410 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 460 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 508 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 563 key Space
+is ant+bee+cat+dog+eel | - | - | ant | Moved Ant back to position 1 of 5. | order bee+ant+cat+dog+eel move-key
+do 610 move cat
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 724 down
+is ant+bee+cat+dog+eel | - | - | cat | - | -
+do 773 move 50,70
+is cat+ant+bee+dog+eel | cat | 40,50 | cat | Cat, position 1 of 5. | -
+do 890 up
+is ant+bee+cat+dog+eel | - | - | cat | Moved Cat back to position 3 of 5. | order cat+ant+bee+dog+eel drag
+case the list changes while an item is up
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 317 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 379 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 423 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 472 key ArrowDown
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 522 key ArrowDown
+is bee+cat+ant+dog+eel | ant | - | ant | Ant, position 3 of 5. | -
+do 572 remove bee
+is cat+ant+dog+eel | ant | - | ant | - | -
+do 621 key ArrowDown
+is cat+dog+ant+eel | ant | - | ant | Ant, position 3 of 4. | -
+do 672 key Space
+is cat+dog+ant+eel | - | - | ant | Dropped Ant at position 3 of 4. | order cat+dog+ant+eel move-key
+do 723 key Space
+is cat+dog+ant+eel | ant | - | ant | Picked up Ant, position 3 of 4. | -
+do 772 remove ant
+is cat+dog+eel | - | - | - | - | -
+do 822 press dog
+is cat+dog+eel | - | - | dog | - | click dog
+do 891 key Space
+is cat+dog+eel | dog | - | dog | Picked up Dog, position 2 of 3. | -
+case the dragged item goes away
+set order ant,bee,cat,dog,eel
+set orientation vertical
+do 352 move bee
+is ant+bee+cat+dog+eel | - | - | - | - | -
+do 469 down
+is ant+bee+cat+dog+eel | - | - | bee | - | -
+do 518 move 50,200
+is ant+cat+dog+bee+eel | bee | 40,180 | bee | Bee, position 4 of 5. | -
+do 635 remove bee
+is ant+cat+dog+eel | - | - | - | - | -
+do 684 up
+is ant+cat+dog+eel | - | - | - | - | -
+do 735 press cat
+is ant+cat+dog+eel | - | - | cat | - | click cat
+do 784 down
+is ant+cat+dog+eel | - | - | cat | - | -
+do 836 remove cat
+is ant+dog+eel | - | - | - | - | -
+do 885 move eel
+is ant+dog+eel | - | - | - | - | -
+do 1001 up
+is ant+dog+eel | - | - | - | - | -
+case along a line, right to left
+set order ant,bee,cat,dog,eel
+set orientation horizontal
+set rtl true
+do 383 key Tab
+is ant+bee+cat+dog+eel | - | - | before | - | -
+do 434 key Tab
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 485 key Space
+is ant+bee+cat+dog+eel | ant | - | ant | Picked up Ant, position 1 of 5. | -
+do 534 key ArrowLeft
+is bee+ant+cat+dog+eel | ant | - | ant | Ant, position 2 of 5. | -
+do 584 key ArrowRight
+is ant+bee+cat+dog+eel | ant | - | ant | Ant, position 1 of 5. | -
+do 633 key Escape
+is ant+bee+cat+dog+eel | - | - | ant | Moved Ant back to position 1 of 5. | -
+do 683 move ant
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 801 down
+is ant+bee+cat+dog+eel | - | - | ant | - | -
+do 850 move 300,90
+is bee+ant+cat+dog+eel | ant | 290,60 | ant | Ant, position 2 of 5. | -
+do 967 move 250,90
+is bee+cat+ant+dog+eel | ant | 240,60 | ant | Ant, position 3 of 5. | -
+do 1083 move 330,90
+is bee+ant+cat+dog+eel | ant | 320,60 | ant | Ant, position 2 of 5. | -
+do 1199 up
+is bee+ant+cat+dog+eel | - | - | ant | Dropped Ant at position 2 of 5. | order bee+ant+cat+dog+eel drag
+case a grid
+set order ant,bee,cat,dog,eel,fox,gnu
+set orientation grid
+do 347 key Tab
+is ant+bee+cat+dog+eel+fox+gnu | - | - | before | - | -
+do 401 key Tab
+is ant+bee+cat+dog+eel+fox+gnu | - | - | ant | - | -
+do 450 key Space
+is ant+bee+cat+dog+eel+fox+gnu | ant | - | ant | Picked up Ant, position 1 of 7. | -
+do 498 key ArrowDown
+is bee+cat+dog+ant+eel+fox+gnu | ant | - | ant | Ant, position 4 of 7. | -
+do 549 key ArrowRight
+is bee+cat+dog+eel+ant+fox+gnu | ant | - | ant | Ant, position 5 of 7. | -
+do 600 key ArrowDown
+is bee+cat+dog+eel+ant+fox+gnu | ant | - | ant | - | -
+do 648 key ArrowUp
+is bee+ant+cat+dog+eel+fox+gnu | ant | - | ant | Ant, position 2 of 7. | -
+do 698 key ArrowUp
+is bee+ant+cat+dog+eel+fox+gnu | ant | - | ant | - | -
+do 748 key ArrowUp
+is bee+ant+cat+dog+eel+fox+gnu | ant | - | ant | - | -
+do 801 key Space
+is bee+ant+cat+dog+eel+fox+gnu | - | - | ant | Dropped Ant at position 2 of 7. | order bee+ant+cat+dog+eel+fox+gnu move-key
+do 848 move eel
+is bee+ant+cat+dog+eel+fox+gnu | - | - | ant | - | -
+do 964 down
+is bee+ant+cat+dog+eel+fox+gnu | - | - | eel | - | -
+do 1014 move 60,90
+is eel+bee+ant+cat+dog+fox+gnu | eel | 50,60 | eel | Eel, position 1 of 7. | -
+do 1130 move 210,90
+is bee+ant+eel+cat+dog+fox+gnu | eel | 200,60 | eel | Eel, position 3 of 7. | -
+do 1247 move 60,210
+is bee+ant+cat+dog+fox+gnu+eel | eel | 50,180 | eel | Eel, position 7 of 7. | -
+do 1364 up
+is bee+ant+cat+dog+fox+gnu+eel | - | - | eel | Dropped Eel at position 7 of 7. | order bee+ant+cat+dog+fox+gnu+eel drag
+case a long list scrolls while an item is held near its edge
+set order ant,bee,cat,dog,eel,fox,gnu,hen,ibe
+set orientation vertical
+set scroll true
+do 0 move bee
+is ant+bee+cat+dog+eel+fox+gnu+hen+ibe | - | - | - | - | - | 0
+do 0 down
+is ant+bee+cat+dog+eel+fox+gnu+hen+ibe | - | - | bee | - | - | 0
+do 0 move 50,244
+is ant+cat+dog+eel+bee+fox+gnu+hen+ibe | bee | 40,224 | bee | Bee, position 5 of 9. | - | 0
+do 0 frames 4
+is ant+cat+dog+eel+fox+bee+gnu+hen+ibe | bee | 40,224 | bee | Bee, position 6 of 9. | - | 48
+do 0 frames 3
+is ant+cat+dog+eel+fox+gnu+bee+hen+ibe | bee | 40,224 | bee | Bee, position 7 of 9. | - | 84
+do 0 frames 30
+is ant+cat+dog+eel+fox+gnu+hen+ibe+bee | bee | 40,224 | bee | Bee, position 9 of 9. | - | 160
+do 0 move 50,84
+is ant+cat+dog+eel+bee+fox+gnu+hen+ibe | bee | 40,64 | bee | Bee, position 5 of 9. | - | 160
+do 0 frames 5
+is ant+cat+dog+bee+eel+fox+gnu+hen+ibe | bee | 40,64 | bee | Bee, position 4 of 9. | - | 115
+do 0 up
+is ant+cat+dog+bee+eel+fox+gnu+hen+ibe | - | - | bee | Dropped Bee at position 4 of 9. | order ant+cat+dog+bee+eel+fox+gnu+hen+ibe drag | 115

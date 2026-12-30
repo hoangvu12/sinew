@@ -11,6 +11,7 @@ priv struct TestWindow<P, Msg> {
     shell: ui.FakeShell = ui.FakeShell {}
     now_ns: u64 = 1_000_000_000
     held: ui.Mods = ui.Mods {}
+    button: ui.Button = .Left
     kept_key: str = ""
     is_repeating: bool = false
     is_active: bool = true
@@ -163,9 +164,10 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
-        if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
         let focused = w.scene.focused()
         let has_changed = look_at(mut w.scene, w.is_active)
+        if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
+        if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
         for priority in [Priority.Polite, Priority.Assertive] {
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }
@@ -183,7 +185,7 @@ priv fn route<P, Msg: std.Clone + std.Storable>(
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
 ) {
     let mods = if input is .Key { mods, .. } { mods } else { w.held }
-    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { mods, time_ns: w.now_ns, repeat: w.is_repeating })
+    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { button: w.button, mods, time_ns: w.now_ns, repeat: w.is_repeating })
     pump_all(mut w, driver, move pump, draw, on)
 }
 
@@ -230,6 +232,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []
+    w.button = if rest == "middle" { .Middle } else { .Left }
     w.is_repeating = false
     match word {
         "key" => {
@@ -254,6 +257,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             acts.push(.Settle)
         }
         "wait" => for _ in 0..number(rest).to_u64() / 16 { acts.push(.Pass { ms: 16 }) }
+        "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
         "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
         "move" | "press" | "double" => {

@@ -162,8 +162,9 @@ pub fn RovingFocus.focus_stop<Msg>(r: RovingFocus, mut cmds: ui.Cmds<Msg>) needs
     if tab_stop(Places.members(group), group) is .Some(stop) { r.focus(stop.key, mut cmds) }
 }
 
-priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    Places.await_member(.Some(Awaited { group, key: key.clone() }))
+priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>, is_from_pointer: bool = false) needs { Places } {
+    Places.await_member(.Some(Awaited { group, key: key.clone(), is_from_pointer }))
+    if is_from_pointer { return }
     for member in Places.members(group) { if member.key == key && member.focusable { cmds.focus(member.id) } }
 }
 
@@ -213,6 +214,7 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
         let ready = members.find_index { member => member.group == awaited.group && member.key == awaited.key && member.focusable }
         if ready is .Some(at) {
             if scene.focused() != members[at].id { let _ = scene.eph.focus_to(members[at].id) }
+            if awaited.is_from_pointer { scene.eph.pointer_focus = true }
             Places.note_focus(.Some(members[at].clone()))
             Places.await_member(.None)
         } else {
@@ -233,7 +235,7 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
             on = .Some(stop)
         }
     }
-    Places.note_focus(on)
+    Places.note_focus(if on is .Some(member) && member.focusable { on } else { .None })
     scene.focused() != before
 }
 

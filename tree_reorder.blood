@@ -1,0 +1,469 @@
+namespace sinew
+
+/// One row of a tree. A tree is a flat list of rows in reading order, each with its depth, so the
+/// deeper rows after a row are the ones under it.
+@derive(Eq, Show)
+pub struct TreeReorder.Row {
+    pub item: Item
+    /// How deep it is, from 0.
+    pub depth: u64
+}
+
+/// The row being moved, and the rows as they show meanwhile.
+@derive(Eq, Show)
+pub struct TreeReorder.Draft {
+    /// The row that was picked up.
+    pub key: str
+    /// It and every row under it, which move with it.
+    pub keys: Vec<str>
+    pub rows: Vec<TreeReorder.Row>
+    /// Whether the mouse drags it, rather than the keyboard moving it.
+    pub is_dragged: bool
+    priv aim: i64
+    priv is_focused: bool
+}
+
+/// What happened to a tree that can be reordered. Everything but `Item` is for code: a menu's
+/// "Indent" is a `Move`, and buttons can pick up, step and drop as the keyboard does.
+@derive(Eq)
+pub enum TreeReorder.Event {
+    Item { value: str, input: ui.InputEvent, is_rtl: bool }
+    Grab { value: str }
+    /// Moves the picked-up row to this place among the other rows on screen, as near `depth` as
+    /// fits there.
+    MoveTo { index: u64, depth: u64 }
+    Drop
+    PutBack
+    /// Moves a row and those under it before the row `before`, or to the end, as near `depth` as
+    /// fits there.
+    Move { value: str, before: Option<str>, depth: u64 }
+}
+
+/// Where a row went.
+@derive(Eq, Show)
+pub struct TreeReorder.Landing {
+    pub key: str
+    /// The row it is under now, or `.None` at the top.
+    pub parent: Option<str>
+    /// Its place among the rows with that parent.
+    pub index: u64
+}
+
+/// What a screen reader should hear about a move in a tree. [[tree_reorder_message]] says it in
+/// English.
+@derive(Eq, Show)
+pub struct TreeReorderMessage {
+    pub step: MoveStep
+    pub key: str
+    pub label: str
+    /// What the row it is under is called, or `.None` at the top.
+    pub parent: Option<str>
+    /// How deep it is, from 1.
+    pub level: u64
+    /// Its place among the rows with that parent, from 1.
+    pub position: u64
+    pub total: u64
+}
+
+/// What a move wants to change. Set `landing` to `.None` to refuse it: the row goes back.
+@derive(Eq)
+pub struct TreeReorder.Change {
+    pub landing: Option<TreeReorder.Landing>
+    pub reason: Reason
+    pub source: Source
+    /// The row that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str>
+    priv next: TreeReorder
+    priv rows: Vec<TreeReorder.Row> = []
+    priv tab: Option<TabWay> = .None
+    priv said: Option<TreeReorderMessage> = .None
+    priv refused: Option<TreeReorderMessage> = .None
+}
+
+/// Lets a person reorder and nest the rows of a tree by dragging them, up and down between rows and
+/// sideways between levels, or with the keyboard: Space or Enter picks a row up with everything
+/// under it, Up, Down, Home and End move it, Left and Right take it out a level and in one, Space
+/// or Enter drops it, and Escape puts it back. It never takes over another row's children.
+///
+/// The app draws [[TreeReorder.rows]], which shows each step, and leaves out rows under a closed
+/// one; its own rows change once, on the drop. `name` tells the tree from the window's others.
+@derive(Eq)
+pub struct TreeReorder {
+    pub name: str
+    /// How far the mouse goes sideways for each level.
+    pub indent: f32 = 24.0
+    /// The deepest a row can go, from 0. The rows under it count too.
+    pub max_depth: Option<u64> = .None
+    pub auto_scroll: AutoScroll = AutoScroll {}
+    pub draft: Option<TreeReorder.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv start: Option<DragStart> = .None
+}
+
+pub fn TreeReorder.new(name: str) -> TreeReorder {
+    TreeReorder { name: name.clone() }
+}
+
+/// The rows to draw, as the tree shows them now.
+pub fn TreeReorder.rows(t: TreeReorder, rows: [TreeReorder.Row]) -> Vec<TreeReorder.Row> {
+    if t.current(rows) is .Some(draft) { draft.rows.clone() } else { rows.to_vec() }
+}
+
+/// Whether a row is picked up, by itself or under the one that is.
+pub fn TreeReorder.is_moving(t: TreeReorder, value: str) -> bool {
+    t.draft is .Some(draft) && draft.keys.contains(value)
+}
+
+/// Whether the mouse drags a row, by itself or under the one it drags. What the tree draws for it
+/// is the place it would drop; [[TreeReorder.floating]] is the row under the mouse.
+pub fn TreeReorder.is_dragging(t: TreeReorder, value: str) -> bool {
+    t.is_moving(value) && t.draft is .Some(draft) && draft.is_dragged
+}
+
+/// Makes the part drawn last a row: it can be dragged, and moved with the keyboard.
+pub fn TreeReorder.item<Msg>(t: TreeReorder, mut v: ui.View<Msg>, item: Item, wrap: (move TreeReorder.Event) -> Msg) needs { Places } {
+    t.mark(mut v, item)
+    t.handle(mut v, item, wrap)
+}
+
+/// Makes the part drawn last a row without giving it the mouse and the keys: for a row with a
+/// [[TreeReorder.handle]] inside, or with an input handler of its own that asks [[TreeReorder.wants]].
+pub fn TreeReorder.mark<Msg>(t: TreeReorder, mut v: ui.View<Msg>, item: Item) needs { Places } {
+    Places.name_part(t.row_name(item.value), last_part(v))
+}
+
+/// Makes the part drawn last the one that takes the mouse and the keys for `item`.
+pub fn TreeReorder.handle<Msg>(t: TreeReorder, mut v: ui.View<Msg>, item: Item, wrap: (move TreeReorder.Event) -> Msg) {
+    let is_rtl = v.rtl()
+    v.on_input { move input =>
+        if t.wants(item, input) { .Send(wrap(.Item { value: item.value.clone(), input, is_rtl })) } else { .Pass }
+    }
+}
+
+/// Whether an input on `item` is for the move. The arrow keys are the app's until it is picked up.
+pub fn TreeReorder.wants(t: TreeReorder, item: Item, input: ui.InputEvent) -> bool {
+    t.drag.wants(input) || wants_key(item, input, t.draft is .Some(_), t.draft is .Some(draft) && !draft.is_dragged && draft.key == item.value)
+}
+
+/// Draws the row in `draft` under the mouse, in the size it had. Call it as a direct child of
+/// [[layers]]. Nothing is drawn while no row is dragged.
+pub fn TreeReorder.floating<Msg>(t: TreeReorder, mut v: ui.View<Msg>, rows: [TreeReorder.Row], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    if t.current(rows) is .Some(draft) && draft.is_dragged && t.start is .Some(start) {
+        t.auto_scroll.run()
+        start.preview.draw(mut v, t.name) { mut v => body(mut v) }
+    }
+}
+
+/// What `event` would change, without changing it. `rows` are the app's, closed ones included.
+pub fn TreeReorder.propose(t: TreeReorder, move event: TreeReorder.Event, rows: [TreeReorder.Row]) -> TreeReorder.Change needs { Places } {
+    let change = TreeReorder.Change { landing: .None, reason: .Imperative, source: .Programmatic, clicked: .None, next: t.clone() }
+    change.next.draft = t.current(rows)
+    if event is .Item { value, .. } && change.next.draft is .Some(draft) && draft.is_focused && draft.key != value { change.put_back(rows) }
+    match move event {
+        .Item { value, input, is_rtl } => if t.drag.wants(input) { change.on_mouse(value, input, is_rtl, rows) } else { change.on_key(value, input, is_rtl, rows) }
+        .Grab { value } => { let _ = change.grab(value, false, rows) }
+        .MoveTo { index, depth } => { let _ = change.move_to(index, depth.to_i64()) }
+        .Drop => change.drop(.MoveKey, .Programmatic, rows)
+        .PutBack => change.put_back(rows)
+        .Move { value, before, depth } => if placed_rows(rows, value, before, depth.to_i64(), t.max_depth) is .Some(next) {
+            change.said = tree_said(.Drop, value, next)
+            change.land(value, next)
+        }
+    }
+    change
+}
+
+/// Carries out what [[TreeReorder.propose]] returned, and moves the row in `rows`.
+pub fn TreeReorder.apply(mut t: TreeReorder, move change: TreeReorder.Change, mut rows: Vec<TreeReorder.Row>) needs { Places } {
+    if change.tab is .Some(way) { Places.pass_tab(way) }
+    if change.landing is .Some(_) { rows = change.rows }
+    t = change.next
+}
+
+/// [[TreeReorder.propose]] and [[TreeReorder.apply]] in one, for an app that refuses nothing.
+pub fn TreeReorder.on(mut t: TreeReorder, move event: TreeReorder.Event, mut rows: Vec<TreeReorder.Row>) -> TreeReorder.Change needs { Places } {
+    let change = t.propose(move event, rows)
+    t.apply(change.clone(), mut rows)
+    change
+}
+
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
+pub fn TreeReorder.Change.message(c: TreeReorder.Change) -> Option<TreeReorderMessage> {
+    if c.landing is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
+}
+
+/// The message in English.
+pub fn tree_reorder_message(message: TreeReorderMessage) -> str {
+    let under = if message.parent is .Some(parent) { " in $parent" } else { "" }
+    let at = "level ${message.level}$under, position ${message.position} of ${message.total}"
+    match message.step {
+        .Grab => "Picked up ${message.label}, $at."
+        .Move => "${message.label}, $at."
+        .Drop => "Dropped ${message.label} at $at."
+        .Cancel => "Moved ${message.label} back to $at."
+    }
+}
+
+/// The place after the last row under `rows[index]`.
+pub fn subtree_end(rows: [TreeReorder.Row], index: u64) -> u64 {
+    let end = index + 1
+    while end < rows.len && rows[end].depth > rows[index].depth { end += 1 }
+    end
+}
+
+priv fn TreeReorder.row_name(t: TreeReorder, value: str) -> ui.Id { ui.key(t.name).child(value) }
+
+priv fn TreeReorder.current(t: TreeReorder, rows: [TreeReorder.Row]) -> Option<TreeReorder.Draft> {
+    let .Some(draft) = t.draft else { return .None }
+    let .Some(from) = row_at(rows, draft.key) else { return .None }
+    let keys = keys_under(rows, from)
+    let rest = rows.to_vec().filter { row => !keys.contains(row.item.value) }
+    let (before, depth) = anchor_in(draft, rest)
+    let next = placed_rows(rows, draft.key, before, depth, t.max_depth) ?? rows.to_vec()
+    .Some(TreeReorder.Draft { key: draft.key.clone(), keys, rows: next, is_dragged: draft.is_dragged, aim: draft.aim, is_focused: draft.is_focused })
+}
+
+priv fn TreeReorder.Change.on_key(mut c: TreeReorder.Change, value: str, input: ui.InputEvent, is_rtl: bool, rows: [TreeReorder.Row]) needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else {
+        if input.kind is .Key { .. } && c.grab(value, false, rows) && c.next.draft is .Some(lifted) {
+            c.next.draft = .Some(TreeReorder.Draft { is_focused: true, ..lifted.clone() })
+        }
+        return
+    }
+    if draft.is_dragged { return }
+    match input.kind {
+        .Blur => if Places.kept_focus() is .None { c.put_back(rows) }
+        .Key { key: .Enter | .Space, .. } => c.drop(.MoveKey, .Keyboard, rows)
+        .Key { key: .Escape, .. } => c.put_back(rows)
+        .Key { key: .Tab, .. } => {
+            c.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
+            c.put_back(rows)
+        }
+        .Key { key, .. } => if !has_shortcut(input) { c.on_step(key, draft, is_rtl) }
+        _ => ()
+    }
+}
+
+priv fn TreeReorder.Change.on_step(mut c: TreeReorder.Change, key: ui.KeyIn, draft: TreeReorder.Draft, is_rtl: bool) needs { Places } {
+    let last = c.next.others(draft).len()
+    let index = c.next.slot(draft)
+    let depth = draft.rows[row_at(draft.rows, draft.key) ?? 0].depth.to_i64()
+    match key {
+        .Up => for step in 1..=index { if c.move_to(index - step, draft.aim) { return } }
+        .Down => for to in index + 1..=last { if c.move_to(to, draft.aim) { return } }
+        .Home => { let _ = c.move_to(0, draft.aim) }
+        .End => { let _ = c.move_to(last, draft.aim) }
+        .Left | .Right => {
+            let is_inward = (key == .Right) != is_rtl
+            let aim = if is_inward { depth + 1 } else { depth - 1 }
+            if c.move_to(index, aim) && c.next.draft is .Some(moved) { c.next.draft = .Some(TreeReorder.Draft { aim, ..moved.clone() }) }
+        }
+        _ => ()
+    }
+}
+
+priv fn TreeReorder.Change.on_mouse(mut c: TreeReorder.Change, value: str, input: ui.InputEvent, is_rtl: bool, rows: [TreeReorder.Row]) needs { Places } {
+    let is_press_gone = !(input.kind is .Down { .. }) && c.next.start is .Some(start) && start.key != value
+    if is_press_gone {
+        c.next.drag.stop()
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            if c.next.draft is .None && rect_named(c.next.row_name(value)) is .Some(rect) {
+                c.next.start = .Some(DragStart { key: value.clone(), x, y, preview: DragPreview { start: rect } })
+            } else {
+                c.next.drag.stop()
+            }
+        }
+        .Moved(moved) => {
+            if moved.is_first { let _ = c.grab(value, true, rows) }
+            let .Some(start) = c.next.start.clone() else { return }
+            let .Some(draft) = c.next.draft.clone() else { return }
+            start.preview.dx = moved.x - start.x
+            start.preview.dy = moved.y - start.y
+            let sideways = if is_rtl { -start.preview.dx } else { start.preview.dx }
+            c.next.start = .Some(start)
+            let index: u64 = 0
+            for row in c.next.others(draft) { if rect_named(c.next.row_name(row.item.value)) is .Some(rect) && moved.y > rect.y + rect.h / 2.0 { index += 1 } }
+            let _ = c.move_to(index, draft.aim + std.f32.floor(sideways / c.next.indent + 0.5).to_i64())
+        }
+        .Ended { canceled, is_click } => {
+            if is_click { c.clicked = .Some(value.clone()) }
+            if canceled { c.put_back(rows) } else { c.drop(.Drag, .Mouse, rows) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn TreeReorder.others(t: TreeReorder, draft: TreeReorder.Draft) -> Vec<TreeReorder.Row> needs { Places } {
+    draft.rows.filter { row => !draft.keys.contains(row.item.value) && rect_named(t.row_name(row.item.value)) is .Some(_) }
+}
+
+priv fn TreeReorder.slot(t: TreeReorder, draft: TreeReorder.Draft) -> u64 needs { Places } {
+    let at = row_at(draft.rows, draft.key) ?? 0
+    let above = TreeReorder.Draft { rows: draft.rows[0..at].to_vec(), ..draft.clone() }
+    t.others(above).len()
+}
+
+priv fn TreeReorder.Change.grab(mut c: TreeReorder.Change, value: str, is_dragged: bool, rows: [TreeReorder.Row]) -> bool {
+    let .Some(at) = row_at(rows, value) else { return false }
+    if c.next.draft is .Some(_) || rows[at].item.disabled { return false }
+    c.next.draft = .Some(TreeReorder.Draft { key: value.clone(), keys: keys_under(rows, at), rows: rows.to_vec(), is_dragged, aim: rows[at].depth.to_i64(), is_focused: false })
+    c.said = tree_said(.Grab, value, rows)
+    true
+}
+
+priv fn TreeReorder.Change.move_to(mut c: TreeReorder.Change, index: u64, depth: i64) -> bool needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else { return false }
+    let others = c.next.others(draft)
+    let to = std.num.min(index, others.len())
+    let above: Option<u64> = if to == 0 { .None } else { .Some(others[to - 1].depth) }
+    let below = if to < others.len() { others[to].depth } else { 0 }
+    let .Some(fitted) = fitting_depth(above, below, room_for(draft.rows, draft.key, c.next.max_depth), depth) else { return false }
+    let before: Option<str> = if to < others.len() { .Some(others[to].item.value.clone()) } else { .None }
+    let .Some(rows) = moved_rows(draft.rows, draft.key, before, fitted) else { return false }
+    c.said = tree_said(.Move, draft.key, rows)
+    c.next.draft = .Some(TreeReorder.Draft { rows, ..draft })
+    true
+}
+
+priv fn TreeReorder.Change.land(mut c: TreeReorder.Change, key: str, move rows: Vec<TreeReorder.Row>) {
+    let at = row_at(rows, key) ?? 0
+    c.landing = .Some(TreeReorder.Landing { key: key.clone(), parent: parent_of(rows, at), index: place_of(rows, at).1 })
+    c.rows = rows
+}
+
+priv fn TreeReorder.Change.drop(mut c: TreeReorder.Change, reason: Reason, source: Source, rows: [TreeReorder.Row]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.said = tree_said(.Drop, draft.key, draft.rows)
+    if draft.rows == rows.to_vec() { return }
+    c.refused = tree_said(.Cancel, draft.key, rows)
+    c.land(draft.key, draft.rows)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn TreeReorder.Change.put_back(mut c: TreeReorder.Change, rows: [TreeReorder.Row]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.said = tree_said(.Cancel, draft.key, rows)
+}
+
+priv fn row_at(rows: [TreeReorder.Row], value: str) -> Option<u64> {
+    for i in 0..rows.len { if rows[i].item.value == value { return .Some(i) } }
+    .None
+}
+
+priv fn keys_under(rows: [TreeReorder.Row], at: u64) -> Vec<str> {
+    [row.item.value.clone() for row in rows[at..subtree_end(rows, at)]]
+}
+
+priv fn place_of(rows: [TreeReorder.Row], index: u64) -> (Option<u64>, u64) {
+    let position: u64 = 0
+    for step in 1..=index {
+        let at = index - step
+        if rows[at].depth == rows[index].depth { position += 1 }
+        if rows[at].depth < rows[index].depth { return (.Some(at), position) }
+    }
+    (.None, position)
+}
+
+priv fn parent_of(rows: [TreeReorder.Row], index: u64) -> Option<str> {
+    row_value(rows, place_of(rows, index).0?)
+}
+
+priv fn room_for(rows: [TreeReorder.Row], key: str, max_depth: Option<u64>) -> Option<u64> {
+    let .Some(max) = max_depth else { return .None }
+    let at = row_at(rows, key) ?? 0
+    let below: u64 = 0
+    for row in rows[at..subtree_end(rows, at)] { below = std.num.max(below, row.depth - rows[at].depth) }
+    .Some(if max > below { max - below } else { 0 })
+}
+
+priv fn fitting_depth(above: Option<u64>, below: u64, room: Option<u64>, depth: i64) -> Option<u64> {
+    let deepest = if above is .Some(held) { held + 1 } else { 0 }
+    let most = std.num.min(deepest, room ?? deepest)
+    if below > most { return .None }
+    .Some(std.num.clamp(depth, below.to_i64(), most.to_i64()).to_u64())
+}
+
+priv fn moved_rows(rows: [TreeReorder.Row], key: str, before: Option<str>, depth: u64) -> Option<Vec<TreeReorder.Row>> {
+    let .Some(from) = row_at(rows, key) else { return .None }
+    let end = subtree_end(rows, from)
+    let block = [TreeReorder.Row { item: row.item.clone(), depth: row.depth - rows[from].depth + depth } for row in rows[from..end]]
+    let moved: Vec<TreeReorder.Row> = []
+    let is_placed = false
+    for i in 0..rows.len {
+        if i >= from && i < end { continue }
+        if before == .Some(rows[i].item.value.clone()) {
+            moved.append_cloned(block)
+            is_placed = true
+        }
+        moved.push(rows[i].clone())
+    }
+    if !is_placed { moved.append_cloned(block) }
+    if moved == rows.to_vec() { .None } else { .Some(moved) }
+}
+
+priv fn placed_rows(rows: [TreeReorder.Row], key: str, before: Option<str>, depth: i64, max_depth: Option<u64>) -> Option<Vec<TreeReorder.Row>> {
+    let .Some(from) = row_at(rows, key) else { return .None }
+    let keys = keys_under(rows, from)
+    let rest = rows.to_vec().filter { row => !keys.contains(row.item.value) }
+    let to = if before is .Some(value) { row_at(rest, value)? } else { rest.len() }
+    let above: Option<u64> = if to == 0 { .None } else { .Some(rest[to - 1].depth) }
+    let fitted = fitting_depth(above, if to < rest.len() { rest[to].depth } else { 0 }, room_for(rows, key, max_depth), depth)?
+    moved_rows(rows, key, before, fitted)
+}
+
+priv fn anchor_in(draft: TreeReorder.Draft, rest: [TreeReorder.Row]) -> (Option<str>, i64) {
+    let at = row_at(draft.rows, draft.key) ?? 0
+    let depth = draft.rows[at].depth
+    let parent_key = parent_of(draft.rows, at)
+    for step in 1..=at {
+        let row = draft.rows[at - step]
+        if row.depth < depth { break }
+        if row.depth == depth && sibling_in(rest, row.item.value, parent_key) is .Some(found) {
+            return (row_value(rest, subtree_end(rest, found)), rest[found].depth.to_i64())
+        }
+    }
+    for i in at + 1..draft.rows.len() {
+        let row = draft.rows[i]
+        if row.depth < depth { break }
+        if row.depth == depth && sibling_in(rest, row.item.value, parent_key) is .Some(found) {
+            return (.Some(row.item.value.clone()), rest[found].depth.to_i64())
+        }
+    }
+    let .Some(key) = parent_key else { return (row_value(rest, 0), 0) }
+    if row_at(rest, key) is .Some(found) { return (row_value(rest, found + 1), rest[found].depth.to_i64() + 1) }
+    for i in at..draft.rows.len() {
+        if row_at(rest, draft.rows[i].item.value) is .Some(found) { return (row_value(rest, found), depth.to_i64()) }
+    }
+    (.None, depth.to_i64())
+}
+
+priv fn sibling_in(rows: [TreeReorder.Row], value: str, parent: Option<str>) -> Option<u64> {
+    let at = row_at(rows, value)?
+    if parent_of(rows, at) == parent { .Some(at) } else { .None }
+}
+
+priv fn row_value(rows: [TreeReorder.Row], index: u64) -> Option<str> {
+    if index < rows.len { .Some(rows[index].item.value.clone()) } else { .None }
+}
+
+priv fn tree_said(step: MoveStep, value: str, rows: [TreeReorder.Row]) -> Option<TreeReorderMessage> {
+    let at = row_at(rows, value)?
+    let (parent, position) = place_of(rows, at)
+    let total = position + 1
+    for row in rows[subtree_end(rows, at)..rows.len] {
+        if row.depth < rows[at].depth { break }
+        if row.depth == rows[at].depth { total += 1 }
+    }
+    .Some(TreeReorderMessage {
+        step, key: value.clone(), label: rows[at].item.label.clone()
+        parent: if parent is .Some(held) { .Some(rows[held].item.label.clone()) } else { .None }
+        level: rows[at].depth + 1, position: position + 1, total
+    })
+}
