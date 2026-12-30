@@ -15,11 +15,8 @@ pub struct TreeItem {
 /// One item that shows, with what is needed to draw the tree as a plain list of rows.
 @derive(Eq, Show)
 pub struct TreeRow {
-    pub value: str
-    pub label: str
-    pub disabled: bool
-    /// Whether it has children, or can load them.
-    pub branch: bool
+    /// The item without what is in it: a branch has an empty list of children.
+    pub item: TreeItem
     /// The item it is in, or `.None` at the top.
     pub parent: Option<str>
     /// How deep it is, 1 at the top.
@@ -203,10 +200,9 @@ priv fn set_of(keys: [str]) -> Set<str> {
 
 priv fn add_rows(items: [TreeItem], parent: Option<str>, level: u64, open: Set<str>, mut rows: Vec<TreeRow>) {
     for item in items {
-        rows.push(TreeRow {
-            value: item.value.clone(), label: item.label.clone(), disabled: item.disabled,
-            branch: item.children is .Some(_), parent: parent.clone(), level, index: rows.len(),
-        })
+        let children: Option<Vec<TreeItem>> = if item.children is .Some(_) { .Some([]) } else { .None }
+        let alone = TreeItem { value: item.value.clone(), label: item.label.clone(), children, disabled: item.disabled }
+        rows.push(TreeRow { item: alone, parent: parent.clone(), level, index: rows.len() })
         if item.children is .Some(children) && open.contains(item.value) {
             add_rows(children, .Some(item.value.clone()), level + 1, open, mut rows)
         }

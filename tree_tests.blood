@@ -1,0 +1,223 @@
+namespace sinew
+
+priv enum TreeMsg {
+    Tree(Tree.Event)
+    Take { value: str }
+    All { is_open: bool }
+    Show { value: str }
+    Current { value: str }
+    Open { value: str, is_open: bool }
+    Loaded { is_loaded: bool }
+    Finish
+    Nothing
+}
+
+priv struct TreePage {
+    tree: Tree
+    items: Vec<TreeItem>
+    settings: Settings
+    asked: str = ""
+    log: Vec<str> = []
+}
+
+priv fn leaf(value: str, disabled: bool = false) -> TreeItem {
+    TreeItem { value: value.clone(), label: value.clone(), disabled }
+}
+
+priv fn folder(value: str, move children: Vec<TreeItem>, disabled: bool = false) -> TreeItem {
+    TreeItem { value: value.clone(), label: value.clone(), children: .Some(children), disabled }
+}
+
+priv fn test_tree() -> Vec<TreeItem> {
+    let guide = folder("guide", [leaf("intro"), leaf("setup"), folder("more", [leaf("deep")])])
+    [
+        folder("docs", [guide, leaf("api", true), leaf("notes")])
+        folder("media", [])
+        leaf("music")
+        folder("old", [leaf("older")], true)
+        folder("src", [leaf("main"), leaf("test")])
+        leaf("read me")
+    ]
+}
+
+priv fn TreePage.open(settings: Settings) -> TreePage {
+    let tree = Tree.new("files")
+    tree.selects = settings.text("mode") != "none"
+    tree.selection = Selection { values: settings.words("values"), multiple: settings.text("mode") == "multiple" }
+    if settings.text("activation") == "automatic" { tree.activation = .Automatic }
+    tree.expanded = settings.words("open")
+    tree.expands_on_press = settings.text("expandOnPress") != "false"
+    tree.checkable = settings.is_on("checkable")
+    tree.checked = settings.words("checks")
+    if settings.text("checkStrategy") == "trunk" { tree.check_strategy = .Trunk }
+    tree.disabled = settings.is_on("disabled")
+    tree.focusable_when_disabled = settings.text("focusableWhenDisabled") != "false"
+    tree.loads_children = settings.is_on("loads")
+    if settings.is_given("current") { tree.current = .Some(settings.text("current")) }
+    let items: Vec<TreeItem> = if settings.is_on("long") { [folder("top", [leaf("town$at") for at in 0..40])] } else { test_tree() }
+    TreePage { tree, items, settings: settings.clone() }
+}
+
+impl TestPage<TreeMsg> for TreePage {
+    fn part(p: TreePage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" || name == "after" { return page.child(name) }
+        let id = page.child("line").child("files")
+        if name == "files" { return id }
+        let words = name.split(">")
+        for around in TreeCollection.new(tree_nodes(p.items)).ancestors(words[0]) { id = id.child("$around:group").child(PANEL_BODY) }
+        if words.len() == 1 { id.child(name) } else { id.child(words[0]).child(words[1]) }
+    }
+
+    fn step(_p: TreePage, word: str, rest: str) -> Option<TreeMsg> {
+        match word {
+            "take" => .Some(.Take { value: rest.clone() })
+            "all" => .Some(.All { is_open: rest == "open" })
+            "show" => .Some(.Show { value: rest.clone() })
+            "current" => .Some(.Current { value: rest.clone() })
+            "expand" | "collapse" => .Some(.Open { value: rest.clone(), is_open: word == "expand" })
+            "loaded" | "failed" => .Some(.Loaded { is_loaded: word == "loaded" })
+            "finish" => .Some(.Finish)
+            _ => .None
+        }
+    }
+}
+
+priv fn TreePage.draw(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
+    layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 70.0 })
+            v.row("line", ui.Box { w: .Fill, h: .Fixed { pt: 340.0 } }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                p.tree.rows(mut v, p.items, ui.Box.fixed(200.0, 300.0), { move event => .Tree(event) }) { mut v => p.draw_items(mut v, p.items) }
+            }
+            v.row("after", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn TreePage.draw_items(p: TreePage, mut v: ui.View<TreeMsg>, items: [TreeItem]) needs { Places } {
+    for item in items {
+        p.tree.item(mut v, item, ui.Box { h: .Fixed { pt: 24.0 } }, { move event => .Tree(event) }) { mut v =>
+            v.spacer("indent", .Fixed { pt: 40.0 }, .Fill)
+            if item.children is .Some(_) {
+                v.row("arrow", ui.Box.fixed(20.0, 24.0)) { mut v => v.space() }
+                p.tree.indicator(v, item.value)
+            }
+            if p.tree.checkable {
+                v.row("box", ui.Box.fixed(20.0, 24.0)) { mut v => v.space() }
+                p.tree.checkbox(v, item.value)
+            }
+        }
+        if item.children is .Some(children) {
+            let trigger = v.scope_id().child(item.value)
+            p.tree.group(item.value).content(mut v, "${item.value}:group", ui.Box {}, ui.Box {}, trigger) { mut v => p.draw_items(mut v, children) }
+        }
+    }
+}
+
+priv fn TreePage.on(mut p: TreePage, move msg: TreeMsg, mut cmds: ui.Cmds<TreeMsg>) needs { Places } {
+    match move msg {
+        .Tree(event) => {
+            let change = p.tree.propose(move event, p.items)
+            p.report(change)
+            if p.settings.is_on("refuses") {
+                change.values = .None
+                change.expanded = .None
+                change.checked = .None
+            }
+            let action = change.action.clone()
+            p.tree.apply(move change, mut cmds) { move event => .Tree(event) }
+            if action is .Some(value) && p.settings.is_on("slow") {
+                p.asked = value.clone()
+                p.tree.start_action(value, mut cmds) { move event => .Tree(event) }
+            }
+        }
+        .Take { value } => p.items = less(p.items, value)
+        .All { is_open } => {
+            let before = p.tree.expanded.clone()
+            if is_open { p.tree.expand_all(p.items, mut cmds) { move event => .Tree(event) } } else { p.tree.collapse_all(p.items, mut cmds) { move event => .Tree(event) } }
+            p.report_open(before)
+        }
+        .Show { value } => {
+            let before = p.tree.expanded.clone()
+            p.tree.reveal(value, p.items, mut cmds) { move event => .Tree(event) }
+            p.report_open(before)
+        }
+        .Current { value } => {
+            let before = p.tree.expanded.clone()
+            p.tree.set_current(value, p.items, mut cmds) { move event => .Tree(event) }
+            p.report_open(before)
+        }
+        .Open { value, is_open } => p.report(p.tree.set_open(value, is_open, p.items, mut cmds) { move event => .Tree(event) })
+        .Loaded { is_loaded } => {
+            if is_loaded { for item in mut p.items { if item.value == p.asked { item.children = .Some([folder("photos", [leaf("cat")]), leaf("song")]) } } }
+            p.report(p.tree.finish_loading(p.asked, is_loaded, p.items, mut cmds) { move event => .Tree(event) })
+        }
+        .Finish => p.tree.finish_action(p.asked)
+        .Nothing => ()
+    }
+}
+
+priv fn TreePage.report_open(mut p: TreePage, before: Vec<str>) {
+    if p.tree.expanded != before { p.log.push("open ${joined(p.tree.expanded, "+")} imperative programmatic") }
+}
+
+priv fn TreePage.report(mut p: TreePage, change: Tree.Change) {
+    let why = "${reason_word(change.reason)} ${source_word(change.source)}"
+    if change.values is .Some(values) { p.log.push("values ${joined(values, "+")} $why") }
+    if change.expanded is .Some(open) { p.log.push("open ${joined(open, "+")} $why") }
+    if change.checked is .Some(checked) { p.log.push("checks ${joined(checked, "+")} $why") }
+    if change.cancels_load is .Some(value) { p.log.push("stops $value") }
+    if change.loads is .Some(value) {
+        p.log.push("loads $value")
+        p.asked = value.clone()
+    }
+    if change.action is .Some(value) { p.log.push("runs $value") }
+}
+
+priv fn less(items: [TreeItem], value: str) -> Vec<TreeItem> {
+    let kept: Vec<TreeItem> = []
+    for item in items {
+        if item.value == value { continue }
+        let children: Option<Vec<TreeItem>> = if item.children is .Some(held) { .Some(less(held, value)) } else { .None }
+        kept.push(TreeItem { value: item.value.clone(), label: item.label.clone(), children, disabled: item.disabled })
+    }
+    kept
+}
+
+priv fn TreePage.snapshot(mut w: TestWindow<TreePage, TreeMsg>) -> str needs { Places } {
+    let tree = w.page.tree.clone()
+    let shown: Vec<str> = [key.clone() for key in TreeCollection.new(tree_nodes(w.page.items)).keys() if w.scene.rect_of(w.page.part(key)) is .Some(_)]
+    let names = shown.clone()
+    names.push("before")
+    names.push("after")
+    let states = tree.checked_states(w.page.items)
+    let checked: Vec<str> = if tree.checkable { ["$key${if states.of(key) is .Indeterminate { "~" } else { "" }}" for key in shown if !(states.of(key) is .Unchecked)] } else { [] }
+    let list = w.page.part("files")
+    let scroll = if w.scene.rect_of(list) is .Some(rect) && w.scene.rect_of(list.child(LIST_TOP)) is .Some(top) { whole(rect.y - top.y) } else { 0i64 }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    let lists = [
+        shown.filter { key => tree.is_expanded(key) }
+        shown.filter { key => tree.selection.contains(key) }
+        checked
+        shown.filter { key => tree.is_loading(key) || tree.is_pending(key) }
+    ]
+    "${name_of_focused(w, names)} | ${joined([joined(list, "+") for list in lists], " | ")} | $scroll | $events | ${take_said(mut w)}"
+}
+
+test "a tree does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("tree")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TreePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => TreePage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

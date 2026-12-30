@@ -15,10 +15,10 @@ pub enum TreeCheckStrategy {
 
 /// The checkbox of every node of a tree.
 pub struct TreeCheckedStates {
-    priv states: Map<str, Checked> = Map.new()
+    priv states: Map<str, CheckedState> = Map.new()
 }
 
-pub fn TreeCheckedStates.of(s: TreeCheckedStates, key: str) -> Checked {
+pub fn TreeCheckedStates.of(s: TreeCheckedStates, key: str) -> CheckedState {
     s.states.lookup(key) ?? .Unchecked
 }
 

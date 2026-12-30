@@ -46,7 +46,7 @@ test "a tree's shape and its checkboxes are UI SDK's" {
             let tree = TreeCollection.new(tree_nodes(items))
             let value = words_of(given[1])
             if question == "rows" {
-                let rows = ["${row.index}:${row.label}:${row.level}:${row.parent ?? "-"}:${if row.branch { "branch" } else { "leaf" }}" for row in visible_tree_rows(items, value)]
+                let rows = ["${row.index}:${row.item.label}:${row.level}:${row.parent ?? "-"}:${if row.item.children is .Some(_) { "branch" } else { "leaf" }}" for row in visible_tree_rows(items, value)]
                 return "${std.text.join(rows, " ")} / ${said_list(tree.visible(value))}"
             }
             if question == "checks" {

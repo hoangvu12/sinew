@@ -16,6 +16,7 @@ pub struct Scroll {
     /// The room kept free above and below the highlighted row when it is brought into view.
     pub padding: f32 = 0.0
     priv reveals: Option<ui.Id> = .None
+    priv centers: bool = false
     priv glide: Option<motion.WheelEase> = .None
     priv roll: Option<Roll> = .None
     priv turn: u64 = 0
@@ -76,6 +77,7 @@ priv fn scroll_offset(s: Scroll, drawn: DrawnList) -> f32 needs { Places } {
     let from = drawn.clamp(s.offset)
     let .Some(row) = s.reveals else { return from }
     let .Some((top, bottom)) = drawn.row(row) else { return from }
+    if s.centers && (bottom <= from || top >= from + drawn.view) { return drawn.clamp((top + bottom - drawn.view) / 2.0) }
     if top - s.padding < from { return drawn.clamp(top - s.padding) }
     if bottom + s.padding > from + drawn.view { return drawn.clamp(bottom + s.padding - drawn.view) }
     from
@@ -86,8 +88,9 @@ priv fn scroll_settle(mut s: Scroll, drawn: DrawnList) needs { Places } {
     s.reveals = .None
 }
 
-priv fn scroll_reveal(mut s: Scroll, row: ui.Id) {
+priv fn scroll_reveal(mut s: Scroll, row: ui.Id, centers: bool = false) {
     scroll_stop(mut s)
+    s.centers = centers
     s.reveals = .Some(row)
 }
 

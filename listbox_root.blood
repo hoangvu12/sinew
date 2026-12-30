@@ -113,10 +113,7 @@ pub fn ListboxRoot.rows<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, items: [Item],
     if s.roving.orientation is .Horizontal {
         v.row(s.roving.name, frame) { mut v => body(mut v) }
     } else {
-        let pad = if frame.pad.specified { frame.pad } else { v.lookup_style(frame.style).pad }
-        Places.set_content(list, Content { full_size: ui.Size { w: 0.0, h: 0.0 }, pad, visible_height: 0.0 })
-        let offset = if listbox_drawn(list) is .Some(drawn) { scroll_offset(s.scroll_to_selected(list, items), drawn) } else { 0.0 }
-        scrolled_list(mut v, s.roving.name, frame, offset, items.len) { mut v => body(mut v) }
+        scrolling_rows(mut v, s.roving.name, frame, s.scroll_to_selected(list, items), items.len, body)
     }
     if s.disabled { return }
     if s.list.highlighted is .Some(value) { Places.recover(Recovery { id: list.child(value), to: s.stops_without(list, value, items) }) }
@@ -146,7 +143,7 @@ pub fn ListboxRoot.item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, ro
     v.on_input { move input =>
         let is_ours = match input.kind {
             .Down { button: .Left, .. } => return .Take
-            .Key { key: .Tab, .. } => if listbox_hides(list, item.value) { true } else { return leave_group(input) }
+            .Key { key: .Tab, .. } => if is_hidden(list, list.child(item.value)) { true } else { return leave_group(input) }
             .Up { .. } | .Focus | .Blur | .Text { .. } => true
             .Key { key, .. } => !input.mods.opt && (key is .Enter | .Space || listbox_step(key, orientation, is_right_to_left) is .Some(_) || (multiple && is_select_all(input)))
             _ => false
@@ -181,6 +178,14 @@ priv fn ListboxRoot.is_manual(s: ListboxRoot) -> bool {
     (s.activation ?? (if s.selection.multiple { Activation.Manual } else { Activation.Automatic })) is .Manual
 }
 
+priv fn scrolling_rows<Msg>(mut v: ui.View<Msg>, name: str, frame: ui.Box, scroll: Scroll, count: u64, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(name)
+    let pad = if frame.pad.specified { frame.pad } else { v.lookup_style(frame.style).pad }
+    Places.set_content(list, Content { full_size: ui.Size { w: 0.0, h: 0.0 }, pad, visible_height: 0.0 })
+    let offset = if listbox_drawn(list) is .Some(drawn) { scroll_offset(scroll, drawn) } else { 0.0 }
+    scrolled_list(mut v, name, frame, offset, count) { mut v => body(mut v) }
+}
+
 priv fn listbox_drawn(list: ui.Id) -> Option<DrawnList> needs { Places } {
     let .Some(content) = Places.content_of(list) else { return .None }
     let .Some(rect) = Places.of(list) else { return .None }
@@ -191,9 +196,9 @@ priv fn listbox_can_scroll(list: ui.Id) -> bool needs { Places } {
     listbox_drawn(list) is .Some(drawn) && drawn.height > drawn.view
 }
 
-priv fn listbox_hides(list: ui.Id, value: str) -> bool needs { Places } {
+priv fn is_hidden(list: ui.Id, id: ui.Id) -> bool needs { Places } {
     let .Some(shown) = Places.of(list) else { return false }
-    let .Some(row) = Places.of(list.child(value)) else { return false }
+    let .Some(row) = Places.of(id) else { return false }
     row.y + row.h <= shown.y || row.y >= shown.y + shown.h
 }
 
@@ -205,7 +210,7 @@ priv fn listbox_step(key: ui.KeyIn, orientation: Orientation, is_right_to_left: 
 }
 
 priv fn is_select_all(input: ui.InputEvent) -> bool {
-    input.kind is .Key { key: .Char { ch }, .. } && (ch == 'a' || ch == 'A') && has_modifier(input.mods) && !input.mods.shift
+    input.kind is .Key { key: .Char { ch }, .. } && (ch == 'a' || ch == 'A') && has_modifier(input.mods) && !input.mods.shift && !input.mods.opt
 }
 
 priv fn has_modifier(mods: ui.Mods) -> bool {

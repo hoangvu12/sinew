@@ -6,14 +6,6 @@ priv struct RangeAnchor {
     base: Vec<str>
 }
 
-/// Whether all, some or none of a set are selected.
-@derive(Copy, Eq, Hash, Show)
-pub enum Checked {
-    Unchecked
-    Checked
-    Indeterminate
-}
-
 /// The selected values of a list: one, or several with `multiple`, with ranges that start at the
 /// value chosen last. Values the app sets itself start ranges over.
 @derive(Eq, Show, std.Default)
@@ -73,7 +65,7 @@ pub fn Selection.extend(mut s: Selection, items: [Item], to: str, from: Option<s
 }
 
 /// Whether the enabled items of `group`, or of the whole list for `""`, are selected.
-pub fn Selection.checked(s: Selection, items: [Item], group: str = "") -> Checked {
+pub fn Selection.checked(s: Selection, items: [Item], group: str = "") -> CheckedState {
     let all = selectable(items, group)
     let held = all.filter { value => s.contains(value) }
     if held.is_empty() { .Unchecked } else if held.len() == all.len() { .Checked } else { .Indeterminate }
