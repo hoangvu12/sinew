@@ -46,7 +46,7 @@ pub fn ToggleGroup.propose(g: ToggleGroup, move event: ToggleGroup.Event, items:
     match move event {
         .Pressed { value } => g.pressing(value, items, .Mouse)
         .Key(pressed) => {
-            if is_press(pressed.input) { return g.pressing(pressed.key, items, .Keyboard) }
+            if is_plain_press(pressed.input) { return g.pressing(pressed.key, items, .Keyboard) }
             ToggleGroup.Change { values: .None, reason: .Imperative, source: .Keyboard, focus: .Some(g.roving.propose(pressed)) }
         }
     }
@@ -76,7 +76,7 @@ pub fn ToggleGroup.item<Msg>(g: ToggleGroup, mut v: ui.View<Msg>, item: Item, wr
         match input.kind {
             .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .Space, repeat: true } => .Take
-            .Key { key, .. } => if is_press(input) || (!input.mods.shift && roving_step(key, input.mods, g.roving.orientation, is_right_to_left) is .Some(_)) {
+            .Key { key, .. } => if is_plain_press(input) || (!input.mods.shift && roving_step(key, input.mods, g.roving.orientation, is_right_to_left) is .Some(_)) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
             } else { .Pass }
             _ => .Pass

@@ -60,7 +60,7 @@ pub fn Tabs.propose(t: Tabs, move event: Tabs.Event, items: [Item]) -> Tabs.Chan
     match move event {
         .Pressed { value } => t.selecting(value, items, .ItemPress, .Mouse)
         .Key(pressed) => {
-            if is_press(pressed.input) { return t.selecting(pressed.key, items, .ItemPress, .Keyboard) }
+            if is_plain_press(pressed.input) { return t.selecting(pressed.key, items, .ItemPress, .Keyboard) }
             let moved = t.roving.propose(pressed)
             let change = unchanged_tabs()
             if moved.to is .Some(to) && to != moved.from && t.activation is .Automatic {
@@ -112,7 +112,7 @@ pub fn Tabs.tab<Msg>(t: Tabs, mut v: ui.View<Msg>, item: Item, wrap: (move Tabs.
     v.on_input { move input =>
         match input.kind {
             .Key { key: .Tab, .. } => leave_group(input)
-            .Key { key, .. } => if !input.mods.shift && (is_press(input) || roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_)) {
+            .Key { key, .. } => if !input.mods.shift && (is_plain_press(input) || roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_)) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
             } else { .Pass }
             _ => .Pass
@@ -165,6 +165,6 @@ priv fn first_enabled(items: [Item]) -> Option<str> {
     .None
 }
 
-priv fn is_press(input: ui.InputEvent) -> bool {
+priv fn is_plain_press(input: ui.InputEvent) -> bool {
     input.kind is .Key { key: .Enter | .Space, .. } && !(input.mods.opt || input.mods.ctrl || input.mods.cmd)
 }

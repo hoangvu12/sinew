@@ -65,3 +65,7 @@ priv fn press_part<Event: std.Storable, Msg>(mut v: ui.View<Msg>, pressed: (Sour
         }
     }
 }
+
+priv fn is_press(input: ui.InputEvent) -> bool {
+    input.kind is .Key { key: .Enter | .Space, .. }
+}
