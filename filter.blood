@@ -28,7 +28,8 @@ priv struct RankedGroup {
 pub fn matching(items: [Item], query: str, filter: Filter) -> Vec<Item> {
     if query.trim().is_empty() || filter is .Everything { return items.to_vec() }
     let needle = fold(query)
-    [item.clone() for item in items if item_matches(item, needle, filter)]
+    let found: Vec<Item> = [item.clone() for item in items if item.selects_all || item_matches(item, needle, filter)]
+    [item.clone() for item in found if !item.selects_all || covers_any(item, found)]
 }
 
 /// The items `score` gives more than 0 for `query`, best first. A group stays together and goes
@@ -37,23 +38,31 @@ pub fn ranked(items: [Item], query: str, score: (Item, str) -> f32) -> Vec<Item>
     if query.trim().is_empty() { return items.to_vec() }
     let groups: Vec<RankedGroup> = []
     for item in items {
-        let points = score(item, query)
+        let points = if item.selects_all { std.f32.INFINITY } else { score(item, query) }
         if points <= 0.0 { continue }
+        let counted = if item.selects_all && !item.group.is_empty() { 0.0 } else { points }
         let last = groups.len()
         let joins = last > 0 && !item.group.is_empty() && groups[last - 1].name == item.group
-        if !joins { groups.push(RankedGroup { name: item.group.clone(), score: points, items: [] }) }
+        if !joins { groups.push(RankedGroup { name: item.group.clone(), score: counted, items: [] }) }
         let at = groups.len() - 1
-        groups[at].score = std.num.max(groups[at].score, points)
+        groups[at].score = std.num.max(groups[at].score, counted)
         groups[at].items.push(RankedItem { item: item.clone(), score: points })
     }
     groups.sort_by { (a: RankedGroup, b: RankedGroup) -> Ordering => best_first(a.score, b.score) }
     let shown: Vec<Item> = []
     for group in move groups {
+        if group.score <= 0.0 { continue }
         let members = move group.items
         members.sort_by { (a: RankedItem, b: RankedItem) -> Ordering => best_first(a.score, b.score) }
         for one in members { shown.push(one.item.clone()) }
     }
     shown
+}
+
+priv fn covers_any(row: Item, found: [Item]) -> bool {
+    if row.group.is_empty() { return true }
+    for item in found { if !item.selects_all && item.group == row.group { return true } }
+    false
 }
 
 priv fn best_first(a: f32, b: f32) -> Ordering {

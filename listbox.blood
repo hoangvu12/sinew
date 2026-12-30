@@ -65,14 +65,18 @@ pub fn Listbox.index(l: Listbox, items: [Item]) -> Option<u64> {
 
 priv fn first_enabled(items: [Item]) -> Option<u64> {
     for i in 0..items.len() {
-        if !items[i].disabled { return .Some(i) }
+        if can_choose(items[i]) { return .Some(i) }
     }
     .None
 }
 
+priv fn can_choose(item: Item) -> bool {
+    !item.disabled && !item.selects_all
+}
+
 priv fn search_labels(items: [Item]) -> Vec<str> {
     let labels: Vec<str> = []
-    for item in items { labels.push(if item.disabled { "" } else { item.label.clone() }) }
+    for item in items { labels.push(if can_choose(item) { item.label.clone() } else { "" }) }
     labels
 }
 

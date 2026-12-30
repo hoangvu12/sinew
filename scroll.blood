@@ -1,6 +1,11 @@
 namespace sinew
 
 priv const GLIDE_STEP_MS: i64 = 8
+priv const ROLL_PER_MS: f32 = 0.5
+priv const ROLL_STEPS: u64 = 32
+
+priv const LIST_TOP: str = "sinew list top"
+priv const LIST_END: str = "sinew list end"
 
 /// How far a list is scrolled. It brings the highlighted row into view, and glides for a mouse
 /// wheel the way a browser does.
@@ -12,7 +17,14 @@ pub struct Scroll {
     pub padding: f32 = 0.0
     priv reveals: Option<ui.Id> = .None
     priv glide: Option<motion.WheelEase> = .None
+    priv roll: Option<Roll> = .None
     priv turn: u64 = 0
+}
+
+@derive(Copy, Eq)
+priv struct Roll {
+    way: f32
+    steps_left: u64
 }
 
 @derive(Copy, Eq)
@@ -26,18 +38,28 @@ priv struct DrawnList {
     view: f32
 }
 
-priv fn drawn_list(list: ui.Id, surface: ui.Id, frame: ui.Id, ends: Option<(ui.Id, ui.Id)>, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
+priv fn scrolled_list<Msg>(mut v: ui.View<Msg>, key: str, frame: ui.Box, offset: f32, count: u64, body: (mut ui.View<Msg>) -> ()) -> () {
+    let (node, at) = (v.decl.id.len(), v.decl.lists.len())
+    v.list(key, frame, ui.ListAt { first: 0, end: count, anchor: 0, top: -offset, sticky: .Some(ui.Sticky { row: count, y: -offset }), count }) { mut v =>
+        body(mut v)
+        v.spacer(LIST_END, .Fill, .Fixed { pt: 0.0 })
+        v.spacer(LIST_TOP, .Fill, .Fixed { pt: 0.0 })
+    }
+    let children: u64 = 0
+    for i in node + 1..v.decl.parent.len() { if v.decl.parent[i].to_u64() == node { children += 1 } }
+    if children != count + 2 { v.decl.lists[at].count = 0 }
+}
+
+priv fn drawn_list(list: ui.Id, surface: ui.Id, frame: ui.Id, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
     let .Some(outer) = Places.of(frame) else { return .None }
     let .Some(shown) = Places.of(surface) else { return .None }
     let .Some(rect) = Places.of(list) else { return .None }
+    let .Some(top) = Places.of(list.child(LIST_TOP)) else { return .None }
+    let .Some(end) = Places.of(list.child(LIST_END)) else { return .None }
     let animation_scale = if outer.h > 0.0 { shown.h / outer.h } else { 1.0 }
     let around = (shown.h - rect.h) / animation_scale
-    let empty = DrawnList { first: rect.y, pad, animation_scale, width: shown.w / animation_scale, height: pad.top + pad.bottom, around, view: visible - around }
-    let .Some((first_row, last_row)) = ends else { return .Some(empty) }
-    let .Some(first) = Places.of(first_row) else { return .None }
-    let .Some(last) = Places.of(last_row) else { return .None }
-    let rows = (last.y + last.h - first.y) / animation_scale
-    .Some(DrawnList { first: first.y, height: rows + pad.top + pad.bottom, ..empty })
+    let height = (end.y - top.y) / animation_scale + pad.top + pad.bottom
+    .Some(DrawnList { first: top.y, pad, animation_scale, width: shown.w / animation_scale, height, around, view: visible - around })
 }
 
 priv fn DrawnList.clamp(s: DrawnList, offset: f32) -> f32 {
@@ -65,19 +87,13 @@ priv fn scroll_settle(mut s: Scroll, drawn: DrawnList) needs { Places } {
 }
 
 priv fn scroll_reveal(mut s: Scroll, row: ui.Id) {
-    s.stop()
+    scroll_stop(mut s)
     s.reveals = .Some(row)
-}
-
-priv fn scroll_to_top(mut s: Scroll) {
-    s.stop()
-    s.offset = 0.0
-    s.reveals = .None
 }
 
 priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 {
     if is_precise {
-        s.stop()
+        scroll_stop(mut s)
         s.offset = drawn.clamp(s.offset + dy)
         return 0
     }
@@ -92,19 +108,44 @@ priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool)
     (glide.duration() * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2
 }
 
-priv fn scroll_glide(mut s: Scroll, turn: u64) {
-    if turn != s.turn { return }
-    let .Some(glide) = s.glide else { return }
+priv fn scroll_glide(mut s: Scroll, drawn: DrawnList, turn: u64) -> u64 {
+    if turn != s.turn { return 0 }
+    if s.roll is .Some(roll) { return s.roll_on(drawn, roll) }
+    let .Some(glide) = s.glide else { return 0 }
     glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0, false)
     s.offset = glide.value().to_f32()
     s.glide = if glide.done() { .None } else { .Some(glide) }
+    0
+}
+
+priv fn scroll_roll(mut s: Scroll, way: f32) -> u64 {
+    if s.roll is .Some(roll) && roll.way == way { return 0 }
+    scroll_stop(mut s)
+    s.roll = .Some(Roll { way, steps_left: ROLL_STEPS })
+    ROLL_STEPS
+}
+
+priv fn Scroll.roll_on(mut s: Scroll, drawn: DrawnList, roll: Roll) -> u64 {
+    s.offset = drawn.clamp(s.offset + roll.way * ROLL_PER_MS * GLIDE_STEP_MS.to_f32())
+    if scroll_room(drawn, s.offset, roll.way) < 1.0 {
+        scroll_stop(mut s)
+        return 0
+    }
+    let is_last = roll.steps_left == 1
+    s.roll = .Some(Roll { way: roll.way, steps_left: if is_last { ROLL_STEPS } else { roll.steps_left - 1 } })
+    if is_last { ROLL_STEPS } else { 0 }
+}
+
+priv fn scroll_room(drawn: DrawnList, offset: f32, way: f32) -> f32 {
+    if way < 0.0 { offset } else { drawn.height - drawn.view - offset }
 }
 
 priv fn scroll_glide_time(step: u64) -> std.time.Duration {
     std.time.millis(step.to_i64() * GLIDE_STEP_MS)
 }
 
-priv fn Scroll.stop(mut s: Scroll) {
+priv fn scroll_stop(mut s: Scroll) {
     s.glide = .None
+    s.roll = .None
     s.turn += 1
 }
