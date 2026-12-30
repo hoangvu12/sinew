@@ -1,0 +1,32 @@
+namespace sinew
+
+priv fn shown_number(value: f32) -> str {
+    let text = std.text.fmt_f64_fixed(value.to_f64(), 2)
+    if text == "-0.00" { "0.00" } else { text }
+}
+
+priv fn motion_answer(question: str, words: [str]) -> str {
+    match question {
+        "flick" => {
+            let tracker = VelocityTracker {}
+            for move_ in words[0].split(" ") {
+                let sample = move_.split(":")
+                tracker.add(number(sample[0]).to_u64() * 1_000_000, number(sample[1]))
+            }
+            shown_number(tracker.velocity(number(words[1]).to_u64() * 1_000_000))
+        }
+        "throw" => shown_number(project_distance(number(words[0]), parsed(words[1])))
+        "stretch" => shown_number(rubber_band(number(words[0]), number(words[1])))
+        _ => {
+            let wedge = sector_of(number(words[0]), number(words[1]), number(words[2]).to_u64(), 18.0, number(words[3]))
+            if wedge is .Some(at) { "$at" } else { "-" }
+        }
+    }
+}
+
+test "flicks, throws, stretches and strokes come to UI SDK's numbers" {
+    provide { std.sys.Host } {
+        let found = table_differences("motion") { question, given => motion_answer(question, given) }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

@@ -1,0 +1,144 @@
+namespace sinew
+
+/// What happened on a part that can be held. Hand it to [[Hold.on]].
+@derive(Eq)
+pub enum Hold.Event {
+    Input(ui.InputEvent)
+    /// Assistive technology pressed it.
+    Activated
+    Due { turn: u64 }
+}
+
+/// What an event meant for a press.
+@derive(Copy, Eq, Show)
+pub enum Hold.Report {
+    Nothing
+    /// The press started. [[Hold.stop]] ignores it.
+    Pressed { source: Source }
+    /// It lasted past `delay`, and every `repeat` after that. [[Hold.stop_repeating]] ends the
+    /// repeats and leaves the press.
+    Held { count: u64 }
+    /// It ended. `canceled` is an end without a release: the mouse moved past `tolerance` before it
+    /// was held, Escape, or focus or the window went elsewhere. Only a short press that was let go
+    /// on the part is a click.
+    Ended { source: Source, was_held: bool, canceled: bool, is_click: bool }
+}
+
+/// A press that does something once it is held: a button held to confirm, a key held to talk. It
+/// works with the mouse, and with Space and Enter while the part has focus.
+@derive(Copy, Eq)
+pub struct Hold {
+    pub delay: std.time.Duration = std.time.millis(500)
+    /// How often it reports again while held.
+    pub repeat: Option<std.time.Duration> = .None
+    /// How far the mouse can move before the press is held.
+    pub tolerance: f32 = 10.0
+    /// Whether Space and Enter press it.
+    pub uses_keys: bool = true
+    /// Starts no press, and stops one from being held.
+    pub disabled: bool = false
+    priv press: Option<HoldPress> = .None
+    priv turn: u64 = 0
+}
+
+@derive(Copy, Eq)
+priv struct HoldPress {
+    key: Option<ui.KeyIn>
+    x: f32
+    y: f32
+    count: u64 = 0
+}
+
+pub fn Hold.is_pressed(h: Hold) -> bool {
+    h.press is .Some(_)
+}
+
+pub fn Hold.is_held(h: Hold) -> bool {
+    h.press is .Some(press) && press.count > 0
+}
+
+/// Attaches it to the part drawn last. The app draws and describes that part, also as disabled.
+pub fn Hold.bind<Msg>(h: Hold, mut v: ui.View<Msg>, wrap: (move Hold.Event) -> Msg) {
+    v.on_click(wrap(.Activated))
+    v.on_input { move input => if h.wants(input) { .Send(wrap(.Input(input))) } else { .Pass } }
+}
+
+/// Whether an input on the part is for the press.
+pub fn Hold.wants(h: Hold, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Down { button: .Left, .. } => true
+        .Key { key: .Enter | .Space, .. } => h.uses_keys && !(input.mods.opt || input.mods.ctrl || input.mods.cmd)
+        .Move | .Up { button: .Left } | .Cancel | .KeyUp { .. } | .Blur | .Key { key: .Escape, .. } => h.is_pressed()
+        _ => false
+    }
+}
+
+/// Follows one event of the part, and says what it meant.
+pub fn Hold.on<Msg>(mut h: Hold, move event: Hold.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
+    match move event {
+        .Input(input) => h.follow(input, mut cmds, wrap)
+        .Activated => if h.disabled { .Nothing } else { .Ended { source: .Virtual, was_held: false, canceled: false, is_click: true } }
+        .Due { turn } => h.count(turn, mut cmds, wrap)
+    }
+}
+
+/// Lets go of the press without a report.
+pub fn Hold.stop(mut h: Hold) {
+    h.press = .None
+    h.turn += 1
+}
+
+pub fn Hold.stop_repeating(mut h: Hold) {
+    h.turn += 1
+}
+
+priv fn Hold.follow<Msg>(mut h: Hold, input: ui.InputEvent, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
+    let .Some(press) = h.press else {
+        return match input.kind {
+            .Down { .. } => h.start(input, .None, mut cmds, wrap)
+            .Key { key, repeat: false } => h.start(input, .Some(key), mut cmds, wrap)
+            _ => .Nothing
+        }
+    }
+    match input.kind {
+        .Move => {
+            let far = std.f32.hypot(input.x - press.x, input.y - press.y)
+            if press.key is .None && press.count == 0 && far > h.tolerance { h.end(press, true, false) } else { .Nothing }
+        }
+        .Up { .. } if press.key is .None => h.end(press, false, is_over(input))
+        .KeyUp { key } if press.key == .Some(key) => h.end(press, false, true)
+        .Cancel | .Blur | .Key { key: .Escape, .. } => h.end(press, true, false)
+        _ => .Nothing
+    }
+}
+
+priv fn Hold.start<Msg>(mut h: Hold, input: ui.InputEvent, key: Option<ui.KeyIn>, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
+    if h.disabled { return .Nothing }
+    h.press = .Some(HoldPress { key, x: input.x, y: input.y })
+    h.turn += 1
+    cmds.after(h.delay, wrap(.Due { turn: h.turn }))
+    .Pressed { source: pressed_by(key) }
+}
+
+priv fn Hold.count<Msg>(mut h: Hold, turn: u64, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
+    let .Some(press) = h.press else { return .Nothing }
+    if turn != h.turn || h.disabled { return .Nothing }
+    press.count += 1
+    h.press = .Some(press)
+    if h.repeat is .Some(repeat) { cmds.after(repeat, wrap(.Due { turn })) }
+    .Held { count: press.count }
+}
+
+priv fn Hold.end(mut h: Hold, press: HoldPress, canceled: bool, is_inside: bool) -> Hold.Report {
+    h.stop()
+    let was_held = press.count > 0
+    .Ended { source: pressed_by(press.key), was_held, canceled, is_click: is_inside && !was_held }
+}
+
+priv fn pressed_by(key: Option<ui.KeyIn>) -> Source {
+    if key is .None { .Mouse } else { .Keyboard }
+}
+
+priv fn is_over(input: ui.InputEvent) -> bool {
+    input.rect.contains(input.rect.x + input.x, input.rect.y + input.y)
+}

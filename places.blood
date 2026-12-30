@@ -19,6 +19,9 @@ pub service Places {
     /// focused part became disabled or is gone.
     fn hold_focus(id: ui.Id)
     fn take_holder() -> Option<ui.Id>
+    /// Gives focus to this part if the one that has it loses it in the frame that is being drawn.
+    fn pass_focus(id: ui.Id)
+    fn take_heir(is_focused: bool) -> Option<ui.Id>
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
@@ -48,6 +51,9 @@ pub service Places {
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
+    /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
+    fn name_part(name: ui.Id, part: ui.Id)
+    fn part_named(name: ui.Id) -> Option<ui.Id>
     /// Has a screen reader say `text`, for a change on screen that focus doesn't move to. The same
     /// text twice is said twice. A newer text takes the place of one that was not said yet.
     fn announce(text: str, priority: Priority)
@@ -125,18 +131,22 @@ pub struct Content {
     pub visible_height: f32
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Place {
     rect: Option<ui.Rect> = .None
     content: Option<Content> = .None
     is_asked: bool = true
+    name: Option<ui.Id> = .None
 }
 
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
+    names: Map<ui.Id, ui.Id> = Map.new()
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
+    heir: Option<ui.Id> = .None
+    was_focused: bool = false
     tab: Option<TabWay> = .None
     members: Vec<Member> = []
     leave: Option<TabWay> = .None
@@ -153,7 +163,7 @@ priv struct Known {
     is_focus_from_keyboard: bool = false
 }
 
-priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
+priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
     let before = k.places.lookup(id) ?? Place {}
     if before.rect != place.rect || before.content != place.content { k.has_changed = true }
     k.places.insert(id, place)
@@ -184,10 +194,11 @@ pub layer Places.Live: Places {
         known.with { mut k =>
             let place = k.places.lookup(id) ?? Place {}
             if rect is .None && !place.is_asked {
+                if place.name is .Some(name) && k.names.lookup(name) == .Some(id) { let _ = k.names.remove(name) }
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false })
+            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, name: place.name })
         }
     }
     fn take_changed() -> bool {
@@ -211,6 +222,17 @@ pub layer Places.Live: Places {
             let holder = k.holder
             k.holder = .None
             holder
+        }
+    }
+    fn pass_focus(id: ui.Id) {
+        known.with { mut k => k.heir = .Some(id) }
+    }
+    fn take_heir(is_focused: bool) -> Option<ui.Id> {
+        known.with { mut k =>
+            let heir = if k.was_focused && !is_focused { k.heir } else { .None }
+            k.heir = .None
+            k.was_focused = is_focused
+            heir
         }
     }
     fn pass_tab(way: TabWay) {
@@ -293,6 +315,16 @@ pub layer Places.Live: Places {
     fn note_caret(caret: Option<Caret>) {
         known.with { mut k => k.caret = caret }
     }
+    fn name_part(name: ui.Id, part: ui.Id) {
+        known.with { mut k =>
+            let place = k.places.lookup(part) ?? Place {}
+            k.places.insert(part, Place { is_asked: true, name: .Some(name), ..place })
+            k.names.insert(name, part)
+        }
+    }
+    fn part_named(name: ui.Id) -> Option<ui.Id> {
+        known.with { mut k => k.names.lookup(name) }
+    }
     fn announce(text: str, priority: Priority) {
         known.with { mut k =>
             match priority {
@@ -329,8 +361,10 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
     let has_moved = is_active && rove(mut scene)
+    let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
-    let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
+    let next = if holder is .None { heir } else { holder }
+    let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Places.take_changed() || has_switched || has_recovered || has_moved || is_held

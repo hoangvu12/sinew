@@ -1,0 +1,103 @@
+case a drag lands on the grid, a press that stays is a click
+set step 10
+do 308 move a
+is 60,60 160,120 60,200 | - | - | - | -
+do 426 down
+is 60,60 160,120 60,200 | - | a | - | -
+do 476 move 72,81
+is 60,60 160,120 60,200 | - | a | - | -
+do 592 up
+is 60,60 160,120 60,200 | - | a | - | click a
+do 642 down
+is 60,60 160,120 60,200 | - | a | - | -
+do 692 move 133,97
+is 121,76 160,120 60,200 | a | a | - | -
+do 809 up
+is 120,80 160,120 60,200 | - | a | A moved to 80, 40. | moved drag
+case escape and another window put it back
+do 305 move a
+is 60,60 160,120 60,200 | - | - | - | -
+do 423 down
+is 60,60 160,120 60,200 | - | a | - | -
+do 473 move 133,97
+is 123,77 160,120 60,200 | a | a | - | -
+do 589 key Escape
+is 60,60 160,120 60,200 | - | a | - | -
+do 639 up
+is 60,60 160,120 60,200 | - | a | - | -
+do 689 move a
+is 60,60 160,120 60,200 | - | a | - | -
+do 806 down
+is 60,60 160,120 60,200 | - | a | - | -
+do 856 move 133,97
+is 123,77 160,120 60,200 | a | a | - | -
+do 973 window inactive
+is 60,60 160,120 60,200 | - | a | - | -
+case Alt with the arrows moves it within its bounds
+set step 4
+set largeStep 30
+set bounded true
+do 187 key Tab
+is 60,60 160,120 60,200 | - | a | - | -
+do 237 key Alt+ArrowRight
+is 64,60 160,120 60,200 | - | a | A moved to 24, 20. | moved move-key
+do 286 key Alt+Shift+ArrowDown
+is 64,92 160,120 60,200 | - | a | A moved to 24, 52. | moved move-key
+do 336 key ArrowLeft
+is 64,92 160,120 60,200 | - | a | - | left ArrowLeft
+do 387 key Alt+Shift+ArrowUp
+is 64,64 160,120 60,200 | - | a | A moved to 24, 24. | moved move-key
+do 437 key Alt+Shift+ArrowUp
+is 64,50 160,120 60,200 | - | a | A moved to 24, 10. | moved move-key
+do 487 key Alt+Shift+ArrowLeft
+is 40,52 160,120 60,200 | - | a | A moved to 0, 12. | moved move-key
+do 537 key Alt+Shift+ArrowLeft
+is 40,52 160,120 60,200 | - | a | - | -
+do 587 move a
+is 40,52 160,120 60,200 | - | a | - | -
+do 720 down
+is 40,52 160,120 60,200 | - | a | - | -
+do 770 move 500,400
+is 490,380 160,120 60,200 | a | a | - | -
+do 887 up
+is 140,130 160,120 60,200 | - | a | A moved to 100, 90. | moved drag
+case a group moves together, without the ones that stay
+set group a,b,c
+set fixed c
+do 185 move b
+is 60,60 160,120 60,200 | - | - | - | -
+do 302 down
+is 60,60 160,120 60,200 | - | b | - | -
+do 352 move 190,150
+is 80,70 180,130 60,200 | a+b | b | - | -
+do 468 up
+is 80,70 180,130 60,200 | - | b | 2 items moved to 40, 30. | moved drag
+do 519 key Alt+Shift+ArrowDown
+is 80,80 180,140 60,200 | - | b | 2 items moved to 40, 40. | moved move-key
+do 569 press c
+is 80,80 180,140 60,200 | - | c | - | click c
+do 618 down
+is 80,80 180,140 60,200 | - | c | - | -
+do 668 move 190,250
+is 80,80 180,140 60,200 | - | c | - | -
+do 785 up
+is 80,80 180,140 60,200 | - | c | - | -
+do 835 key Alt+ArrowDown
+is 80,80 180,140 60,200 | - | c | - | left ArrowDown
+case on a zoomed board it keeps up with the mouse
+set scale 2
+do 200 move a
+is 80,80 280,200 80,360 | - | - | - | -
+do 317 down
+is 80,80 280,200 80,360 | - | a | - | -
+do 367 move 130,141
+is 120,101 280,200 80,360 | a | a | - | -
+do 484 up
+is 120,102 280,200 80,360 | - | a | A moved to 40, 31. | moved drag
+case code moves them
+do 198 by a+b,10.4,5
+is 70,65 170,125 60,200 | - | - | 2 items moved to 30, 25. | moved imperative
+do 249 to b,33,44
+is 70,65 73,84 60,200 | - | - | B moved to 33, 44. | moved imperative
+do 299 to b,33,44
+is 70,65 73,84 60,200 | - | - | - | -

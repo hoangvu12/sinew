@@ -1,0 +1,15 @@
+namespace sinew
+
+/// Room at `rect` for a part drawn by `body`, for parts that sit anywhere on a board, a track or
+/// an image. Call it inside a [[ui.View.stack]], where `rect` counts from the top left corner.
+/// Past the left or top edge a part goes on until it is out.
+pub fn placed<Msg>(mut v: ui.View<Msg>, key: str, rect: ui.Rect, body: (mut ui.View<Msg>) -> ()) -> () {
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
+    let across = v.style(ui.Style { direction: .LeftToRight })
+    let inside = v.style(ui.Style { direction })
+    v.col(key, ui.Box { w: .Fill, h: .Fill, style: across }) { mut v =>
+        v.col("reach", ui.Box { w: .Fixed { pt: rect.right() }, h: .Fixed { pt: rect.bottom() }, align: .End, justify: .End }) { mut v =>
+            v.col("room", ui.Box { w: .Fixed { pt: rect.w }, h: .Fixed { pt: rect.h }, style: inside }) { mut v => body(mut v) }
+        }
+    }
+}

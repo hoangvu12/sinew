@@ -1,0 +1,52 @@
+namespace sinew
+
+/// What an event meant for a part that repeats.
+@derive(Copy, Eq, Show)
+pub enum Repeat.Report {
+    Nothing
+    /// Do it once. `count` is which step of the press this is, from 1. At a bound,
+    /// [[Repeat.stop_repeating]].
+    Step { count: u64, source: Source }
+    /// The press ended after `count` steps.
+    Ended { count: u64 }
+}
+
+/// A press that acts at once and again while it is held, like the arrows of a stepper. It waits
+/// while the mouse is off the part, and goes on when it comes back. Bind and feed it like a [[Hold]].
+@derive(Copy, Eq)
+pub struct Repeat {
+    pub hold: Hold = Hold { delay: std.time.millis(400), repeat: .Some(std.time.millis(60)), tolerance: std.f32.INFINITY }
+    priv count: u64 = 0
+    priv is_inside: bool = true
+    priv source: Source = .Mouse
+}
+
+pub fn Repeat.bind<Msg>(r: Repeat, mut v: ui.View<Msg>, wrap: (move Hold.Event) -> Msg) {
+    r.hold.bind(mut v, wrap)
+}
+
+pub fn Repeat.on<Msg>(mut r: Repeat, move event: Hold.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Repeat.Report {
+    if event is .Activated { return if r.hold.disabled { .Nothing } else { .Step { count: 1, source: .Virtual } } }
+    if event is .Input(input) && input.kind is .Move { r.is_inside = is_over(input) }
+    match r.hold.on(move event, mut cmds, wrap) {
+        .Pressed { source } => {
+            r.count = 0
+            r.is_inside = true
+            r.source = source
+            r.step()
+        }
+        .Held { .. } => if r.is_inside { r.step() } else { .Nothing }
+        .Ended { .. } => .Ended { count: r.count }
+        .Nothing => .Nothing
+    }
+}
+
+/// Ends the repeats of a press that goes on, as at a bound.
+pub fn Repeat.stop_repeating(mut r: Repeat) {
+    r.hold.stop_repeating()
+}
+
+priv fn Repeat.step(mut r: Repeat) -> Repeat.Report {
+    r.count += 1
+    .Step { count: r.count, source: r.source }
+}
