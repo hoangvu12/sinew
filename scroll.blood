@@ -22,17 +22,22 @@ priv struct DrawnList {
     animation_scale: f32
     width: f32
     height: f32
+    around: f32
     view: f32
 }
 
-priv fn drawn_list(list: ui.Id, frame: ui.Id, first_row: ui.Id, last_row: ui.Id, pad: ui.Insets, view: f32) -> Option<DrawnList> needs { Places } {
+priv fn drawn_list(list: ui.Id, surface: ui.Id, frame: ui.Id, ends: Option<(ui.Id, ui.Id)>, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
     let .Some(outer) = Places.of(frame) else { return .None }
+    let .Some(shown) = Places.of(surface) else { return .None }
     let .Some(rect) = Places.of(list) else { return .None }
+    let animation_scale = if outer.h > 0.0 { shown.h / outer.h } else { 1.0 }
+    let around = (shown.h - rect.h) / animation_scale
+    let empty = DrawnList { first: rect.y, pad, animation_scale, width: shown.w / animation_scale, height: pad.top + pad.bottom, around, view: visible - around }
+    let .Some((first_row, last_row)) = ends else { return .Some(empty) }
     let .Some(first) = Places.of(first_row) else { return .None }
     let .Some(last) = Places.of(last_row) else { return .None }
-    let animation_scale = if outer.h > 0.0 { rect.h / outer.h } else { 1.0 }
-    let height = (last.y + last.h - first.y) / animation_scale + pad.top + pad.bottom
-    .Some(DrawnList { first: first.y, pad, animation_scale, width: rect.w / animation_scale, height, view })
+    let rows = (last.y + last.h - first.y) / animation_scale
+    .Some(DrawnList { first: first.y, height: rows + pad.top + pad.bottom, ..empty })
 }
 
 priv fn DrawnList.clamp(s: DrawnList, offset: f32) -> f32 {
@@ -62,6 +67,12 @@ priv fn scroll_settle(mut s: Scroll, drawn: DrawnList) needs { Places } {
 priv fn scroll_reveal(mut s: Scroll, row: ui.Id) {
     s.stop()
     s.reveals = .Some(row)
+}
+
+priv fn scroll_to_top(mut s: Scroll) {
+    s.stop()
+    s.offset = 0.0
+    s.reveals = .None
 }
 
 priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 {

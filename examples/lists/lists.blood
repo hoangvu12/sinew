@@ -1,0 +1,99 @@
+namespace lists
+
+@derive(Eq)
+enum Msg { Food(sinew.Select.Event) }
+
+struct State {
+    food: sinew.Select
+    items: Vec<sinew.Item>
+}
+
+const ROW: f32 = 32.0
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn sides(x: f32) -> ui.Insets { ui.Insets { left: x, top: 0.0, right: x, bottom: 0.0 } }
+
+fn group(name: str, labels: [str]) -> Vec<sinew.Item> {
+    [sinew.Item { value: label.clone(), label: label.clone(), group: name.clone() } for label in labels]
+}
+
+fn start() -> State {
+    let food = sinew.Select.new("food")
+    food.searches = true
+    food.popup.exit = std.time.millis(150)
+    food.popup.max_height = .Some(300.0)
+    food.scroll.padding = 5.0
+    let items = group("Fruit", ["Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange"])
+    items[4].disabled = true
+    items.append_move(group("Vegetables", ["Broccoli", "Carrot", "Leek", "Onion", "Pepper", "Potato", "Spinach"]))
+    State { food, items }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, style: page }) { mut v => food_button(s, mut v) }
+        food_list(s, mut v)
+    }
+}
+
+fn food_button(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let face = v.style(ui.Style { bg: color(0x1a1a1d), hover_bg: color(0x222226), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(12.0) })
+    let chosen = std.text.join(s.food.labels(s.items), ", ")
+    v.row("button", ui.Box { w: .Fixed { pt: 260.0 }, h: .Fixed { pt: 36.0 }, align: .Center, style: face }) { mut v =>
+        let ink = v.style(ui.Style { color: color(if chosen.is_empty() { MUTED } else { TEXT }), font: ui.Font { size_pt: 14.0 } })
+        v.text_box("value", if chosen.is_empty() { "Pick some food" } else { chosen }, .Fill, .Hug, ink)
+    }
+    s.food.trigger(mut v) { move event => .Food(event) }
+}
+
+fn food_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let food = s.food.clone()
+    let found = sinew.matching(s.items, food.query, .Contains)
+    let shown = food.popup.progress(mut v, motion.SWIFT)
+    let (anchor_x, anchor_y) = food.popup.origin(mut v)
+    let surface = v.style(ui.Style {
+        bg: color(0x1a1a1d), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
+        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y
+    })
+    let field = v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 14.0 }, pad: sides(15.0) })
+    let line = v.style(ui.Style { bg: color(LINE) })
+    let note = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 14.0 }, pad: ui.Insets.all(15.0) })
+    let frame = ui.Box { w: .Fixed { pt: food.popup.anchor_width() }, style: surface }
+    food.panel(mut v, frame, { move event => .Food(event) }) { mut v =>
+        food.search(mut v, "Search", ui.FieldSpec { h: .Fixed { pt: 40.0 }, style: field }) { move event => .Food(event) }
+        v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
+        if found.is_empty() { v.text_box("empty", "Nothing found", .Fill, .Hug, note) }
+        food.rows(mut v, found, ui.Box { pad: ui.Insets.all(if found.is_empty() { 0.0 } else { 5.0 }) }) { mut v =>
+            for item in found { row(food, found, item, mut v) }
+        }
+    }
+}
+
+fn row(food: sinew.Select, found: [sinew.Item], item: sinew.Item, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let face = v.style(ui.Style { bg: if food.list.is_highlighted(found, item.value) { color(0x2b2b30) } else { .None }, radius: 6.0, pad: sides(10.0) })
+    let ink = v.style(ui.Style { color: color(if item.disabled { 0x5a5a61 } else { TEXT }), font: ui.Font { size_pt: 14.0 } })
+    food.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, style: face }, { move event => .Food(event) }) { mut v =>
+        v.text_box("label", item.label, .Fill, .Hug, ink)
+        if food.selection.contains(item.value) { v.text("check", "✓", ink) }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Food(event) => {
+            let found = sinew.matching(s.items, s.food.query, .Contains)
+            let _ = s.food.on(event, found, mut cmds) { move event => .Food(event) }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew lists", 520.0, 520.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}

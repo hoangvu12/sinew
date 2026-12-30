@@ -3,6 +3,10 @@ namespace sinew
 priv const HOLD_NS: u64 = 200_000_000
 priv const DRAG_DISTANCE: f32 = 4.0
 
+priv const PANEL: str = "panel"
+priv const ITEMS: str = "items"
+priv const SEARCH: str = "search"
+
 /// What happened on a select's parts. Hand it to [[Select.on]] or [[Select.propose]].
 @derive(Eq)
 pub enum Select.Event {
@@ -10,13 +14,17 @@ pub enum Select.Event {
     Item { value: str, input: ui.InputEvent }
     Glide { turn: u64 }
     Chosen { value: str }
+    Search { input: ui.InputEvent }
+    Query { text: str }
 }
 
-/// What a select wants to change. Set `values` or `open` to `.None` to refuse that part of it.
+/// What a select wants to change. Set `values`, `open` or `query` to `.None` to refuse that part
+/// of it.
 @derive(Eq)
 pub struct Select.Change {
     pub values: Option<Vec<str>>
     pub open: Option<bool>
+    pub query: Option<str> = .None
     pub reason: Reason
     pub source: Source
     priv next: Select
@@ -46,6 +54,12 @@ pub struct Select {
     pub disabled: bool = false
     /// Opens and moves, but keeps its value.
     pub read_only: bool = false
+    /// Whether the list has a search field, drawn with [[Select.search]]. It has the focus while
+    /// the list is open, and the arrow keys move through the list from there.
+    pub searches: bool = false
+    /// The text in the search field. Pass [[matching]] or [[ranked]] items for it wherever a
+    /// select takes the list. Closing empties it.
+    pub query: str = ""
     priv press: Option<HeldPress> = .None
     priv pointer: Option<(f32, f32)> = .None
 }
@@ -80,6 +94,12 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
         .Item { value, input } => change.on_item(value, input, items)
         .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items, at, .Mouse) }
         .Glide { turn } => scroll_glide(mut change.next.scroll, turn)
+        .Search { input } => change.on_search(input, items)
+        .Query { text } => {
+            change.query = .Some(text)
+            change.reason = .InputChange
+            change.source = .Keyboard
+        }
     }
     change
 }
@@ -90,10 +110,17 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
     let was_open = s.is_open()
     s = change.next
     if change.values is .Some(values) { s.selection.values = values }
+    if change.query is .Some(text) {
+        s.query = text
+        s.list.highlighted = .None
+        scroll_to_top(mut s.scroll)
+    }
     change.popup.open = change.open
     s.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
+    if s.popup.phase is .Closed { s.query = "" }
     if s.is_open() && !was_open {
         s.list.highlighted = change.start
+        s.list.picks_first = s.searches
     } else if !s.is_open() && was_open {
         s.list.highlighted = .None
         s.list.typeahead.reset()
@@ -135,11 +162,37 @@ pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Ev
 /// `popup.max_height` or the room beside the trigger.
 @inline
 pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
-    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v =>
-        let (list, offset) = select_list_box(s, mut v, items, surface)
-        let at = ui.ListAt { first: 0, end: items.len, anchor: 0, top: -offset, sticky: .None, count: items.len }
-        v.list("items", list, at) { mut v => body(mut v) }
+    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => s.rows(mut v, items, surface) { mut v => body(mut v) } }
+}
+
+/// Draws the popup of a select that `searches`, in place of [[Select.content]]. Draw
+/// [[Select.search]] and [[Select.rows]] directly in `body`, with anything else that belongs
+/// there, such as a line that says nothing was found. The rows scroll, and the rest stays.
+@inline
+pub fn Select.panel<Msg>(s: Select, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => v.col(PANEL, surface) { mut v => body(mut v) } }
+}
+
+/// Draws the field that searches the list. It shows `label` while it is empty.
+pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.FieldSpec, wrap: (move Select.Event) -> Msg) {
+    v.field(SEARCH, label, s.query, spec) { move text => wrap(.Query { text }) }
+    if !s.is_open() { return }
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Focus | .Blur => true
+            .Key { key, .. } => key is .Enter | .Escape | .Tab || search_step(key) is .Some(_)
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Search { input })) } else { .Pass }
     }
+}
+
+/// Draws the scrolling part of a [[Select.panel]]. Draw every item with [[Select.item]] directly
+/// in `body`.
+pub fn Select.rows<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let (list, offset) = select_list_box(s, mut v, items, frame)
+    let at = ui.ListAt { first: 0, end: items.len, anchor: 0, top: -offset, sticky: .None, count: items.len }
+    v.list(ITEMS, list, at) { mut v => body(mut v) }
 }
 
 /// Draws one item of the list the app hands to [[Select.on]].
@@ -161,13 +214,18 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, item: Item, row: ui.Box,
 
 priv fn select_list_box<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box) -> (ui.Box, f32) needs { Places } {
     if !popup_is_placed(s.popup) { return (surface, 0.0) }
-    let view = popup_height(s.popup, popup_place(s.popup, mut v))
+    let visible = popup_height(s.popup, popup_place(s.popup, mut v))
     let style = v.lookup_style(surface.style)
     let pad = if surface.pad.specified { surface.pad } else { style.pad }
     let content = popup_content_id(s.popup)
-    let .Some(drawn) = select_rows(s, items, pad, view) else { return (surface, 0.0) }
-    Places.set_content(content, Content { full_size: ui.Size { w: drawn.width, h: drawn.height }, pad, visible_height: view })
-    (ui.Box { h: .Fixed { pt: view }, ..surface }, scroll_offset(s.scroll, drawn))
+    let .Some(drawn) = select_rows(s, items, pad, visible) else {
+        let .Some(before) = Places.of(select_list_id(s)) else { return (surface, 0.0) }
+        return (ui.Box { h: .Fixed { pt: before.h }, ..surface }, 0.0)
+    }
+    Places.set_content(content, Content { full_size: ui.Size { w: drawn.width, h: drawn.height + drawn.around }, pad, visible_height: visible })
+    let whole = popup_height(s.popup, popup_place(s.popup, mut v))
+    let fitted = DrawnList { view: whole - drawn.around, ..drawn }
+    (ui.Box { h: .Fixed { pt: fitted.view }, ..surface }, scroll_offset(s.scroll, fitted))
 }
 
 priv fn select_drawn_list(s: Select, items: [Item]) -> Option<DrawnList> needs { Places } {
@@ -176,14 +234,22 @@ priv fn select_drawn_list(s: Select, items: [Item]) -> Option<DrawnList> needs {
     select_rows(s, items, content.pad, content.visible_height)
 }
 
-priv fn select_rows(s: Select, items: [Item], pad: ui.Insets, view: f32) -> Option<DrawnList> needs { Places } {
-    if items.is_empty() { return .None }
-    let content = popup_content_id(s.popup)
-    drawn_list(content.child("items"), content, select_item_id(s, items[0]), select_item_id(s, items[items.len() - 1]), pad, view)
+priv fn select_rows(s: Select, items: [Item], pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
+    let list = select_list_id(s)
+    let ends: Option<(ui.Id, ui.Id)> = if items.is_empty() { .None } else { .Some((select_item_id(s, items[0]), select_item_id(s, items[items.len() - 1]))) }
+    drawn_list(list, if s.searches { select_panel_id(s) } else { list }, popup_content_id(s.popup), ends, pad, visible)
+}
+
+priv fn select_panel_id(s: Select) -> ui.Id {
+    popup_content_id(s.popup).child(PANEL)
+}
+
+priv fn select_list_id(s: Select) -> ui.Id {
+    (if s.searches { select_panel_id(s) } else { popup_content_id(s.popup) }).child(ITEMS)
 }
 
 priv fn select_item_id(s: Select, item: Item) -> ui.Id {
-    popup_content_id(s.popup).child("items").child(item.value)
+    select_list_id(s).child(item.value)
 }
 
 priv fn Select.Change.on_popup(mut c: Select.Change, s: Select, move event: Popup.Event, items: [Item]) needs { Places } {
@@ -291,7 +357,10 @@ priv fn Select.Change.type_on_trigger(mut c: Select.Change, items: [Item], typed
 
 priv fn Select.Change.on_item(mut c: Select.Change, value: str, input: ui.InputEvent, items: [Item]) needs { Places } {
     match input.kind {
-        .Focus | .Blur => c.popup = c.next.popup.propose(.Content { input: input.clone() })
+        .Focus | .Blur => {
+            c.popup = c.next.popup.propose(.Content { input: input.clone() })
+            if input.kind is .Focus && c.next.searches { c.focus_search() }
+        }
         .Move => {
             let point = (input.rect.x + input.x, input.rect.y + input.y)
             let is_still = c.next.pointer is .Some(before) && before == point
@@ -304,7 +373,7 @@ priv fn Select.Change.on_item(mut c: Select.Change, value: str, input: ui.InputE
 
 priv fn Select.Change.point_at(mut c: Select.Change, items: [Item], index: u64) {
     c.next.list.highlighted = .Some(items[index].value.clone())
-    c.focus = .Some(select_item_id(c.next, items[index]))
+    if !c.next.searches { c.focus = .Some(select_item_id(c.next, items[index])) }
 }
 
 priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, items: [Item]) needs { Places } {
@@ -350,10 +419,27 @@ priv fn select_step(key: ui.KeyIn) -> Option<Step> {
 }
 
 priv fn Select.Change.focus_highlighted(mut c: Select.Change, items: [Item]) {
+    if c.next.searches { c.focus_search() }
     let .Some(at) = c.next.list.index(items) else { return }
     let row = select_item_id(c.next, items[at])
     scroll_reveal(mut c.next.scroll, row)
-    if !items[at].disabled { c.focus = .Some(row) }
+    if !c.next.searches && !items[at].disabled { c.focus = .Some(row) }
+}
+
+priv fn Select.Change.focus_search(mut c: Select.Change) {
+    c.focus = .Some(select_panel_id(c.next).child(SEARCH))
+}
+
+priv fn search_step(key: ui.KeyIn) -> Option<Step> {
+    if key is .Home | .End { .None } else { select_step(key) }
+}
+
+priv fn Select.Change.on_search(mut c: Select.Change, input: ui.InputEvent, items: [Item]) needs { Places } {
+    if input.kind is .Focus | .Blur {
+        c.popup = c.next.popup.propose(.Content { input: input.clone() })
+    } else {
+        c.on_list_input(input, items)
+    }
 }
 
 priv fn Select.Change.choose(mut c: Select.Change, items: [Item], index: u64, source: Source) {
@@ -378,7 +464,7 @@ priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source
 }
 
 priv fn Select.Change.enabled_row_at(c: Select.Change, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
-    let .Some(list) = Places.of(popup_content_id(c.next.popup).child("items")) else { return .None }
+    let .Some(list) = Places.of(select_list_id(c.next)) else { return .None }
     if !list.contains(x, y) { return .None }
     for i in 0..items.len() {
         if !items[i].disabled && Places.of(select_item_id(c.next, items[i])) is .Some(row) && row.contains(x, y) { return .Some(i) }
