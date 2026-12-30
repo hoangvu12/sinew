@@ -1,0 +1,104 @@
+namespace sinew
+
+@derive(Eq)
+priv enum AutoScrollMsg { Gripped(ui.InputEvent) }
+
+priv struct AutoScrollPage {
+    auto_scroll: AutoScroll = AutoScroll {}
+    drag: Drag = Drag {}
+    over: str = "-"
+}
+
+priv fn AutoScrollPage.open(settings: Settings) -> AutoScrollPage {
+    let page = AutoScrollPage {}
+    if !settings.text("edge").is_empty() {
+        page.auto_scroll = AutoScroll {
+            edge: number(settings.text("edge"))
+            speed: number(settings.text("speed"))
+            covered: [Covered { id: page.part("list"), top: number(settings.text("covered")) }]
+        }
+    }
+    page
+}
+
+impl TestPage<AutoScrollMsg> for AutoScrollPage {
+    fn part(_p: AutoScrollPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "list" => page.child("columns").child("board").child("line").child("list")
+            "short" => page.child("columns").child("beside").child("short")
+            "board" => page.child("columns").child("board")
+            _ => page.child("top").child("right").child("grip")
+        }
+    }
+
+    fn step(_p: AutoScrollPage, _word: str, _rest: str) -> Option<AutoScrollMsg> { .None }
+}
+
+priv fn AutoScrollPage.draw(p: AutoScrollPage, mut v: ui.View<AutoScrollMsg>) needs { Places } {
+    if p.drag.is_dragging() { p.auto_scroll.run() }
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.stack("top", ui.Box { w: .Fill, h: .Fixed { pt: 60.0 } }) { mut v =>
+                v.col("above", ui.Box { pad: ui.Insets { top: 20.0 } }) { mut v => v.spacer("header", .Fixed { pt: 300.0 }, .Fixed { pt: 30.0 }) }
+                v.row("right", ui.Box { pad: ui.Insets { left: 600.0 } }) { mut v =>
+                    v.row("grip", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                    v.on_input { move input => if p.drag.wants(input) { .Send(.Gripped(input)) } else { .Pass } }
+                }
+            }
+            v.row("columns", ui.Box { align: .Start }) { mut v =>
+                v.scroll("board", ui.Box.fixed(420.0, 368.0)) { mut v =>
+                    v.spacer("above", .Fill, .Fixed { pt: 64.0 })
+                    v.row("line", ui.Box { pad: ui.Insets { left: 40.0 } }) { mut v => draw_rows(mut v, "list", 200.0, 280.0, 12) }
+                    v.spacer("below", .Fill, .Fixed { pt: 256.0 })
+                }
+                v.col("beside", ui.Box { pad: ui.Insets { top: 40.0, left: 20.0 } }) { mut v => draw_rows(mut v, "short", 120.0, 60.0, 4) }
+            }
+        }
+    }
+}
+
+priv fn draw_rows(mut v: ui.View<AutoScrollMsg>, name: str, width: f32, height: f32, count: u64) needs { Places } {
+    v.scroll(name, ui.Box.fixed(width, height)) { mut v =>
+        for i in 1..=count {
+            v.spacer("$name$i", .Fill, .Fixed { pt: 40.0 })
+            watch(last_part(v))
+        }
+    }
+    watch(last_part(v))
+}
+
+priv fn AutoScrollPage.on(mut p: AutoScrollPage, msg: AutoScrollMsg) needs { Places } {
+    let .Gripped(input) = msg
+    match p.drag.follow(input) {
+        .Moved(moved) => p.over = p.row_at(moved.x, moved.y)
+        .Ended { .. } => p.over = "-"
+        _ => ()
+    }
+}
+
+priv fn AutoScrollPage.row_at(p: AutoScrollPage, x: f32, y: f32) -> str needs { Places } {
+    for name in ["list", "short"] {
+        let is_over = Places.of(p.part(name)) is .Some(rect) && rect.contains(x, y)
+        for i in 1..=12u64 {
+            let row = "$name$i"
+            if is_over && Places.of(p.part(name).child(row)) is .Some(rect) && rect.contains(x, y) { return row }
+        }
+    }
+    "-"
+}
+
+test "scrolling while dragging does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("auto_scroll")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, AutoScrollPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(msg) }) { mut w =>
+                    let offsets = ["${whole(w.scene.scroll_of(w.page.part(name)))}" for name in ["board", "list", "short"]]
+                    "${std.text.join(offsets, " | ")} | ${w.page.over}"
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

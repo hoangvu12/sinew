@@ -1,0 +1,69 @@
+case the mouse, enter and space press it
+do 242 press button
+is button | - | - | mouse | -
+do 310 key Enter
+is button | - | - | keyboard | -
+do 360 key Space
+is button | - | - | keyboard | -
+do 410 key Tab
+is after | - | - | - | -
+case disabled
+set disabled true
+do 223 key Tab
+is before | disabled | - | - | -
+do 274 key Tab
+is after | disabled | - | - | -
+do 324 press button
+is - | disabled | - | - | -
+case tab stops at it although it is disabled
+set disabled true
+set focusable true
+do 194 key Tab
+is before | disabled | - | - | -
+do 245 key Tab
+is button | disabled | - | - | -
+do 294 key Enter
+is button | disabled | - | - | -
+do 344 press button
+is button | disabled | - | - | -
+do 395 key Tab
+is after | disabled | - | - | -
+case an action that takes a while
+set slow true
+do 193 press button
+is button | pending | - | mouse | -
+do 261 press button
+is button | pending | - | - | -
+do 309 key Enter
+is button | pending | - | - | -
+do 359 wait 1100
+is button | pending | - | - | Loading
+do 1494 finish
+is button | - | - | - | -
+do 1544 press button
+is button | pending | - | mouse | -
+do 1593 finish
+is button | - | - | - | -
+do 1644 wait 1100
+is button | - | - | - | -
+case an action that fails
+set slow true
+do 191 press button
+is button | pending | - | mouse | -
+do 260 wait 600
+is button | pending | - | - | -
+do 892 fail offline
+is button | - | offline | - | -
+do 942 press button
+is button | pending | - | mouse | -
+do 992 wait 600
+is button | pending | - | - | -
+do 1625 finish
+is button | - | - | - | -
+case it says something else while it waits
+set slow true
+set says Sending
+do 190 press button
+is button | pending | - | mouse | -
+do 257 wait 1100
+is button | pending | - | - | Sending

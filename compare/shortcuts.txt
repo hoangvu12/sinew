@@ -1,0 +1,80 @@
+case keys run what they stand for
+set list find:mod+k /,help:?,undo:mod+z,redo:mod+shift+z mod+y,archive:e:inbox
+do 178 key Control+k
+is find | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 230 key /
+is find | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 279 key ?
+is help | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 329 key k
+is - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 380 key Control+Shift+z
+is redo | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 429 key Control+y
+is redo | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 480 key e
+is - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 529 scope on
+is - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z, E
+do 580 key e
+is archive | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z, E
+do 629 scope off
+is - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+do 680 key e
+is - | Ctrl+K, ?, Ctrl+Z, Ctrl+Shift+Z
+case one key after another
+set list inbox:g then i,sent:g then s mod+s,last:i,back:b then n
+do 194 key g
+is - | G I, G S, I, B N
+do 244 key i
+is inbox | G I, G S, I, B N
+do 294 key i
+is last | G I, G S, I, B N
+do 344 key b
+is - | G I, G S, I, B N
+do 394 key i
+is last | G I, G S, I, B N
+do 444 key g
+is - | G I, G S, I, B N
+do 495 key x
+is - | G I, G S, I, B N
+do 544 key i
+is last | G I, G S, I, B N
+do 594 key g
+is - | G I, G S, I, B N
+do 644 wait 1100
+is - | G I, G S, I, B N
+do 1778 key s
+is - | G I, G S, I, B N
+do 1828 key Control+s
+is sent | G I, G S, I, B N
+case a key that also starts a sequence waits
+set list top:g,inbox:g then i,all:g then i then a,new:n
+do 208 key g
+is - | G, G I, G I A, N
+do 260 wait 1100
+is top | G, G I, G I A, N
+do 1393 key g
+is - | G, G I, G I A, N
+do 1443 key i
+is - | G, G I, G I A, N
+do 1493 key a
+is all | G, G I, G I A, N
+do 1544 key g
+is - | G, G I, G I A, N
+do 1594 key i
+is - | G, G I, G I A, N
+do 1644 wait 1100
+is inbox | G, G I, G I A, N
+do 2776 key g
+is - | G, G I, G I A, N
+do 2826 key n
+is top; new | G, G I, G I A, N
+do 2877 key g
+is - | G, G I, G I A, N
+do 2926 key g
+is top | G, G I, G I A, N
+do 2976 key i
+is - | G, G I, G I A, N
+do 3026 key x
+is inbox | G, G I, G I A, N

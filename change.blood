@@ -145,6 +145,15 @@ pub enum Source {
     Agent
 }
 
+/// The value an interaction ended with, like where a slider was let go after many changes on the
+/// way. It is there to save or to record in an [[UndoStack]], and can't be refused.
+@derive(Eq)
+pub struct Commit<Value> {
+    pub value: Value
+    pub reason: Reason
+    pub source: Source
+}
+
 /// One entry of a list. `value` identifies it, `label` is what typing searches.
 @derive(Eq, Show)
 pub struct Item {
@@ -158,4 +167,8 @@ pub fn index_of(items: [Item], value: str) -> Option<u64> {
         if items[i].value == value { return .Some(i) }
     }
     .None
+}
+
+priv fn in_order(values: Vec<str>, items: [Item]) -> Vec<str> {
+    [item.value.clone() for item in items if values.contains(item.value)]
 }

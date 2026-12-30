@@ -1,0 +1,57 @@
+namespace sinew
+
+priv fn space_named(name: str) -> ColorSpace {
+    match name {
+        "srgb" => .Srgb
+        "srgb-linear" => .SrgbLinear
+        "display-p3" => .DisplayP3
+        "hsl" => .Hsl
+        "hwb" => .Hwb
+        "lab" => .Lab
+        "lch" => .Lch
+        "oklab" => .Oklab
+        "oklch" => .Oklch
+        "xyz-d50" => .XyzD50
+        _ => .XyzD65
+    }
+}
+
+priv fn read_color(text: str) -> Color {
+    parse_color(text) ?? Color { space: .Srgb, coords: [.None, .None, .None] }
+}
+
+priv fn color_answer(question: str, words: [str]) -> str {
+    match question {
+        "read" => if parse_color(words[0]) is .Some(color) { format_color(color) } else { "-" }
+        "write" => {
+            let format: ColorFormat = if words[1] == "hex" { .Hex } else { .In(space_named(words[1])) }
+            format_color(read_color(words[0]), format, number(words[2]).to_u64())
+        }
+        "square" => {
+            let texts: Vec<str> = []
+            for value in convert_color(read_color(words[0]), .Hsv).coords {
+                texts.push(if value is .Some(shown) { std.text.fmt_f64_fixed(shown, 2) } else { "none" })
+            }
+            std.text.join(texts, " ")
+        }
+        "fit" => {
+            let gamut: ColorGamut = if words[1] == "p3" { .P3 } else { .Srgb }
+            "${is_in_gamut(read_color(words[0]), gamut)} ${format_color(to_gamut(read_color(words[0]), gamut))}"
+        }
+        "mix" => {
+            let path: HuePath = match words[4] { "longer" => .Longer, "increasing" => .Increasing, "decreasing" => .Decreasing, _ => .Shorter }
+            format_color(mix_color(read_color(words[0]), read_color(words[1]), parsed(words[2]), space_named(words[3]), path))
+        }
+        _ => {
+            let (first, second) = (read_color(words[0]), read_color(words[1]))
+            "${std.text.fmt_f64_fixed(color_distance(first, second), 4)} ${std.text.fmt_f64_fixed(contrast_ratio(first, second), 3)}"
+        }
+    }
+}
+
+test "colors read, write, mix and fit as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = table_differences("color", color_answer)?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

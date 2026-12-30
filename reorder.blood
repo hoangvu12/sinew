@@ -107,7 +107,7 @@ pub fn Reorder.new(name: str) -> Reorder {
 /// The items to draw, in the order the list shows now.
 pub fn Reorder.items(r: Reorder, items: [Item]) -> Vec<Item> {
     let .Some(draft) = r.current(items) else { return items.to_vec() }
-    in_order(items, draft.order)
+    items_in(items, draft.order)
 }
 
 /// Whether an item is picked up, by itself or with its group.
@@ -179,7 +179,7 @@ pub fn Reorder.propose(r: Reorder, move event: Reorder.Event, items: [Item]) -> 
 pub fn Reorder.apply(mut r: Reorder, move change: Reorder.Change, mut items: Vec<Item>) needs { Places } {
     if change.tab is .Some(way) { Places.pass_tab(way) }
     r = change.next
-    if change.order is .Some(order) { items = in_order(items, order) }
+    if change.order is .Some(order) { items = items_in(items, order) }
 }
 
 /// [[Reorder.propose]] and [[Reorder.apply]] in one, for an app that refuses nothing.
@@ -422,7 +422,7 @@ priv fn values_of(items: [Item]) -> Vec<str> {
     [item.value.clone() for item in items]
 }
 
-priv fn in_order(items: [Item], order: [str]) -> Vec<Item> {
+priv fn items_in(items: [Item], order: [str]) -> Vec<Item> {
     let sorted: Vec<Item> = []
     for key in order {
         if index_of(items, key) is .Some(at) { sorted.push(items[at].clone()) }

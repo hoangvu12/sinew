@@ -1,0 +1,55 @@
+namespace sinew
+
+priv struct GroupPage {
+    group: CheckboxGroup
+    items: Vec<Item>
+    events: Vec<str> = []
+}
+
+impl TestPage<CheckboxGroup.Event> for GroupPage {
+    fn part(_p: GroupPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: GroupPage, _word: str, _rest: str) -> Option<CheckboxGroup.Event> {
+        .None
+    }
+}
+
+priv fn group_draw(p: GroupPage, mut v: ui.View<CheckboxGroup.Event>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        v.row("parent", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.group.parent(mut v, p.items) { move event => event }
+        for item in p.items {
+            v.row(item.value, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.group.item(mut v, item) { move event => event }
+        }
+    }
+}
+
+priv fn group_on(mut p: GroupPage, event: CheckboxGroup.Event) {
+    let change = p.group.on(event, p.items)
+    if change.values is .Some(_) { p.events.push("${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn group_snapshot(mut w: TestWindow<GroupPage, CheckboxGroup.Event>) -> str {
+    let events = joined(w.page.events, "; ")
+    w.page.events = []
+    "${checked_word(w, "parent")} | ${joined(w.page.group.values, "+")} | $events"
+}
+
+test "a group of checkboxes does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("checkbox_group")? {
+            let group = CheckboxGroup { values: one.settings.words("values"), disabled: one.settings.is_on("disabled"), read_only: one.settings.is_on("readOnly") }
+            let disabled = one.settings.text("disable")
+            let items = [Item { value: name.clone(), label: name.clone(), disabled: name == disabled } for name in ["apple", "banana", "cherry"]]
+            let page = GroupPage { group, items }
+            provide { Places.Live } {
+                found.push(first_difference(one, move page, { p, mut v => group_draw(p, mut v) }, { mut p, move msg, mut _cmds => group_on(mut p, msg) }) { mut w => group_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

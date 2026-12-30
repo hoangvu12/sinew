@@ -1,0 +1,72 @@
+namespace sinew
+
+@derive(Eq)
+priv enum FormMsg {
+    Label
+    Control
+    Problem { text: str }
+    Submit
+    Reset
+}
+
+priv struct FormPage {
+    field: Field
+    presses: i64 = 0
+}
+
+impl TestPage<FormMsg> for FormPage {
+    fn part(_p: FormPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: FormPage, word: str, rest: str) -> Option<FormMsg> {
+        match word {
+            "problem" => .Some(.Problem { text: rest.clone() })
+            "submit" => .Some(.Submit)
+            "reset" => .Some(.Reset)
+            _ => .None
+        }
+    }
+}
+
+priv fn form_draw(p: FormPage, mut v: ui.View<FormMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        v.row("label", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.field.label_part(mut v, .Label)
+        plain_button(mut v, "control", .Control)
+        p.field.control(mut v)
+    }
+}
+
+priv fn form_on(mut p: FormPage, msg: FormMsg, mut cmds: ui.Cmds<FormMsg>) needs { Places } {
+    match msg {
+        .Label => {
+            p.presses += 1
+            cmds.focus(p.part("control"))
+        }
+        .Control => ()
+        .Problem { text } => p.field.check(text)
+        .Submit => if !p.field.submit() { cmds.focus(p.part("control")) }
+        .Reset => p.field.reset()
+    }
+}
+
+priv fn form_snapshot(mut w: TestWindow<FormPage, FormMsg>) -> str needs { Places } {
+    let heard = w.scene.a11y.speak(w.page.part("control")).split(", button")[0].clone()
+    let error = w.page.field.error()
+    "${name_of_focused(w, ["control"])} | ${if error.is_empty() { "-" } else { error }} | $heard | ${take_said(mut w)} | ${w.page.presses}"
+}
+
+test "a field does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("field")? {
+            let field = Field { label: "Name", description: "As on your card", disabled: one.settings.is_on("disabled") }
+            if one.settings.is_given("invalid") { field.invalid = .Some(one.settings.is_on("invalid")) }
+            provide { Places.Live } {
+                found.push(first_difference(one, FormPage { field }, { p, mut v => form_draw(p, mut v) }, { mut p, move msg, mut cmds => form_on(mut p, msg, mut cmds) }) { mut w => form_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

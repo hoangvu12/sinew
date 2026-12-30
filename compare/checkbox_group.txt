@@ -1,0 +1,39 @@
+case values keep the order of the items, and the parent follows them
+do 305 press cherry
+is mixed | cherry | item-press mouse
+do 372 press apple
+is mixed | apple+cherry | item-press mouse
+do 422 press banana
+is true | apple+banana+cherry | item-press mouse
+do 473 press parent
+is false | - | item-press mouse
+case the parent leaves a disabled one as it is
+set values apple
+set disable banana
+do 319 press parent
+is mixed | apple+cherry | item-press mouse
+do 386 press parent
+is false | - | item-press mouse
+do 436 press banana
+is false | - | -
+case the parent leaves a disabled one checked
+set values banana
+set disable banana
+do 334 press parent
+is true | apple+banana+cherry | item-press mouse
+do 402 press parent
+is mixed | banana | item-press mouse
+case a group that can only be read
+set values apple
+set readOnly true
+do 203 press parent
+is mixed read-only | apple | -
+do 270 press apple
+is mixed read-only | apple | -
+case a disabled group
+set values apple
+set disabled true
+do 218 press parent
+is mixed | apple | -
+do 285 press apple
+is mixed | apple | -

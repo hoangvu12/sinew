@@ -27,7 +27,84 @@ pub service Places {
     fn part_named(name: ui.Id) -> Option<ui.Id>
     /// Notes where focus is, and says which part takes over the name of the one that had it, as
     /// when an item moves to another list.
-    fn follow_focus(focused: ui.Id) -> Option<ui.Id>
+    fn follow_name(focused: ui.Id) -> Option<ui.Id>
+    /// Has a screen reader say `text`, for a change on screen that focus doesn't move to. The same
+    /// text twice is said twice. A newer text takes the place of one that was not said yet.
+    fn announce(text: str, priority: Priority)
+    fn take_announcement(priority: Priority) -> str
+    /// Whether focus came to where it is from the keyboard, and not from the mouse, from a popup or
+    /// from the window coming back. Known from the frame after focus moved.
+    fn is_focus_from_keyboard() -> bool
+    /// Says that a popup is about to give focus to this part, and not the person.
+    fn move_focus(id: ui.Id)
+    fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+    /// Adds a part to its group, the parts that share one Tab stop.
+    fn join(member: Member)
+    /// The parts of a group in the order they were drawn.
+    fn members(group: ui.Id) -> Vec<Member>
+    fn joined() -> Vec<Member>
+    fn arrange(members: Vec<Member>)
+    /// Lets the Tab that is being handled go past the rest of the focused part's group.
+    fn leave_group(way: TabWay)
+    fn take_leave() -> Option<TabWay>
+    /// Gives focus to a part of a group as soon as it is drawn.
+    fn await_member(awaited: Option<Awaited>)
+    fn awaited() -> Option<Awaited>
+    /// The part of a group that had focus last.
+    fn last_member(group: ui.Id) -> Option<str>
+    fn focused_group() -> Option<ui.Id>
+    fn note_focus(member: Option<Member>)
+    /// Adds a part to those whose focus goes to another part when they go away.
+    fn recover(recovery: Recovery)
+    fn recoveries() -> Vec<Recovery>
+    fn keep_recoveries(recoveries: Vec<Recovery>)
+    /// The part that focus is on or inside of now, of those.
+    fn recovering() -> Option<Recovery>
+    fn note_recovering(recovery: Option<Recovery>)
+    fn ask_auto_scroll(asked: AutoScroll)
+    fn take_auto_scroll() -> Option<AutoScroll>
+    fn roll() -> Option<Roll>
+    fn note_roll(roll: Option<Roll>)
+    /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
+    fn repeat_move()
+    fn take_repeat() -> bool
+}
+
+/// How soon a screen reader says a text.
+@derive(Copy, Eq, Hash, Show)
+pub enum Priority {
+    /// Once it has finished what it is saying.
+    Polite
+    /// At once.
+    Assertive
+}
+
+/// Where focus goes when a part goes away with it: the first of `to` that is still drawn.
+@derive(Eq)
+pub struct Recovery {
+    pub id: ui.Id
+    pub to: Vec<ui.Id>
+}
+
+/// A part of a group that shares one Tab stop.
+@derive(Eq)
+pub struct Member {
+    pub id: ui.Id
+    pub group: ui.Id
+    pub key: str
+    pub disabled: bool
+    pub focusable: bool
+    pub preferred: bool
+    pub remember: bool
+}
+
+/// A part of a group that focus is on its way to.
+@derive(Eq)
+pub struct Awaited {
+    pub group: ui.Id
+    pub key: str
+    /// Where focus was when the wait began. It ends when focus goes somewhere else.
+    pub from: Option<ui.Id> = .None
 }
 
 @derive(Copy, Eq)
@@ -69,11 +146,26 @@ priv struct NamedPart {
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     names: Map<ui.Id, ui.Id> = Map.new()
-    focused: Option<NamedPart> = .None
+    named_focus: Option<NamedPart> = .None
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
     tab: Option<TabWay> = .None
+    polite: str = ""
+    assertive: str = ""
+    focused: ui.Id = ui.Id.none()
+    moving_to: ui.Id = ui.Id.none()
+    is_focus_from_keyboard: bool = false
+    members: Vec<Member> = []
+    leave: Option<TabWay> = .None
+    awaited: Option<Awaited> = .None
+    last: Map<ui.Id, str> = Map.new()
+    focused_group: Option<ui.Id> = .None
+    recoveries: Vec<Recovery> = []
+    recovering: Option<Recovery> = .None
+    auto_scroll: Option<AutoScroll> = .None
+    roll: Option<Roll> = .None
+    repeats_move: bool = false
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -157,27 +249,150 @@ pub layer Places.Live: Places {
     fn part_named(name: ui.Id) -> Option<ui.Id> {
         known.with { mut k => k.names.lookup(name) }
     }
-    fn follow_focus(focused: ui.Id) -> Option<ui.Id> {
+    fn follow_name(focused: ui.Id) -> Option<ui.Id> {
         known.with { mut k =>
-            let heir: Option<ui.Id> = if focused.is_none() && k.focused is .Some(last) && k.names.lookup(last.name) != .Some(last.part) { k.names.lookup(last.name) } else { .None }
+            let heir: Option<ui.Id> = if focused.is_none() && k.named_focus is .Some(last) && k.names.lookup(last.name) != .Some(last.part) { k.names.lookup(last.name) } else { .None }
             let now = heir ?? focused
-            k.focused = if (k.places.lookup(now) ?? Place {}).name is .Some(name) { .Some(NamedPart { name, part: now }) } else { .None }
+            k.named_focus = if (k.places.lookup(now) ?? Place {}).name is .Some(name) { .Some(NamedPart { name, part: now }) } else { .None }
             heir
+        }
+    }
+    fn announce(text: str, priority: Priority) {
+        known.with { mut k =>
+            match priority {
+                .Polite => k.polite = text.clone()
+                .Assertive => k.assertive = text.clone()
+            }
+        }
+    }
+    fn take_announcement(priority: Priority) -> str {
+        known.with { mut k =>
+            let text = if priority is .Polite { k.polite.clone() } else { k.assertive.clone() }
+            if priority is .Polite { k.polite = "" } else { k.assertive = "" }
+            text
+        }
+    }
+    fn is_focus_from_keyboard() -> bool {
+        known.with { mut k => k.is_focus_from_keyboard }
+    }
+    fn move_focus(id: ui.Id) {
+        known.with { mut k => k.moving_to = id }
+    }
+    fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
+        known.with { mut k =>
+            if id == k.focused { return }
+            if !id.is_none() { k.is_focus_from_keyboard = is_from_keyboard && id != k.moving_to }
+            k.moving_to = ui.Id.none()
+            k.focused = id
+        }
+    }
+    fn join(member: Member) {
+        known.with { mut k =>
+            let at = k.members.find_index { held => held.id == member.id }
+            if at is .Some(index) { k.members[index] = member.clone() } else { k.members.push(member.clone()) }
+        }
+    }
+    fn members(group: ui.Id) -> Vec<Member> {
+        known.with { mut k => k.members.filter { member => member.group == group } }
+    }
+    fn joined() -> Vec<Member> {
+        known.with { mut k => k.members.clone() }
+    }
+    fn arrange(members: Vec<Member>) {
+        known.with { mut k => k.members = members.clone() }
+    }
+    fn leave_group(way: TabWay) {
+        known.with { mut k => k.leave = .Some(way) }
+    }
+    fn take_leave() -> Option<TabWay> {
+        known.with { mut k =>
+            let leave = k.leave
+            k.leave = .None
+            leave
+        }
+    }
+    fn await_member(awaited: Option<Awaited>) {
+        known.with { mut k => k.awaited = awaited.clone() }
+    }
+    fn awaited() -> Option<Awaited> {
+        known.with { mut k => k.awaited.clone() }
+    }
+    fn last_member(group: ui.Id) -> Option<str> {
+        known.with { mut k => k.last.lookup(group) }
+    }
+    fn focused_group() -> Option<ui.Id> {
+        known.with { mut k => k.focused_group }
+    }
+    fn note_focus(member: Option<Member>) {
+        known.with { mut k =>
+            k.focused_group = .None
+            if member is .Some(one) {
+                k.focused_group = .Some(one.group)
+                k.last.insert(one.group, one.key.clone())
+            }
+        }
+    }
+    fn recover(recovery: Recovery) {
+        known.with { mut k =>
+            k.recoveries.retain { held => held.id != recovery.id }
+            k.recoveries.push(recovery.clone())
+        }
+    }
+    fn recoveries() -> Vec<Recovery> {
+        known.with { mut k => k.recoveries.clone() }
+    }
+    fn keep_recoveries(recoveries: Vec<Recovery>) {
+        known.with { mut k => k.recoveries = recoveries.clone() }
+    }
+    fn recovering() -> Option<Recovery> {
+        known.with { mut k => k.recovering.clone() }
+    }
+    fn note_recovering(recovery: Option<Recovery>) {
+        known.with { mut k => k.recovering = recovery.clone() }
+    }
+    fn ask_auto_scroll(asked: AutoScroll) {
+        known.with { mut k => k.auto_scroll = .Some(asked.clone()) }
+    }
+    fn take_auto_scroll() -> Option<AutoScroll> {
+        known.with { mut k =>
+            let asked = k.auto_scroll.clone()
+            k.auto_scroll = .None
+            asked
+        }
+    }
+    fn roll() -> Option<Roll> {
+        known.with { mut k => k.roll }
+    }
+    fn note_roll(roll: Option<Roll>) {
+        known.with { mut k => k.roll = roll }
+    }
+    fn repeat_move() {
+        known.with { mut k => k.repeats_move = true }
+    }
+    fn take_repeat() -> bool {
+        known.with { mut k =>
+            let repeats = k.repeats_move
+            k.repeats_move = false
+            repeats
         }
     }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
-    let has_followed = is_active && follow_focus(mut scene)
+    let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
+    let has_recovered = is_active && recover_lost(mut scene)
+    let has_moved = is_active && rove(mut scene)
     let holder = Places.take_holder()
     let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
-    Places.take_changed() || has_switched || has_followed || is_held
+    Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    let is_rolling = roll(mut scene)
+    Places.take_changed() || has_switched || has_followed || has_recovered || has_moved || is_held || is_rolling
 }
 
-priv fn follow_focus<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    let .Some(heir) = Places.follow_focus(scene.focused()) else { return false }
+priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let .Some(heir) = Places.follow_name(scene.focused()) else { return false }
     let is_from_pointer = scene.eph.pointer_focus
     let _ = scene.eph.focus_to(heir)
     scene.eph.pointer_focus = is_from_pointer
@@ -199,8 +414,8 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 }
 
 /// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved. Takes focus from them while another window is in front. Call it after every
-/// [[ui.app.Runner.next]].
+/// something moved. Takes focus from them while another window is in front, and has a screen reader
+/// say what was announced. Call it after every [[ui.app.Runner.next]].
 pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
@@ -212,6 +427,12 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         if Places.take_tab() is .Some(way) {
             let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
         }
+        if Places.take_repeat() {
+            let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
+            let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
+        }
+        let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
+        let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
     }

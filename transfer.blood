@@ -426,7 +426,7 @@ priv fn with_moved(lists: [ItemList], keys: Vec<str>, to: str, order: [str]) -> 
     let all: Vec<Item> = []
     for list in lists { all.append_cloned(list.items) }
     [ItemList {
-        items: if list.key == to { in_order(all, order) } else { list.items.filter { item => !keys.contains(item.value) } }
+        items: if list.key == to { items_in(all, order) } else { list.items.filter { item => !keys.contains(item.value) } }
         ..list.clone()
     } for list in lists]
 }

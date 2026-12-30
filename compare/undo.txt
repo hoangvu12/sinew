@@ -1,0 +1,118 @@
+case a word is undone at once, and a pause starts another
+do 262 press pad
+is - | - | -
+do 351 type ab
+is ab | can undo | -
+do 400 type c
+is abc | can undo | -
+do 446 wait 700
+is abc | can undo | -
+do 1179 type d
+is abcd | can undo | -
+do 1229 key Control+z
+is abc | can undo | can redo
+do 1278 key Control+z
+is - | - | can redo
+do 1329 key Control+z
+is - | - | can redo
+do 1379 key Control+y
+is abc | can undo | can redo
+do 1430 key Control+y
+is abcd | can undo | -
+do 1479 key Control+y
+is abcd | can undo | -
+case another kind of edit starts an entry
+do 259 press pad
+is - | - | -
+do 348 type ab
+is ab | can undo | -
+do 394 key Backspace
+is a | can undo | -
+do 443 key Backspace
+is - | can undo | -
+do 495 type c
+is c | can undo | -
+do 543 key Control+z
+is - | can undo | can redo
+do 593 key Control+z
+is ab | can undo | can redo
+do 642 key Control+z
+is - | - | can redo
+case an edit without a group stands alone
+do 274 press pad
+is - | - | -
+do 346 type a
+is a | can undo | -
+do 393 press stamp
+is a* | can undo | -
+do 442 press pad
+is a* | can undo | -
+do 494 type b
+is a*b | can undo | -
+do 542 key Control+z
+is a* | can undo | can redo
+do 591 key Control+z
+is a | can undo | can redo
+do 641 key Control+z
+is - | - | can redo
+do 691 key Control+y
+is a | can undo | can redo
+case moving the caret ends the word
+do 177 press pad
+is - | - | -
+do 244 type a
+is a | can undo | -
+do 294 key Home
+is a | can undo | -
+do 345 type b
+is ab | can undo | -
+do 393 key Control+z
+is a | can undo | can redo
+case typing after an undo starts an entry
+do 192 press pad
+is - | - | -
+do 265 type a
+is a | can undo | -
+do 310 key Control+z
+is - | - | can redo
+do 363 type b
+is b | can undo | -
+do 410 key Control+z
+is - | - | can redo
+do 459 key Control+y
+is b | can undo | -
+case only the last edits are kept
+set limit 2
+do 174 press stamp
+is * | can undo | -
+do 259 press stamp
+is ** | can undo | -
+do 309 press stamp
+is *** | can undo | -
+do 359 press pad
+is *** | can undo | -
+do 408 key Control+z
+is ** | can undo | can redo
+do 458 key Control+z
+is * | - | can redo
+do 508 key Control+z
+is * | - | can redo
+case news changes every state, and starting over forgets them
+do 189 press stamp
+is * | can undo | -
+do 258 press stamp
+is ** | can undo | -
+do 308 press pad
+is ** | can undo | -
+do 357 rename !
+is !! | can undo | -
+do 407 key Control+z
+is ! | can undo | can redo
+do 457 key Control+z
+is - | - | can redo
+do 507 restart new
+is new | - | -
+do 556 key Control+z
+is new | - | -
+do 606 key Control+y
+is new | - | -

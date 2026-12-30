@@ -12,6 +12,7 @@ priv struct TestWindow<P, Msg> {
     now_ns: u64 = 1_000_000_000
     held: ui.Mods = ui.Mods {}
     is_active: bool = true
+    said: Vec<str> = []
 }
 
 priv enum Act<Msg> {
@@ -31,6 +32,10 @@ pub struct Settings { given: Map<str, str> = Map.new() }
 
 pub fn Settings.text(s: Settings, name: str) -> str {
     s.given.lookup(name) ?? ""
+}
+
+pub fn Settings.is_given(s: Settings, name: str) -> bool {
+    s.given.contains(name)
 }
 
 pub fn Settings.is_on(s: Settings, name: str) -> bool {
@@ -154,6 +159,11 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
         let focused = w.scene.focused()
         let has_changed = look_at(mut w.scene, w.is_active)
         if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
+        if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
+        for priority in [Priority.Polite, Priority.Assertive] {
+            let text = Places.take_announcement(priority)
+            if !text.is_empty() { w.said.push(text) }
+        }
         is_woken = w.scene.focused() != focused
         if has_changed { w.scene.invalidate() } else if !is_woken && !is_due && !w.scene.wants_frame_now() { return }
     }
@@ -197,6 +207,12 @@ priv fn pump_all<P, Msg: std.Clone + std.Storable>(
     }
 }
 
+priv fn take_said<P, Msg>(mut w: TestWindow<P, Msg>) -> str {
+    let said = joined(w.said, "; ")
+    w.said = []
+    said
+}
+
 priv fn point_of<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, target: str) -> (f32, f32) {
     let parts = target.split(",")
     if parts.len() == 2 { return (number(parts[0]), number(parts[1])) }
@@ -222,6 +238,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             acts.push(.Settle)
         }
         "wait" => for _ in 0..number(rest).to_u64() / 16 { acts.push(.Pass { ms: 16 }) }
+        "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
         "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
         "move" | "press" | "double" => {
@@ -281,7 +298,8 @@ priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) {
     match name {
         "Shift" => mods.shift = is_held
         "Alt" => mods.opt = is_held
-        "Control" => mods.ctrl = is_held
+        "Control" => mods.cmd = is_held
+        "Meta" => mods.ctrl = is_held
         _ => ()
     }
 }
@@ -303,6 +321,7 @@ priv fn key_named(name: str) -> ui.KeyIn {
         "PageDown" => .PageDown
         "PageUp" => .PageUp
         "F2" => .F { n: 2 }
+        "F6" => .F { n: 6 }
         _ => .Char { ch: std.text.decode_char(name, 0).c }
     }
 }
@@ -358,4 +377,35 @@ priv fn reason_word(reason: Reason) -> str {
         word.push(small)
     }
     word
+}
+
+priv fn source_word(source: Source) -> str {
+    std.text.ascii_lower_str(after("$source", "Source."))
+}
+
+priv fn plain_button<Msg>(mut v: ui.View<Msg>, name: str, move msg: Msg) {
+    v.row(name, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+    v.on_click(move msg)
+}
+
+priv fn name_of_focused<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, names: [str]) -> str needs { Places } {
+    let focused = focused_part(w.scene)
+    for name in names { if w.page.part(name) == focused { return name.clone() } }
+    "-"
+}
+
+priv fn checked_word<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, name: str) -> str {
+    let heard = w.scene.a11y.speak(w.page.part(name)).split(", ")
+    let checked = if heard.contains("checked") { "true" } else if heard.contains("mixed") { "mixed" } else { "false" }
+    if heard.contains("read-only") { "$checked read-only" } else { checked }
+}
+
+priv fn direction_word(direction: Direction) -> str {
+    match direction {
+        .Still => "none"
+        .Left => "left"
+        .Right => "right"
+        .Up => "up"
+        .Down => "down"
+    }
 }

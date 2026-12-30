@@ -1,0 +1,53 @@
+namespace sinew
+
+@derive(Eq)
+priv enum FocusMsg {
+    Select(Select.Event)
+    Beside
+}
+
+priv struct FocusPage { select: Select = Select.new("fruit"), items: Vec<Item> = [Item { value: "apple", label: "Apple" }] }
+
+impl TestPage<FocusMsg> for FocusPage {
+    fn part(_p: FocusPage, name: str) -> ui.Id {
+        ui.key(LAYERS).child("page").child(name)
+    }
+
+    fn step(_p: FocusPage, _word: str, _rest: str) -> Option<FocusMsg> {
+        .None
+    }
+}
+
+priv fn focus_draw(p: FocusPage, mut v: ui.View<FocusMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+            plain_button(mut v, "before", .Beside)
+            v.row("trigger", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.select.trigger(mut v) { move event => .Select(event) }
+            plain_button(mut v, "after", .Beside)
+        }
+        p.select.content(mut v, p.items, ui.Box {}, { move event => .Select(event) }) { mut v =>
+            p.select.item(mut v, p.items[0], ui.Box.fixed(60.0, 24.0), { move event => .Select(event) }) { mut v => v.space() }
+        }
+    }
+}
+
+priv fn focus_snapshot(w: TestWindow<FocusPage, FocusMsg>) -> str needs { Places } {
+    let focused = name_of_focused(w, ["before", "trigger", "after"])
+    let source = if Places.is_focus_from_keyboard() { "keyboard" } else { "-" }
+    "${if w.page.select.is_open() { "apple" } else { focused }} | $source"
+}
+
+test "focus from the keyboard is told apart as UI SDK does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("focus_source")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, FocusPage {}, { p, mut v => focus_draw(p, mut v) }, { mut p, move msg, mut cmds =>
+                    if move msg is .Select(event) { let _ = p.select.on(move event, p.items, mut cmds) { move event => .Select(event) } }
+                }) { mut w => focus_snapshot(w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
