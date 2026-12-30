@@ -1,0 +1,87 @@
+namespace sinew
+
+@derive(Eq)
+priv struct OpenGroup {
+    name: str
+    at_ns: u64
+}
+
+/// The states an app can go back to: a board's columns, a drawing, a form. Record the state after
+/// every edit. [[UndoStack.undo]] and [[UndoStack.redo]] return the one to show.
+@derive(Eq)
+pub struct UndoStack<State> {
+    /// How many edits can be undone.
+    pub limit: u64 = 100
+    /// The pause after which an edit of the same group starts an entry of its own.
+    pub group_delay: std.time.Duration = std.time.millis(500)
+    priv entries: Vec<State>
+    priv at: u64 = 0
+    priv group: Option<OpenGroup> = .None
+}
+
+pub fn UndoStack.new<State>(move first: State) -> UndoStack<State> {
+    UndoStack { entries: [move first] }
+}
+
+/// Records the state after an edit that is undone alone.
+pub fn UndoStack.record<State>(mut u: UndoStack<State>, move state: State) {
+    u.entries.truncate(u.at + 1)
+    u.entries.push(move state)
+    if u.entries.len() > u.limit + 1 { let _ = u.entries.remove(0) ?? return }
+    u.at = u.entries.len() - 1
+    u.group = .None
+}
+
+/// Records the state after an edit that is undone with the ones before it, like the letters of a
+/// word or the steps of a drag, while they have the same `group` and come within
+/// [[UndoStack.group_delay]] of each other. `now_ns` is the time of the input, `InputEvent.time_ns`.
+pub fn UndoStack.record_in<State>(mut u: UndoStack<State>, group: str, move state: State, now_ns: u64) {
+    let is_same = u.group is .Some(open) && open.name == group && now_ns < open.at_ns + u.group_delay.ns.to_u64()
+    if is_same {
+        u.entries.truncate(u.at)
+        u.entries.push(move state)
+    } else {
+        u.record(move state)
+    }
+    u.group = .Some(OpenGroup { name: group.clone(), at_ns: now_ns })
+}
+
+/// Ends the open group, so the next edit is undone apart from the last one, as after the caret moved.
+pub fn UndoStack.seal<State>(mut u: UndoStack<State>) {
+    u.group = .None
+}
+
+/// Goes one edit back and returns the state to show, or `.None` when there is nothing to undo.
+pub fn UndoStack.undo<State: std.Clone>(mut u: UndoStack<State>) -> Option<State> {
+    u.group = .None
+    if !u.can_undo() { return .None }
+    u.at -= 1
+    u.entries.get_cloned(u.at)
+}
+
+/// Goes one edit forward again, or returns `.None` when nothing was undone.
+pub fn UndoStack.redo<State: std.Clone>(mut u: UndoStack<State>) -> Option<State> {
+    if !u.can_redo() { return .None }
+    u.at += 1
+    u.entries.get_cloned(u.at)
+}
+
+pub fn UndoStack.can_undo<State>(u: UndoStack<State>) -> bool {
+    u.at > 0
+}
+
+pub fn UndoStack.can_redo<State>(u: UndoStack<State>) -> bool {
+    u.at + 1 < u.entries.len()
+}
+
+/// Changes every state it holds, for news that is not an edit, like a person who got another name.
+pub fn UndoStack.map<State>(mut u: UndoStack<State>, update: (mut State) -> ()) {
+    for state in mut u.entries { update(mut state) }
+}
+
+/// Forgets every edit and starts from `state`.
+pub fn UndoStack.reset<State>(mut u: UndoStack<State>, move state: State) {
+    u.entries = [move state]
+    u.at = 0
+    u.group = .None
+}

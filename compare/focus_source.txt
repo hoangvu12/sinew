@@ -1,0 +1,22 @@
+case tab counts, a press or a popup that takes focus and gives it back doesn't
+do 182 press after
+is after | -
+do 233 key Shift+Tab
+is trigger | keyboard
+do 283 key Enter
+is apple | -
+do 333 key Escape
+is trigger | -
+do 383 key Tab
+is after | keyboard
+do 433 key Shift+Tab
+is trigger | keyboard
+case a window that comes back doesn't count
+do 181 key Tab
+is before | keyboard
+do 232 window inactive
+is before | keyboard
+do 282 window active
+is before | -
+do 332 key Tab
+is trigger | keyboard
