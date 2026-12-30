@@ -346,5 +346,5 @@ priv fn Virtualizer.start<Msg>(mut r: Virtualizer, glide: motion.WheelEase, pace
     r.turn += 1
     r.glide = .Some(glide)
     r.glide_pace = pace
-    for step in 1..=(glide.duration() / pace * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2 { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: r.turn })) }
+    for step in 1..=glide_steps(glide.duration() / pace) { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: r.turn })) }
 }

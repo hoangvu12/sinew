@@ -12,7 +12,7 @@ function Page({ value: start = "h9", disabledItems = [] }) {
   window.steps = { set: setValue }
   useLayoutEffect(() => bindScrollPicker(list.current, {
     onSelect: (index, { event }) => {
-      if (event.type !== "scroll") log.push(`${hours[index]} ${event.type === "keydown" ? "key" : "drag"}`)
+      if (event.type !== "scroll") log.push(`${hours[index]} ${event.type === "keydown" ? "list-navigation" : "drag"}`)
       setValue(hours[index])
     },
   }), [])

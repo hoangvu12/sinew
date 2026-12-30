@@ -131,6 +131,16 @@ pub fn ListboxRoot.rows<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, items: [Item],
 /// Draws one item of the list the app hands to [[ListboxRoot.on]].
 pub fn ListboxRoot.item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, row: ui.Box, wrap: (move ListboxRoot.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let list = v.scope_id()
+    listbox_item(s, mut v, item, row, wrap, body)
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        if input.kind is .Down { button: .Left, .. } { return .Take }
+        if listbox_hears(s, list, item.value, input, is_right_to_left) is .Some(event) { .Send(wrap(event)) } else { .Pass }
+    }
+}
+
+priv fn listbox_item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, row: ui.Box, activated: (move ListboxRoot.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id()
     v.row(item.value, row) { mut v => body(mut v) }
     watch(last_part(v))
     let is_selected = s.selection.contains(item.value)
@@ -138,18 +148,23 @@ pub fn ListboxRoot.item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, ro
     v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }) | (if is_disabled { ui.DISABLED } else { 0u8 }), "")
     let group = RovingFocus { remember: selection_is_own(s.selection), ..s.roving.clone() }
     group.join(mut v, RovingItem { key: item.value.clone(), focusable: !is_disabled, preferred: is_selected })
-    v.on_click(wrap(.Activated { list, value: item.value.clone() }))
-    let (is_right_to_left, multiple, orientation) = (v.rtl(), s.selection.multiple, s.roving.orientation)
-    v.on_input { move input =>
-        let is_ours = match input.kind {
-            .Down { button: .Left, .. } => return .Take
-            .Key { key: .Tab, .. } => if is_hidden(list, list.child(item.value)) { true } else { return leave_group(input) }
-            .Up { .. } | .Focus | .Blur | .Text { .. } => true
-            .Key { key, .. } => !input.mods.opt && (key is .Enter | .Space || listbox_step(key, orientation, is_right_to_left) is .Some(_) || (multiple && is_select_all(input)))
-            _ => false
+    v.on_click(activated(.Activated { list, value: item.value.clone() }))
+}
+
+priv fn listbox_hears(s: ListboxRoot, list: ui.Id, value: str, input: ui.InputEvent, is_right_to_left: bool) -> Option<ListboxRoot.Event> needs { Places } {
+    let is_ours = match input.kind {
+        .Key { key: .Tab, .. } => {
+            if !is_hidden(list, list.child(value)) {
+                Places.leave_group(if input.mods.shift { .Back } else { .Forward })
+                return .None
+            }
+            true
         }
-        if is_ours { .Send(wrap(.Item { list, value: item.value.clone(), input, is_right_to_left })) } else { .Pass }
+        .Up { .. } | .Focus | .Blur | .Text { .. } => true
+        .Key { key, .. } => !input.mods.opt && (key is .Enter | .Space || listbox_step(key, s.roving.orientation, is_right_to_left) is .Some(_) || (s.selection.multiple && is_select_all(input)))
+        _ => false
     }
+    if is_ours { .Some(.Item { list, value: value.clone(), input: input.clone(), is_right_to_left }) } else { .None }
 }
 
 priv fn ListboxRoot.scroll_to_selected(s: ListboxRoot, list: ui.Id, items: [Item]) -> Scroll {

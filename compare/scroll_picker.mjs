@@ -1,7 +1,7 @@
 const cases = [
   ["the wheel picks what passes", { animated: true }, ["move 60,150", "wait 100", "wheel 40", "wait 900", "wheel 100 100", "wait 900", "wheel -10", "wait 900", "wheel -2000", "wait 1200"]],
   ["presses and keys", { animated: true }, ["press h10", "wait 900", "key ArrowDown", "wait 900", "key End", "wait 1300", "key PageUp", "wait 900", "key PageDown", "key PageDown", "wait 900", "key Home", "wait 1300", "key PageUp", "wait 900"]],
-  ["a drag", { animated: true }, ["move 60,150", "down", "move 60,148", "move 60,110", "wait 200", "up", "wait 900", "press h10", "wait 900", "down", "move 60,214", "wait 200", "up", "wait 900", "down", "move 60,-300", "up", "wait 2500"]],
+  ["a drag", { animated: true }, ["press h9", "wait 500", "down", "move 60,148", "move 60,110", "wait 200", "up", "wait 900", "press h10", "wait 900", "down", "move 60,214", "wait 200", "up", "wait 900", "down", "move 60,-300", "up", "wait 2500"]],
   ["disabled options", { animated: true, disabledItems: ["h10", "h11", "h12"] }, ["move 60,150", "wheel 40", "wait 900", "wheel 60", "wait 900", "press h13", "wait 900", "key PageUp", "wait 900", "key ArrowUp", "wait 900"]],
   ["from code", { animated: true, value: "h0" }, ["wait 100", "set h20", "wait 1300", "press h19", "wait 900", "set h3", "wait 1300", "key Tab", "wait 100"]],
 ]
