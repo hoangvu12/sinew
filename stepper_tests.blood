@@ -1,0 +1,88 @@
+namespace sinew
+
+priv enum StepperMsg {
+    Stepper(Stepper.Event)
+    Remove { name: str }
+    Nothing
+}
+
+priv struct StepperPage {
+    stepper: Stepper
+    items: Vec<StepperItem>
+    log: Vec<str> = []
+}
+
+priv fn StepperPage.open(settings: Settings) -> StepperPage {
+    let stepper = Stepper.new("steps")
+    if settings.is_given("defaultValue") { stepper.value = .Some(settings.text("defaultValue")) }
+    if settings.text("linear") == "false" { stepper.linear = false }
+    if settings.text("loop") == "false" { stepper.roving.wrap = false }
+    if settings.text("orientation") == "vertical" { stepper.roving.orientation = .Vertical }
+    let items = [StepperItem { value: name.clone(), disabled: name == "gift", completed: name == settings.text("completed") } for name in ["cart", "ship", "gift", "pay", "done"]]
+    StepperPage { stepper, items }
+}
+
+impl TestPage<StepperMsg> for StepperPage {
+    fn part(_p: StepperPage, name: str) -> ui.Id {
+        ui.key("layers").child("page").child(name)
+    }
+
+    fn step(_p: StepperPage, word: str, rest: str) -> Option<StepperMsg> {
+        if word == "remove" { .Some(.Remove { name: rest.clone() }) } else { .None }
+    }
+}
+
+priv fn StepperPage.draw(p: StepperPage, mut v: ui.View<StepperMsg>) needs { Places } {
+    let square = ui.Box.fixed(60.0, 24.0)
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("previous", square) { mut v => v.space() }
+            p.stepper.previous_button(mut v) { move event => .Stepper(event) }
+            for at in 0..p.items.len() {
+                v.row(p.items[at].value, square) { mut v => v.space() }
+                p.stepper.trigger(mut v, p.items, at) { move event => .Stepper(event) }
+            }
+            if !p.items.is_empty() { plain_button(mut v, "${p.items[p.stepper.current(p.items)].value}:field", .Nothing) }
+            v.row("next", square) { mut v => v.space() }
+            p.stepper.next_button(mut v) { move event => .Stepper(event) }
+        }
+    }
+}
+
+priv fn StepperPage.on(mut p: StepperPage, move msg: StepperMsg, mut cmds: ui.Cmds<StepperMsg>) needs { Places } {
+    let change = match move msg {
+        .Stepper(event) => p.stepper.on(event, p.items, mut cmds)
+        .Remove { name } => {
+            let before = p.items.clone()
+            p.items = p.items.filter { item => item.value != name }
+            p.stepper.check(before, p.items)
+        }
+        .Nothing => return
+    }
+    if change.value is .Some(value) { p.log.push("$value ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn StepperPage.snapshot(mut w: TestWindow<StepperPage, StepperMsg>) -> str needs { Places } {
+    let (stepper, items) = (w.page.stepper.clone(), w.page.items.clone())
+    let names: Vec<str> = ["previous", "next"]
+    for item in items { names.push(item.value.clone()); names.push("${item.value}:field") }
+    let steps = ["${std.text.ascii_lower_str(after("${stepper.status(items, at)}", "StepperStatus."))}${if stepper.is_reachable(items, at) { "" } else { "*" }}" for at in 0..items.len()]
+    let ends: Vec<str> = []
+    if stepper.previous(items) is .None { ends.push("previous") }
+    if stepper.next(items) is .None { ends.push("next") }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "${name_of_focused(w, names)} | ${joined(steps, " ")} | ${if ends.is_empty() { "-" } else { joined(ends, " ") }} | ${if events.is_empty() { "-" } else { events }}"
+}
+
+test "a stepper does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("stepper")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, StepperPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => StepperPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

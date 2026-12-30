@@ -101,6 +101,7 @@ priv struct Stack {
     usable: Vec<ui.Id>
 }
 
+@derive(Copy)
 priv struct Stop {
     id: ui.Id
     owner: ui.Id
@@ -172,18 +173,6 @@ priv fn stack_of<Msg>(scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places 
 
 priv fn ground_id() -> ui.Id {
     ui.key(LAYERS).child(GROUND)
-}
-
-priv fn path_to<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Vec<ui.Id> {
-    let path: Vec<ui.Id> = []
-    if id.is_none() { return path }
-    let count = scene.slab.v.decl.id.len()
-    let at = for i in 0..count { if scene.slab.v.decl.id[i] == id { break i } } else { count }
-    while at < count {
-        path.push(scene.slab.v.decl.id[at])
-        at = scene.slab.v.decl.parent[at].to_u64()
-    }
-    path
 }
 
 priv fn Stack.index(s: Stack, id: ui.Id) -> Option<u64> {
@@ -447,13 +436,18 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { 
     for target in scene.routing.displayed.tabs {
         let id = ui.Id { bits: target.owner.key }
         if member_at(members, id) is .Some(member) {
-            let stop = if focused is .Some(on) && on.group == member.group { focused.clone() } else { tab_stop(members, member.group) }
-            if !(stop is .Some(one)) || one.id != id { continue }
+            let is_stop = if focused is .Some(on) && on.group == member.group { on.id == id } else { tab_stop(members, member.group) is .Some(one) && one.id == id }
+            if !is_stop { continue }
         }
-        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) { continue }
+        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
-    stops
+    stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) }
+}
+
+priv fn holds_stop<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>, id: ui.Id) -> bool {
+    for stop in stops { if stop.id != id && path_to(scene, stop.id).contains(id) { return true } }
+    false
 }
 
 priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id needs { Places } {

@@ -52,7 +52,7 @@ const words = {
     return page.setViewportSize({ width, height })
   },
   async wheel(page, turns) {
-    for (const turn of turns.split(" ")) await page.mouse.wheel(0, Number(turn))
+    for (const turn of turns.split(" ")) await page.mouse.wheel(...`0,${turn}`.split(",").slice(-2).map(Number))
     await page.waitForTimeout(500)
   },
   async move(page, target) {

@@ -1,0 +1,66 @@
+namespace sinew
+
+/// What happened to a collapsible. Hand it to [[Collapsible.on]] or [[Collapsible.propose]].
+@derive(Copy, Eq)
+pub enum Collapsible.Event {
+    Pressed { source: Source }
+    /// It finished opening or closing.
+    Settled(Presence.Event)
+}
+
+/// What a collapsible wants to change. Set `open` to `.None` to refuse it.
+@derive(Copy, Eq)
+pub struct Collapsible.Change {
+    pub open: Option<bool>
+    pub reason: Reason = .TriggerPress
+    pub source: Source = .Programmatic
+    /// Whether it is open, once its panel has finished moving.
+    pub finished: Option<bool> = .None
+    priv settled: Option<Presence.Event> = .None
+}
+
+/// A part that a button shows and hides. Draw it with [[Panel.content]] of `panel`.
+@derive(Eq)
+pub struct Collapsible {
+    pub panel: Panel = Panel {}
+    pub disabled: bool = false
+}
+
+pub fn Collapsible.is_open(c: Collapsible) -> bool {
+    c.panel.is_open()
+}
+
+/// What `event` would change, without changing it.
+pub fn Collapsible.propose(c: Collapsible, event: Collapsible.Event) -> Collapsible.Change {
+    match event {
+        .Pressed { source } => Collapsible.Change { open: .Some(!c.is_open()), source }
+        .Settled(settled) => {
+            let panel = c.panel.clone()
+            Collapsible.Change { open: .None, finished: panel.presence.on(settled), settled: .Some(settled) }
+        }
+    }
+}
+
+/// Carries out what [[Collapsible.propose]] returned.
+pub fn Collapsible.apply<Msg>(mut c: Collapsible, change: Collapsible.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) {
+    if change.settled is .Some(event) { let _ = c.panel.presence.on(event) }
+    if change.open is .Some(open) { c.set_open(open, mut cmds, wrap) }
+}
+
+/// [[Collapsible.propose]] and [[Collapsible.apply]] in one, for an app that refuses nothing.
+pub fn Collapsible.on<Msg>(mut c: Collapsible, event: Collapsible.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) -> Collapsible.Change {
+    let change = c.propose(event)
+    c.apply(change, mut cmds, wrap)
+    change
+}
+
+/// Opens or closes it from code.
+pub fn Collapsible.set_open<Msg>(mut c: Collapsible, open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) {
+    c.panel.presence.set(open, mut cmds) { event => wrap(.Settled(event)) }
+}
+
+/// Makes the part drawn last the button that opens and closes it. It stays reachable while it is
+/// disabled.
+pub fn Collapsible.trigger<Msg>(c: Collapsible, mut v: ui.View<Msg>, wrap: (move Collapsible.Event) -> Msg) {
+    expander(mut v, c.is_open(), c.disabled, Collapsible.Event.Pressed { source: .Mouse }, Collapsible.Event.Pressed { source: .Keyboard }, wrap)
+}

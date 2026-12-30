@@ -1,0 +1,84 @@
+namespace sinew
+
+priv enum PaginationMsg { Pagination(Pagination.Event) }
+
+priv struct PaginationPage {
+    pagination: Pagination
+    log: Vec<str> = []
+}
+
+priv fn PaginationPage.open(settings: Settings) -> PaginationPage {
+    let pagination = Pagination { page_count: number(settings.text("pageCount")).to_u64(), disabled: settings.is_on("disabled") }
+    if settings.is_given("defaultPage") { pagination.page = number(settings.text("defaultPage")).to_u64() }
+    PaginationPage { pagination }
+}
+
+impl TestPage<PaginationMsg> for PaginationPage {
+    fn part(_p: PaginationPage, name: str) -> ui.Id {
+        ui.key("layers").child("page").child(name)
+    }
+
+    fn step(_p: PaginationPage, _word: str, _rest: str) -> Option<PaginationMsg> {
+        .None
+    }
+}
+
+priv fn PaginationPage.draw(p: PaginationPage, mut v: ui.View<PaginationMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.row("page", ui.Box.fill()) { mut v =>
+            p.draw_step(mut v, .First, "first")
+            p.draw_step(mut v, .Previous, "previous")
+            for item in p.pagination.items() {
+                let .Page { page } = item else { continue }
+                v.row("page:$page", ui.Box.fixed(40.0, 24.0)) { mut v => v.space() }
+                p.pagination.link(mut v, page) { move event => .Pagination(event) }
+            }
+            p.draw_step(mut v, .Next, "next")
+            p.draw_step(mut v, .Last, "last")
+        }
+    }
+}
+
+priv fn PaginationPage.draw_step(p: PaginationPage, mut v: ui.View<PaginationMsg>, step: PageStep, name: str) {
+    v.row(name, ui.Box.fixed(40.0, 24.0)) { mut v => v.space() }
+    p.pagination.step(mut v, step) { move event => .Pagination(event) }
+}
+
+priv fn PaginationPage.on(mut p: PaginationPage, msg: PaginationMsg) {
+    let .Pagination(event) = msg
+    let change = p.pagination.on(event)
+    if change.page is .Some(page) { p.log.push("$page ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn PaginationPage.snapshot(mut w: TestWindow<PaginationPage, PaginationMsg>) -> str needs { Places } {
+    let pagination = w.page.pagination
+    let pages: Vec<str> = []
+    for item in pagination.items() { if item is .Page { page } { pages.push("page:$page") } }
+    let names: Vec<str> = []
+    let off: Vec<str> = []
+    for step in [PageStep.First, PageStep.Previous] { note_step(pagination, step, mut names, mut off) }
+    names.append_cloned(pages)
+    if pagination.disabled { off.append_cloned(pages) }
+    for step in [PageStep.Next, PageStep.Last] { note_step(pagination, step, mut names, mut off) }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "${name_of_focused(w, names)} | page:${pagination.page} | ${if off.is_empty() { "-" } else { joined(off, " ") }} | ${if events.is_empty() { "-" } else { events }}"
+}
+
+priv fn note_step(pagination: Pagination, step: PageStep, mut names: Vec<str>, mut off: Vec<str>) {
+    let name = std.text.ascii_lower_str(after("$step", "PageStep."))
+    if !pagination.can_step(step) { off.push(name.clone()) }
+    names.push(name)
+}
+
+test "a pagination does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("pagination")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, PaginationPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(msg) }) { mut w => PaginationPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
