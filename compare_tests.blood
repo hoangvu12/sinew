@@ -158,14 +158,14 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     let is_woken = false
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
+        let focused = w.scene.focused()
+        let has_changed = look_at(mut w.scene, w.is_active)
         let is_due = is_woken || (w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns)
         if is_due || w.scene.wants_frame_now() {
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
         if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
-        let focused = w.scene.focused()
-        let has_changed = look_at(mut w.scene, w.is_active)
         for priority in [Priority.Polite, Priority.Assertive] {
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }
