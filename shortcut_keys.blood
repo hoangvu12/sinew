@@ -1,0 +1,169 @@
+namespace sinew
+
+const SEQUENCE_TIMEOUT_MS: i64 = 1000
+const SHIFTED: str = "~!@#$%^&*()_+{}|:\"<>?"
+const UNSHIFTED: str = "`1234567890-=[]\\;',./"
+
+/// Whether a key press matches a shortcut like `"mod+k"`. `mod` is Command on a Mac and Ctrl
+/// elsewhere. A symbol matches with or without Shift, like `"?"`. Several shortcuts with a space
+/// between match when any does. A sequence, like `"g then i"`, never matches a single press.
+pub fn matches_shortcut(input: ui.InputEvent, shortcut: str) -> bool {
+    let .Key { key, .. } = input.kind else { return false }
+    let pressed = Chord { key, mods: input.mods }
+    for one in each_shortcut(shortcut) { if one.len() == 1 && matches_step(pressed, one[0]) { return true } }
+    false
+}
+
+/// What to show next to an item: `Ctrl+N`, or `⌘N` on a Mac. Of several shortcuts for one action
+/// it shows the first, and of a sequence every step, like `G I` for `"g then i"`.
+pub fn format_shortcut(shortcut: str) -> str {
+    format_shortcut_on(shortcut, std.os.macos())
+}
+
+priv fn format_shortcut_on(shortcut: str, is_apple: bool) -> str {
+    let all = each_shortcut(shortcut)
+    if all.is_empty() { return "" }
+    std.text.join([format_step(step, is_apple) for step in all[0]], " ")
+}
+
+priv fn format_step(step: str, is_apple: bool) -> str {
+    let names = key_names(step, is_apple)
+    if !is_apple { return std.text.join([windows_name(name) for name in names], "+") }
+    let shown = ""
+    for name in ["Control", "Alt", "Shift", "Meta"] { if names.contains(name) { shown.push(apple_glyph(name)) } }
+    shown.push(apple_glyph(names[names.len() - 1]))
+    shown
+}
+
+priv fn windows_name(name: str) -> str {
+    match name {
+        "Control" => "Ctrl"
+        "Meta" => "Win"
+        "Delete" => "Del"
+        "Escape" => "Esc"
+        "ArrowUp" => "Up"
+        "ArrowDown" => "Down"
+        "ArrowLeft" => "Left"
+        "ArrowRight" => "Right"
+        _ => name.clone()
+    }
+}
+
+priv fn apple_glyph(name: str) -> str {
+    match name {
+        "Meta" => "⌘"
+        "Control" => "⌃"
+        "Alt" => "⌥"
+        "Shift" => "⇧"
+        "Backspace" => "⌫"
+        "Delete" => "⌦"
+        "Enter" => "↩"
+        "Escape" => "⎋"
+        "Tab" => "⇥"
+        "Space" => "␣"
+        "ArrowUp" => "↑"
+        "ArrowDown" => "↓"
+        "ArrowLeft" => "←"
+        "ArrowRight" => "→"
+        "PageUp" => "⇞"
+        "PageDown" => "⇟"
+        "Home" => "↖"
+        "End" => "↘"
+        _ => name.clone()
+    }
+}
+
+priv fn key_names(step: str, is_apple: bool) -> Vec<str> {
+    [key_name(word, is_apple) for word in step.split("+")]
+}
+
+priv fn key_name(word: str, is_apple: bool) -> str {
+    match std.text.lower(word) {
+        "mod" => if is_apple { "Meta" } else { "Control" }
+        "alt" | "option" | "opt" => "Alt"
+        "ctrl" | "control" => "Control"
+        "cmd" | "command" | "meta" => "Meta"
+        "delete" | "del" => "Delete"
+        "enter" | "return" => "Enter"
+        "escape" | "esc" => "Escape"
+        "up" | "arrowup" => "ArrowUp"
+        "down" | "arrowdown" => "ArrowDown"
+        "left" | "arrowleft" => "ArrowLeft"
+        "right" | "arrowright" => "ArrowRight"
+        "pageup" => "PageUp"
+        "pagedown" => "PageDown"
+        _ => "${std.text.upper(word[0..1])}${word[1..word.len()]}"
+    }
+}
+
+priv fn each_shortcut(shortcut: str) -> Vec<Vec<str>> {
+    let all: Vec<Vec<str>> = []
+    let is_joining = false
+    for word in shortcut.split(" ") {
+        if word.is_empty() { continue }
+        if word == "then" {
+            is_joining = true
+            continue
+        }
+        if is_joining { all[all.len() - 1].push(word.clone()) } else { all.push([word.clone()]) }
+        is_joining = false
+    }
+    all
+}
+
+@derive(Copy, Eq, Hash)
+priv struct Chord {
+    key: ui.KeyIn
+    mods: ui.Mods
+}
+
+priv fn matches_step(pressed: Chord, step: str) -> bool {
+    chords_of(step).contains(pressed)
+}
+
+priv fn chords_of(step: str) -> Vec<Chord> {
+    let is_apple = std.os.macos()
+    let names = key_names(step, is_apple)
+    let mods = ui.Mods {
+        cmd: names.contains(if is_apple { "Meta" } else { "Control" })
+        ctrl: names.contains(if is_apple { "Control" } else { "Meta" })
+        opt: names.contains("Alt"), shift: names.contains("Shift")
+    }
+    let name = names[names.len() - 1]
+    let .Some(key) = key_of(name) else { return [] }
+    let chords = [Chord { key, mods }]
+    if std.text.find_sub_in(SHIFTED, 0, SHIFTED.len(), name) is .Some(at) {
+        let with_shift = ui.Mods { shift: true, ..mods }
+        chords.push(Chord { key, mods: with_shift })
+        chords.push(Chord { key: letter_key(UNSHIFTED[at..at + 1]), mods: with_shift })
+    }
+    chords
+}
+
+priv fn key_of(name: str) -> Option<ui.KeyIn> {
+    match name {
+        "Backspace" => .Some(.Backspace)
+        "Delete" => .Some(.Delete)
+        "Enter" => .Some(.Enter)
+        "Escape" => .Some(.Escape)
+        "Tab" => .Some(.Tab)
+        "Space" => .Some(.Space)
+        "ArrowUp" => .Some(.Up)
+        "ArrowDown" => .Some(.Down)
+        "ArrowLeft" => .Some(.Left)
+        "ArrowRight" => .Some(.Right)
+        "Home" => .Some(.Home)
+        "End" => .Some(.End)
+        "PageUp" => .Some(.PageUp)
+        "PageDown" => .Some(.PageDown)
+        "Insert" => .Some(.Insert)
+        _ => {
+            for n in 1u8..=24u8 { if name == "F$n" { return .Some(.F { n }) } }
+            if std.text.decode_char(name, 0).len == name.len() { .Some(letter_key(name)) } else { .None }
+        }
+    }
+}
+
+priv fn letter_key(letter: str) -> ui.KeyIn {
+    .Char { ch: std.text.decode_char(std.text.lower(letter), 0).c }
+}

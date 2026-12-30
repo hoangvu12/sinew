@@ -281,7 +281,8 @@ priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) {
     match name {
         "Shift" => mods.shift = is_held
         "Alt" => mods.opt = is_held
-        "Control" => mods.ctrl = is_held
+        "Control" => mods.cmd = is_held
+        "Meta" => mods.ctrl = is_held
         _ => ()
     }
 }
@@ -303,6 +304,7 @@ priv fn key_named(name: str) -> ui.KeyIn {
         "PageDown" => .PageDown
         "PageUp" => .PageUp
         "F2" => .F { n: 2 }
+        "F6" => .F { n: 6 }
         _ => .Char { ch: std.text.decode_char(name, 0).c }
     }
 }
@@ -369,5 +371,15 @@ priv fn source_word(source: Source) -> str {
         .Pen => "pen"
         .Virtual => "virtual"
         .Agent => "agent"
+    }
+}
+
+priv fn direction_word(direction: Direction) -> str {
+    match direction {
+        .Still => "none"
+        .Left => "left"
+        .Right => "right"
+        .Up => "up"
+        .Down => "down"
     }
 }

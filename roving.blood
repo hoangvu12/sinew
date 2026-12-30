@@ -1,11 +1,15 @@
 namespace sinew
 
-/// Which arrow keys move through a group. With `Both`, Down and the end of the line go forward.
+/// Which arrow keys move through a group.
 @derive(Copy, Eq, Hash, Show)
 pub enum Orientation {
     Horizontal
     Vertical
+    /// Down and the end of the line go forward.
     Both
+    /// Each arrow goes to the nearest item on screen in its direction, for a board of cards placed
+    /// anywhere, a ring of actions or rows of different widths.
+    Spatial
 }
 
 /// One part of a group that arrow keys move through.
@@ -67,6 +71,7 @@ pub fn RovingFocus.item<Msg>(r: RovingFocus, mut v: ui.View<Msg>, item: RovingIt
 
 /// Adds the part drawn last to the group, without listening to its keys.
 pub fn RovingFocus.join<Msg>(r: RovingFocus, mut v: ui.View<Msg>, item: RovingItem) needs { Places } {
+    if r.orientation is .Spatial { watch(last_part(v)) }
     Places.join(Member {
         id: last_part(v), group: ui.key(r.name), key: item.key.clone(), disabled: item.disabled
         focusable: item.focusable, preferred: item.preferred, remember: r.remember
@@ -78,6 +83,10 @@ pub fn RovingFocus.propose(r: RovingFocus, event: RovingFocus.Event) -> RovingFo
     let change = RovingFocus.Change { from: event.key.clone(), to: .None, shift: event.input.mods.shift }
     let .Key { key, .. } = event.input.kind else { return change }
     let .Some(step) = roving_step(key, event.input.mods, r.orientation, event.is_right_to_left) else { return change }
+    if r.orientation is .Spatial && step is .By(_) {
+        change.to = r.nearest(event.key, arrow_direction(key))
+        return change
+    }
     let keys: Vec<str> = []
     for member in Places.members(ui.key(r.name)) { if member.focusable { keys.push(member.key.clone()) } }
     let found = keys.find_index { held => held == event.key }
@@ -102,6 +111,49 @@ pub fn RovingFocus.on<Msg>(r: RovingFocus, event: RovingFocus.Event, mut cmds: u
 /// elsewhere first.
 pub fn RovingFocus.focus<Msg>(r: RovingFocus, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
     focus_member(ui.key(r.name), key, mut cmds)
+}
+
+/// The key of the box nearest `from` in a direction, or `.None` when none lies that way. Boxes
+/// inside a 45° cone come first, and distance to the side counts double.
+pub fn nearest_in_direction(from: ui.Rect, candidates: [(str, ui.Rect)], direction: Direction) -> Option<str> {
+    let best: Option<(str, f32, bool)> = .None
+    for (key, rect) in candidates {
+        let x = rect.x + rect.w / 2.0 - from.x - from.w / 2.0
+        let y = rect.y + rect.h / 2.0 - from.y - from.h / 2.0
+        let (ahead, aside) = match direction {
+            .Left => (-x, y)
+            .Right => (x, y)
+            .Up => (-y, x)
+            .Down => (y, x)
+            .Still => return .None
+        }
+        if ahead <= 0.0 { continue }
+        let side = std.f32.abs(aside)
+        let (score, is_in_cone) = (ahead + side * 2.0, side <= ahead)
+        let is_better = !(best is .Some(held)) || (is_in_cone && !held.2) || (is_in_cone == held.2 && score < held.1)
+        if is_better { best = .Some((key.clone(), score, is_in_cone)) }
+    }
+    if best is .Some(found) { .Some(found.0) } else { .None }
+}
+
+priv fn RovingFocus.nearest(r: RovingFocus, key: str, direction: Direction) -> Option<str> needs { Places } {
+    let from: Option<ui.Rect> = .None
+    let candidates: Vec<(str, ui.Rect)> = []
+    for member in Places.members(ui.key(r.name)) {
+        let .Some(rect) = Places.of(member.id) else { continue }
+        if member.key == key { from = .Some(rect) } else if member.focusable { candidates.push((member.key.clone(), rect)) }
+    }
+    nearest_in_direction(from?, candidates, direction)
+}
+
+priv fn arrow_direction(key: ui.KeyIn) -> Direction {
+    match key {
+        .Left => .Left
+        .Right => .Right
+        .Up => .Up
+        .Down => .Down
+        _ => .Still
+    }
 }
 
 priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {

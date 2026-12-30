@@ -38,6 +38,20 @@ pub service Places {
     fn last_member(group: ui.Id) -> Option<str>
     fn focused_group() -> Option<ui.Id>
     fn note_focus(member: Option<Member>)
+    /// Adds a part to those whose focus goes to another part when they go away.
+    fn recover(recovery: Recovery)
+    fn recoveries() -> Vec<Recovery>
+    fn keep_recoveries(recoveries: Vec<Recovery>)
+    /// The part that focus is on or inside of now, of those.
+    fn recovering() -> Option<Recovery>
+    fn note_recovering(recovery: Option<Recovery>)
+}
+
+/// Where focus goes when a part goes away with it: the first of `to` that is still drawn.
+@derive(Eq)
+pub struct Recovery {
+    pub id: ui.Id
+    pub to: Vec<ui.Id>
 }
 
 /// A part of a group that shares one Tab stop.
@@ -101,6 +115,8 @@ priv struct Known {
     awaited: Option<Awaited> = .None
     last: Map<ui.Id, str> = Map.new()
     focused_group: Option<ui.Id> = .None
+    recoveries: Vec<Recovery> = []
+    recovering: Option<Recovery> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -219,15 +235,34 @@ pub layer Places.Live: Places {
             }
         }
     }
+    fn recover(recovery: Recovery) {
+        known.with { mut k =>
+            k.recoveries.retain { held => held.id != recovery.id }
+            k.recoveries.push(recovery.clone())
+        }
+    }
+    fn recoveries() -> Vec<Recovery> {
+        known.with { mut k => k.recoveries.clone() }
+    }
+    fn keep_recoveries(recoveries: Vec<Recovery>) {
+        known.with { mut k => k.recoveries = recoveries.clone() }
+    }
+    fn recovering() -> Option<Recovery> {
+        known.with { mut k => k.recovering.clone() }
+    }
+    fn note_recovering(recovery: Option<Recovery>) {
+        known.with { mut k => k.recovering = recovery.clone() }
+    }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
+    let has_recovered = is_active && recover_lost(mut scene)
     let has_moved = is_active && rove(mut scene)
     let holder = Places.take_holder()
     let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
-    Places.take_changed() || has_switched || has_moved || is_held
+    Places.take_changed() || has_switched || has_recovered || has_moved || is_held
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {

@@ -111,18 +111,11 @@ priv fn TabsPage.snapshot(mut p: TabsPage, scene: ui.Scene<TabsMsg>) -> str need
     for item in p.items { if focused == p.part("tab:${item.value}") { focus = "tab:${item.value}" } }
     for name in ["before", "after", "inside"] { if focused == p.part(name) { focus = name.clone() } }
     if focused == p.part("panel") { focus = "panel:$selected" }
-    let direction = match p.tabs.direction {
-        .Still => "none"
-        .Left => "left"
-        .Right => "right"
-        .Up => "up"
-        .Down => "down"
-    }
     let list = scene.rect_of(ui.key("layers").child("page").child("line").child("list")) ?? ui.Rect.zero()
     let place = p.tabs.selected_place() ?? ui.Rect.zero()
     let events = joined(p.log, "; ")
     p.log.clear()
-    "$focus | tab:$selected | panel:$selected | $direction | ${rect_text(ui.Rect.new(place.x - list.x, place.y - list.y, place.w, place.h))} | $events"
+    "$focus | tab:$selected | panel:$selected | ${direction_word(p.tabs.direction)} | ${rect_text(ui.Rect.new(place.x - list.x, place.y - list.y, place.w, place.h))} | $events"
 }
 
 test "tabs do what UI SDK's do" {
