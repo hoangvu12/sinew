@@ -66,8 +66,8 @@ priv fn end_slope(samples: [Sample], newest_ns: u64) -> f32 {
 
 /// How far something thrown at `velocity` points per millisecond travels before it stops, slowing
 /// by `rate` every millisecond: 0.998 for a scrolling list, 0.99 for a sheet.
-pub fn project_distance(velocity: f32, rate: f32) -> f32 {
-    velocity * rate / (1.0 - rate)
+pub fn project_distance(velocity: f32, rate: f64) -> f32 {
+    (velocity.to_f64() * rate / (1.0 - rate)).to_f32()
 }
 
 /// How far something shows past an edge when it is dragged `overshoot` past it. It resists more
