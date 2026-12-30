@@ -7,8 +7,8 @@ const style = `
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px sans-serif; }
   #trigger { position: absolute; padding: 0; border: 0; }
-  [role=listbox] { margin: 0; padding: 4px; border: 0; width: max(120px, var(--anchor-width)); white-space: nowrap; outline: 0; }
-  [role=option] { height: 28px; width: 100%; overflow: hidden; }
+  [role=listbox] { margin: 0; padding: 4px; border: 0; width: max(120px, var(--anchor-width)); max-height: var(--available-height); overflow-y: auto; white-space: nowrap; outline: 0; }
+  [role=option] { width: 100%; overflow: hidden; }
 `
 
 async function pointOf(page, target) {
@@ -24,6 +24,10 @@ async function play(page, step) {
   if (verb === "key") return page.keyboard.press(rest)
   if (verb === "type") return page.keyboard.press(rest)
   if (verb === "wait") return page.waitForTimeout(Number(rest))
+  if (verb === "wheel") {
+    await page.mouse.wheel(0, Number(rest))
+    return page.waitForTimeout(400)
+  }
   if (verb === "down") return page.mouse.down()
   if (verb === "up") return page.mouse.up()
   const point = await pointOf(page, rest)
@@ -34,6 +38,8 @@ async function play(page, step) {
     await page.mouse.up()
   }
 }
+
+const typingLimit = 500
 
 const settle = (page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))))
@@ -54,8 +60,15 @@ for (const name of components) {
     await settle(page)
     const lines = [`case ${one.name}`]
     for (const [key, value] of Object.entries(one.options)) lines.push(`set ${key} ${[].concat(value).join(",")}`)
+    const now = () => page.evaluate(() => Math.round(performance.now()))
+    let typedAt = -Infinity
     for (const step of one.steps) {
-      const at = await page.evaluate(() => Math.round(performance.now()))
+      if (/^(type|key Space)/.test(step)) {
+        const pause = (await now()) - typedAt
+        if (Math.abs(pause - typingLimit) < 60) await page.waitForTimeout(150)
+        typedAt = await now()
+      }
+      const at = await now()
       if ((await play(page, step)) === "skipped") continue
       await settle(page)
       const seen = await page.evaluate(() => window.snapshot())
@@ -69,7 +82,7 @@ for (const name of components) {
   const work = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[1]] = await record(next[0])
   }
-  await Promise.all(Array.from({ length: 16 }, work))
+  await Promise.all(Array.from({ length: 32 }, work))
   await writeFile(`${name}.txt`, texts.join("\n") + "\n")
   console.log(`${name}: ${component.cases.length} cases`)
 }

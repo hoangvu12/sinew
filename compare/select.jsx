@@ -6,6 +6,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const events = []
 let root
 
+function rowHeight(items, at) {
+  if (items === "uneven" && at % 4 === 1) return 61
+  return items === "lopsided" && at < 20 ? 200 : 28
+}
+
 function Page({ options, trigger, items, refuse }) {
   const [values, setValues] = useState(options.multiple ? options.values : (options.values[0] ?? null))
   window.values = [].concat(values ?? [])
@@ -27,8 +32,8 @@ function Page({ options, trigger, items, refuse }) {
         <SelectValue placeholder="Pick" />
       </SelectTrigger>
       <SelectContent id="list" side={options.side} align={options.align}>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value} disabled={item.disabled} data-item={item.value}>
+        {items.map((item, at) => (
+          <SelectItem key={item.value} value={item.value} disabled={item.disabled} data-item={item.value} style={{ height: rowHeight(options.items, at) }}>
             {item.label}
           </SelectItem>
         ))}
@@ -57,6 +62,7 @@ window.snapshot = () => {
     highlighted: highlighted?.dataset?.item || "-",
     values: window.values.join("+") || "-",
     popup: rect ? [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(",") : "-",
+    scroll: rect ? Math.round(list.scrollTop) : "-",
     events: events.splice(0).join("; ") || "-",
   }
 }

@@ -1,0 +1,197 @@
+namespace sinew
+
+priv const GLIDE_STEP_MS: i64 = 8
+
+/// Long enough for a row that came into view to be drawn, take focus and report itself.
+priv const SEEK_MS: i64 = 50
+
+/// A row of a list, in points from the top of the whole list.
+@derive(Copy, Eq)
+priv struct Row {
+    index: u64
+    top: f32
+    h: f32
+}
+
+/// A search for a row that was out of view: where the list was, where the row should be, and how
+/// often it was not there.
+@derive(Copy, Eq)
+priv struct Seek {
+    from: f32
+    guess: f32
+    misses: u64 = 0
+}
+
+/// How far a list is scrolled. It brings the highlighted row into view, and glides for a mouse
+/// wheel the way a browser does.
+///
+/// Blood tells a part where it is only once that part is in view and has focus, so a hidden row's
+/// place is worked out first and corrected when the row reports itself.
+@derive(Eq)
+pub struct Scroll {
+    /// In points from the top of the list.
+    pub offset: f32 = 0.0
+    priv view: ui.Rect = ui.Rect.zero()
+    priv content_h: f32 = 0.0
+    priv kept: f32 = 0.0
+    priv seen: Option<Row> = .None
+    priv seek: Option<Seek> = .None
+    priv glide: Option<motion.WheelEase> = .None
+    priv turn: u64 = 0
+}
+
+/// Whether the list is taller than its view.
+pub fn Scroll.is_needed(s: Scroll) -> bool {
+    s.furthest() > 0.0
+}
+
+/// Rolls the list back to its top, to be drawn whole at the window's corner and measured there.
+priv fn scroll_unroll(mut s: Scroll) {
+    s = Scroll { kept: s.offset, turn: s.turn + 1 }
+}
+
+/// The list drawn whole is `size` large.
+priv fn scroll_measured(mut s: Scroll, size: ui.Size) {
+    s.view = ui.Rect.new(0.0, 0.0, size.w, size.h)
+    s.content_h = size.h
+}
+
+/// Moves the whole list into `view`, scrolled as it was before, with the row it saw in sight.
+priv fn scroll_into(mut s: Scroll, view: ui.Rect) {
+    s.view = view
+    let from = s.clamped(s.kept)
+    s.offset = if s.seen is .Some(row) { s.showing(row, from) } else { from }
+}
+
+/// Shows row `index` when it is the one that last reported itself. Returns whether it was.
+priv fn scroll_show_seen(mut s: Scroll, index: u64) -> bool {
+    if s.seen is .Some(row) && row.index == index {
+        s.stop()
+        s.offset = s.showing(row, s.offset)
+        return true
+    }
+    false
+}
+
+/// Scrolls to where row `index` of `count` should be, until it reports itself.
+priv fn scroll_seek(mut s: Scroll, index: u64, count: u64) {
+    s.stop()
+    let from = s.offset
+    let row = s.guess(index, count)
+    if s.is_hidden(row, from) { s.offset = s.showing(row, from) }
+    s.seek = .Some(Seek { from, guess: s.offset })
+}
+
+/// The row with focus lost it, so what is known of it may go stale.
+priv fn scroll_lost_sight(mut s: Scroll) {
+    s.seen = .None
+}
+
+/// Row `index` has focus at `rect` on the screen.
+priv fn scroll_saw(mut s: Scroll, index: u64, rect: ui.Rect) {
+    let row = Row { index, top: rect.y - s.view.y + s.offset, h: rect.h }
+    s.seen = .Some(row)
+    if s.seek is .Some(seek) {
+        s.offset = s.showing(row, seek.from)
+        s.seek = .None
+    }
+}
+
+priv fn scroll_is_seeking(s: Scroll) -> bool {
+    s.seek is .Some(_)
+}
+
+/// Looks one view further down and up from the guess, in turn, until the row reports itself.
+/// Returns whether it is still looking.
+priv fn scroll_seek_on(mut s: Scroll, turn: u64) -> bool {
+    if turn != s.turn { return false }
+    let .Some(seek) = s.seek else { return false }
+    let misses = seek.misses + 1
+    let away = s.view.h * ((misses + 1) / 2).to_f32()
+    s.seek = if away > s.content_h { .None } else { .Some(Seek { misses, ..seek }) }
+    s.offset = s.clamped(if misses % 2 == 1 { seek.guess + away } else { seek.guess - away })
+    scroll_is_seeking(s)
+}
+
+priv fn scroll_forget_seek(mut s: Scroll) {
+    s.seek = .None
+}
+
+priv fn scroll_row_rect(s: Scroll, row: Row) -> ui.Rect {
+    ui.Rect.new(s.view.x, s.view.y + row.top - s.offset, s.view.w, row.h)
+}
+
+/// Turns a mouse wheel by `dy`. Returns how many steps of [[scroll_glide]] it takes to get there.
+priv fn scroll_wheel(mut s: Scroll, dy: f32, is_precise: bool) -> u64 {
+    if is_precise {
+        s.stop()
+        s.offset = s.clamped(s.offset + dy)
+        return 0
+    }
+    let glide = s.glide ?? motion.WheelEase.still(s.offset.to_f64(), .Chromium)
+    let to = s.clamped(glide.target().to_f32() + dy)
+    s.turn += 1
+    if !glide.retarget_with(to.to_f64(), 1.0, .Chromium) {
+        s.glide = .None
+        return 0
+    }
+    s.glide = .Some(glide)
+    (glide.duration() * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2
+}
+
+priv fn scroll_glide(mut s: Scroll, turn: u64) {
+    if turn != s.turn { return }
+    let .Some(glide) = s.glide else { return }
+    glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0, false)
+    s.offset = s.clamped(glide.value().to_f32())
+    s.glide = if glide.done() { .None } else { .Some(glide) }
+}
+
+priv fn scroll_glide_time(step: u64) -> std.time.Duration {
+    std.time.millis(step.to_i64() * GLIDE_STEP_MS)
+}
+
+priv fn Scroll.stop(mut s: Scroll) {
+    s.glide = .None
+    s.turn += 1
+}
+
+priv fn Scroll.furthest(s: Scroll) -> f32 {
+    std.num.max(0.0, s.content_h - s.view.h)
+}
+
+priv fn Scroll.clamped(s: Scroll, offset: f32) -> f32 {
+    std.num.clamp(offset, 0.0, s.furthest())
+}
+
+/// The nearest offset to `from` that shows all of `row`.
+priv fn Scroll.showing(s: Scroll, row: Row, from: f32) -> f32 {
+    if row.top < from { return s.clamped(row.top) }
+    if row.top + row.h > from + s.view.h { return s.clamped(row.top + row.h - s.view.h) }
+    from
+}
+
+/// Whether a guessed row is out of view for certain. One before a row that starts at the view's
+/// top is, whatever its height, and so is one after a row that ends at its bottom.
+priv fn Scroll.is_hidden(s: Scroll, guess: Row, from: f32) -> bool {
+    let to = from + s.view.h
+    if guess.top + guess.h <= from || guess.top >= to { return true }
+    let .Some(row) = s.seen else { return false }
+    (guess.index < row.index && row.top <= from) || (guess.index > row.index && row.top + row.h >= to)
+}
+
+priv fn Scroll.guess(s: Scroll, index: u64, count: u64) -> Row {
+    let (at, all) = (index.to_f32(), count.to_f32())
+    let mean = s.content_h / all
+    let .Some(row) = s.seen else { return Row { index, top: at * mean, h: mean } }
+    let from = row.index.to_f32()
+    let is_even = (s.content_h - all * row.h).abs() < row.h
+    let top = if is_even {
+        row.top + (at - from) * row.h
+    } else if index > row.index {
+        row.top + (at - from) * (s.content_h - row.top) / (all - from)
+    } else {
+        row.top * at / std.num.max(1.0, from)
+    }
+    Row { index, top, h: row.h }
+}

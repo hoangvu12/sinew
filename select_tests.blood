@@ -8,12 +8,16 @@ priv enum Msg {
 priv struct Page {
     fruit: Select
     items: Vec<Item>
+    kind: str = "fruits"
     trigger: ui.Rect = ui.Rect.new(40.0, 100.0, 160.0, 32.0)
     refuse: str = ""
     log: Vec<str> = []
 }
 
-priv const ROW: f32 = 28.0
+priv fn row_height(kind: str, at: u64) -> f32 {
+    if kind == "uneven" && at % 4 == 1 { return 61.0 }
+    if kind == "lopsided" && at < 20 { 200.0 } else { 28.0 }
+}
 
 priv fn page_draw(p: Page, mut v: ui.View<Msg>) {
     layers(mut v) { mut v =>
@@ -26,9 +30,9 @@ priv fn page_draw(p: Page, mut v: ui.View<Msg>) {
             }
         }
         let surface = ui.Box { w: .Hug, min_w: std.num.max(120.0, p.fruit.popup.anchor_width()), pad: ui.Insets.all(4.0) }
-        p.fruit.content(mut v, surface, { move e => .Fruit(e) }) { mut v =>
+        p.fruit.content(mut v, p.items, surface, { move e => .Fruit(e) }) { mut v =>
             for i in 0..p.items.len() {
-                p.fruit.item(mut v, i, p.items[i], ui.Box { h: .Fixed { pt: ROW } }, { move e => .Fruit(e) }) { mut v => v.space() }
+                p.fruit.item(mut v, i, p.items[i], ui.Box { h: .Fixed { pt: row_height(p.kind, i) } }, { move e => .Fruit(e) }) { mut v => v.space() }
             }
         }
     }
@@ -94,6 +98,11 @@ priv fn Rig.wait_until(mut r: Rig, ms: u64) {
     r.send(.Tick { now_ns: r.now_ns })
 }
 
+priv fn Rig.pass(mut r: Rig, ms: u64) {
+    r.now_ns += ms * 1_000_000
+    r.send(.Tick { now_ns: r.now_ns })
+}
+
 priv fn trigger_id() -> ui.Id {
     ui.key("layers").child("page").child("line").child("trigger")
 }
@@ -136,6 +145,11 @@ priv fn Rig.play(mut r: Rig, step: str) {
         "type" => r.send(.Commit { text: words[1].clone() })
         "down" => r.send(.Down { x, y })
         "up" => r.send(.Up { x, y })
+        "wheel" => {
+            let dy = std.num.parse_f32(words[1]) catch { _ => 0.0 }
+            r.send(.Wheel { x, y, dy, notch: true })
+            for _ in 0..50u64 { r.pass(8) }
+        }
         "move" | "press" => {
             let (to_x, to_y) = r.point_of(words[1])
             let hops: u64 = if words[0] == "move" { 4 } else { 1 }
@@ -168,10 +182,11 @@ priv fn Rig.snapshot(mut r: Rig) -> str {
     let values = if fruit.selection.values.is_empty() { "-" } else { std.text.join(fruit.selection.values, "+") }
     let rect = r.scene.rect_of(popup_content_id(fruit.popup).child("items"))
     let popup = if is_open && rect is .Some(at) { "${whole(at.x)},${whole(at.y)},${whole(at.w)},${whole(at.h)}" } else { "-" }
+    let scroll = if is_open { "${whole(fruit.scroll.offset)}" } else { "-" }
     let events = if r.page.log.is_empty() { "-" } else { std.text.join(r.page.log, "; ") }
     r.page.log.clear()
     let open = if is_open { "open" } else { "closed" }
-    "$open | $focus | $highlighted | $values | $popup | $events"
+    "$open | $focus | $highlighted | $values | $popup | $scroll | $events"
 }
 
 priv fn whole(value: f32) -> i64 {
@@ -199,14 +214,15 @@ priv fn page_with(settings: Map<str, str>) -> Page {
     }
     let at = (settings.lookup("trigger") ?? "0,0,0,0").split(",")
     Page {
-        fruit, items: fruits(), refuse: settings.lookup("refuse") ?? ""
+        fruit, items: if settings.lookup("items") == .Some("fruits") { fruits() } else { towns() }
+        kind: settings.lookup("items") ?? "", refuse: settings.lookup("refuse") ?? ""
         trigger: ui.Rect.new(number(at[0]), number(at[1]), number(at[2]), number(at[3]))
     }
 }
 
-priv fn is_walk(name: str, first: u64, last: u64) -> bool {
-    if !name.starts_with("walk ") { return false }
-    let at = std.num.parse_u64(name[5..name.len()]) catch { _ => 0 }
+priv fn is_walk(name: str, kind: str, first: u64, last: u64) -> bool {
+    if !name.starts_with("$kind ") { return false }
+    let at = std.num.parse_u64(name[kind.len() + 1..name.len()]) catch { _ => 0 }
     at >= first && at <= last
 }
 
@@ -260,6 +276,7 @@ priv fn differences(is_wanted: str -> bool) -> str needs { std.sys.Fs } fails { 
         for recorded in one.steps {
             rig.wait_until(recorded.at_ms)
             rig.play(recorded.step)
+            while scroll_is_seeking(rig.page.fruit.scroll) { rig.pass(50) }
             let seen = rig.snapshot()
             if seen != recorded.wanted {
                 found.push("${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n")
@@ -283,32 +300,54 @@ priv fn fruits() -> Vec<Item> {
     ]
 }
 
+priv fn towns() -> Vec<Item> {
+    let letters = "abcdefghijklmnopqrstuvwxyz"
+    let all: Vec<Item> = []
+    for at in 0..60u64 {
+        let letter = at * 7 % 26
+        all.push(Item { value: "town$at", label: "${letters[letter..letter + 1]}town $at", disabled: at % 13 == 5 })
+    }
+    all
+}
+
 test "a select does what UI SDK's does in every written case" {
     provide { std.sys.Host } {
-        assert differences({ name => !name.starts_with("walk") })? == ""
+        assert differences({ name => !name.starts_with("walk") && !name.starts_with("long walk") })? == ""
     }
 }
 
 test "a select does what UI SDK's does on random walks 1 to 15" {
     provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, 1, 15) })? == ""
+        assert differences({ name => is_walk(name, "walk", 1, 15) })? == ""
     }
 }
 
 test "a select does what UI SDK's does on random walks 16 to 30" {
     provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, 16, 30) })? == ""
+        assert differences({ name => is_walk(name, "walk", 16, 30) })? == ""
     }
 }
 
 test "a select does what UI SDK's does on random walks 31 to 45" {
     provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, 31, 45) })? == ""
+        assert differences({ name => is_walk(name, "walk", 31, 45) })? == ""
     }
 }
 
 test "a select does what UI SDK's does on random walks 46 to 60" {
     provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, 46, 60) })? == ""
+        assert differences({ name => is_walk(name, "walk", 46, 60) })? == ""
+    }
+}
+
+test "a select does what UI SDK's does in long lists, walks 1 to 20" {
+    provide { std.sys.Host } {
+        assert differences({ name => is_walk(name, "long walk", 1, 20) })? == ""
+    }
+}
+
+test "a select does what UI SDK's does in long lists, walks 21 to 40" {
+    provide { std.sys.Host } {
+        assert differences({ name => is_walk(name, "long walk", 21, 40) })? == ""
     }
 }

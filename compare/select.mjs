@@ -9,7 +9,14 @@ const fruits = [
   { value: "orange", label: "Orange" },
 ]
 
+const letters = "abcdefghijklmnopqrstuvwxyz"
+const towns = Array.from({ length: 60 }, (_, at) => ({
+  value: `town${at}`, label: `${letters[(at * 7) % 26]}town ${at}`, disabled: at % 13 === 5,
+}))
+const lists = { fruits, towns, uneven: towns, lopsided: towns }
+
 const defaults = {
+  items: "fruits",
   values: [], multiple: false, readOnly: false, disabled: false, loop: true,
   side: "bottom", align: "start", trigger: [40, 100, 160, 32], refuse: "",
 }
@@ -39,6 +46,16 @@ const written = [
   ["opens to the right, centered", { side: "right", align: "center", trigger: [40, 200, 160, 32] }, ["press trigger"]],
   ["opens to the left, at the end", { side: "left", align: "end", trigger: [400, 300, 60, 32] }, ["press trigger"]],
   ["lines up with the end", { align: "end", trigger: [300, 100, 40, 32] }, ["press trigger"]],
+  ["a long list keeps the highlighted item in view", { items: "towns" }, ["key Tab", "key Enter", "key End", "key ArrowUp", "key PageUp", "key PageUp", "key ArrowDown", "key ArrowDown", "key ArrowDown", "key Home", "key ArrowUp", "key ArrowDown", "key PageDown", "type h", "wait 600", "type o"]],
+  ["a long list opens at its value", { items: "towns", values: ["town30"] }, ["press trigger", "key Escape", "press trigger", "key ArrowUp"]],
+  ["a long list opens at its last item", { items: "towns", values: ["town59"] }, ["press trigger", "key ArrowUp"]],
+  ["the wheel scrolls", { items: "towns" }, ["press trigger", "move 80,200", "wheel 100", "move 80,204", "wheel 100", "wheel -60", "key ArrowDown", "wheel 5000", "press 80,300", "press trigger"]],
+  ["the wheel moves the highlighted item out of view", { items: "towns" }, ["press trigger", "move 80,200", "wheel 900", "key ArrowDown", "wheel 900", "key ArrowUp", "wheel -900", "key PageUp"]],
+  ["drag in a long list", { items: "towns", values: ["town30"] }, ["move trigger", "down", "move 80,200", "move 80,400", "up"]],
+  ["a long list flips to the larger side", { items: "towns", trigger: [40, 300, 160, 32] }, ["press trigger", "key End"]],
+  ["a long list beside its trigger", { items: "towns", side: "right", align: "center", trigger: [40, 200, 160, 32] }, ["press trigger", "key End"]],
+  ["rows of uneven heights", { items: "uneven", values: ["town30"] }, ["key Tab", "key Enter", "key End", "key PageUp", "key PageUp", "key ArrowUp", "key Home", "type h", "wait 600", "type o", "wait 600", "type c", "key PageDown", "move 80,200", "wheel 300", "key ArrowUp"]],
+  ["tall rows first", { items: "lopsided" }, ["key Tab", "key Enter", "key End", "type d", "wait 700", "key ArrowUp", "key End", "type s", "wait 700", "key Home", "type d"]],
   ["centers", { align: "center", trigger: [300, 100, 40, 32] }, ["press trigger"]],
 ]
 
@@ -70,7 +87,26 @@ const walks = Array.from({ length: 60 }, (_, seed) => {
   return [`walk ${seed + 1}`, options, steps]
 })
 
+const longMoves = [
+  "key ArrowDown", "key ArrowUp", "key ArrowUp", "key Home", "key End", "key PageDown", "key PageDown", "key PageUp",
+  "key Enter", "type h", "type o", "type c", "wait 600", "press trigger", "move 80,180", "move 80,350", "press 80,260",
+  "wheel 100", "wheel 100", "wheel -100", "wheel 700", "wheel -700", "wheel 37",
+]
+
+const longWalks = Array.from({ length: 40 }, (_, seed) => {
+  const next = random(seed + 1001)
+  const pick = (list) => list[Math.floor(next() * list.length)]
+  const options = {
+    items: pick(["towns", "uneven"]), multiple: next() < 0.3, values: next() < 0.5 ? [`town${Math.floor(next() * 60)}`] : [],
+    trigger: pick([[40, 100, 160, 32], [40, 60, 160, 32], [40, 400, 160, 32]]),
+  }
+  return [`long walk ${seed + 1}`, options, ["press trigger", ...Array.from({ length: 24 }, () => pick(longMoves))]]
+})
+
 export default {
   name: "select",
-  cases: [...written, ...walks].map(([name, options, steps]) => ({ name, options: { ...defaults, ...options }, steps, items: fruits })),
+  cases: [...written, ...walks, ...longWalks].map(([name, given, steps]) => {
+    const options = { ...defaults, ...given }
+    return { name, options, steps, items: lists[options.items] }
+  }),
 }
