@@ -12,6 +12,7 @@ priv struct TestWindow<P, Msg> {
     now_ns: u64 = 1_000_000_000
     held: ui.Mods = ui.Mods {}
     is_active: bool = true
+    said: Vec<str> = []
 }
 
 priv enum Act<Msg> {
@@ -31,6 +32,10 @@ pub struct Settings { given: Map<str, str> = Map.new() }
 
 pub fn Settings.text(s: Settings, name: str) -> str {
     s.given.lookup(name) ?? ""
+}
+
+pub fn Settings.is_given(s: Settings, name: str) -> bool {
+    s.given.contains(name)
 }
 
 pub fn Settings.is_on(s: Settings, name: str) -> bool {
@@ -154,6 +159,10 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
         if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
         let focused = w.scene.focused()
         let has_changed = look_at(mut w.scene, w.is_active)
+        for priority in [Priority.Polite, Priority.Assertive] {
+            let text = Places.take_announcement(priority)
+            if !text.is_empty() { w.said.push(text) }
+        }
         is_woken = w.scene.focused() != focused
         if has_changed { w.scene.invalidate() } else if !is_woken && !is_due && !w.scene.wants_frame_now() { return }
     }
@@ -195,6 +204,12 @@ priv fn pump_all<P, Msg: std.Clone + std.Storable>(
             }
         }
     }
+}
+
+priv fn take_said<P, Msg>(mut w: TestWindow<P, Msg>) -> str {
+    let said = joined(w.said, "; ")
+    w.said = []
+    said
 }
 
 priv fn point_of<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, target: str) -> (f32, f32) {
@@ -358,4 +373,19 @@ priv fn reason_word(reason: Reason) -> str {
         word.push(small)
     }
     word
+}
+
+priv fn source_word(source: Source) -> str {
+    std.text.ascii_lower_str(after("$source", "Source."))
+}
+
+priv fn plain_button<Msg>(mut v: ui.View<Msg>, name: str, move msg: Msg) {
+    v.row(name, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+    v.on_click(move msg)
+}
+
+priv fn name_of_focused<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, names: [str]) -> str needs { Places } {
+    let focused = focused_part(w.scene)
+    for name in names { if w.page.part(name) == focused { return name.clone() } }
+    "-"
 }

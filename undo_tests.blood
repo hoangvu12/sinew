@@ -1,0 +1,86 @@
+namespace sinew
+
+@derive(Eq)
+priv enum UndoMsg {
+    Pad(ui.InputEvent)
+    Stamp
+    Rename { mark: str }
+    Restart { text: str }
+}
+
+priv struct UndoPage {
+    text: str = ""
+    stack: UndoStack<str>
+}
+
+impl TestPage<UndoMsg> for UndoPage {
+    fn part(_p: UndoPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: UndoPage, word: str, rest: str) -> Option<UndoMsg> {
+        match word {
+            "rename" => .Some(.Rename { mark: rest.clone() })
+            "restart" => .Some(.Restart { text: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn undo_draw(_p: UndoPage, mut v: ui.View<UndoMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        v.row("pad", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        v.on_input { move input => if input.kind is .Key { .. } | .Text { .. } | .Down { .. } { .Send(.Pad(input)) } else { .Pass } }
+        v.row("stamp", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        v.on_click(.Stamp)
+    }
+}
+
+priv fn undo_on(mut p: UndoPage, move msg: UndoMsg) {
+    match move msg {
+        .Pad(input) => match input.kind {
+            .Key { key: .Char { ch: 'z' }, .. } => p.text = p.stack.undo() ?? p.text.clone()
+            .Key { key: .Char { ch: 'y' }, .. } => p.text = p.stack.redo() ?? p.text.clone()
+            .Key { key: .Home, .. } => p.stack.seal()
+            .Key { key: .Backspace, .. } => {
+                if !p.text.is_empty() { p.text = p.text[0..p.text.len() - 1].clone() }
+                p.stack.record_in("delete", p.text.clone(), input.time_ns)
+            }
+            .Text { text } => {
+                p.text.push(text)
+                p.stack.record_in("insert", p.text.clone(), input.time_ns)
+            }
+            _ => ()
+        }
+        .Stamp => {
+            p.text.push("*")
+            p.stack.record(p.text.clone())
+        }
+        .Rename { mark } => {
+            p.stack.map { mut state => state = state.replace("*", mark) }
+            p.text = p.text.replace("*", mark)
+        }
+        .Restart { text } => {
+            p.stack.reset(text.clone())
+            p.text = text
+        }
+    }
+}
+
+priv fn undo_snapshot(p: UndoPage) -> str {
+    "${if p.text.is_empty() { "-" } else { p.text.clone() }} | ${if p.stack.can_undo() { "can undo" } else { "-" }} | ${if p.stack.can_redo() { "can redo" } else { "-" }}"
+}
+
+test "an undo stack does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("undo")? {
+            let page = UndoPage { stack: UndoStack.new("") }
+            for limit in one.settings.numbers("limit") { page.stack.limit = limit.to_u64() }
+            provide { Places.Live } {
+                found.push(first_difference(one, move page, { p, mut v => undo_draw(p, mut v) }, { mut p, move msg, mut _cmds => undo_on(mut p, move msg) }) { mut w => undo_snapshot(w.page) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
