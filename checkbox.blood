@@ -1,0 +1,67 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum CheckedState {
+    Unchecked
+    Checked
+    /// Partly checked, like the parent of a group in which only some are.
+    Indeterminate
+}
+
+/// A box that is checked or not. Space and a press change it, Enter doesn't.
+@derive(Copy, Eq)
+pub struct Checkbox {
+    pub checked: CheckedState = .Unchecked
+    pub disabled: bool = false
+    /// Whether it can have focus but not change.
+    pub read_only: bool = false
+}
+
+/// A press on the part.
+@derive(Copy, Eq)
+pub struct Checkbox.Event { pub source: Source }
+
+/// What a press does. Set `checked` to `.None` to refuse it.
+@derive(Copy, Eq)
+pub struct Checkbox.Change {
+    pub checked: Option<CheckedState>
+    pub reason: Reason
+    pub source: Source
+}
+
+/// What `event` would change, without changing it. An indeterminate one becomes checked.
+pub fn Checkbox.propose(c: Checkbox, event: Checkbox.Event) -> Checkbox.Change {
+    let next = if c.checked is .Checked { CheckedState.Unchecked } else { CheckedState.Checked }
+    Checkbox.Change { checked: if c.read_only { .None } else { .Some(next) }, reason: .Press, source: event.source }
+}
+
+/// Carries out what [[Checkbox.propose]] returned.
+pub fn Checkbox.apply(mut c: Checkbox, change: Checkbox.Change) {
+    c.checked = change.checked ?? c.checked
+}
+
+/// [[Checkbox.propose]] and [[Checkbox.apply]] in one, for an app that refuses nothing.
+pub fn Checkbox.on(mut c: Checkbox, event: Checkbox.Event) -> Checkbox.Change {
+    let change = c.propose(event)
+    c.apply(change)
+    change
+}
+
+/// Makes the part drawn last the checkbox.
+pub fn Checkbox.part<Msg>(c: Checkbox, mut v: ui.View<Msg>, wrap: (move Checkbox.Event) -> Msg) {
+    check_part(mut v, c.checked, c.disabled, c.read_only, { source => Checkbox.Event { source } }, wrap)
+}
+
+priv fn check_part<Event: std.Storable, Msg>(mut v: ui.View<Msg>, checked: CheckedState, disabled: bool, read_only: bool, pressed: (Source) -> Event from {}, wrap: (move Event) -> Msg) {
+    v.describe_switch(checked is .Checked)
+    let flags = (if disabled { ui.DISABLED } else { 0u8 }) | (if read_only { ui.READ_ONLY } else { 0u8 })
+    v.describe(flags, if checked is .Indeterminate { "mixed" } else { "" })
+    v.on_click(wrap(pressed(.Mouse)))
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Space, repeat: false } => .Send(wrap(pressed(.Keyboard)))
+            .Key { key: .Space | .Enter, .. } => .Take
+            _ => .Pass
+        }
+    }
+}

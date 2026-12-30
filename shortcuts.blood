@@ -1,0 +1,152 @@
+namespace sinew
+
+/// Keys that do something in the whole window, like `"mod+k"`. Several for one action go in one
+/// string with a space between, like `"mod+shift+z mod+y"`. A sequence joins its steps with `then`,
+/// like `"g then i"`, each pressed within a second of the one before.
+@derive(Eq)
+pub struct Shortcut<Action> {
+    pub keys: str
+    pub action: Action
+    /// Runs only while [[Shortcuts.set_scope]] has turned this scope on. Empty for always.
+    pub scope: str = ""
+    /// What it does, for a help screen that lists them.
+    pub description: str = ""
+}
+
+/// What happened to the window's shortcuts. Hand it to [[Shortcuts.on]].
+@derive(Eq)
+pub enum Shortcuts.Event {
+    priv Pressed(Chord)
+    priv Waited { turn: u64 }
+}
+
+@derive(Eq)
+priv struct HeldShortcut {
+    steps: Vec<str>
+    before: u64
+}
+
+/// The shortcuts of a window or a popup. The app keeps their list, and hands the same one to
+/// [[Shortcuts.listen]] and [[Shortcuts.on]]. Of two with the same keys, the last one runs.
+@derive(Eq)
+pub struct Shortcuts {
+    priv scopes: Vec<str> = []
+    priv earlier: Vec<Chord> = []
+    priv held: Vec<HeldShortcut> = []
+    priv turn: u64 = 0
+}
+
+/// Hears the shortcuts while the part being drawn is there. Call it in the window's outermost part,
+/// and in a popup's content for shortcuts of its own. Text fields keep the keys they type and edit
+/// with, and a modal popup pauses the shortcuts behind it.
+pub fn Shortcuts.listen<Action: std.Clone, Msg>(s: Shortcuts, mut v: ui.View<Msg>, shortcuts: [Shortcut<Action>], wrap: (move Shortcuts.Event) -> Msg) {
+    let heard: Vec<Chord> = []
+    for shortcut in s.list(shortcuts) {
+        for steps in each_shortcut(shortcut.keys) { for step in steps { heard.append_move(move chords_of(step)) } }
+    }
+    if !s.earlier.is_empty() {
+        for letter in "abcdefghijklmnopqrstuvwxyz0123456789".chars() { heard.push(Chord { key: .Char { ch: letter }, mods: ui.Mods {} }) }
+    }
+    for chord in heard { v.key(chord.key, chord.mods, wrap(.Pressed(chord))) }
+}
+
+/// What the keys run, oldest first. Usually nothing or one action. A shortcut that starts a longer
+/// one, like `"g"` next to `"g then i"`, runs a second later or with the next key.
+pub fn Shortcuts.on<Action: std.Clone, Msg>(mut s: Shortcuts, move event: Shortcuts.Event, shortcuts: [Shortcut<Action>], mut cmds: ui.Cmds<Msg>, wrap: (move Shortcuts.Event) -> Msg) -> Vec<Action> {
+    let active = s.list(shortcuts)
+    match event {
+        .Waited { turn } => {
+            let held = if turn == s.turn { s.held.clone() } else { [] }
+            if turn == s.turn { s.stop() }
+            actions_of(active, held)
+        }
+        .Pressed(chord) => {
+            let ran = s.leave_behind(chord, active)
+            let found = s.finished(chord, active)
+            let steps = if found is .Some(all) { all.len() } else { 0 }
+            if !s.starts(chord, active, std.num.max(steps, 1)) {
+                s.stop()
+                if found is .Some(all) { ran.append_move(move actions_of(active, [HeldShortcut { steps: all.clone(), before: 0 }])) }
+                return ran
+            }
+            if found is .Some(all) {
+                let typed = s.earlier.len()
+                s.held.retain { held => steps < typed - held.before + held.steps.len() }
+                s.held.push(HeldShortcut { steps: all.clone(), before: s.earlier.len() })
+            }
+            s.earlier.push(chord)
+            s.turn += 1
+            cmds.after(std.time.millis(SEQUENCE_TIMEOUT_MS), wrap(.Waited { turn: s.turn }))
+            ran
+        }
+    }
+}
+
+/// The shortcuts that would run now, for a help screen.
+pub fn Shortcuts.list<Action: std.Clone>(s: Shortcuts, shortcuts: [Shortcut<Action>]) -> Vec<Shortcut<Action>> {
+    [shortcut.clone() for shortcut in shortcuts if shortcut.scope.is_empty() || s.is_scope_active(shortcut.scope)]
+}
+
+pub fn Shortcuts.set_scope(mut s: Shortcuts, name: str, is_active: bool) {
+    s.scopes.retain { held => held != name }
+    if is_active { s.scopes.push(name.clone()) }
+}
+
+pub fn Shortcuts.is_scope_active(s: Shortcuts, name: str) -> bool {
+    s.scopes.contains(name)
+}
+
+priv fn Shortcuts.stop(mut s: Shortcuts) {
+    s.earlier = []
+    s.held = []
+    s.turn += 1
+}
+
+priv fn Shortcuts.steps_since(s: Shortcuts, held: HeldShortcut) -> u64 {
+    s.earlier.len() - held.before + held.steps.len()
+}
+
+priv fn Shortcuts.leave_behind<Action: std.Clone>(mut s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Vec<Action> {
+    let steps = if s.finished(chord, active) is .Some(all) { all.len() } else { 0 }
+    let left = s.held.filter { held => steps < s.steps_since(held) && !s.starts(chord, active, s.steps_since(held)) }
+    if left.is_empty() { return [] }
+    let cut = left[left.len() - 1].before + 1
+    s.held = [HeldShortcut { before: held.before - cut, ..held.clone() } for held in s.held[left.len()..s.held.len()]]
+    s.earlier = s.earlier[cut..s.earlier.len()].to_vec()
+    actions_of(active, left)
+}
+
+priv fn Shortcuts.finished<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Option<Vec<str>> {
+    let best: Vec<str> = []
+    for shortcut in active {
+        for steps in each_shortcut(shortcut.keys) { if steps.len() > best.len() && s.ends_with(chord, steps) { best = steps.clone() } }
+    }
+    if best.is_empty() { .None } else { .Some(best) }
+}
+
+priv fn Shortcuts.starts<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>], least: u64) -> bool {
+    for shortcut in active {
+        for steps in each_shortcut(shortcut.keys) {
+            for count in least..steps.len() { if s.ends_with(chord, steps[0..count]) { return true } }
+        }
+    }
+    false
+}
+
+priv fn Shortcuts.ends_with(s: Shortcuts, chord: Chord, steps: [str]) -> bool {
+    let before = steps.len() - 1
+    if s.earlier.len() < before || !matches_step(chord, steps[before]) { return false }
+    let from = s.earlier.len() - before
+    for at in 0..before { if !matches_step(s.earlier[from + at], steps[at]) { return false } }
+    true
+}
+
+priv fn actions_of<Action: std.Clone>(active: [Shortcut<Action>], held: [HeldShortcut]) -> Vec<Action> {
+    let actions: Vec<Action> = []
+    for one in held {
+        let action: Option<Action> = .None
+        for shortcut in active { if each_shortcut(shortcut.keys).contains(one.steps) { action = .Some(shortcut.action.clone()) } }
+        if action is .Some(found) { actions.push(found) }
+    }
+    actions
+}

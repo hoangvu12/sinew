@@ -1,0 +1,75 @@
+case one at a time, and a second press lets it go
+do 182 press left
+is left | left | item-press mouse
+do 250 key ArrowRight
+is center | left | -
+do 300 key Enter
+is center | center | item-press keyboard
+do 353 key Space
+is center | - | item-press keyboard
+do 399 key ArrowLeft
+is left | - | -
+do 449 key ArrowLeft
+is right | - | -
+do 499 key ArrowRight
+is left | - | -
+do 549 key Shift+ArrowRight
+is left | - | -
+case several, in the order of the items
+set multiple true
+do 181 press right
+is right | right | item-press mouse
+do 249 press left
+is left | left+right | item-press mouse
+do 299 press right
+is right | left | item-press mouse
+case one always stays pressed
+set deselectable false
+set values left
+do 179 press left
+is left | left | -
+do 247 press right
+is right | right | item-press mouse
+case several can be let go
+set deselectable false
+set multiple true
+set values left
+do 195 press left
+is left | - | item-press mouse
+case tab goes to the pressed one, and then to the last one with focus
+set values center
+do 194 key Tab
+is before | center | -
+do 245 key Tab
+is center | center | -
+do 295 key ArrowRight
+is right | center | -
+do 347 key Tab
+is after | center | -
+do 394 key Shift+Tab
+is right | center | -
+do 444 key Shift+Tab
+is before | center | -
+case arrows reach a disabled one, which can't be pressed
+set disable center
+do 191 press left
+is left | left | item-press mouse
+do 259 key ArrowRight
+is center | left | -
+do 308 key Enter
+is center | left | -
+do 358 press center
+is center | left | -
+case a disabled group
+set disabled true
+set values center
+do 190 key Tab
+is before | center | -
+do 241 key Tab
+is left | center | -
+do 290 key Enter
+is left | center | -
+do 344 key ArrowRight
+is center | center | -
+do 390 press right
+is right | center | -

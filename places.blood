@@ -47,6 +47,29 @@ pub service Places {
     /// the app's state only knows where it was at the last edit.
     fn caret() -> Option<Caret>
     fn follow_caret(caret: Option<Caret>)
+    /// Adds a part to its group, the parts that share one Tab stop.
+    fn join(member: Member)
+    /// The parts of a group in the order they were drawn.
+    fn members(group: ui.Id) -> Vec<Member>
+    fn joined() -> Vec<Member>
+    fn arrange(members: Vec<Member>)
+    /// Lets the Tab that is being handled go past the rest of the focused part's group.
+    fn leave_group(way: TabWay)
+    fn take_leave() -> Option<TabWay>
+    /// Gives focus to a part of a group as soon as it is drawn.
+    fn await_member(awaited: Option<Awaited>)
+    fn awaited() -> Option<Awaited>
+    /// The part of a group that had focus last.
+    fn last_member(group: ui.Id) -> Option<str>
+    fn focused_group() -> Option<ui.Id>
+    fn note_focus(member: Option<Member>)
+    /// Adds a part to those whose focus goes to another part when they go away.
+    fn recover(recovery: Recovery)
+    fn recoveries() -> Vec<Recovery>
+    fn keep_recoveries(recoveries: Vec<Recovery>)
+    /// The part that focus is on or inside of now, of those.
+    fn recovering() -> Option<Recovery>
+    fn note_recovering(recovery: Option<Recovery>)
 }
 
 /// How soon a screen reader says a text.
@@ -56,6 +79,34 @@ pub enum Priority {
     Polite
     /// At once.
     Assertive
+}
+
+/// Where focus goes when a part goes away with it: the first of `to` that is still drawn.
+@derive(Eq)
+pub struct Recovery {
+    pub id: ui.Id
+    pub to: Vec<ui.Id>
+}
+
+/// A part of a group that shares one Tab stop.
+@derive(Eq)
+pub struct Member {
+    pub id: ui.Id
+    pub group: ui.Id
+    pub key: str
+    pub disabled: bool
+    pub focusable: bool
+    pub preferred: bool
+    pub remember: bool
+}
+
+/// A part of a group that focus is on its way to.
+@derive(Eq)
+pub struct Awaited {
+    pub group: ui.Id
+    pub key: str
+    /// Where focus was when the wait began. It ends when focus goes somewhere else.
+    pub from: Option<ui.Id> = .None
 }
 
 @derive(Copy, Eq)
@@ -111,6 +162,13 @@ priv struct Known {
     moving_to: ui.Id = ui.Id.none()
     is_focus_from_keyboard: bool = false
     caret: Option<Caret> = .None
+    members: Vec<Member> = []
+    leave: Option<TabWay> = .None
+    awaited: Option<Awaited> = .None
+    last: Map<ui.Id, str> = Map.new()
+    focused_group: Option<ui.Id> = .None
+    recoveries: Vec<Recovery> = []
+    recovering: Option<Recovery> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -252,11 +310,77 @@ pub layer Places.Live: Places {
             k.focused = id
         }
     }
+    fn join(member: Member) {
+        known.with { mut k =>
+            let at = k.members.find_index { held => held.id == member.id }
+            if at is .Some(index) { k.members[index] = member.clone() } else { k.members.push(member.clone()) }
+        }
+    }
+    fn members(group: ui.Id) -> Vec<Member> {
+        known.with { mut k => k.members.filter { member => member.group == group } }
+    }
+    fn joined() -> Vec<Member> {
+        known.with { mut k => k.members.clone() }
+    }
+    fn arrange(members: Vec<Member>) {
+        known.with { mut k => k.members = members.clone() }
+    }
+    fn leave_group(way: TabWay) {
+        known.with { mut k => k.leave = .Some(way) }
+    }
+    fn take_leave() -> Option<TabWay> {
+        known.with { mut k =>
+            let leave = k.leave
+            k.leave = .None
+            leave
+        }
+    }
+    fn await_member(awaited: Option<Awaited>) {
+        known.with { mut k => k.awaited = awaited.clone() }
+    }
+    fn awaited() -> Option<Awaited> {
+        known.with { mut k => k.awaited.clone() }
+    }
+    fn last_member(group: ui.Id) -> Option<str> {
+        known.with { mut k => k.last.lookup(group) }
+    }
+    fn focused_group() -> Option<ui.Id> {
+        known.with { mut k => k.focused_group }
+    }
+    fn note_focus(member: Option<Member>) {
+        known.with { mut k =>
+            k.focused_group = .None
+            if member is .Some(one) {
+                k.focused_group = .Some(one.group)
+                k.last.insert(one.group, one.key.clone())
+            }
+        }
+    }
+    fn recover(recovery: Recovery) {
+        known.with { mut k =>
+            k.recoveries.retain { held => held.id != recovery.id }
+            k.recoveries.push(recovery.clone())
+        }
+    }
+    fn recoveries() -> Vec<Recovery> {
+        known.with { mut k => k.recoveries.clone() }
+    }
+    fn keep_recoveries(recoveries: Vec<Recovery>) {
+        known.with { mut k => k.recoveries = recoveries.clone() }
+    }
+    fn recovering() -> Option<Recovery> {
+        known.with { mut k => k.recovering.clone() }
+    }
+    fn note_recovering(recovery: Option<Recovery>) {
+        known.with { mut k => k.recovering = recovery.clone() }
+    }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
+    let has_recovered = is_active && recover_lost(mut scene)
+    let has_moved = is_active && rove(mut scene)
     let has_passed = tab_past(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
@@ -264,7 +388,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Places.follow_caret(caret_in(scene))
-    Places.take_changed() || has_switched || has_passed || is_held
+    Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
 }
 
 priv fn caret_in<Msg>(scene: ui.Scene<Msg>) -> Option<Caret> {

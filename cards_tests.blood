@@ -1,0 +1,100 @@
+namespace sinew
+
+priv enum CardsMsg {
+    Key(RovingFocus.Event)
+    Remove { name: str }
+    Nothing
+}
+
+priv struct Card {
+    name: str
+    x: f32
+    y: f32
+}
+
+priv struct CardsPage {
+    roving: RovingFocus = RovingFocus { name: "cards", orientation: .Spatial }
+    cards: Vec<Card>
+    direction: ui.Direction
+}
+
+priv fn CardsPage.open(settings: Settings) -> CardsPage {
+    let cards: Vec<Card> = []
+    for word in settings.words("cards") {
+        let sides = word.split(":")
+        cards.push(Card { name: sides[0].clone(), x: number(sides[1]), y: number(sides[2]) })
+    }
+    CardsPage { cards, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<CardsMsg> for CardsPage {
+    fn part(_p: CardsPage, name: str) -> ui.Id {
+        let page = ui.key("layers")
+        if name == "before" { return page.child("before") }
+        let card = name.split(":")[0]
+        let id = page.child(card).child("row").child("card")
+        if name == card { id } else { id.child("inside") }
+    }
+
+    fn step(_p: CardsPage, word: str, rest: str) -> Option<CardsMsg> {
+        if word == "remove" { .Some(.Remove { name: rest.clone() }) } else { .None }
+    }
+}
+
+priv fn CardsPage.draw(p: CardsPage, mut v: ui.View<CardsMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+        v.on_click(.Nothing)
+        for at in 0..p.cards.len() {
+            let card = p.cards[at]
+            v.col(card.name, ui.Box.fill()) { mut v =>
+                v.spacer("above", .Fill, .Fixed { pt: card.y })
+                v.row("row", ui.Box { w: .Fill, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+                    v.spacer("beside", .Fixed { pt: card.x }, .Fixed { pt: 0.0 })
+                    v.row("card", ui.Box.fixed(80.0, 40.0)) { mut v =>
+                        v.spacer("beside", .Fixed { pt: 50.0 }, .Fixed { pt: 0.0 })
+                        v.row("inside", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                        v.on_click(.Nothing)
+                    }
+                    p.roving.item(mut v, RovingItem { key: card.name.clone() }) { move event => .Key(event) }
+                    recover_focus(v, move p.others(at))
+                }
+            }
+        }
+    }
+}
+
+priv fn CardsPage.others(p: CardsPage, at: u64) -> Vec<ui.Id> {
+    let near: Vec<ui.Id> = []
+    if at + 1 < p.cards.len() { near.push(p.part(p.cards[at + 1].name)) }
+    if at > 0 { near.push(p.part(p.cards[at - 1].name)) }
+    near
+}
+
+priv fn CardsPage.on(mut p: CardsPage, move msg: CardsMsg, mut cmds: ui.Cmds<CardsMsg>) needs { Places } {
+    match move msg {
+        .Key(event) => { let _ = p.roving.on(event, mut cmds) }
+        .Remove { name } => p.cards = p.cards.filter { card => card.name != name }
+        .Nothing => ()
+    }
+}
+
+priv fn CardsPage.snapshot(p: CardsPage, scene: ui.Scene<CardsMsg>) -> str needs { Places } {
+    let focused = focused_part(scene)
+    for card in p.cards {
+        for name in [card.name.clone(), "${card.name}:inside"] { if focused == p.part(name) { return name.clone() } }
+    }
+    if focused == p.part("before") { "before" } else { "-" }
+}
+
+test "arrows go to the nearest card and focus finds another when its own goes away" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("cards")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, CardsPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

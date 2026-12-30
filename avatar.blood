@@ -1,0 +1,68 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum LoadingStatus {
+    /// There is no image.
+    Idle
+    Loading
+    Loaded
+    Error
+}
+
+/// A person's image, and a fallback such as their initials until it loads or when it can't. The app
+/// loads the image and says how that goes.
+@derive(Copy, Eq)
+pub struct Avatar {
+    pub status: LoadingStatus = .Idle
+    /// How long to wait before the fallback shows, so that a fast image appears without it.
+    pub fallback_delay: std.time.Duration = std.time.millis(0)
+    priv has_waited: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Avatar.Event {
+    /// The app began to load an image.
+    Started
+    Loaded
+    Failed
+    /// The image was taken away.
+    Removed
+    Waited
+}
+
+/// What an event changed.
+@derive(Copy, Eq)
+pub struct Avatar.Change {
+    pub status: Option<LoadingStatus>
+    pub reason: Reason
+}
+
+/// Starts to count [[Avatar.fallback_delay]]. Call it once, when the avatar comes on screen.
+pub fn Avatar.start<Msg>(a: Avatar, mut cmds: ui.Cmds<Msg>, wrap: (move Avatar.Event) -> Msg) {
+    cmds.after(a.fallback_delay, wrap(.Waited))
+}
+
+/// Follows an event. A loaded image stays while the next one loads.
+pub fn Avatar.on(mut a: Avatar, event: Avatar.Event) -> Avatar.Change {
+    let (status, reason) = match event {
+        .Started => (if a.status is .Loaded { a.status } else { LoadingStatus.Loading }, Reason.SrcChange)
+        .Loaded => (LoadingStatus.Loaded, Reason.ImageLoad)
+        .Failed => (LoadingStatus.Error, Reason.ImageError)
+        .Removed => (LoadingStatus.Idle, Reason.SrcChange)
+        .Waited => {
+            a.has_waited = true
+            (a.status, Reason.Timeout)
+        }
+    }
+    let change = Avatar.Change { status: if status == a.status { .None } else { .Some(status) }, reason }
+    a.status = status
+    change
+}
+
+pub fn Avatar.shows_image(a: Avatar) -> bool {
+    a.status is .Loaded
+}
+
+pub fn Avatar.shows_fallback(a: Avatar) -> bool {
+    !a.shows_image() && (a.has_waited || a.fallback_delay == std.time.millis(0))
+}

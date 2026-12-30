@@ -337,6 +337,7 @@ priv fn key_named(name: str) -> ui.KeyIn {
         "PageDown" => .PageDown
         "PageUp" => .PageUp
         "F2" => .F { n: 2 }
+        "F6" => .F { n: 6 }
         _ => .Char { ch: std.text.decode_char(name, 0).c }
     }
 }
@@ -407,4 +408,20 @@ priv fn name_of_focused<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, names: [st
     let focused = focused_part(w.scene)
     for name in names { if w.page.part(name) == focused { return name.clone() } }
     "-"
+}
+
+priv fn checked_word<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, name: str) -> str {
+    let heard = w.scene.a11y.speak(w.page.part(name)).split(", ")
+    let checked = if heard.contains("checked") { "true" } else if heard.contains("mixed") { "mixed" } else { "false" }
+    if heard.contains("read-only") { "$checked read-only" } else { checked }
+}
+
+priv fn direction_word(direction: Direction) -> str {
+    match direction {
+        .Still => "none"
+        .Left => "left"
+        .Right => "right"
+        .Up => "up"
+        .Down => "down"
+    }
 }

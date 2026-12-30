@@ -11,7 +11,7 @@ export default {
   style,
   cases: [
     ["typing a code", {}, ["press slot3", "type 12a3", "key Backspace", "type 3456", "type 7", "press before"]],
-    ["changing one character", { value: "123456" }, ["key Tab", "key Tab", "key ArrowLeft", "type 9", "key Home", "key ArrowRight", "key Backspace", "type 8", "press slot4", "key Delete", "key ArrowLeft", "key End"]],
+    ["changing one character", { value: "123456" }, ["key Tab", "key Tab", "key ArrowLeft", "type 9", "key Home", "key ArrowRight", "key Backspace", "type 8", "press slot4", "key Delete", "key ArrowRight", "key ArrowLeft", "key End"]],
     ["a pasted code", { value: "12" }, ["press slot0", "paste 98-7", "paste 123 456", "paste Your code is 111111", "key Control+z"]],
     ["the whole code at once", { value: "123" }, ["press slot1", "key Control+a", "type 7"]],
     ["letters and digits", { length: 4, pattern: "alphanumeric" }, ["press slot0", "type a_1", "paste ٤b"]],
