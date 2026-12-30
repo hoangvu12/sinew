@@ -70,10 +70,12 @@ priv fn FoldPage.on(mut p: FoldPage, move msg: FoldMsg, mut cmds: ui.Cmds<FoldMs
         .Accordion(event) => {
             let change = p.accordion.on(event, mut cmds) { move event => .Accordion(event) }
             if change.value is .Some(open) { p.report(joined(open, "+"), change.reason, change.source) }
+            if change.finished is .Some((name, is_open)) { p.log.push("$name finished $is_open") }
         }
         .Alone(event) => {
             let change = p.alone.on(event, mut cmds) { move event => .Alone(event) }
             if change.open is .Some(open) { p.report("$open", change.reason, change.source) }
+            if change.finished is .Some(is_open) { p.log.push("finished $is_open") }
         }
         .All { is_open } => if is_open {
             p.accordion.open_all(p.items, mut cmds) { move event => .Accordion(event) }

@@ -82,6 +82,11 @@ pub fn CellRangeSelection.bounds(s: CellRangeSelection) -> Option<CellBounds> {
     .Some(CellRange { anchor: active, end: active }.bounds())
 }
 
+/// Whether a drag is painting the range, for a grid that scrolls while it does.
+pub fn CellRangeSelection.is_dragging(s: CellRangeSelection) -> bool {
+    s.drag.is_dragging()
+}
+
 /// Which sides of the range `cell` sits on. `.None` when it isn't in one.
 pub fn CellRangeSelection.edges(s: CellRangeSelection, cell: GridCell) -> Option<CellEdges> {
     let .Some(range) = s.range else { return .None }

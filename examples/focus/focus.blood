@@ -8,7 +8,8 @@ enum Msg {
     Stars(sinew.Rating.Event)
     Bar(sinew.RovingFocus.Event)
     Align(sinew.RadioGroup.Event)
-    Tool { name: str }
+    Mark(sinew.ToggleGroup.Event)
+    Nothing
     Typed(ui.FieldChange)
     Question(sinew.Accordion.Event)
     More(sinew.Collapsible.Event)
@@ -30,7 +31,7 @@ struct State {
     stars: sinew.Rating
     bar: sinew.Toolbar
     align: sinew.RadioGroup
-    bold: bool = false
+    marks: sinew.ToggleGroup
     find: ui.TextField = ui.TextField {}
     questions: sinew.Accordion
     more: sinew.Collapsible
@@ -55,6 +56,9 @@ fn start() -> State {
     let view = sinew.RadioGroup.new("view")
     view.value = .Some("Week")
     let bar = sinew.Toolbar.new("bar")
+    let marks = sinew.ToggleGroup.new("marks")
+    marks.multiple = true
+    marks.roving = bar.roving.clone()
     let align = sinew.RadioGroup.in_toolbar("align", bar)
     align.value = .Some("Left")
     let questions = sinew.Accordion.new()
@@ -63,7 +67,7 @@ fn start() -> State {
     let more = sinew.Collapsible {}
     more.panel.presence.token = .Some(motion.SETTLE)
     State {
-        tabs: sinew.Tabs.new("pages", pages), shortcuts: sinew.Shortcuts.new(), pages, questions, plan, view, bar, align, more
+        tabs: sinew.Tabs.new("pages", pages), shortcuts: sinew.Shortcuts.new(), pages, questions, plan, view, bar, marks, align, more
         stars: sinew.Rating { name: "stars", value: 3.5, step: 0.5, deselectable: true }
         steps: sinew.Stepper.new("checkout")
         checkout: [sinew.StepperItem { value: name.clone(), disabled: name == "Gift" } for name in ["Cart", "Address", "Gift", "Payment", "Done"]]
@@ -83,6 +87,7 @@ fn shortcuts() -> Vec<sinew.Shortcut<str>> {
 }
 
 const PAGES: [str; 4] = ["Choices", "Steps", "Sheet", "Board"]
+const MARKS: [str; 2] = ["Bold", "Italic"]
 const CARDS: [str; 6] = ["Oak", "Elm", "Ash", "Fir", "Yew", "Bay"]
 
 fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
@@ -108,7 +113,8 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
             let change = s.align.on(event.clone(), mut cmds)
             if event is .Key(pressed) && change.focus is .Some(moved) { s.enter_field(moved, pressed) }
         }
-        .Tool { name } => if name == "Bold" { s.bold = !s.bold }
+        .Mark(event) => { let _ = s.marks.on(event, items(MARKS), mut cmds) }
+        .Nothing => ()
         .Typed(change) => { let _ = s.find.apply_change(change) }
         .Question(event) => { let _ = s.questions.on(event, mut cmds) { move event => .Question(event) } }
         .More(event) => { let _ = s.more.on(event, mut cmds) { move event => .More(event) } }

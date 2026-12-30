@@ -15,6 +15,8 @@ pub struct Accordion.Change {
     pub value: Option<Vec<str>>
     pub reason: Reason
     pub source: Source
+    /// The item whose panel just finished moving, and whether it is open.
+    pub finished: Option<(str, bool)> = .None
     priv settled: Option<Accordion.Event> = .None
 }
 
@@ -51,7 +53,11 @@ pub fn Accordion.panel(a: Accordion, value: str) -> Panel {
 pub fn Accordion.propose(a: Accordion, event: Accordion.Event) -> Accordion.Change {
     match event {
         .Pressed { value, source } => a.changing(a.turned(value, !a.is_open(value)), .TriggerPress, source)
-        .Settled { .. } => Accordion.Change { value: .None, reason: .Imperative, source: .Programmatic, settled: .Some(event.clone()) }
+        .Settled { value, event: settled } => {
+            let panel = a.panel(value)
+            let finished: Option<(str, bool)> = if panel.presence.on(settled) is .Some(is_open) { .Some((value.clone(), is_open)) } else { .None }
+            Accordion.Change { value: .None, reason: .Imperative, source: .Programmatic, finished, settled: .Some(event.clone()) }
+        }
     }
 }
 

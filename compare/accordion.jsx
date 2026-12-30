@@ -15,14 +15,14 @@ function Page({ alone, stuck, ...options }) {
     <>
       <button data-part="before" />
       {alone ? (
-        <Collapsible onOpenChange={said} disabled={stuck}>
+        <Collapsible onOpenChange={said} onOpenChangeComplete={(open) => report(`finished ${open}`)} disabled={stuck}>
           <CollapsibleTrigger data-part="alone" />
           <CollapsiblePanel data-part="alone:panel" />
         </Collapsible>
       ) : (
         <Accordion {...options} controller={controller} onValueChange={(value, details) => details.reason !== "imperative" && said(value.join("+") || "-", details)}>
           {["one", "two", "three"].map((name) => (
-            <AccordionItem key={name} value={name} disabled={name === "two"}>
+            <AccordionItem key={name} value={name} disabled={name === "two"} onOpenChangeComplete={(open) => report(`${name} finished ${open}`)}>
               <AccordionHeader><AccordionTrigger data-part={name} /></AccordionHeader>
               <AccordionPanel data-part={`${name}:panel`} />
             </AccordionItem>

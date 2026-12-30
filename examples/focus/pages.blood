@@ -101,21 +101,24 @@ fn choices(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
     words(mut v, "bar title", "Toolbar", MUTED)
     v.row("bar", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
-        tool(s, mut v, "Bold", s.bold, false)
-        tool(s, mut v, "Undo", false, true)
+        tool(s, mut v, "Undo", true)
+        for mark in items(MARKS) {
+            face(mut v, mark.value, mark.label, s.marks.is_pressed(mark.value))
+            s.marks.item(mut v, mark) { move event => .Mark(event) }
+        }
         for side in items(["Left", "Center", "Right"]) {
             face(mut v, side.value, side.label, s.align.is_checked(side.value))
             s.align.item(mut v, side) { move event => .Align(event) }
         }
         v.text_field("Find", "Find", s.find, ui.FieldSpec { w: .Fixed { pt: 120.0 } }) { move change => .Typed(change) }
         s.bar.field(mut v, sinew.ToolbarItem { key: "Find" }, s.find) { move event => .Bar(event) }
-        tool(s, mut v, "Share", false, false)
+        tool(s, mut v, "Share", false)
     }
 }
 
-fn tool(s: State, mut v: ui.View<Msg>, name: str, is_on: bool, disabled: bool) needs { sinew.Places } {
-    face(mut v, name, name, is_on, disabled)
-    s.bar.button(mut v, sinew.ToolbarItem { key: name.clone(), disabled }, .Tool { name: name.clone() }) { move event => .Bar(event) }
+fn tool(s: State, mut v: ui.View<Msg>, name: str, disabled: bool) needs { sinew.Places } {
+    face(mut v, name, name, false, disabled)
+    s.bar.button(mut v, sinew.ToolbarItem { key: name.clone(), disabled }, .Nothing) { move event => .Bar(event) }
 }
 
 fn draw_star(mut c: ui.canvas.Ctx, fill: f32) {
