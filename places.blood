@@ -19,6 +19,9 @@ pub service Places {
     /// focused part became disabled or is gone.
     fn hold_focus(id: ui.Id)
     fn take_holder() -> Option<ui.Id>
+    /// Gives focus to this part if the one that has it loses it in the frame that is being drawn.
+    fn pass_focus(id: ui.Id)
+    fn take_heir(is_focused: bool) -> Option<ui.Id>
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
@@ -58,6 +61,8 @@ priv struct Known {
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
+    heir: Option<ui.Id> = .None
+    was_focused: bool = false
     tab: Option<TabWay> = .None
 }
 
@@ -121,6 +126,17 @@ pub layer Places.Live: Places {
             holder
         }
     }
+    fn pass_focus(id: ui.Id) {
+        known.with { mut k => k.heir = .Some(id) }
+    }
+    fn take_heir(is_focused: bool) -> Option<ui.Id> {
+        known.with { mut k =>
+            let heir = if k.was_focused && !is_focused { k.heir } else { .None }
+            k.heir = .None
+            k.was_focused = is_focused
+            heir
+        }
+    }
     fn pass_tab(way: TabWay) {
         known.with { mut k => k.tab = .Some(way) }
     }
@@ -136,8 +152,10 @@ pub layer Places.Live: Places {
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
+    let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
-    let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
+    let next = if holder is .None { heir } else { holder }
+    let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.take_changed() || has_switched || is_held
 }
 
