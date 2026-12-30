@@ -158,7 +158,7 @@ pub fn ScrollArea.area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, box: ui.Box, wra
     v.stack(s.name, box) { mut v =>
         body(mut v)
         if Places.holds_focus(area) {
-            for key in s.scroll_keys() { v.key(key, ui.Mods {}, wrap(.Key { key, is_rtl })) }
+            for key in s.scroll_keys(is_rtl) { v.key(key, ui.Mods {}, wrap(.Key { key, is_rtl })) }
         }
     }
     Places.pass_over(area, if s.overflows(.Vertical) || s.overflows(.Horizontal) { .WhenFull } else { .Always })
@@ -173,7 +173,7 @@ pub fn ScrollArea.area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, box: ui.Box, wra
             .Move => !s.is_hovering
             .Leave => s.is_hovering
             .Down { button: .Left, .. } | .Up { button: .Left } | .Cancel => true
-            .Key { key: .Space, .. } => up || down
+            .Key { key: .Space, .. } => if input.mods.shift { up } else { down }
             _ => false
         }
         if is_wanted { .Send(wrap(.Content { input, is_rtl })) } else { .Pass }
@@ -194,7 +194,7 @@ pub fn ScrollArea.content<Msg>(s: ScrollArea, mut v: ui.View<Msg>, body: (mut ui
         v.col("reach", ui.Box { w: .Fixed { pt: right }, h: .Fixed { pt: bottom }, align: .End, justify: if s.overflows(.Vertical) { .End } else { .Start } }) { mut v =>
             v.col("space", ui.Box { w: .Fixed { pt: space }, h: .Hug, align: if is_rtl { .End } else { .Start } }) { mut v =>
                 Places.name_part(ui.key(s.name).child("content"), v.scope_id().child("content"))
-                v.col("content", ui.Box { w: if s.scrolls_sideways { .Hug } else { .Fill }, min_w: across.visible, h: .Hug, style: inside }) { mut v => body(mut v) }
+                v.col("content", ui.Box { w: .Hug, min_w: across.visible, h: .Hug, style: inside }) { mut v => body(mut v) }
             }
         }
     }
@@ -247,18 +247,12 @@ pub fn ScrollArea.on<Msg>(mut s: ScrollArea, move event: ScrollArea.Event, mut c
         .Content { input, is_rtl } => s.on_content(input, is_rtl, mut cmds, wrap)
         .Bar { axis, input, is_rtl } => s.on_bar(axis, input, is_rtl, mut cmds, wrap)
         .Key { key, is_rtl } => s.on_key(key, is_rtl, mut cmds, wrap)
-        .ToStart => {
-            s.easing = .None
-            s.glide_to(s.main_axis(), 0.0, mut cmds, wrap)
-        }
+        .ToStart => s.glide_to(s.main_axis(), 0.0, mut cmds, wrap)
         .ToEnd => {
             let axis = s.main_axis()
             if axis is .Horizontal { s.glide_to(axis, s.room(axis).most(), mut cmds, wrap) } else { s.ease_to_end(mut cmds, wrap) }
         }
-        .To { axis, offset } => {
-            s.stop()
-            s.scroll_to(axis, offset, mut cmds, wrap)
-        }
+        .To { axis, offset } => s.jump_to(axis, offset, mut cmds, wrap)
         .Tick(tick) => s.on_tick(tick, mut cmds, wrap)
     }
     if before.0 && !s.is_bar_needed(.Vertical) { s.hide_later(.Vertical, mut cmds, wrap) }
@@ -328,12 +322,13 @@ priv fn ScrollArea.reach(s: ScrollArea, axis: ScrollArea.Axis) -> (bool, bool) n
     (to > 0.0, s.room(axis).most() - to >= 1.0)
 }
 
-priv fn ScrollArea.scroll_keys(s: ScrollArea) -> Vec<ui.KeyIn> needs { Places } {
-    let keys: Vec<ui.KeyIn> = if s.overflows(.Vertical) { [.Up, .Down, .PageUp, .PageDown, .Home, .End] } else { [] }
-    if s.overflows(.Horizontal) {
-        keys.push(.Left)
-        keys.push(.Right)
-    }
+priv fn ScrollArea.scroll_keys(s: ScrollArea, is_rtl: bool) -> Vec<ui.KeyIn> needs { Places } {
+    let (up, down) = s.reach(.Vertical)
+    let (back, on) = s.reach(.Horizontal)
+    let keys: Vec<ui.KeyIn> = if up { [.Up, .PageUp, .Home] } else { [] }
+    if down { for key in [ui.KeyIn.Down, ui.KeyIn.PageDown, ui.KeyIn.End] { keys.push(key) } }
+    if back { keys.push(if is_rtl { .Right } else { .Left }) }
+    if on { keys.push(if is_rtl { .Left } else { .Right }) }
     keys
 }
 
@@ -356,24 +351,22 @@ priv fn ScrollArea.scroll_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offs
     if from != to { cmds.after(std.time.millis(SCROLL_REST_MS), wrap(.Tick(.Rest { axis, turn: s.turn }))) }
     let track = s.track(axis)
     s.set_track(axis, ScrollTrack { offset: to, rests_at: if from != to { .Some(s.turn) } else { track.rests_at }, ..track })
-    if axis is .Horizontal || from == to { return }
+    if axis is .Horizontal { return }
     let is_at_end = most - to <= 1.0
     s.has_let_go = if s.has_let_go { !is_at_end || to < from } else { !is_at_end && to < from }
 }
 
-priv fn ScrollArea.let_go_of_end(mut s: ScrollArea) needs { Places } {
-    let offset = s.offset(.Vertical)
-    s.easing = .None
-    if offset <= 0.0 { return }
-    s.vertical.offset = offset
-    s.has_let_go = true
+priv fn ScrollArea.jump_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset: f32, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {
+    s.stop()
+    s.scroll_to(axis, offset, mut cmds, wrap)
 }
 
 priv fn ScrollArea.glide_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset: f32, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {
     let track = s.track(axis)
     let from = s.offset(axis)
     let to = std.num.clamp(offset, 0.0, s.room(axis).most())
-    if axis is .Vertical && to < from { s.let_go_of_end() }
+    s.easing = .None
+    if axis is .Vertical && to < from { s.has_let_go = true }
     let glide = track.glide ?? motion.WheelEase.still(from.to_f64(), .Chromium)
     if !glide.retarget_with(to.to_f64(), 1.0, .Chromium) { return }
     s.turn += 1
@@ -400,10 +393,7 @@ priv fn ScrollArea.on_content<Msg>(mut s: ScrollArea, input: ui.InputEvent, is_r
             for (axis, by) in [(ScrollArea.Axis.Vertical, along), (ScrollArea.Axis.Horizontal, across)] {
                 if by == 0.0 { continue }
                 let from = if s.track(axis).glide is .Some(glide) && !precise { glide.target().to_f32() } else { s.offset(axis) }
-                if !precise { s.glide_to(axis, from + by, mut cmds, wrap) } else {
-                    s.stop()
-                    s.scroll_to(axis, from + by, mut cmds, wrap)
-                }
+                if precise { s.jump_to(axis, from + by, mut cmds, wrap) } else { s.glide_to(axis, from + by, mut cmds, wrap) }
             }
         }
         .Move => s.is_hovering = true
@@ -433,7 +423,6 @@ priv fn ScrollArea.on_key<Msg>(mut s: ScrollArea, key: ui.KeyIn, is_rtl: bool, m
         .Home => 0.0
         _ => room.most()
     }
-    s.easing = .None
     s.glide_to(axis, to, mut cmds, wrap)
 }
 
@@ -450,10 +439,9 @@ priv fn ScrollArea.on_bar<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, input: 
             s.set_track(axis, ScrollTrack { offset: s.offset(axis), ..s.track(axis) })
             let (size, at) = thumb_at(room, s.offset(axis))
             let grab = ScrollGrab { axis, point, from: s.offset(axis), page: .None, focus: focus_before_press() }
-            s.stop()
             if input.mods.opt {
                 s.grab = .Some(grab)
-                s.scroll_to(axis, (point - size / 2.0) / (room.track - size) * room.most(), mut cmds, wrap)
+                s.jump_to(axis, (point - size / 2.0) / (room.track - size) * room.most(), mut cmds, wrap)
                 s.grab = .Some(ScrollGrab { from: s.offset(axis), ..grab })
                 return
             }
@@ -462,7 +450,6 @@ priv fn ScrollArea.on_bar<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, input: 
                 s.grab = .Some(grab)
                 return
             }
-            if axis is .Vertical && way < 0.0 { s.let_go_of_end() }
             s.turn += 1
             s.grab = .Some(ScrollGrab { page: .Some(ScrollPage { way, target: grab.from, turn: s.turn }), ..grab })
             s.turn_page(PAGE_DELAY_MS, mut cmds, wrap)
@@ -474,11 +461,11 @@ priv fn ScrollArea.on_bar<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, input: 
                 return
             }
             let travel = room.track - thumb_at(room, 0.0).0
-            if travel > 0.0 { s.scroll_to(axis, grab.from + (point - grab.point) / travel * room.most(), mut cmds, wrap) }
+            if travel > 0.0 { s.jump_to(axis, grab.from + (point - grab.point) / travel * room.most(), mut cmds, wrap) }
         }
         .Ended { .. } => {
             let .Some(grab) = s.grab else { return }
-            if input.kind is .Key { .. } && grab.page is .None { s.scroll_to(axis, grab.from, mut cmds, wrap) }
+            if input.kind is .Key { .. } && grab.page is .None { s.jump_to(axis, grab.from, mut cmds, wrap) }
             s.grab = .None
             if !grab.focus.is_none() { cmds.focus(grab.focus) }
         }
@@ -494,8 +481,8 @@ priv fn ScrollArea.turn_page<Msg>(mut s: ScrollArea, next_in: i64, mut cmds: ui.
     if if page.way < 0.0 { grab.point >= at } else { grab.point <= at + size } { return }
     let target = std.num.clamp(page.target + page.way * room.visible * PAGE_SHARE, 0.0, room.most())
     s.grab = .Some(ScrollGrab { page: .Some(ScrollPage { target, ..page }), ..grab })
-    s.scroll_to(grab.axis, target, mut cmds, wrap)
-    if target > 0.0 && target < room.most() { cmds.after(std.time.millis(next_in), wrap(.Tick(.Page { turn: page.turn }))) }
+    s.jump_to(grab.axis, target, mut cmds, wrap)
+    cmds.after(std.time.millis(next_in), wrap(.Tick(.Page { turn: page.turn })))
 }
 
 priv fn ScrollArea.on_tick<Msg>(mut s: ScrollArea, tick: ScrollTick, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {

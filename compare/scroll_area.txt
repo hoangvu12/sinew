@@ -1,236 +1,427 @@
 case the wheel scrolls it, and its scrollbar goes a while later
 set rows 20
-do 348 move 100,80
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | -
-do 466 wheel 50
-is 40,-10 | 228,40,12,104 228,53,12,27 visible | - | - | -
-do 1015 wheel 1000
-is 40,-256 | 228,40,12,104 228,117,12,27 visible | - | at-end | -
-do 1565 wheel -100
-is 40,-156 | 228,40,12,104 228,91,12,27 visible | - | - | -
-do 2115 move 100,300
-is 40,-156 | 228,40,12,104 228,91,12,27 visible | - | - | -
-do 2232 wait 300
-is 40,-156 | 228,40,12,104 228,91,12,27 visible | - | - | -
-do 2565 wait 500
-is 40,-156 | 228,40,12,104 228,91,12,27 | - | - | -
+do 436 move 100,80
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | -
+do 553 wheel 50
+is 40,-10,200 | - | 228,40,12,104 228,53,12,27 visible | - | - | -
+do 1102 wheel 1000
+is 40,-256,200 | - | 228,40,12,104 228,117,12,27 visible | - | at-end | -
+do 1652 wheel -100
+is 40,-156,200 | - | 228,40,12,104 228,91,12,27 visible | - | - | -
+do 2201 move 100,300
+is 40,-156,200 | - | 228,40,12,104 228,91,12,27 visible | - | - | -
+do 2318 wait 300
+is 40,-156,200 | - | 228,40,12,104 228,91,12,27 visible | - | - | -
+do 2651 wait 500
+is 40,-156,200 | - | 228,40,12,104 228,91,12,27 | - | - | -
 case a dragged thumb
 set rows 20
 set type auto
-do 344 press before
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | before
-do 410 move 235,60
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | before
-do 527 down
-is 40,40 | 228,40,12,104 228,40,12,27 visible dragging | - | at-start | -
-do 576 move 235,80
-is 40,-37 | 228,40,12,104 228,60,12,27 visible dragging | - | scrolling | -
-do 693 move 300,200
-is 40,-256 | 228,40,12,104 228,117,12,27 visible dragging | - | at-end+scrolling | -
-do 809 move 300,100
-is 40,-114 | 228,40,12,104 228,80,12,27 visible dragging | - | scrolling | -
-do 926 key Escape
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start+scrolling | before
-do 976 up
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start+scrolling | before
-do 1026 wait 200
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | before
-do 1259 move 235,60
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | before
-do 1376 down
-is 40,40 | 228,40,12,104 228,40,12,27 visible dragging | - | at-start | -
-do 1426 move 235,72
-is 40,-6 | 228,40,12,104 228,52,12,27 visible dragging | - | scrolling | -
-do 1542 up
-is 40,-6 | 228,40,12,104 228,52,12,27 visible | - | scrolling | before
-do 1593 wait 200
-is 40,-6 | 228,40,12,104 228,52,12,27 visible | - | - | before
-do 1827 key Tab
-is 40,-6 | 228,40,12,104 228,52,12,27 visible | - | - | view
+do 416 press before
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | before
+do 484 key End
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | before
+do 532 move 235,60
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | before
+do 649 down
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible dragging | - | at-start | -
+do 699 move 235,80
+is 40,-37,200 | - | 228,40,12,104 228,60,12,27 visible dragging | - | scrolling | -
+do 815 move 300,200
+is 40,-256,200 | - | 228,40,12,104 228,117,12,27 visible dragging | - | at-end+scrolling | -
+do 932 move 300,100
+is 40,-114,200 | - | 228,40,12,104 228,80,12,27 visible dragging | - | scrolling | -
+do 1048 key Escape
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start+scrolling | before
+do 1099 up
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start+scrolling | before
+do 1149 wait 200
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | before
+do 1382 move 235,60
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | before
+do 1498 down
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible dragging | - | at-start | -
+do 1548 move 235,72
+is 40,-6,200 | - | 228,40,12,104 228,52,12,27 visible dragging | - | scrolling | -
+do 1666 up
+is 40,-6,200 | - | 228,40,12,104 228,52,12,27 visible | - | scrolling | before
+do 1716 wait 200
+is 40,-6,200 | - | 228,40,12,104 228,52,12,27 visible | - | - | before
+do 1948 key Tab
+is 40,-6,200 | - | 228,40,12,104 228,52,12,27 visible | - | - | view
 case a press on the track pages until the thumb is there
 set rows 100
 set type auto
-do 358 move 235,110
-is 40,40 | 228,40,12,104 228,40,12,16 visible | - | at-start | -
-do 476 down
-is 40,-51 | 228,40,12,104 228,44,12,16 visible | - | scrolling | -
-do 526 wait 300
-is 40,-51 | 228,40,12,104 228,44,12,16 visible | - | - | -
-do 859 wait 1200
-is 40,-1143 | 228,40,12,104 228,95,12,16 visible | - | - | -
-do 2091 up
-is 40,-1143 | 228,40,12,104 228,95,12,16 visible | - | - | -
-do 2141 press 235,45
-is 40,-1052 | 228,40,12,104 228,91,12,16 visible | - | scrolling | -
+do 339 press 235,110
+is 40,-51,200 | - | 228,40,12,104 228,44,12,16 visible | - | scrolling | -
+do 390 wait 200
+is 40,-51,200 | - | 228,40,12,104 228,44,12,16 visible | - | - | -
+do 622 down
+is 40,-142,200 | - | 228,40,12,104 228,48,12,16 visible | - | scrolling | -
+do 672 wait 300
+is 40,-142,200 | - | 228,40,12,104 228,48,12,16 visible | - | - | -
+do 1006 wait 1200
+is 40,-1143,200 | - | 228,40,12,104 228,95,12,16 visible | - | - | -
+do 2239 up
+is 40,-1143,200 | - | 228,40,12,104 228,95,12,16 visible | - | - | -
+do 2288 press 235,45
+is 40,-1052,200 | - | 228,40,12,104 228,91,12,16 visible | - | scrolling | -
+do 2338 wait 200
+is 40,-1052,200 | - | 228,40,12,104 228,91,12,16 visible | - | - | -
+do 2572 move 235,140
+is 40,-1052,200 | - | 228,40,12,104 228,91,12,16 visible | - | - | -
+do 2689 down
+is 40,-1143,200 | - | 228,40,12,104 228,95,12,16 visible | - | scrolling | -
+do 2739 wait 200
+is 40,-1143,200 | - | 228,40,12,104 228,95,12,16 visible | - | - | -
+do 2971 move 235,120
+is 40,-1143,200 | - | 228,40,12,104 228,95,12,16 visible | - | - | -
+do 3088 wait 1200
+is 40,-1416,200 | - | 228,40,12,104 228,108,12,16 visible | - | - | -
+do 4322 up
+is 40,-1416,200 | - | 228,40,12,104 228,108,12,16 visible | - | - | -
 case alt jumps to the press and drags
 set rows 13
 set type auto
-do 254 move 235,100
-is 40,40 | 228,40,12,104 228,40,12,42 visible | - | at-start | -
-do 373 hold Alt
-is 40,40 | 228,40,12,104 228,40,12,42 visible | - | at-start | -
-do 421 down
-is 40,-58 | 228,40,12,104 228,79,12,42 visible dragging | - | scrolling | -
-do 471 release Alt
-is 40,-58 | 228,40,12,104 228,79,12,42 visible dragging | - | scrolling | -
-do 521 move 235,110
-is 40,-83 | 228,40,12,104 228,89,12,42 visible dragging | - | scrolling | -
-do 638 up
-is 40,-83 | 228,40,12,104 228,89,12,42 visible | - | scrolling | -
+do 354 move 235,100
+is 40,40,200 | - | 228,40,12,104 228,40,12,42 visible | - | at-start | -
+do 471 hold Alt
+is 40,40,200 | - | 228,40,12,104 228,40,12,42 visible | - | at-start | -
+do 520 down
+is 40,-58,200 | - | 228,40,12,104 228,79,12,42 visible dragging | - | scrolling | -
+do 570 release Alt
+is 40,-58,200 | - | 228,40,12,104 228,79,12,42 visible dragging | - | scrolling | -
+do 620 move 235,110
+is 40,-83,200 | - | 228,40,12,104 228,89,12,42 visible dragging | - | scrolling | -
+do 737 up
+is 40,-83,200 | - | 228,40,12,104 228,89,12,42 visible | - | scrolling | -
 case keys scroll it
 set rows 20
 set type scroll
 set animated true
-do 269 key Tab
-is 40,40 | 228,40,12,104 228,40,12,27 | - | at-start | before
-do 321 key Tab
-is 40,40 | 228,40,12,104 228,40,12,27 | - | at-start | view
-do 371 wait 100
-is 40,40 | 228,40,12,104 228,40,12,27 | - | at-start | view
-do 503 key ArrowDown
-is 40,32 | 228,40,12,104 228,42,12,27 visible | - | scrolling | view
-do 554 wait 400
-is 40,0 | 228,40,12,104 228,50,12,27 visible | - | - | view
-do 987 key PageDown
-is 40,-18 | 228,40,12,104 228,55,12,27 visible | - | scrolling | view
-do 1037 wait 400
-is 40,-91 | 228,40,12,104 228,74,12,27 visible | - | - | view
-do 1470 key ArrowUp
-is 40,-83 | 228,40,12,104 228,72,12,27 visible | - | scrolling | view
-do 1520 wait 400
-is 40,-51 | 228,40,12,104 228,64,12,27 visible | - | - | view
-do 1954 key Space
-is 40,-69 | 228,40,12,104 228,68,12,27 visible | - | scrolling | view
-do 2003 wait 400
-is 40,-142 | 228,40,12,104 228,87,12,27 visible | - | - | view
-do 2437 key Shift+Space
-is 40,-124 | 228,40,12,104 228,83,12,27 visible | - | scrolling | view
-do 2486 wait 400
-is 40,-51 | 228,40,12,104 228,64,12,27 visible | - | - | view
-do 2920 key End
-is 40,-93 | 228,40,12,104 228,75,12,27 visible | - | scrolling | view
-do 2970 wait 400
-is 40,-256 | 228,40,12,104 228,117,12,27 visible | - | at-end | view
-do 3404 key PageUp
-is 40,-237 | 228,40,12,104 228,112,12,27 visible | - | scrolling | view
-do 3453 wait 400
-is 40,-165 | 228,40,12,104 228,93,12,27 visible | - | - | view
-do 3887 key Home
-is 40,-123 | 228,40,12,104 228,82,12,27 visible | - | scrolling | view
-do 3936 wait 1200
-is 40,40 | 228,40,12,104 228,40,12,27 | - | at-start | view
+do 280 key Tab
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 | - | at-start | before
+do 344 key Tab
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 | - | at-start | view
+do 387 wait 100
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 | - | at-start | view
+do 519 key ArrowDown
+is 40,33,200 | - | 228,40,12,104 228,42,12,27 visible | - | scrolling | view
+do 569 wait 400
+is 40,0,200 | - | 228,40,12,104 228,50,12,27 visible | - | - | view
+do 1003 key PageDown
+is 40,-18,200 | - | 228,40,12,104 228,55,12,27 visible | - | scrolling | view
+do 1052 wait 400
+is 40,-91,200 | - | 228,40,12,104 228,74,12,27 visible | - | - | view
+do 1486 key ArrowUp
+is 40,-83,200 | - | 228,40,12,104 228,72,12,27 visible | - | scrolling | view
+do 1536 wait 400
+is 40,-51,200 | - | 228,40,12,104 228,64,12,27 visible | - | - | view
+do 1969 key Space
+is 40,-70,200 | - | 228,40,12,104 228,69,12,27 visible | - | scrolling | view
+do 2019 wait 400
+is 40,-142,200 | - | 228,40,12,104 228,87,12,27 visible | - | - | view
+do 2452 key Shift+Space
+is 40,-123,200 | - | 228,40,12,104 228,82,12,27 visible | - | scrolling | view
+do 2502 wait 400
+is 40,-51,200 | - | 228,40,12,104 228,64,12,27 visible | - | - | view
+do 2935 key End
+is 40,-94,200 | - | 228,40,12,104 228,75,12,27 visible | - | scrolling | view
+do 2985 wait 400
+is 40,-256,200 | - | 228,40,12,104 228,117,12,27 visible | - | at-end | view
+do 3419 rows 14
+is 40,-136,200 | - | 228,40,12,104 228,105,12,39 visible | - | at-end+scrolling | view
+do 3468 wait 1200
+is 40,-136,200 | - | 228,40,12,104 228,105,12,39 | - | at-end | view
+do 4702 key PageUp
+is 40,-117,200 | - | 228,40,12,104 228,98,12,39 visible | - | scrolling | view
+do 4752 wait 400
+is 40,-45,200 | - | 228,40,12,104 228,72,12,39 visible | - | - | view
+do 5186 key ArrowUp
+is 40,-37,200 | - | 228,40,12,104 228,69,12,39 visible | - | scrolling | view
+do 5236 key ArrowUp
+is 40,-11,200 | - | 228,40,12,104 228,59,12,39 visible | - | scrolling | view
+do 5285 wait 400
+is 40,35,200 | - | 228,40,12,104 228,42,12,39 visible | - | - | view
+do 5719 key Home
+is 40,36,200 | - | 228,40,12,104 228,41,12,39 visible | - | scrolling | view
+do 5769 wait 1200
+is 40,40,200 | - | 228,40,12,104 228,40,12,39 | - | at-start | view
 case a button inside takes the Tab stop, and keys scroll from it
 set rows 20
 set button true
 set type auto
 set animated true
-do 252 key Tab
-is 40,40 | 228,40,12,104 228,40,12,26 visible | - | at-start | before
-do 303 key Tab
-is 40,40 | 228,40,12,104 228,40,12,26 visible | - | at-start | inside
-do 352 wait 100
-is 40,40 | 228,40,12,104 228,40,12,26 visible | - | at-start | inside
-do 485 key ArrowDown
-is 40,32 | 228,40,12,104 228,42,12,26 visible | - | scrolling | inside
-do 535 wait 400
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | inside
-do 969 key Tab
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | after
-do 1018 wait 100
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | after
-do 1151 key Shift+Tab
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | inside
-do 1201 wait 100
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | inside
-do 1335 key Shift+Tab
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | before
-do 1385 wait 100
-is 40,0 | 228,40,12,104 228,50,12,26 visible | - | - | before
+do 294 key Tab
+is 40,40,200 | 40,100,20,20 | 228,40,12,104 228,40,12,26 visible | - | at-start | before
+do 353 key Tab
+is 40,40,200 | 40,100,20,20 | 228,40,12,104 228,40,12,26 visible | - | at-start | inside
+do 402 wait 100
+is 40,40,200 | 40,100,20,20 | 228,40,12,104 228,40,12,26 visible | - | at-start | inside
+do 534 key ArrowDown
+is 40,32,200 | 40,92,20,20 | 228,40,12,104 228,42,12,26 visible | - | scrolling | inside
+do 584 wait 400
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | inside
+do 1018 key Tab
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | after
+do 1067 wait 100
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | after
+do 1201 key Shift+Tab
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | inside
+do 1250 wait 100
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | inside
+do 1384 key Shift+Tab
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | before
+do 1434 wait 100
+is 40,0,200 | 40,60,20,20 | 228,40,12,104 228,50,12,26 visible | - | - | before
 case it is no Tab stop when everything fits
 set rows 3
+set wide 100
 set type always
-do 250 key Tab
-is 40,40 | 228,40,12,104 - visible | - | at-start+at-end | before
-do 301 key Tab
-is 40,40 | 228,40,12,104 - visible | - | at-start+at-end | after
+do 334 key Tab
+is 40,40,200 | - | 228,40,12,104 - visible | 40,132,200,12 - visible | at-start+at-end | before
+do 385 key Tab
+is 40,40,200 | - | 228,40,12,104 - visible | 40,132,200,12 - visible | at-start+at-end | after
 case both ways
 set rows 20
 set wide 500
 set type auto
-do 298 move 100,80
-is 40,40 | 228,40,12,92 228,40,12,24 visible | 40,132,188,12 40,132,75,12 visible | at-start | -
-do 415 wheel 60,0
-is -20,40 | 228,40,12,92 228,40,12,24 visible | 40,132,188,12 63,132,75,12 visible | at-start | -
-do 965 wheel 60,40
-is -80,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 85,132,75,12 visible | - | -
-do 1515 move 100,135
-is -80,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 85,132,75,12 visible | - | -
-do 1631 down
-is -80,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 85,132,75,12 visible dragging | - | -
-do 1682 move 120,135
-is -133,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 105,132,75,12 visible dragging | scrolling | -
-do 1798 up
-is -133,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 105,132,75,12 visible | scrolling | -
-do 1848 press 45,135
-is 40,0 | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 40,132,75,12 visible | scrolling | -
+do 364 move 100,80
+is 40,40,500 | - | 228,40,12,92 228,40,12,24 visible | 40,132,188,12 40,132,75,12 visible | at-start | -
+do 482 wheel 60,0
+is -20,40,500 | - | 228,40,12,92 228,40,12,24 visible | 40,132,188,12 63,132,75,12 visible | at-start | -
+do 1031 wheel 60,40
+is -80,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 85,132,75,12 visible | - | -
+do 1581 wheel -20,0
+is -60,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 78,132,75,12 visible | - | -
+do 2130 move 100,138
+is -60,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 78,132,75,12 visible | - | -
+do 2247 down
+is -60,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 78,132,75,12 visible dragging | - | -
+do 2297 move 120,138
+is -113,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 98,132,75,12 visible dragging | scrolling | -
+do 2414 up
+is -113,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 98,132,75,12 visible | scrolling | -
+do 2464 press 45,138
+is 40,0,500 | - | 228,40,12,92 228,49,12,24 visible | 40,132,188,12 40,132,75,12 visible | scrolling | -
 case from the right
-set rows 3
+set rows 20
 set wide 500
 set type auto
 set rtl true
-do 297 move 100,80
-is -260,40 | - | 40,132,200,12 160,132,80,12 visible | at-start | -
-do 414 wheel -60,0
-is -200,40 | - | 40,132,200,12 136,132,80,12 visible | - | -
-do 964 move 200,135
-is -200,40 | - | 40,132,200,12 136,132,80,12 visible | - | -
-do 1080 down
-is -200,40 | - | 40,132,200,12 136,132,80,12 visible dragging | - | -
-do 1130 move 180,135
-is -150,40 | - | 40,132,200,12 116,132,80,12 visible dragging | scrolling | -
-do 1247 up
-is -150,40 | - | 40,132,200,12 116,132,80,12 visible | scrolling | -
-do 1296 press 45,135
-is 25,40 | - | 40,132,200,12 46,132,80,12 visible | scrolling | -
+set mark true
+set animated true
+do 347 key Tab
+is -260,40,500 | 220,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 165,132,75,12 visible | at-start | before
+do 397 key Tab
+is -260,40,500 | 220,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 165,132,75,12 visible | at-start | view
+do 447 key ArrowLeft
+is -252,40,500 | 228,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 162,132,75,12 visible | at-start+scrolling | view
+do 496 wait 400
+is -220,40,500 | 260,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 150,132,75,12 visible | at-start | view
+do 929 key ArrowRight
+is -228,40,500 | 252,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 153,132,75,12 visible | at-start+scrolling | view
+do 979 wait 400
+is -260,40,500 | 220,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 165,132,75,12 visible | at-start | view
+do 1412 move 190,138
+is -260,40,500 | 220,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 165,132,75,12 visible | at-start | view
+do 1530 down
+is -260,40,500 | 220,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 165,132,75,12 visible dragging | at-start | -
+do 1580 move 170,138
+is -207,40,500 | 273,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 145,132,75,12 visible dragging | at-start+scrolling | -
+do 1696 up
+is -207,40,500 | 273,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 145,132,75,12 visible | at-start+scrolling | view
+do 1746 wait 400
+is -207,40,500 | 273,100,20,20 | 40,40,12,92 40,40,12,23 visible | 52,132,188,12 145,132,75,12 visible | at-start | view
+case only too wide
+set rows 3
+set wide 500
+set type scroll
+set animated true
+do 327 move 100,80
+is 40,40,500 | - | - | 40,132,200,12 40,132,80,12 | at-start | -
+do 444 wheel 60,0
+is -20,40,500 | - | - | 40,132,200,12 64,132,80,12 visible | - | -
+do 994 wait 1200
+is -20,40,500 | - | - | 40,132,200,12 64,132,80,12 | - | -
+do 2227 wheel 20,0
+is -40,40,500 | - | - | 40,132,200,12 72,132,80,12 visible | - | -
+do 2776 wait 500
+is -40,40,500 | - | - | 40,132,200,12 72,132,80,12 | - | -
+do 3310 wheel 20,0
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 visible | - | -
+do 3859 wait 600
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | -
+do 4494 move 110,138
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | -
+do 4609 down
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 4659 wait 1200
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 5893 move 130,138
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 6010 up
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 6059 wait 1200
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 7294 hold Shift
+is -60,40,500 | - | - | 40,132,200,12 80,132,80,12 | - | view
+do 7343 wheel -60
+is 0,40,500 | - | - | 40,132,200,12 56,132,80,12 visible | - | view
+do 7909 release Shift
+is 0,40,500 | - | - | 40,132,200,12 56,132,80,12 visible | - | view
+do 7959 wait 600
+is 0,40,500 | - | - | 40,132,200,12 56,132,80,12 | - | view
+do 8593 end
+is -260,40,500 | - | - | 40,132,200,12 160,132,80,12 visible | at-end+scrolling | view
+do 8643 wait 600
+is -260,40,500 | - | - | 40,132,200,12 160,132,80,12 visible | at-end | view
+do 9277 start
+is 40,40,500 | - | - | 40,132,200,12 40,132,80,12 visible | at-start+scrolling | view
+do 9327 wait 600
+is 40,40,500 | - | - | 40,132,200,12 40,132,80,12 visible | at-start | view
+case a wheel turning when the thumb is dragged
+set rows 20
+set type auto
+set animated true
+do 341 move 235,60
+is 40,40,200 | - | 228,40,12,104 228,40,12,27 visible | - | at-start | -
+do 459 wheel 200
+is 40,-160,200 | - | 228,40,12,104 228,92,12,27 visible | - | - | -
+do 1023 down
+is 40,-69,200 | - | 228,40,12,104 228,68,12,27 visible | - | scrolling | -
+do 1073 move 235,64
+is 40,-69,200 | - | 228,40,12,104 228,68,12,27 visible | - | - | -
+do 1190 wait 400
+is 40,22,200 | - | 228,40,12,104 228,45,12,27 visible | - | - | -
+do 1623 up
+is 40,22,200 | - | 228,40,12,104 228,45,12,27 visible | - | - | -
+do 1673 wait 100
+is 40,22,200 | - | 228,40,12,104 228,45,12,27 visible | - | - | -
+case one inside another
+set rows 20
+set inner true
+set type auto
+set animated true
+do 320 move 100,60
+is 40,40,200 | 40,40,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 437 wheel 30
+is 40,40,200 | 40,10,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 987 wait 1000
+is 40,40,200 | 40,10,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 2020 wheel 100
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 2570 wait 1000
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 3603 wheel 20
+is 40,20,200 | 40,-20,200,100 | 228,40,12,104 228,45,12,24 visible | - | - | -
+do 4153 wait 600
+is 40,20,200 | 40,-20,200,100 | 228,40,12,104 228,45,12,24 visible | - | - | -
+do 4787 move 100,130
+is 40,20,200 | 40,-20,200,100 | 228,40,12,104 228,45,12,24 visible | - | - | -
+do 4903 wheel -100
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 5453 wait 600
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | -
+do 6086 key Tab
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | before
+do 6137 key Tab
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 6187 wait 100
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 6320 key ArrowUp
+is 40,40,200 | 40,8,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 6370 wait 400
+is 40,40,200 | 40,40,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 6803 key ArrowUp
+is 40,40,200 | 40,40,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 6854 wait 400
+is 40,40,200 | 40,40,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 7287 key ArrowDown
+is 40,40,200 | 40,32,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 7336 wait 400
+is 40,40,200 | 40,0,200,100 | 228,40,12,104 228,40,12,24 visible | - | at-start | inner-view
+do 7770 key ArrowDown
+is 40,32,200 | 40,-8,200,100 | 228,40,12,104 228,42,12,23 visible | - | scrolling | inner-view
+do 7820 wait 400
+is 40,0,200 | 40,-40,200,100 | 228,40,12,104 228,49,12,24 visible | - | - | inner-view
 case it follows the end until it is scrolled up
 set rows 20
 set stickToEnd true
-do 261 rows 25
-is 40,-356 | 228,40,12,104 228,122,12,22 | - | at-end+sticking | -
-do 312 move 100,80
-is 40,-356 | 228,40,12,104 228,122,12,22 visible | - | at-end+sticking | -
-do 429 wheel -40
-is 40,-316 | 228,40,12,104 228,114,12,22 visible | - | - | -
-do 978 rows 30
-is 40,-316 | 228,40,12,104 228,102,12,18 visible | - | - | -
-do 1028 wheel 60
-is 40,-376 | 228,40,12,104 228,112,12,18 visible | - | - | -
-do 1577 rows 32
-is 40,-376 | 228,40,12,104 228,108,12,17 visible | - | - | -
-do 1628 wheel 1000
-is 40,-496 | 228,40,12,104 228,127,12,17 visible | - | at-end+sticking | -
-do 2178 rows 35
-is 40,-556 | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | -
+do 273 rows 25
+is 40,-356,200 | - | 228,40,12,104 228,122,12,22 | - | at-end+sticking | -
+do 336 move 100,80
+is 40,-356,200 | - | 228,40,12,104 228,122,12,22 visible | - | at-end+sticking | -
+do 450 wheel -40
+is 40,-316,200 | - | 228,40,12,104 228,114,12,22 visible | - | - | -
+do 1000 rows 30
+is 40,-316,200 | - | 228,40,12,104 228,102,12,18 visible | - | - | -
+do 1050 wheel 60
+is 40,-376,200 | - | 228,40,12,104 228,112,12,18 visible | - | - | -
+do 1600 rows 32
+is 40,-376,200 | - | 228,40,12,104 228,108,12,17 visible | - | - | -
+do 1649 wheel 1000
+is 40,-496,200 | - | 228,40,12,104 228,127,12,17 visible | - | at-end+sticking | -
+do 2199 rows 35
+is 40,-556,200 | - | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | -
+do 2249 down
+is 40,-556,200 | - | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | view
+do 2299 rows 38
+is 40,-556,200 | - | 228,40,12,104 228,120,12,16 visible | - | sticking | view
+do 2349 up
+is 40,-616,200 | - | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | view
+do 2400 rows 40
+is 40,-656,200 | - | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | view
+do 2449 move 235,138
+is 40,-656,200 | - | 228,40,12,104 228,128,12,16 visible | - | at-end+sticking | view
+do 2566 down
+is 40,-656,200 | - | 228,40,12,104 228,128,12,16 visible dragging | - | at-end+sticking | -
+do 2616 rows 42
+is 40,-656,200 | - | 228,40,12,104 228,123,12,16 visible dragging | - | sticking | -
+do 2666 move 235,100
+is 40,-338,200 | - | 228,40,12,104 228,85,12,16 visible dragging | - | scrolling | -
+do 2783 up
+is 40,-338,200 | - | 228,40,12,104 228,85,12,16 visible | - | scrolling | view
+do 2833 rows 44
+is 40,-338,200 | - | 228,40,12,104 228,83,12,16 visible | - | - | view
 case to the end and to the start from code
 set rows 20
 set stickToEnd true
 set glides true
 set animated true
-do 259 move 100,80
-is 40,-256 | 228,40,12,104 228,117,12,27 visible | - | at-end+sticking | -
-do 376 wheel -300
-is 40,40 | 228,40,12,104 228,40,12,27 visible | - | at-start | -
-do 926 end
-is 40,-104 | 228,40,12,104 228,77,12,27 visible | - | scrolling+sticking | -
-do 976 rows 24
-is 40,-217 | 228,40,12,104 228,96,12,23 visible | - | scrolling+sticking | -
-do 1026 wait 900
-is 40,-336 | 228,40,12,104 228,121,12,23 visible | - | at-end+sticking | -
-do 1959 rows 26
-is 40,-376 | 228,40,12,104 228,123,12,21 visible | - | at-end+sticking | -
-do 2009 wait 100
-is 40,-376 | 228,40,12,104 228,123,12,21 visible | - | at-end+sticking | -
-do 2142 start
-is 40,-374 | 228,40,12,104 228,123,12,21 visible | - | scrolling | -
-do 2192 wait 1000
-is 40,40 | 228,40,12,104 228,40,12,21 visible | - | at-start | -
+do 331 move 100,80
+is at-end+sticking | -
+do 449 wheel -300
+is at-start | -
+do 998 wait 400
+is at-start | -
+do 1431 end
+is scrolling+sticking | -
+do 1481 wait 100
+is scrolling+sticking | -
+do 1631 start
+is scrolling | -
+do 1681 wait 1000
+is at-start | -
+do 2714 end
+is scrolling+sticking | -
+do 2764 end
+is scrolling+sticking | -
+do 2815 wait 160
+is scrolling+sticking | -
+do 3014 wait 600
+is at-end+sticking | -
+do 3647 rows 26
+is at-end+sticking | -
+do 3697 wait 100
+is at-end+sticking | -
+do 3831 end
+is at-end+sticking | -
+do 3880 wait 64
+is at-end+sticking | -
+do 3981 wheel -100
+is - | -
+do 4530 end
+is scrolling+sticking | -
+do 4581 wait 300
+is at-end+scrolling+sticking | -
