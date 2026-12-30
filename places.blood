@@ -45,6 +45,9 @@ pub service Places {
     /// The part that focus is on or inside of now, of those.
     fn recovering() -> Option<Recovery>
     fn note_recovering(recovery: Option<Recovery>)
+    /// Where the caret is in the focused text field, or what it selects: byte offsets.
+    fn caret() -> Option<Caret>
+    fn note_caret(caret: Option<Caret>)
     /// Has a screen reader say `text`, for a change on screen that focus doesn't move to. The same
     /// text twice is said twice. A newer text takes the place of one that was not said yet.
     fn announce(text: str, priority: Priority)
@@ -62,6 +65,12 @@ pub service Places {
 pub struct Recovery {
     pub id: ui.Id
     pub to: Vec<ui.Id>
+}
+
+@derive(Copy, Eq)
+pub struct Caret {
+    pub start: u64
+    pub end: u64
 }
 
 /// A part of a group that shares one Tab stop.
@@ -136,6 +145,7 @@ priv struct Known {
     focused_group: Option<ui.Id> = .None
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
+    caret: Option<Caret> = .None
     polite: str = ""
     assertive: str = ""
     focused: ui.Id = ui.Id.none()
@@ -277,6 +287,12 @@ pub layer Places.Live: Places {
     fn note_recovering(recovery: Option<Recovery>) {
         known.with { mut k => k.recovering = recovery.clone() }
     }
+    fn caret() -> Option<Caret> {
+        known.with { mut k => k.caret }
+    }
+    fn note_caret(caret: Option<Caret>) {
+        known.with { mut k => k.caret = caret }
+    }
     fn announce(text: str, priority: Priority) {
         known.with { mut k =>
             match priority {
@@ -315,8 +331,17 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let has_moved = is_active && rove(mut scene)
     let holder = Places.take_holder()
     let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
+    Places.note_caret(caret_in(scene))
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Places.take_changed() || has_switched || has_recovered || has_moved || is_held
+}
+
+priv fn caret_in<Msg>(scene: ui.Scene<Msg>) -> Option<Caret> {
+    if scene.eph.selection is .Some(range) {
+        return .Some(Caret { start: std.num.min(range.anchor, range.head).to_u64(), end: std.num.max(range.anchor, range.head).to_u64() })
+    }
+    let caret = scene.eph.caret?
+    .Some(Caret { start: caret.at.to_u64(), end: caret.at.to_u64() })
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
