@@ -394,8 +394,10 @@ pub layer Places.Live: Places, System {
         known.with { mut k =>
             let was_moved = id == k.moving_to
             if id == k.focused && !was_moved { return }
-            if !id.is_none() && id != k.focused { k.is_focus_from_keyboard = is_from_keyboard && !was_moved }
-            k.moving_to = ui.Id.none()
+            if !id.is_none() {
+                if id != k.focused { k.is_focus_from_keyboard = is_from_keyboard && !was_moved }
+                k.moving_to = ui.Id.none()
+            }
             k.focused = id
         }
     }

@@ -19,9 +19,10 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, 
     }
 }
 
-/// Keeps the part drawn last usable above every popup, like a stack of toasts: a press in it
-/// closes none of them. Draw it after them, as a direct child of [[layers]].
-pub fn persistent_layer<Msg>(v: ui.View<Msg>) needs { Places } {
+/// Draws `body` above every popup, like a stack of toasts: it stays usable, and a press in it
+/// closes none of them. Call it after them, as a direct child of [[layers]].
+pub fn persistent_layer<Msg>(mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.stack(name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v => body(mut v) }
     Places.keep_usable(last_part(v))
 }
 
@@ -113,7 +114,7 @@ priv struct Stop {
 priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
     let seen = Places.seen()
     if seen.restores_pointer_focus is .Some(is_from_pointer) && scene.focused() == seen.focus { scene.eph.pointer_focus = is_from_pointer }
-    let stack = stack_of(scene, seen)
+    let stack = stack_of(mut scene, seen)
     let next = Seen { restores_pointer_focus: .None, ..seen.clone() }
     let told: Vec<ui.Input> = []
     if has_switched && !is_active {
@@ -131,7 +132,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     }
     next.focus = scene.focused()
     next.tabs = [stop.id for stop in tab_stops(scene, stack)]
-    next.focus_is_in = stack.around(path_to(scene, next.focus))
+    next.focus_is_in = stack.holding(path_to(scene, next.focus))
     let is_waiting = !Places.moving_to().is_none() && next.focus != Places.moving_to()
     if next.focus == Places.moving_to() && !next.focus.is_none() { scene.eph.pointer_focus = next.is_held || Places.is_moved_by_pointer() }
     next.is_from_pointer = scene.eph.pointer_focus
@@ -143,12 +144,13 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     (has_changed, told)
 }
 
-priv fn stack_of<Msg>(scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places } {
+priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places } {
     let stack = Stack { popups: [], ids: [], parents: [], openers: [], closers: [], usable: [] }
     for popup in Places.popups() {
         let id = popup_content_id(popup)
         if scene.rect_of(id) is .None {
             Places.forget_popup(id)
+            let _ = scene.eph.scroll_by(popup_frame_id(popup), 0.0, 0.0, scene.now_ns)
         } else if popup.is_open() {
             stack.popups.push(popup.clone())
             stack.ids.push(id)
@@ -198,6 +200,11 @@ priv fn Stack.around(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
         id = s.parents[at]
     }
     around
+}
+
+priv fn Stack.holding(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
+    for id in s.usable { if path.contains(id) { return s.ids.clone() } }
+    s.around(path)
 }
 
 priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
@@ -411,7 +418,7 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         return
     }
     let (path, before) = (path_to(scene, focus), path_to(scene, seen.focus))
-    let around = stack.around(path)
+    let around = stack.holding(path)
     for i in 0..stack.ids.len() {
         let was_inside = seen.focus_is_in.contains(stack.ids[i])
         let trigger = stack.popups[i].trigger ?? ui.Id.none()

@@ -1,5 +1,6 @@
 namespace sinew
 
+priv const FRAME: str = "frame"
 priv const LINE: str = "line"
 priv const CONTENT: str = "content"
 
@@ -408,12 +409,13 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
     let (left, top) = (std.num.max(0.0, place.x), std.num.max(0.0, place.y))
     let below = std.num.max(0.0, v.height() - place.y - popup_height(p, place))
     let across = match p.anchor {
-        .Window { x, y } => ui.Box { h: .Fill, justify: x, align: y }
+        .Window { x, y } => ui.Box { min_h: v.height(), justify: x, align: y }
         _ => ui.Box { w: .Fixed { pt: left + v.vp().w } }
     }
     let window = v.open_col(p.name, cover)
     p.bind_keys(mut v, wrap)
     if is_above { v.space() } else if is_beside { v.spacer("above", .Fill, .Fixed { pt: top }) }
+    let frame = if is_beside { v.open_col(FRAME, ui.Box {}) } else { v.open_scroll(FRAME, ui.Box.fill()) }
     let line = v.open_row(LINE, across)
     if is_beside { v.spacer("beside", .Fixed { pt: left }, .Fixed { pt: 0.0 }) }
     v.col(CONTENT, ui.Box { w: .Hug, h: .Hug, style: v.style(shown) }) { mut v =>
@@ -432,6 +434,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
         }
     }
     v.end(move line)
+    v.end(move frame)
     if is_above { v.spacer("below", .Fill, .Fixed { pt: below }) }
     v.end(move window)
     if p.is_open() && keeps_press(p) { v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take } }
@@ -534,7 +537,11 @@ pub fn Popup.stack(p: Popup) -> u64 needs { Places } {
 }
 
 priv fn popup_content_id(p: Popup) -> ui.Id {
-    popup_cover_id(p).child(LINE).child(CONTENT)
+    popup_frame_id(p).child(LINE).child(CONTENT)
+}
+
+priv fn popup_frame_id(p: Popup) -> ui.Id {
+    popup_cover_id(p).child(FRAME)
 }
 
 priv fn popup_cover_id(p: Popup) -> ui.Id {
