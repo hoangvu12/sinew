@@ -1,0 +1,515 @@
+namespace sinew
+
+/// One part of a date or a time.
+@derive(Copy, Eq, Hash, Show)
+pub enum DateUnit {
+    Year
+    Month
+    Day
+    Hour
+    Minute
+    Second
+    /// AM or PM.
+    Period
+}
+
+/// The smallest unit a date input shows. `Day` shows a date alone.
+@derive(Copy, Eq, Hash, Show)
+pub enum DateGranularity {
+    Day
+    Hour
+    Minute
+    Second
+}
+
+/// One piece of a date input, in the order they are drawn.
+@derive(Eq, Show)
+pub struct DateSegment {
+    /// What is typed in it. `.None` for the text between two of them, like a slash.
+    pub unit: Option<DateUnit>
+    /// What it shows. Empty until something is typed.
+    pub text: str
+}
+
+/// What happened to a date input. Hand it to [[DateInput.on]] or [[DateInput.propose]]. `Set` is
+/// for code, like a button for today.
+pub enum DateInput.Event {
+    Field { unit: DateUnit, edit: ui.FieldChange }
+    Key { unit: DateUnit, key: ui.KeyIn, is_rtl: bool }
+    Left { unit: DateUnit }
+    Near { x: f32 }
+    Set { value: Option<str> }
+}
+
+/// What a date input wants to change. Set `value` to `.None` to refuse it.
+pub struct DateInput.Change {
+    /// The value, itself `.None` while a part is empty.
+    pub value: Option<Option<str>>
+    pub reason: Reason
+    pub source: Source
+    priv next: DateInput
+    priv focus: Option<DateUnit> = .None
+}
+
+/// A field for a date, a time or both, typed in parts. Digits fill a part and go on to the next,
+/// the arrows step it, and a pasted date fills them all. A value is the text of ISO 8601, like
+/// "2026-10-16", "2026-10-16T09:30" or "09:30". `name` tells it from the window's others.
+pub struct DateInput {
+    pub name: str
+    /// Whether it takes a date, and not a time alone.
+    pub has_date: bool = true
+    pub granularity: DateGranularity = .Day
+    pub pattern: DatePattern = DatePattern {}
+    pub is_24_hour: bool = false
+    /// The first value that is fine. A date alone counts for its whole day.
+    pub min: Option<str> = .None
+    pub max: Option<str> = .None
+    /// Whether a date can't be taken, like a day that is fully booked.
+    pub is_unavailable: Option<fn(std.time.Date) -> bool> = .None
+    pub disabled: bool = false
+    pub read_only: bool = false
+    /// Where the arrows start in an empty part, and what a year in two digits is near to.
+    pub today: std.time.Date
+    pub value: Option<str> = .None
+    priv fields: [Option<i64>; 7] = NO_FIELDS
+    priv typed_over: Option<Option<str>> = .None
+    priv typing: Option<(DateUnit, str)> = .None
+    priv advanced_to: Option<DateUnit> = .None
+    priv rev: u64 = 0
+}
+
+priv const NO_FIELDS: [Option<i64>; 7] = [.None, .None, .None, .None, .None, .None, .None]
+
+pub fn DateInput.new(name: str, today: std.time.Date) -> DateInput { DateInput { name: name.clone(), today } }
+
+/// A field for a time of day.
+pub fn DateInput.for_time(name: str, today: std.time.Date) -> DateInput {
+    DateInput { name: name.clone(), today, has_date: false, granularity: .Minute }
+}
+
+/// The parts to draw: [[DateInput.segment]] for each with a `unit`, and the text of the others.
+pub fn DateInput.segments(d: DateInput) -> Vec<DateSegment> {
+    let segments: Vec<DateSegment> = []
+    for (unit, before) in d.layout() {
+        if !segments.is_empty() { segments.push(DateSegment { unit: .None, text: before.clone() }) }
+        segments.push(DateSegment { unit: .Some(unit), text: d.text_in(unit) })
+    }
+    segments
+}
+
+/// What is wrong with it, for [[Field.check]]: a part is still empty, or the value is too early,
+/// too late or unavailable. Empty when nothing is.
+pub fn DateInput.problem(d: DateInput) -> str {
+    let what = if d.has_date { "date" } else { "time" }
+    let Option.Some(value) = d.value.clone() else {
+        let fields = d.shown_fields()
+        return if fields == NO_FIELDS { "" } else { "Enter a valid $what." }
+    }
+    if d.min.clone() is .Some(min) && is_before(value, min) { return "Value must be ${d.written(min)} or later." }
+    if d.max.clone() is .Some(max) && is_before(max, value) { return "Value must be ${d.written(max)} or earlier." }
+    if d.is_unavailable is .Some(is_unavailable) && moment_in(value) is .Some(moment) && moment.date is .Some(date) && is_unavailable(date) { return "This date isn't available." }
+    ""
+}
+
+/// What `event` would change, without changing it.
+pub fn DateInput.propose(d: DateInput, move event: DateInput.Event) -> DateInput.Change needs { Places } {
+    let change = DateInput.Change { value: .None, reason: .InputChange, source: .Keyboard, next: d.clone() }
+    let is_locked = d.disabled || d.read_only
+    change.next.rev += 1
+    match move event {
+        .Field { unit, edit } => match edit.operation {
+            .Type | .Commit => change.type_text(unit, edit.text)
+            .Paste => change.paste(edit.text)
+            .Cut => change.remove(unit, false)
+            _ => ()
+        }
+        .Key { unit, key, is_rtl } => match key {
+            .Left | .Right => change.focus = d.beside(unit, (key is .Right) != is_rtl)
+            .Enter => change.finish()
+            _ if is_locked => ()
+            .Backspace | .Delete => change.remove(unit, key is .Backspace)
+            _ => change.step(unit, key)
+        }
+        .Left { unit } => {
+            if d.advanced_to == .Some(unit) { change.next.advanced_to = .None }
+            if d.typing is .Some((typed, _)) && typed == unit { change.finish() }
+        }
+        .Near { x } => change.focus = d.nearest(x)
+        .Set { value } => {
+            change.reason = .Imperative
+            change.source = .Programmatic
+            if value is .None || d.normal(value ?? "") is .Some(_) { change.take(if value is .Some(text) { d.normal(text) } else { .None }) }
+        }
+    }
+    change
+}
+
+/// Carries out what [[DateInput.propose]] returned. A refused change puts the parts back.
+pub fn DateInput.apply<Msg>(mut d: DateInput, move change: DateInput.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    let value = change.value.clone() ?? d.value.clone()
+    if change.focus is .Some(unit) { focus_field(part_name(d.name, unit), mut cmds) }
+    d = change.next
+    d.value = value
+}
+
+/// [[DateInput.propose]] and [[DateInput.apply]] in one, for an app that refuses nothing.
+pub fn DateInput.on<Msg>(mut d: DateInput, move event: DateInput.Event, mut cmds: ui.Cmds<Msg>) -> DateInput.Change needs { Places } {
+    let change = d.propose(move event)
+    d.apply(change.clone(), mut cmds)
+    change
+}
+
+/// Moves focus to a part, or to the first one.
+pub fn DateInput.focus<Msg>(d: DateInput, mut cmds: ui.Cmds<Msg>, unit: Option<DateUnit> = .None) needs { Places } {
+    focus_field(part_name(d.name, unit ?? d.layout()[0].0), mut cmds)
+}
+
+/// Draws one of [[DateInput.segments]] that has a `unit`.
+pub fn DateInput.segment<Msg>(d: DateInput, mut v: ui.View<Msg>, segment: DateSegment, spec: ui.FieldSpec, wrap: (move DateInput.Event) -> Msg) needs { Places } {
+    let .Some(unit) = segment.unit else { return }
+    let is_rtl = v.rtl()
+    let field = ui.TextField { value: segment.text.clone(), rev: d.rev, read_only: d.read_only }
+    field.select_all()
+    v.text_field("$unit", if unit is .Year { "––––" } else { "––" }, field, spec) { move edit => wrap(.Field { unit, edit }) }
+    Places.name_part(field_name(part_name(d.name, unit)), v.last_id())
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key, .. } => if d.wants(key, input.mods) { .Send(wrap(.Key { unit, key, is_rtl })) } else { .Pass }
+            .Blur => .Send(wrap(.Left { unit }))
+            _ => .Pass
+        }
+    }
+    v.describe_label(unit_name(unit))
+    if d.disabled { v.describe(ui.DISABLED, segment.text) }
+}
+
+/// Attaches to the container drawn last, so a press beside the parts goes to the nearest one.
+pub fn DateInput.root<Msg>(d: DateInput, mut v: ui.View<Msg>, wrap: (move DateInput.Event) -> Msg) needs { Places } {
+    v.on_input { move input =>
+        if input.kind is .Down { button: .Left, .. } && !d.disabled { .Send(wrap(.Near { x: input.rect.x + input.x })) } else { .Pass }
+    }
+    Places.pass_over(last_part(v))
+}
+
+priv fn part_name(name: str, unit: DateUnit) -> str { "$name $unit" }
+
+priv fn unit_name(unit: DateUnit) -> str {
+    match unit { .Year => "year", .Month => "month", .Day => "day", .Hour => "hour", .Minute => "minute", .Second => "second", .Period => "AM/PM" }
+}
+
+priv fn place_of(unit: DateUnit) -> u64 {
+    match unit { .Year => 0, .Month => 1, .Day => 2, .Hour => 3, .Minute => 4, .Second => 5, .Period => 6 }
+}
+
+priv fn DateInput.wants(d: DateInput, key: ui.KeyIn, mods: ui.Mods) -> bool {
+    if mods.ctrl || mods.cmd || mods.opt { return false }
+    match key {
+        .Left | .Right | .Up | .Down | .PageUp | .PageDown | .Home | .End | .Backspace | .Delete => true
+        .Enter => d.typing is .Some(_)
+        _ => false
+    }
+}
+
+priv fn DateInput.layout(d: DateInput) -> Vec<(DateUnit, str)> {
+    let parts: Vec<(DateUnit, str)> = []
+    if d.has_date {
+        let units: [DateUnit; 3] = match d.pattern.order {
+            .MonthDayYear => [.Month, .Day, .Year]
+            .DayMonthYear => [.Day, .Month, .Year]
+            .YearMonthDay => [.Year, .Month, .Day]
+        }
+        for unit in units { parts.push((unit, d.pattern.separator.clone())) }
+    }
+    if d.granularity is .Day { return parts }
+    parts.push((.Hour, ", "))
+    if !(d.granularity is .Hour) { parts.push((.Minute, ":")) }
+    if d.granularity is .Second { parts.push((.Second, ":")) }
+    if !d.is_24_hour { parts.push((.Period, " ")) }
+    parts
+}
+
+priv fn DateInput.beside(d: DateInput, unit: DateUnit, is_after: bool) -> Option<DateUnit> {
+    let layout = d.layout()
+    for at in 0..layout.len() {
+        if layout[at].0 != unit { continue }
+        if is_after { return if at + 1 < layout.len() { .Some(layout[at + 1].0) } else { .None } }
+        return if at > 0 { .Some(layout[at - 1].0) } else { .None }
+    }
+    .None
+}
+
+priv fn DateInput.nearest(d: DateInput, x: f32) -> Option<DateUnit> needs { Places } {
+    let nearest: Option<DateUnit> = .None
+    let least = std.f32.INFINITY
+    for (unit, _) in d.layout() {
+        let Option.Some(id) = Places.part_named(field_name(part_name(d.name, unit))) else { continue }
+        let rect = Places.of(id) ?? ui.Rect.zero()
+        let distance = std.num.max(std.num.max(rect.x - x, x - rect.right()), 0.0)
+        if distance < least {
+            least = distance
+            nearest = .Some(unit)
+        }
+    }
+    nearest
+}
+
+priv fn DateInput.is_editing(d: DateInput) -> bool { d.typed_over == .Some(d.value.clone()) }
+
+priv fn DateInput.shown_fields(d: DateInput) -> [Option<i64>; 7] {
+    if d.is_editing() { d.fields } else { d.fields_of(d.value ?? "") }
+}
+
+priv fn DateInput.typed_in(d: DateInput, unit: DateUnit) -> str {
+    if d.is_editing() && d.typing.clone() is .Some((typed, text)) && typed == unit { text } else { "" }
+}
+
+priv fn DateInput.text_in(d: DateInput, unit: DateUnit) -> str {
+    let typed = d.typed_in(unit)
+    if !typed.is_empty() { return typed }
+    let .Some(value) = d.shown_fields()[place_of(unit)] else { return "" }
+    match unit {
+        .Period => if value == 0 { "AM" } else { "PM" }
+        _ => padded(value, digits_of(unit))
+    }
+}
+
+priv fn digits_of(unit: DateUnit) -> u64 { if unit is .Year { 4 } else { 2 } }
+
+priv fn DateInput.written(d: DateInput, bound: str) -> str {
+    let shown = DateInput { value: .Some(bound.clone()), typed_over: .None, granularity: if bound.contains("T") || !d.has_date { d.granularity } else { .Day }, ..d.clone() }
+    std.text.join([segment.text.clone() for segment in shown.segments()], "")
+}
+
+@derive(Copy)
+priv struct Moment {
+    date: Option<std.time.Date>
+    seconds: Option<i64>
+}
+
+priv fn moment_in(text: str) -> Option<Moment> {
+    let halves = text.split("T")
+    let has_date = !text.contains(":") || halves.len() == 2
+    let date: Option<std.time.Date> = .None
+    if has_date {
+        date = .Some(std.time.parse_date(halves[0]) catch { _ => return .None })
+        if halves.len() == 1 { return .Some(Moment { date, seconds: .None }) }
+    }
+    .Some(Moment { date, seconds: .Some(seconds_in(halves[halves.len() - 1])?) })
+}
+
+priv fn seconds_in(text: str) -> Option<i64> {
+    let parts = text.split(":")
+    if parts.len() < 2 || parts.len() > 3 { return .None }
+    let whole = [part.split(".")[0].clone() for part in parts]
+    for part in whole { if part.len() != 2 || !is_all(part, std.text.is_ascii_digit) { return .None } }
+    let numbers = [parsed(part).to_i64() for part in whole]
+    let last: i64 = if numbers.len() == 3 { numbers[2] } else { 0 }
+    if numbers[0] > 23 || numbers[1] > 59 || last > 59 { return .None }
+    .Some(numbers[0] * 3600 + numbers[1] * 60 + last)
+}
+
+priv fn is_before(first: str, second: str) -> bool {
+    let (Option.Some(a), Option.Some(b)) = (moment_in(first), moment_in(second)) else { return false }
+    let (a_day, b_day) = (day_number(a), day_number(b))
+    if a_day != b_day { return a_day < b_day }
+    a.seconds is .Some(a_seconds) && b.seconds is .Some(b_seconds) && a_seconds < b_seconds
+}
+
+priv fn day_number(moment: Moment) -> i64 {
+    if moment.date is .Some(date) { std.time.days_from_civil(date) } else { 0 }
+}
+
+priv fn DateInput.fields_of(d: DateInput, value: str) -> [Option<i64>; 7] {
+    let fields = NO_FIELDS
+    let .Some(moment) = moment_in(value) else { return fields }
+    if d.has_date {
+        let .Some(date) = moment.date else { return fields }
+        fields[0] = .Some(date.year.to_i64())
+        fields[1] = .Some(date.month.to_i64())
+        fields[2] = .Some(date.day.to_i64())
+    } else if moment.seconds is .None {
+        return fields
+    }
+    let seconds = moment.seconds ?? 0
+    let hour = seconds / 3600
+    fields[3] = .Some(if d.is_24_hour { hour } else { (hour + 11) % 12 + 1 })
+    fields[4] = .Some(seconds / 60 % 60)
+    fields[5] = .Some(seconds % 60)
+    fields[6] = .Some(hour / 12)
+    fields
+}
+
+priv fn DateInput.value_of(d: DateInput, fields: [Option<i64>; 7]) -> Option<str> {
+    for (unit, _) in d.layout() { if fields[place_of(unit)] is .None { return .None } }
+    let number = [field ?? 0 for field in fields]
+    let date = "${padded(number[0], 4)}-${padded(number[1], 2)}-${padded(number[2], 2)}"
+    if d.granularity is .Day { return .Some(date) }
+    let hour = if d.is_24_hour { number[3] } else { number[3] % 12 + number[6] * 12 }
+    let time = "${padded(hour, 2)}:${padded(number[4], 2)}"
+    if d.granularity is .Second { time = "$time:${padded(number[5], 2)}" }
+    .Some(if d.has_date { "${date}T$time" } else { time })
+}
+
+priv fn DateInput.normal(d: DateInput, value: str) -> Option<str> {
+    let fields = d.fields_of(value)
+    if fields == NO_FIELDS { .None } else { d.value_of(fields) }
+}
+
+priv fn DateInput.bounds(d: DateInput, unit: DateUnit, fields: [Option<i64>; 7]) -> (i64, i64) {
+    match unit {
+        .Year => (1, 9999)
+        .Month => (1, 12)
+        .Day => (1, last_day(fields))
+        .Hour => if d.is_24_hour { (0, 23) } else { (1, 12) }
+        .Minute | .Second => (0, 59)
+        .Period => (0, 1)
+    }
+}
+
+priv fn last_day(fields: [Option<i64>; 7]) -> i64 {
+    let .Some(month) = fields[1] else { return 31 }
+    std.time.days_in_month((fields[0] ?? 2000).to_i32(), std.time.Month(month.to_u8())).to_i64()
+}
+
+priv fn with_real_day(fields: [Option<i64>; 7]) -> [Option<i64>; 7] {
+    let next = fields
+    if next[2] is .Some(day) { next[2] = .Some(std.num.min(day, last_day(fields))) }
+    next
+}
+
+priv fn DateInput.Change.take(mut c: DateInput.Change, value: Option<str>) {
+    c.next.typing = .None
+    c.next.typed_over = .None
+    c.report(value)
+}
+
+priv fn DateInput.Change.report(mut c: DateInput.Change, value: Option<str>) {
+    if value == c.next.value { return }
+    c.next.value = value.clone()
+    c.value = .Some(value.clone())
+}
+
+priv fn DateInput.Change.edit(mut c: DateInput.Change, fields: [Option<i64>; 7], typing: Option<(DateUnit, str)>) {
+    if typing is .None { c.report(c.next.value_of(fields)) }
+    c.next.fields = fields
+    c.next.typing = typing.clone()
+    c.next.typed_over = .Some(c.next.value.clone())
+}
+
+priv fn DateInput.Change.finish(mut c: DateInput.Change) {
+    if c.next.is_editing() && c.next.typing is .Some(_) { c.edit(with_real_day(c.next.fields), .None) }
+}
+
+priv fn DateInput.Change.step(mut c: DateInput.Change, unit: DateUnit, key: ui.KeyIn) {
+    let fields = c.next.shown_fields()
+    let (min, max) = c.next.bounds(unit, fields)
+    let is_up = key is .Up | .PageUp
+    let size: i64 = if !(key is .PageUp | .PageDown) { 1 } else {
+        match unit { .Year => 5, .Month => 3, .Day => 7, .Hour => 3, .Period => 1, _ => 15 }
+    }
+    let start = match unit {
+        .Year => c.next.today.year.to_i64()
+        .Month => c.next.today.month.to_i64()
+        .Day => std.num.min(c.next.today.day.to_i64(), max)
+        _ => if is_up { min } else { max }
+    }
+    let next = match key {
+        .Home => min
+        .End => max
+        _ => if fields[place_of(unit)] is .Some(now) { min + std.i64.rem_floor(now - min + (if is_up { size } else { -size }), max - min + 1) } else { start }
+    }
+    fields[place_of(unit)] = .Some(next)
+    c.reason = .StepKey
+    c.edit(with_real_day(fields), .None)
+}
+
+priv fn DateInput.Change.remove(mut c: DateInput.Change, unit: DateUnit, is_backward: bool) {
+    let fields = c.next.shown_fields()
+    let typed = c.next.typed_in(unit)
+    if is_backward && typed.len() > 1 {
+        let left = typed[0..typed.len() - 1].clone()
+        let (next, _, _) = c.next.with_digit(fields, unit, "", left)
+        c.edit(next, .Some((unit, left)))
+    } else if fields[place_of(unit)] is .Some(_) || !typed.is_empty() {
+        fields[place_of(unit)] = .None
+        c.edit(fields, .None)
+    } else if is_backward {
+        c.focus = c.next.beside(unit, false)
+    }
+}
+
+priv fn DateInput.with_digit(d: DateInput, fields: [Option<i64>; 7], unit: DateUnit, typed: str, digit: str) -> ([Option<i64>; 7], str, bool) {
+    let (min, max) = d.bounds(unit, fields)
+    let text = "$typed$digit"
+    if text.len() > digits_of(unit) || parsed(text).to_i64() > max { text = digit.clone() }
+    let number = parsed(text).to_i64()
+    let is_done = text.len() >= digits_of(unit) || number * 10 > max
+    let next = fields
+    next[place_of(unit)] = if number >= min && number <= max { .Some(number) } else { .None }
+    (if unit is .Year && !is_done { next } else { with_real_day(next) }, text, is_done)
+}
+
+priv fn DateInput.Change.type_text(mut c: DateInput.Change, first: DateUnit, text: str) {
+    let unit = first
+    for typed in text.chars() {
+        let letter = typed_letter(typed)
+        let has_advanced = c.next.advanced_to == .Some(unit)
+        c.next.advanced_to = .None
+        let fields = c.next.shown_fields()
+        let is_done = false
+        if is_all(letter, std.text.is_ascii_digit) {
+            if unit is .Period { continue }
+            let (next, shown, is_full) = c.next.with_digit(fields, unit, c.next.typed_in(unit), letter)
+            c.edit(next, if is_full { .None } else { .Some((unit, shown)) })
+            is_done = is_full
+        } else if " /.,:-–".contains(letter) {
+            if has_advanced || c.next.typed_in(unit).is_empty() && fields[place_of(unit)] is .None { continue }
+            c.finish()
+            let .Some(after) = c.next.beside(unit, true) else { return }
+            unit = after
+            c.focus = .Some(after)
+            continue
+        } else if !c.next.is_24_hour && "apAP".contains(letter) {
+            fields[6] = .Some(if "aA".contains(letter) { 0 } else { 1 })
+            c.edit(fields, .None)
+            is_done = unit is .Period
+        }
+        if is_done && c.next.beside(unit, true) is .Some(after) {
+            unit = after
+            c.focus = .Some(after)
+            c.next.advanced_to = .Some(after)
+        }
+    }
+}
+
+priv fn DateInput.Change.paste(mut c: DateInput.Change, text: str) {
+    let d = c.next.clone()
+    c.reason = .Paste
+    let value = d.normal(text.trim())
+    if value is .None {
+        let read: Option<str> = if !d.has_date {
+            time_in(text)
+        } else if parse_date(text, d.today, d.pattern) is .Some(date) {
+            .Some(std.time.format_date(date))
+        } else {
+            .None
+        }
+        if read is .Some(iso) { value = d.normal(iso) }
+    }
+    if value is .Some(_) { c.take(value) }
+}
+
+priv fn time_in(text: str) -> Option<str> {
+    let typed = std.text.ascii_lower_str(text.trim())
+    let is_afternoon = typed.ends_with("pm")
+    let is_12_hour = is_afternoon || typed.ends_with("am")
+    if is_12_hour { typed = typed[0..typed.len() - 2].trim().clone() }
+    if typed.split(":")[0].len() == 1 { typed = "0$typed" }
+    let seconds = seconds_in(typed)?
+    let hour = seconds / 3600
+    if is_12_hour {
+        if hour < 1 || hour > 12 { return .None }
+        hour = hour % 12 + (if is_afternoon { 12 } else { 0 })
+    }
+    .Some("${padded(hour, 2)}${typed[2..typed.len()]}")
+}

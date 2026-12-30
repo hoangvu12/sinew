@@ -1,0 +1,94 @@
+namespace sinew
+
+priv enum DateInputMsg {
+    Date(DateInput.Event)
+    Pressed
+    Paste { text: str }
+}
+
+priv struct DateInputPage {
+    input: DateInput
+    refuse: str
+    log: Vec<str> = []
+}
+
+priv fn DateInputPage.open(settings: Settings) -> DateInputPage {
+    let today = std.time.Date { year: 2026, month: std.time.Month(12), day: std.time.Day(30) }
+    let input = if settings.is_on("time") { DateInput.for_time("when", today) } else { DateInput.new("when", today) }
+    if settings.is_given("value") { input.value = .Some(settings.text("value")) }
+    if settings.is_given("min") { input.min = .Some(settings.text("min")) }
+    if settings.is_given("max") { input.max = .Some(settings.text("max")) }
+    if settings.is_given("taken") { input.is_unavailable = .Some({ date => date.day.to_i64() == 18 }) }
+    if settings.is_given("granularity") { input.granularity = if settings.text("granularity") == "second" { .Second } else { .Minute } }
+    if settings.is_on("uk") {
+        input.pattern.order = .DayMonthYear
+        input.is_24_hour = true
+    }
+    input.disabled = settings.is_on("disabled")
+    input.read_only = settings.is_on("readOnly")
+    DateInputPage { input, refuse: settings.text("refuse") }
+}
+
+priv const UNITS: [(str, DateUnit); 7] = [("year", .Year), ("month", .Month), ("day", .Day), ("hour", .Hour), ("minute", .Minute), ("second", .Second), ("dayPeriod", .Period)]
+
+impl TestPage<DateInputMsg> for DateInputPage {
+    fn part(_p: DateInputPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        let root = page.child("line").child("root")
+        for (word, unit) in UNITS { if word == name { return root.child("$unit") } }
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => root
+        }
+    }
+
+    fn step(_p: DateInputPage, _word: str, rest: str) -> Option<DateInputMsg> { .Some(.Paste { text: rest.clone() }) }
+}
+
+priv fn DateInputPage.draw(p: DateInputPage, mut v: ui.View<DateInputMsg>) needs { Places } {
+    test_page(mut v, .Pressed) { mut v =>
+        v.row("root", ui.Box.fixed(400.0, 32.0)) { mut v =>
+            for segment in p.input.segments() {
+                if segment.unit is .None { v.spacer("space${v.node_count()}", .Fixed { pt: 10.0 }, .Fixed { pt: 32.0 }) }
+                p.input.segment(mut v, segment, ui.FieldSpec { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Date(e) }
+            }
+        }
+        p.input.root(mut v) { move e => .Date(e) }
+    }
+}
+
+priv fn DateInputPage.on(mut p: DateInputPage, move msg: DateInputMsg, mut cmds: ui.Cmds<DateInputMsg>) needs { Places } {
+    let event = match move msg {
+        .Date(event) => event
+        .Paste { text } => DateInput.Event.Field { unit: .Day, edit: ui.FieldChange { operation: .Paste, selection: ui.TextField {}.selection, text } }
+        .Pressed => return
+    }
+    let change = p.input.propose(move event)
+    if change.value.clone() is .Some(value) {
+        p.log.push("value ${value ?? "null"} ${reason_word(change.reason)}")
+        if value == .Some(p.refuse.clone()) { change.value = .None }
+    }
+    p.input.apply(move change, mut cmds)
+}
+
+priv fn DateInputPage.snapshot(mut p: DateInputPage, scene: ui.Scene<DateInputMsg>) -> str needs { Places } {
+    let text = std.text.join([if segment.text.is_empty() { "_" } else { segment.text.clone() } for segment in p.input.segments()], "")
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let problem = p.input.problem()
+    let is_invalid = !problem.is_empty() && !problem.starts_with("Enter")
+    "$text | ${focused_name(p, scene, ["before", "after", "year", "month", "day", "hour", "minute", "second", "dayPeriod"])} | ${if is_invalid { "invalid" } else { "-" }} | $events"
+}
+
+test "a date input does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("date_input")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, DateInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
