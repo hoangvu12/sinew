@@ -1,0 +1,140 @@
+namespace sinew
+
+@derive(Eq)
+priv enum TreeMsg {
+    Tree(TreeReorder.Event)
+    Become { rows: str }
+    Nothing
+}
+
+priv struct TreePage {
+    tree: TreeReorder
+    rows: Vec<TreeReorder.Row>
+    fixed: Vec<str>
+    closed: Vec<str>
+    refuses: bool
+    direction: ui.Direction
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn TreePage.open(settings: Settings) -> TreePage {
+    let tree = TreeReorder.new("tree")
+    tree.indent = 20.0
+    if !settings.text("deepest").is_empty() { tree.max_depth = .Some(number(settings.text("deepest")).to_u64()) }
+    let fixed = settings.words("fixed")
+    TreePage {
+        tree, rows: rows_from(settings.words("rows"), fixed), fixed, closed: settings.words("closed"), refuses: settings.is_on("refuse")
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+priv fn rows_from(words: Vec<str>, fixed: Vec<str>) -> Vec<TreeReorder.Row> {
+    let rows: Vec<TreeReorder.Row> = []
+    for word in words {
+        let value = word[0..word.len() - 1].clone()
+        rows.push(TreeReorder.Row { item: animals([value], fixed)[0].clone(), depth: number(word[word.len() - 1..word.len()].clone()).to_u64() })
+    }
+    rows
+}
+
+impl TestPage<TreeMsg> for TreePage {
+    fn part(_p: TreePage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => page.child("line").child("tree").child(name)
+        }
+    }
+
+    fn step(_p: TreePage, word: str, rest: str) -> Option<TreeMsg> {
+        let place = rest.split(",")
+        match word {
+            "become" => .Some(.Become { rows: rest.clone() })
+            "lift" => .Some(.Tree(.Grab { value: rest.clone() }))
+            "to" => .Some(.Tree(.MoveTo { index: number(place[0]).to_u64(), depth: number(place[1]).to_u64() }))
+            "drop" => .Some(.Tree(.Drop))
+            "cancel" => .Some(.Tree(.PutBack))
+            "send" => .Some(.Tree(.Move { value: place[0].clone(), before: if place[1].is_empty() { .None } else { .Some(place[1].clone()) }, depth: number(place[2]).to_u64() }))
+            _ => .None
+        }
+    }
+}
+
+priv fn TreePage.draw(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 40.0 })
+            v.row("line", ui.Box {}) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                v.col("tree", ui.Box { w: .Fixed { pt: 240.0 }, style: v.style(ui.Style { direction: p.direction }) }) { mut v => p.draw_rows(mut v) }
+            }
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
+        }
+        p.tree.floating(mut v, p.rows) { mut v => v.rect("item", ui.Box.fill()) }
+    }
+}
+
+priv fn TreePage.draw_rows(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
+    let rows = p.tree.rows(p.rows)
+    let at: u64 = 0
+    while at < rows.len() {
+        let item = rows[at].item
+        v.row(item.value, ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v => v.space() }
+        p.tree.item(mut v, item) { move event => .Tree(event) }
+        at = if p.closed.contains(item.value) { subtree_end(rows, at) } else { at + 1 }
+    }
+}
+
+priv fn TreePage.on(mut p: TreePage, move msg: TreeMsg) needs { Places } {
+    match move msg {
+        .Tree(event) => {
+            let change = p.tree.propose(event, p.rows)
+            if change.landing is .Some(landing) {
+                p.log.push("${landing.key} ${landing.parent ?? "top"} ${landing.index} ${reason_word(change.reason)}")
+                if p.refuses { change.landing = .None }
+            }
+            if change.clicked is .Some(value) { p.log.push("click $value") }
+            if change.message() is .Some(message) { p.said = tree_reorder_message(message) }
+            p.tree.apply(change, mut p.rows)
+        }
+        .Become { rows } => p.rows = rows_from(rows.split(","), p.fixed)
+        .Nothing => ()
+    }
+}
+
+priv fn TreePage.snapshot(mut p: TreePage, scene: ui.Scene<TreeMsg>) -> str needs { Places } {
+    let rows = p.tree.rows(p.rows)
+    let drawn = rows.filter { row => scene.rect_of(p.part(row.item.value)) is .Some(_) }
+    let moving = [row.item.value.clone() for row in drawn.filter { row => p.tree.is_moving(row.item.value) }]
+    let copy = if scene.rect_of(ui.key("layers").child("tree").child("reach").child("copy")) is .Some(rect) { "${whole(rect.x)},${whole(rect.y)}" } else { "-" }
+    let focus = "-"
+    let parts: Vec<str> = ["before", "after"]
+    for row in drawn { parts.push(row.item.value.clone()) }
+    for name in parts { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let words = ["${row.item.value}${row.depth}" for row in rows]
+    let seen = "${joined(words, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "reordering a tree does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("tree_reorder")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TreePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
