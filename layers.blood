@@ -109,8 +109,6 @@ priv struct Stop {
     takes_tab: bool = true
 }
 
-/// Looks for what happened since the last time, tells the popups, and moves focus where they
-/// need it. Returns whether to draw again, and what to send the window.
 priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
     let seen = Places.seen()
     if seen.restores_pointer_focus is .Some(is_from_pointer) && scene.focused() == seen.focus { scene.eph.pointer_focus = is_from_pointer }
