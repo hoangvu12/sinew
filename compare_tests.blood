@@ -359,3 +359,15 @@ priv fn reason_word(reason: Reason) -> str {
     }
     word
 }
+
+priv fn source_word(source: Source) -> str {
+    match source {
+        .Mouse => "mouse"
+        .Keyboard => "keyboard"
+        .Programmatic => "programmatic"
+        .Touch => "touch"
+        .Pen => "pen"
+        .Virtual => "virtual"
+        .Agent => "agent"
+    }
+}

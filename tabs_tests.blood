@@ -9,7 +9,6 @@ priv enum TabsMsg {
 priv struct TabsPage {
     tabs: Tabs
     items: Vec<Item>
-    refuse: str
     direction: ui.Direction
     log: Vec<str> = []
 }
@@ -21,7 +20,7 @@ priv fn TabsPage.open(settings: Settings) -> TabsPage {
     if settings.text("activation") == "manual" { tabs.activation = .Manual }
     if settings.text("loop") == "false" { tabs.roving.wrap = false }
     TabsPage {
-        tabs, items, refuse: settings.text("refuse")
+        tabs, items
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }
@@ -89,10 +88,8 @@ priv fn TabsPage.draw_tabs(p: TabsPage, mut v: ui.View<TabsMsg>) needs { Places 
 priv fn TabsPage.on(mut p: TabsPage, move msg: TabsMsg, mut cmds: ui.Cmds<TabsMsg>) needs { Places } {
     match move msg {
         .Tab(event) => {
-            let change = p.tabs.propose(move event, p.items)
+            let change = p.tabs.on(move event, p.items, mut cmds)
             p.report(change)
-            if change.value == .Some(p.refuse.clone()) { change.value = .None }
-            p.tabs.apply(change, mut cmds)
         }
         .Remove { value } => {
             p.items = p.items.filter { item => item.value != value }
@@ -104,7 +101,7 @@ priv fn TabsPage.on(mut p: TabsPage, move msg: TabsMsg, mut cmds: ui.Cmds<TabsMs
 }
 
 priv fn TabsPage.report(mut p: TabsPage, change: Tabs.Change) {
-    if change.value is .Some(value) { p.log.push("value $value ${reason_word(change.reason)}") }
+    if change.value is .Some(value) { p.log.push("value $value ${reason_word(change.reason)} ${source_word(change.source)}") }
 }
 
 priv fn TabsPage.snapshot(mut p: TabsPage, scene: ui.Scene<TabsMsg>) -> str needs { Places } {

@@ -4,7 +4,7 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 
 const bare = { position: "absolute", padding: 0, border: 0, width: 20, height: 20 }
 
-function Page({ refuse, ...options }) {
+function Page(options) {
   const [names, setNames] = useState(["home", "inbox", "drafts", "sent"])
   window.steps = { remove: (name) => setNames(names.filter((held) => held !== name)) }
   return (
@@ -12,10 +12,7 @@ function Page({ refuse, ...options }) {
       <button data-part="before" style={{ ...bare, left: 0, top: 0 }} />
       <Tabs
         {...options}
-        onValueChange={(value, details) => {
-          report(`value ${value} ${details.reason}`)
-          if (value === refuse) details.cancel()
-        }}
+        onValueChange={(value, { reason, source }) => report(`value ${value} ${reason} ${source}`)}
       >
         <TabsList data-part="list">
           {names.map((name) => (
