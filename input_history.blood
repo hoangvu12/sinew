@@ -21,7 +21,8 @@ pub fn InputHistory.new() -> InputHistory { InputHistory {} }
 
 /// The text `key` would bring back, or `.None` when the key is the field's own. `entries` are the
 /// earlier texts, oldest first. With `keys`, one for each entry, like a message's id, the text shown
-/// keeps its place when entries come or go. Without them any change starts over. In a field of several lines, ask only when the caret is on the first or the last.
+/// keeps its place when entries come or go. Without them any change starts over. In a field of several
+/// lines, ask only when the caret is on the first or the last.
 pub fn InputHistory.propose(mut h: InputHistory, key: ui.KeyIn, mods: ui.Mods, entries: [str], keys: [str] = []) -> Option<HistoryStep> {
     if !(key is .Up || key is .Down) || mods.shift || mods.ctrl || mods.opt || mods.cmd { return .None }
     if h.entries.view_of() != entries || h.keys.view_of() != keys { h.follow(entries, keys) }
