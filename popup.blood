@@ -8,7 +8,8 @@ priv const FAINTEST_FOCUSABLE: f32 = 0.001
 
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
-/// `direction` is the way the app's language is read.
+/// `direction` is the way the app's language is read. The id of a part in it starts with
+/// `ui.key("layers")`, as in `ui.key("layers").child("page").child("name")`.
 pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () {
     v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v => body(mut v) }
 }

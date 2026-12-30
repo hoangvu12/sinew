@@ -57,6 +57,10 @@ pub service Places {
     fn note_recovering(recovery: Option<Recovery>)
     /// Notes how the computer is set up. A new answer draws the window once more.
     fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
+    /// Says while you draw whether the page is light, so that the title bar and the outline of the
+    /// focused part fit it. They fit a dark page until then.
+    fn set_light(is_light: bool)
+    fn is_light() -> bool
 }
 
 /// How soon a screen reader says a text.
@@ -145,6 +149,7 @@ priv struct Known {
     recovering: Option<Recovery> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
+    is_light: bool = false
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -318,6 +323,12 @@ pub layer Places.Live: Places, System {
             k.system_pointer = pointer
         }
     }
+    fn set_light(is_light: bool) {
+        known.with { mut k => k.is_light = is_light }
+    }
+    fn is_light() -> bool {
+        known.with { mut k => k.is_light }
+    }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
 }
@@ -357,7 +368,9 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
         let focused = window.session.scene.focused()
-        let has_changed = look_at(mut window.session.scene, is_active)
+        let has_new_theme = (window.sh.core.theme is .Light) != Places.is_light()
+        if has_new_theme { let _ = window.sh.set_theme(if Places.is_light() { .Light } else { .Dark }) }
+        let has_changed = look_at(mut window.session.scene, is_active) || has_new_theme
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
