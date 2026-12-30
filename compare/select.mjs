@@ -57,6 +57,9 @@ const written = [
   ["rows of uneven heights", { items: "uneven", values: ["town30"] }, ["key Tab", "key Enter", "key End", "key PageUp", "key PageUp", "key ArrowUp", "key Home", "type h", "wait 600", "type o", "wait 600", "type c", "key PageDown", "move 80,200", "wheel 300", "key ArrowUp"]],
   ["room kept around the highlighted item", { items: "towns", scrollPadding: 10 }, ["key Tab", "key Enter", "key End", "key ArrowUp", "key Home", "key ArrowDown", "type h", "wait 600", "type o", "press 80,140", "press trigger"]],
   ["tall rows first", { items: "lopsided" }, ["key Tab", "key Enter", "key End", "type d", "wait 700", "key ArrowUp", "key End", "type s", "wait 700", "key Home", "type d"]],
+  ["the window gets shorter and taller", {}, ["press trigger", "resize 640x300", "key End", "resize 640x480", "key ArrowUp", "resize 640x300", "key ArrowUp", "resize 640x480", "key Home", "resize 640x180", "key ArrowDown", "resize 640x480", "key Enter"]],
+  ["the window gets shorter around a long list", { items: "towns", values: ["town30"], trigger: [40, 300, 160, 32] }, ["press trigger", "resize 640x380", "key ArrowDown", "key End", "resize 640x700", "key ArrowUp", "key Home", "press 80,340"]],
+  ["the window gets narrower", { trigger: [400, 100, 160, 32] }, ["press trigger", "resize 500x480", "key ArrowDown", "resize 640x480", "press item:cherry"]],
   ["centers", { align: "center", trigger: [300, 100, 40, 32] }, ["press trigger"]],
 ]
 

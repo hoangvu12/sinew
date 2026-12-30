@@ -65,6 +65,12 @@ priv fn scroll_into(mut s: Scroll, view: ui.Rect) {
     s.offset = if s.seen is .Some(row) { s.showing(row, from) } else { from }
 }
 
+/// The view moved to `view` or changed its height.
+priv fn scroll_resize(mut s: Scroll, view: ui.Rect) {
+    s.view = view
+    s.offset = s.clamped(s.offset)
+}
+
 /// Shows row `index` when it is the one that last reported itself. Returns whether it was.
 priv fn scroll_show_seen(mut s: Scroll, index: u64) -> bool {
     if s.seen is .Some(row) && row.index == index {

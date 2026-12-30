@@ -151,6 +151,10 @@ priv fn Rig.play(mut r: Rig, step: str) {
         "type" => r.send(.Commit { text: words[1].clone() })
         "down" => r.send(.Down { x, y })
         "up" => r.send(.Up { x, y })
+        "resize" => {
+            let size = words[1].split("x")
+            r.send(.Resize { width: number(size[0]), height: number(size[1]) })
+        }
         "wheel" => {
             let dy = std.num.parse_f32(words[1]) catch { _ => 0.0 }
             r.send(.Wheel { x, y, dy, notch: true })
@@ -188,7 +192,8 @@ priv fn Rig.snapshot(mut r: Rig) -> str {
     let values = if fruit.selection.values.is_empty() { "-" } else { std.text.join(fruit.selection.values, "+") }
     let rect = r.scene.rect_of(popup_content_id(fruit.popup).child("items"))
     let popup = if is_open && rect is .Some(at) { "${whole(at.x)},${whole(at.y)},${whole(at.w)},${whole(at.h)}" } else { "-" }
-    let scroll = if is_open { "${whole(fruit.scroll.offset)}" } else { "-" }
+    let top = r.scene.rect_of(select_item_id(fruit, 0))
+    let scroll = if is_open && rect is .Some(at) && top is .Some(row) { "${whole(at.y + 4.0 - row.y)}" } else { "-" }
     let events = if r.page.log.is_empty() { "-" } else { std.text.join(r.page.log, "; ") }
     r.page.log.clear()
     let open = if is_open { "open" } else { "closed" }

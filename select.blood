@@ -7,7 +7,7 @@ priv const DRAG_DISTANCE: f32 = 4.0
 @derive(Eq)
 pub enum Select.Event {
     Popup(Popup.Event)
-    Item { index: u64, input: ui.InputEvent }
+    Item { index: u64, input: ui.InputEvent, frame: Frame }
     Glide { turn: u64 }
     Seek { turn: u64 }
     Chosen { index: u64 }
@@ -76,13 +76,17 @@ pub fn Select.labels(s: Select, items: [Item]) -> Vec<str> {
 
 /// What `event` would change, without changing it. `items` are the ones the list shows.
 pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Select.Change {
+    let s = match event {
+        .Popup(.Content { frame, .. }) | .Item { frame, .. } => select_in(s, frame)
+        _ => s.clone()
+    }
     let change = Select.Change {
         values: .None, open: .None, reason: .Imperative, source: .Programmatic,
         next: s.clone(), popup: popup_unchanged(s.popup),
     }
     match move event {
         .Popup(e) => change.on_popup(s, move e, items)
-        .Item { index, input } => change.on_item(index, input, items)
+        .Item { index, input, .. } => change.on_item(index, input, items)
         .Chosen { index } => change.choose(items, index, .Mouse)
         .Glide { turn } => scroll_glide(mut change.next.scroll, turn)
         .Seek { turn } => if scroll_seek_on(mut change.next.scroll, turn) && s.list.index(items) is .Some(at) {
@@ -146,8 +150,9 @@ pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Ev
 @inline
 pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () {
     s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v =>
-        let at = ui.ListAt { first: 0, end: items.len, anchor: 0, top: -s.scroll.offset, sticky: .None, count: items.len }
-        v.list("items", select_surface(s, surface), at) { mut v => body(mut v) }
+        let now = select_in(s, frame_of(mut v))
+        let at = ui.ListAt { first: 0, end: items.len, anchor: 0, top: -now.scroll.offset, sticky: .None, count: items.len }
+        v.list("items", select_surface(now, surface), at) { mut v => body(mut v) }
     }
 }
 
@@ -158,17 +163,25 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, index: u64, item: Item, 
     let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
     v.describe(ui.SELECTABLE | selected | disabled, "")
     if item.disabled || !s.is_open() { return }
+    let frame = frame_of(mut v)
     v.on_click(wrap(.Chosen { index }))
     v.on_input { move input =>
         match input.kind {
-            .Move | .Focus | .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Item { index, input }))
+            .Move | .Focus | .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Item { index, input, frame }))
             _ => .Pass
         }
     }
 }
 
 priv fn select_surface(s: Select, surface: ui.Box) -> ui.Box {
-    if s.popup.is_ready && s.popup.rect is .Some(rect) { ui.Box { h: .Fixed { pt: rect.h }, ..surface } } else { surface }
+    if s.popup.is_ready { ui.Box { h: .Fixed { pt: popup_rect(s.popup).h }, ..surface } } else { surface }
+}
+
+/// `s` as it stands in a window that is now `frame`.
+priv fn select_in(s: Select, frame: Frame) -> Select {
+    let next = Select { popup: popup_in(s.popup, frame), ..s.clone() }
+    if s.popup.is_ready { scroll_resize(mut next.scroll, popup_rect(next.popup)) }
+    next
 }
 
 priv fn select_item_id(s: Select, index: u64) -> ui.Id {
@@ -184,7 +197,7 @@ priv fn Select.Change.on_popup(mut c: Select.Change, s: Select, move event: Popu
             c.focus_highlighted(items)
             if !s.popup.is_ready && c.focus is .None { c.settle() } else { c.popup.next.is_ready = s.popup.is_ready }
         }
-        .Content { input } => match input.kind {
+        .Content { input, .. } => match input.kind {
             .Key { key: .Escape | .Tab, .. } | .Blur => c.take_popup()
             _ => c.on_list_input(input, items)
         }
@@ -200,7 +213,7 @@ priv fn Select.Change.on_popup(mut c: Select.Change, s: Select, move event: Popu
 /// Moves the measured list to its place beside the trigger.
 priv fn Select.Change.settle(mut c: Select.Change) {
     c.popup.next.is_ready = true
-    if c.popup.next.rect is .Some(rect) { scroll_into(mut c.next.scroll, rect) }
+    scroll_into(mut c.next.scroll, popup_rect(c.popup.next))
 }
 
 priv fn Select.Change.take_popup(mut c: Select.Change) {
@@ -299,7 +312,7 @@ priv fn Select.Change.on_item(mut c: Select.Change, index: u64, input: ui.InputE
             c.follow_press(items)
         }
         .Blur => {
-            c.popup = c.next.popup.propose(.Content { input: input.clone() })
+            c.popup = c.next.popup.propose(.Content { input: input.clone(), frame: c.next.popup.frame })
             scroll_lost_sight(mut c.next.scroll)
         }
         .Move => {
@@ -322,7 +335,7 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
     match input.kind {
         .Key { key, .. } => match key {
             .Escape | .Tab => {
-                c.popup = c.next.popup.propose(.Content { input: input.clone() })
+                c.popup = c.next.popup.propose(.Content { input: input.clone(), frame: c.next.popup.frame })
                 c.take_popup()
             }
             .Enter => if c.next.list.index(items) is .Some(at) { c.choose(items, at, .Keyboard) }
@@ -390,8 +403,7 @@ priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source
 priv fn Select.Change.follow_press(mut c: Select.Change, items: [Item]) {
     let .Some(press) = c.next.press else { return }
     let .Some(row) = c.next.scroll.seen else { return }
-    let list = c.next.popup.rect ?? ui.Rect.zero()
-    if !list.contains(press.x, press.y) { return c.end_press(press) }
+    if !popup_rect(c.next.popup).contains(press.x, press.y) { return c.end_press(press) }
     let rect = scroll_row_rect(c.next.scroll, row)
     if press.y >= rect.y && press.y < rect.y + rect.h {
         if press.is_released { c.choose(items, row.index, .Mouse) }

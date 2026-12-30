@@ -24,6 +24,10 @@ async function play(page, step) {
   if (verb === "key") return page.keyboard.press(rest)
   if (verb === "type") return page.keyboard.press(rest)
   if (verb === "wait") return page.waitForTimeout(Number(rest))
+  if (verb === "resize") {
+    const [width, height] = rest.split("x").map(Number)
+    return page.setViewportSize({ width, height })
+  }
   if (verb === "wheel") {
     await page.mouse.wheel(0, Number(rest))
     return page.waitForTimeout(400)
