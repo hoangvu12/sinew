@@ -55,6 +55,8 @@ pub service Places {
     /// The part that focus is on or inside of now, of those.
     fn recovering() -> Option<Recovery>
     fn note_recovering(recovery: Option<Recovery>)
+    /// Notes how the computer is set up. A new answer draws the window once more.
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
 }
 
 /// How soon a screen reader says a text.
@@ -141,6 +143,8 @@ priv struct Known {
     focused_group: Option<ui.Id> = .None
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
+    system_scheme: SystemColorScheme = .Unknown
+    system_pointer: PointerKind = PointerKind {}
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -149,7 +153,8 @@ priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
     k.places.insert(id, place)
 }
 
-pub layer Places.Live: Places {
+/// Knows nothing of [[System]]: provide a layer inside it that does, like `sinew.windows.Live`.
+pub layer Places.Live: Places, System {
     let known: std.sync.Mutex<Known> = std.sync.Mutex.new<Known>(Known {})
     fn of(id: ui.Id) -> Option<ui.Rect> {
         known.with { mut k =>
@@ -306,6 +311,15 @@ pub layer Places.Live: Places {
     fn note_recovering(recovery: Option<Recovery>) {
         known.with { mut k => k.recovering = recovery.clone() }
     }
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind) {
+        known.with { mut k =>
+            if scheme != k.system_scheme || pointer != k.system_pointer { k.has_changed = true }
+            k.system_scheme = scheme
+            k.system_pointer = pointer
+        }
+    }
+    fn color_scheme() -> SystemColorScheme { .Unknown }
+    fn pointer_kind() -> PointerKind { PointerKind {} }
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -334,9 +348,11 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 }
 
 /// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved. Takes focus from them while another window is in front, and has a screen reader
-/// say what was announced. Call it after every [[ui.app.Runner.next]].
-pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
+/// something moved or [[System]] has a new answer. Takes focus from them while another window is in
+/// front, and has a screen reader say what was announced. Call it after every
+/// [[ui.app.Runner.next]].
+pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
+    Places.follow_system(System.color_scheme(), System.pointer_kind())
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
@@ -375,7 +391,7 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-) -> u8 from {} needs { ui.WindowHost, Places } {
+) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let app = move state
