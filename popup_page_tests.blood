@@ -1,0 +1,70 @@
+namespace sinew
+
+@inline
+priv fn place<Msg>(mut v: ui.View<Msg>, name: str, text: str, rect: ui.Rect, attach: (mut ui.View<Msg>) -> ()) -> () {
+    v.col("$name at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fill, .Fixed { pt: rect.y })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: rect.x }, .Fixed { pt: 0.0 })
+            v.row(name, ui.Box.fixed(rect.w, rect.h)) { mut v => v.label(text) }
+            attach(mut v)
+        }
+    }
+}
+
+priv fn placed_button<Msg>(mut v: ui.View<Msg>, name: str, rect: ui.Rect, move msg: Msg) {
+    v.col("$name at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fill, .Fixed { pt: rect.y })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: rect.x }, .Fixed { pt: 0.0 })
+            v.row(name, ui.Box.fixed(rect.w, rect.h)) { mut v => v.space() }
+            v.on_click(move msg)
+        }
+    }
+}
+
+priv fn placed_id(around: ui.Id, name: str) -> ui.Id {
+    around.child("$name at").child("line").child(name)
+}
+
+priv fn popup_said(name: str, change: Popup.Change) -> str {
+    if change.refused is .Some(reason) { return "${name}refused ${reason_word(reason)}" }
+    let .Some(open) = change.open else { return "" }
+    "$name${if open { "open" } else { "close" }} ${reason_word(change.reason)}"
+}
+
+priv fn shown_rect<Msg>(popup: Popup, scene: ui.Scene<Msg>) -> Option<ui.Rect> {
+    if popup.is_open() { scene.rect_of(popup_content_id(popup)) } else { .None }
+}
+
+priv fn rect_or_dash(rect: Option<ui.Rect>) -> str {
+    if rect is .Some(shown) { rect_text(shown) } else { "-" }
+}
+
+priv fn rect_or(settings: Settings, name: str, usual: ui.Rect) -> ui.Rect {
+    let given = settings.numbers(name)
+    if given.is_empty() { usual } else { ui.Rect.new(given[0], given[1], given[2], given[3]) }
+}
+
+priv fn name_among<P: TestPage<Msg>, Msg>(p: P, scene: ui.Scene<Msg>, names: [str]) -> str needs { Places } {
+    let focused = focused_part(scene)
+    for name in names { if p.part(name) == focused { return name.clone() } }
+    "-"
+}
+
+priv fn modal_named(name: str) -> Modal {
+    match name {
+        "true" => .Full
+        "trap-focus" => .TrapFocus
+        _ => .None
+    }
+}
+
+priv fn side_named(name: str) -> Side {
+    match name {
+        "top" => .Top
+        "left" => .Left
+        "right" => .Right
+        _ => .Bottom
+    }
+}

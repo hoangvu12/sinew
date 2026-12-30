@@ -5,8 +5,10 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name}${open ? "open" : "close"} ${reason}`)
 
-function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, dismissible, initialFocus }) {
+function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, untitled, dismissible, initialFocus }) {
   const [payload, setPayload] = useState("one")
+  const [isGone, setIsGone] = useState(false)
+  window.steps = { gone: () => setIsGone(true) }
   return (
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
@@ -15,12 +17,12 @@ function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160
         onOpenChange={said("")} onDismissAttempt={({ reason }) => report(`refused ${reason}`)}
         onPayloadChange={(next) => setPayload(next)}
       >
-        <PopoverTrigger data-part="trigger" payload="one" style={at(trigger)}>One</PopoverTrigger>
+        <PopoverTrigger data-part="trigger" payload="one" hidden={isGone} style={at(trigger)}>One</PopoverTrigger>
         <PopoverTrigger data-part="other" payload="two" style={at([400, 160, 100, 32])}>Two</PopoverTrigger>
         <PopoverContent data-part="popup" side={side} align={align} initialFocus={initialFocus}>
-          <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>
-          <PopoverDescription data-part="description" style={at([80, 72, 60, 24])}>More</PopoverDescription>
-          <PopoverArrow data-part="arrow" style={{ width: 12, height: 6 }} />
+          {!untitled && <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>}
+          {!untitled && <PopoverDescription data-part="description" style={at([80, 72, 60, 24])}>More</PopoverDescription>}
+          <PopoverArrow data-part="arrow" style={{ width: 10, height: 10 }} />
           {!empty && (
             <>
               <button data-part="first" style={at([10, 10, 60, 24])} />
@@ -44,11 +46,17 @@ const shown = (name) => {
   return part?.hasAttribute("data-open") ? part.getBoundingClientRect() : null
 }
 
+const spoken = (part) => {
+  const textOf = (attribute) => document.getElementById(part.getAttribute(attribute))?.textContent
+  return [textOf("aria-labelledby"), part.getAttribute("role"), textOf("aria-describedby")].filter(Boolean).join(", ")
+}
+
 window.snapshot = () => {
   const [popup, inner] = [shown("popup"), shown("inner")]
   return {
     popup: popup ? rounded([popup.x, popup.y, popup.width, popup.height]) : "-",
     arrow: popup ? Math.round(parseFloat(document.querySelector("[data-part=arrow]").style.left || document.querySelector("[data-part=arrow]").style.top)) : "-",
+    says: popup ? spoken(document.querySelector("[data-part=popup]")) : "-",
     inner: inner ? rounded([inner.x, inner.y, inner.width, inner.height]) : "-",
     focus: partOf(document.activeElement),
     payload: document.querySelector("[data-part=payload]").textContent,

@@ -1,0 +1,116 @@
+namespace sinew
+
+@derive(Eq)
+priv enum PopoverMsg {
+    Outer(Popup.Event)
+    Inner(Popup.Event)
+    Gone
+    Nothing
+}
+
+priv struct PopoverPage {
+    outer: Popup
+    inner: Popup = popover("inner")
+    trigger: ui.Rect
+    is_empty: bool
+    is_untitled: bool
+    is_gone: bool = false
+    log: Vec<str> = []
+}
+
+priv fn PopoverPage.open(settings: Settings) -> PopoverPage {
+    let outer = popover("popup")
+    outer.payload = "one"
+    outer.modal = modal_named(settings.text("modal"))
+    outer.opens_on_hover = settings.is_on("openOnHover")
+    outer.close_delay = std.time.millis(number(settings.text("closeDelay")).to_i64())
+    outer.position.side = side_named(settings.text("side"))
+    if settings.text("align") == "end" { outer.position.align = .End }
+    outer.dismissible = settings.text("dismissible") != "false"
+    if settings.text("initialFocus") == "none" { outer.initial_focus = .None }
+    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_untitled: settings.is_on("untitled") }
+}
+
+impl TestPage<PopoverMsg> for PopoverPage {
+    fn part(p: PopoverPage, name: str) -> ui.Id {
+        match name {
+            "popup" => popup_content_id(p.outer)
+            "inner" => popup_content_id(p.inner)
+            "deep" => placed_id(popup_content_id(p.inner).child("box"), name)
+            "arrow" => popup_content_id(p.outer).child("box").child("arrow").child("line").child("tip")
+            "first" | "nest" | "close" | "title" => placed_id(popup_content_id(p.outer).child("box"), name)
+            _ => placed_id(ui.key(LAYERS).child("page"), name)
+        }
+    }
+
+    fn step(_p: PopoverPage, word: str, _rest: str) -> Option<PopoverMsg> {
+        if word == "gone" { .Some(.Gone) } else { .None }
+    }
+}
+
+priv fn PopoverPage.draw(p: PopoverPage, mut v: ui.View<PopoverMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            if !p.is_gone { place(mut v, "trigger", "One", p.trigger) { mut v => p.outer.trigger(mut v, "one") { move event => .Outer(event) } } }
+            place(mut v, "other", "Two", ui.Rect.new(400.0, 160.0, 100.0, 32.0)) { mut v => p.outer.trigger(mut v, "two") { move event => .Outer(event) } }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(150.0, 110.0)) { mut v =>
+                if !p.is_untitled {
+                    place(mut v, "title", "Title", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v => p.outer.title(mut v) }
+                    place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
+                }
+                p.outer.arrow(mut v, ui.Size { w: 10.0, h: 10.0 }) { mut v, _ => v.space() }
+                if !p.is_empty {
+                    placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
+                    place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+                    place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
+                }
+            }
+        }
+        p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+        }
+    }
+}
+
+priv fn PopoverPage.on(mut p: PopoverPage, move msg: PopoverMsg, mut cmds: ui.Cmds<PopoverMsg>) needs { Places } {
+    match move msg {
+        .Outer(event) => p.log.push(popup_said("", p.outer.on(move event, mut cmds) { move event => .Outer(event) }))
+        .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
+        .Gone => p.is_gone = true
+        .Nothing => ()
+    }
+}
+
+priv fn PopoverPage.snapshot(mut p: PopoverPage, scene: ui.Scene<PopoverMsg>) -> str needs { Places } {
+    let popup = shown_rect(p.outer, scene)
+    let arrow = if popup is .Some(rect) && scene.rect_of(p.part("arrow")) is .Some(tip) {
+        "${whole(if is_beside(p.outer.position.side) { tip.y - rect.y } else { tip.x - rect.x })}"
+    } else {
+        "-"
+    }
+    let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
+    p.log.clear()
+    let focus = name_among(p, scene, ["trigger", "other", "before", "after", "popup", "first", "nest", "close", "inner", "deep"])
+    let says = if popup is .Some(_) { scene.a11y.speak(p.part("popup")) } else { "-" }
+    "${rect_or_dash(popup)} | $arrow | $says | ${rect_or_dash(shown_rect(p.inner, scene))} | $focus | ${p.outer.payload} | $events"
+}
+
+priv fn is_beside(side: Side) -> bool {
+    !is_vertical(side)
+}
+
+test "a popover does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("popover")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, PopoverPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

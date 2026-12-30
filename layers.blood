@@ -1,15 +1,21 @@
 namespace sinew
 
 priv const LAYERS: str = "layers"
+priv const GROUND: str = "ground"
 priv const WARM_NS: u64 = 400_000_000
 
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
 /// `direction` is the way the app's language is read.
 pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
-    v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v => body(mut v) }
     let is_page_free = for popup in Places.popups() { if popup.is_open() && !keeps_press(popup) { break true } } else { false }
-    if is_page_free { v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take } }
+    v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v =>
+        if is_page_free {
+            v.spacer(GROUND, .Fill, .Fill)
+            v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take }
+        }
+        body(mut v)
+    }
 }
 
 /// Keeps the part drawn last usable above every popup, like a stack of toasts: a press in it
@@ -32,6 +38,8 @@ pub enum Notice {
     PointerLeft
     /// Another popup opened under the pointer.
     PointerMovedOn
+    /// The trigger is no longer drawn.
+    TriggerGone
 }
 
 /// A part that opens a popup.
@@ -103,8 +111,8 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     if is_active {
         notice_press(mut scene, stack, seen, mut next, mut told)
         notice_pointer(scene, stack, seen, mut next, mut told)
-        if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
         if Places.take_tab() is .Some(way) { focus_part(mut scene, next_stop(scene, stack, way)) }
+        if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
     next.focus_is_in = stack.around(path_to(scene, next.focus))
@@ -135,6 +143,10 @@ priv fn stack_of<Msg>(scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places 
         stack.parents.push(known ?? stack.innermost(path))
     }
     stack
+}
+
+priv fn ground_id() -> ui.Id {
+    ui.key(LAYERS).child(GROUND)
 }
 
 priv fn path_to<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Vec<ui.Id> {
@@ -220,7 +232,10 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
         let popup = stack.popups[i]
         let opened = Opened { popup: stack.ids[i], turn: popup.turn, parent: stack.parents[i], is_tooltip: popup.kind is .Tooltip }
         next.open.push(opened)
-        if seen.open.contains(opened) { continue }
+        if seen.open.contains(opened) {
+            if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None { tell(mut told, stack.ids[i], .TriggerGone) }
+            continue
+        }
         if popup.opened_by is .Hover | .Focus { close_previews(stack, i, seen.focus_is_in, path_to(scene, popup.trigger ?? ui.Id.none()), mut told) }
         if takes_focus(popup) && popup.initial_focus is .Auto {
             for stop in tab_stops(scene, stack) { if stop.owner == stack.ids[i] { Places.move_focus(stop.id); focus_part(mut scene, stop.id); break } }
@@ -266,7 +281,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     if (next.is_held && !seen.is_held) || is_counted || has_focused {
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y }
-        if part == ui.key(LAYERS) {
+        if part == ground_id() {
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if stack.is_cover(part) {
             focus_part(mut scene, seen.focus)
@@ -335,6 +350,7 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     let was_moved_back = Places.moving_to() == focus
     if focus == seen.focus { return }
     if focus.is_none() {
+        if scene.control(seen.focus) is .Some(_) { return }
         for id in seen.focus_is_in { if stack.ids.contains(id) { focus_part(mut scene, id); return } }
         return
     }
@@ -350,8 +366,9 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     }
     for i in 0..stack.ids.len() {
         let was_inside = seen.focus_is_in.contains(stack.ids[i])
-        let was_on_trigger = stack.is_on_trigger(i, before) && !(stack.popups[i].opened_by is .Hover)
-        let is_here = around.contains(stack.ids[i]) || stack.is_on_trigger(i, path)
+        let trigger = stack.popups[i].trigger ?? ui.Id.none()
+        let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
+        let is_here = around.contains(stack.ids[i]) || path.contains(trigger)
         if (was_inside || was_on_trigger) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
     }
 }
@@ -360,7 +377,7 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> {
     let stops: Vec<Stop> = []
     for target in scene.routing.displayed.tabs {
         let id = ui.Id { bits: target.owner.key }
-        if id == ui.key(LAYERS) || stack.ids.contains(id) || stack.is_cover(id) { continue }
+        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
     stops
