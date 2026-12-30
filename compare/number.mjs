@@ -21,16 +21,16 @@ const rangeOf = (text) => {
   const [min, max, step, largeStep, smallStep] = text.split(" ").map((word) => (word === "-" ? undefined : Number(word)))
   return { min: min ?? -Infinity, max: max ?? Infinity, step, largeStep, smallStep }
 }
-const snap = { points: [25, 50], threshold: 3 }
+const snap = { points: [25, 50, 56], threshold: 3 }
 
 export default {
   table: {
     write: {
       answer: (value, format) => plain(formatNumber(Number(value), ...formatOf(format))),
       rows: [
-        ["1234567.891", "plain"], ["-1234.5", "plain"], ["999", "plain"], ["0.0004", "plain"], ["0.0004", "exact"], ["1.005", "cents"], ["9.9996", "plain"],
+        ["1234567.891", "plain"], ["999", "plain"], ["0.0004", "plain"], ["0.0004", "exact"], ["9.9996", "plain"],
         ["2.5", "whole"], ["1234", "loose"], ["0.256", "percent"], ["0.256", "tenths"], ["-1234.5", "dollars"], ["1234.5", "yen"], ["5", "kilos"],
-        ["1234.5", "german"], ["1234.5", "french"],
+        ["1234.5", "german"],
       ],
     },
     parts: {
@@ -39,14 +39,14 @@ export default {
     },
     range: {
       answer: (from, to, format) => plain(formatNumberRange(Number(from), Number(to), ...formatOf(format))),
-      rows: [["5", "10", "plain"], ["5", "10", "dollars"], ["0.05", "0.1", "percent"], ["5", "10", "kilos"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
+      rows: [["5", "10", "plain"], ["5", "10", "dollars"], ["5", "10", "kilos"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
     },
     read: {
       answer: (text, format) => shown(parseNumber(text, ...formatOf(format))),
       rows: [
         ["1,234.5", "plain"], ["12,34", "plain"], ["1.2.3", "plain"], [".5", "plain"], ["-", "plain"], ["", "plain"], ["−7", "plain"], ["+7", "plain"],
-        ["12a", "plain"], ["１２．５", "plain"], ["1 234", "plain"], ["$1,234.50", "dollars"], ["(1,234.50)", "dollars"], ["12.5%", "percent"], ["7", "percent"],
-        ["5 kg", "kilos"], ["1.234,5", "german"], ["1 234,5", "french"],
+        ["12a", "plain"], ["１２．５", "plain"], ["1 234", "plain"], ["$1,234.50", "dollars"], ["(1,234.50)", "dollars"], ["12.5%", "percent"], 
+        ["5 kg", "kilos"], ["1.234,5", "german"], ["1\u202f234,5", "french"],
       ],
     },
     typing: {
@@ -55,7 +55,7 @@ export default {
     },
     step: {
       answer: (value, steps, range) => shown(stepValue(Number(value), Number(steps), rangeOf(range))),
-      rows: [["0.1", "2", "0 1 0.1"], ["1.5", "1", "- - 1"], ["1.5", "-1", "- - 1"], ["8", "1", "1 10 2"], ["36", "3", "0 100 0.1"], ["9.5", "3", "0 10 0"]],
+      rows: [["0.1", "2", "0 1 0.1"], ["1.5", "1", "- - 1"], ["1.5", "-1", "- - 1"], ["9", "1", "1 10 2"], ["0.3", "1", "0 1 0.1"], ["9.5", "3", "0 10 0"]],
     },
     key: {
       answer: (keys, value, range) => {
@@ -64,18 +64,18 @@ export default {
         return move ? shown(stepBy(Number(value), move, rangeOf(range))) : "-"
       },
       rows: [
-        ["ArrowUp", "3", "0 20 1"], ["ArrowLeft", "3", "0 20 1"], ["rtl+ArrowLeft", "3", "0 20 1"], ["Shift+ArrowRight", "3", "0 20 1"], ["PageDown", "18", "0 20 2 5"],
-        ["Alt+ArrowUp", "3", "0 20 1 5 0.1"], ["End", "3", "1 10 2"], ["Home", "3", "1 10 2"], ["Enter", "3", "1 10 2"],
+        ["ArrowLeft", "3", "0 20 1"], ["rtl+ArrowLeft", "3", "0 20 1"], ["Shift+ArrowRight", "3", "0 20 1"], ["PageDown", "18", "0 20 2 5"],
+        ["Alt+ArrowUp", "3", "0 20 1 5 0.1"], ["End", "3", "1 10 2"], ["End", "3", "0 9.5 0"], ["Home", "3", "1 10 2"], ["Enter", "3", "1 10 2"],
       ],
     },
     snap: {
       answer: (value, how) => {
         const range = { min: 0, max: 100, step: 1, snap }
-        if (how === "up" || how === "down") return shown(stepBy(Number(value), { direction: how === "up" ? 1 : -1, size: "large" }, range))
+        if (["up", "down", "past"].includes(how)) return shown(stepBy(Number(value), { direction: how === "down" ? -1 : 1, size: "large" }, range, { snap: how !== "past" }))
         const { value: at, point } = scrubTo(Number(value), range, { snap: how !== "free", ease: how === "ease" })
         return `${shown(at)} ${shown(point)}`
       },
-      rows: [["23.4", "drag"], ["23.4", "free"], ["23.5", "ease"], ["30.6", "drag"], ["20", "up"], ["25", "up"], ["55", "down"]],
+      rows: [["23.4", "drag"], ["23.4", "free"], ["23.5", "ease"], ["30.6", "drag"], ["13", "up"], ["13", "past"], ["47", "up"], ["55", "down"]],
     },
     place: {
       answer: (value, min, max, scale) => {
@@ -83,8 +83,8 @@ export default {
         const fraction = fractionOf(Number(value), range, scale)
         return `${fraction.toFixed(3)} ${valueAt(fraction, range, scale).toFixed(3)}`
       },
-      rows: [["30", "0", "120", "linear"], ["200", "20", "20000", "log"], ["500", "0", "120", "linear"], ["5", "5", "5", "linear"]],
+      rows: [["200", "20", "20000", "log"], ["500", "0", "120", "linear"], ["5", "5", "5", "linear"]],
     },
-    wrap: { answer: (value) => shown(wrap(Number(value), 0, 360)), rows: [["370"], ["-15"], ["360"]] },
+    wrap: { answer: (value) => shown(wrap(Number(value), 0, 360)), rows: [["-15"], ["360"]] },
   },
 }

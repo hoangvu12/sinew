@@ -83,7 +83,7 @@ priv fn word_start(haystack: str, needle: str, first: u64) -> Option<u64> {
     let at: Option<u64> = .Some(first)
     while at is .Some(here) {
         if starts_word(haystack, here) { return at }
-        at = find_from(haystack, needle, here + haystack.decode_char(here).len)
+        at = find_from(haystack, needle, here + 1)
     }
     .None
 }

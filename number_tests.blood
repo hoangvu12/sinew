@@ -53,9 +53,9 @@ priv fn number_answer(question: str, words: [str]) -> str {
             if asked is .Some(move_) { exact(step_by(parsed(words[1]), move_, range_named(words[2]))) } else { "-" }
         }
         "snap" => {
-            let range = NumberRange { min: 0.0, max: 100.0, snap_points: [25.0, 50.0], snap_distance: 3.0 }
+            let range = NumberRange { min: 0.0, max: 100.0, snap_points: [25.0, 50.0, 56.0], snap_distance: 3.0 }
             let value = parsed(words[0])
-            if words[1] == "up" || words[1] == "down" { return exact(step_by(value, .Step { is_up: words[1] == "up", size: .Large }, range)) }
+            if words[1] == "up" || words[1] == "down" || words[1] == "past" { return exact(step_by(value, .Step { is_up: words[1] != "down", size: .Large }, range, words[1] != "past")) }
             let ease: Option<fn(f64) -> f64> = if words[1] == "ease" { .Some(even_ease) } else { .None }
             let scrub = scrub_to(value, range, words[1] != "free", ease)
             "${exact(scrub.value)} ${exact_or_none(scrub.point)}"
