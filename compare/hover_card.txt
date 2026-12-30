@@ -1,0 +1,110 @@
+case the pointer rests on it
+do 329 move link
+is - | - | - | -
+do 445 wait 300
+is - | - | - | -
+do 778 wait 500
+is 175,196,150,80 | - | - | open trigger-hover
+do 1312 move follow
+is 175,196,150,80 | - | - | -
+do 1428 wait 500
+is 175,196,150,80 | - | - | -
+do 1961 move 40,300
+is 175,196,150,80 | - | - | -
+do 2079 wait 100
+is 175,196,150,80 | - | - | -
+do 2212 wait 400
+is - | - | - | close trigger-hover
+case back before it closes
+do 308 move link
+is - | - | - | -
+do 427 wait 800
+is 175,196,150,80 | - | - | open trigger-hover
+do 1259 move 40,300
+is 175,196,150,80 | - | - | -
+do 1375 wait 100
+is 175,196,150,80 | - | - | -
+do 1509 move link
+is 175,196,150,80 | - | - | -
+do 1625 wait 500
+is 175,196,150,80 | - | - | -
+do 2159 press link
+is 175,196,150,80 | - | link | -
+case the keyboard rests on it
+do 274 key Tab
+is - | - | before | -
+do 330 key Tab
+is - | - | link | -
+do 375 wait 300
+is - | - | link | -
+do 707 wait 500
+is 175,196,150,80 | - | link | open trigger-focus
+do 1240 key Tab
+is 175,196,150,80 | - | follow | -
+do 1290 key Shift+Tab
+is 175,196,150,80 | - | link | -
+do 1340 key Tab
+is 175,196,150,80 | - | follow | -
+do 1390 key Tab
+is 175,196,150,80 | - | team | -
+do 1441 key Tab
+is - | - | after | close focus-out
+case escape gives focus back and leaves it closed
+do 249 key Tab
+is - | - | before | -
+do 301 key Tab
+is - | - | link | -
+do 350 wait 800
+is 175,196,150,80 | - | link | open trigger-focus
+do 1183 key Tab
+is 175,196,150,80 | - | follow | -
+do 1233 key Escape
+is - | - | link | close escape-key
+do 1282 wait 800
+is - | - | link | -
+case tab passes one with nothing to focus
+set empty true
+do 247 key Tab
+is - | - | before | -
+do 299 key Tab
+is - | - | link | -
+do 347 wait 800
+is 175,196,150,80 | - | link | open trigger-focus
+do 1181 key Tab
+is - | - | after | close focus-out
+case one inside another
+do 228 move link
+is - | - | - | -
+do 347 wait 800
+is 175,196,150,80 | - | - | open trigger-hover
+do 1179 move team
+is 175,196,150,80 | - | - | -
+do 1295 wait 800
+is 175,196,150,80 | 240,234,90,50 | - | inner open trigger-hover
+do 2128 move join
+is 175,196,150,80 | 240,234,90,50 | - | -
+do 2246 wait 500
+is 175,196,150,80 | 240,234,90,50 | - | -
+do 2779 move follow
+is 175,196,150,80 | 240,234,90,50 | - | -
+do 2895 wait 500
+is 175,196,150,80 | - | - | inner close trigger-hover
+do 3428 move 40,300
+is 175,196,150,80 | - | - | -
+do 3545 wait 500
+is - | - | - | close trigger-hover
+case a press outside
+do 244 key Tab
+is - | - | before | -
+do 295 key Tab
+is - | - | link | -
+do 345 wait 800
+is 175,196,150,80 | - | link | open trigger-focus
+do 1178 press 40,300
+is - | - | - | close outside-press
+case disabled
+set disabled true
+do 242 move link
+is - | - | - | -
+do 359 wait 800
+is - | - | - | -

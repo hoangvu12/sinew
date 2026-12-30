@@ -1,0 +1,142 @@
+case the pointer rests on it
+do 304 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 419 wait 300
+is - | - | - | Save; Copy, Copies it | - | -
+do 751 wait 500
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | save open trigger-hover
+do 1285 move 250,140
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | -
+do 1402 wait 100
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | -
+do 1535 move 40,300
+is - | - | - | Save; Copy, Copies it | - | save close trigger-hover
+do 1651 wait 100
+is - | - | - | Save; Copy, Copies it | - | -
+case the next one opens at once
+do 331 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 450 wait 800
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | save open trigger-hover
+do 1283 move copy
+is 410,132,80,24 | at once | - | Save; Copy, Copies it | - | save close trigger-hover; copy open trigger-hover
+do 1399 wait 50
+is 410,132,80,24 | at once | - | Save; Copy, Copies it | - | -
+do 1481 move 40,300
+is - | - | - | Save; Copy, Copies it | - | copy close trigger-hover
+do 1599 wait 100
+is - | - | - | Save; Copy, Copies it | - | -
+do 1732 move save
+is 210,132,80,24 | at once | - | Save; Copy, Copies it | - | save open trigger-hover
+do 1849 wait 50
+is 210,132,80,24 | at once | - | Save; Copy, Copies it | - | -
+do 1932 move 40,300
+is - | - | - | Save; Copy, Copies it | - | save close trigger-hover
+do 2049 wait 600
+is - | - | - | Save; Copy, Copies it | - | -
+do 2682 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 2799 wait 100
+is - | - | - | Save; Copy, Copies it | - | -
+case the keyboard reaches it
+do 277 key Tab
+is - | - | before | Save; Copy, Copies it | - | -
+do 328 key Tab
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | save open trigger-focus
+do 378 key Tab
+is 410,132,80,24 | at once | copy | Save; Copy, Copies it | - | save close focus-out; copy open trigger-focus
+do 427 key Escape
+is - | - | copy | Save; Copy, Copies it | - | copy close escape-key
+do 476 key Shift+Tab
+is 210,132,80,24 | at once | save | Save; Copy, Copies it | - | save open trigger-focus
+do 527 key Shift+Tab
+is - | - | before | Save; Copy, Copies it | - | save close focus-out
+case a press closes it until the pointer leaves
+do 241 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 360 wait 800
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | save open trigger-hover
+do 1193 press save
+is - | - | save | Save; Copy, Copies it | - | save close trigger-press
+do 1242 wait 800
+is - | - | save | Save; Copy, Copies it | - | -
+do 2076 move 40,300
+is - | - | save | Save; Copy, Copies it | - | -
+do 2193 wait 600
+is - | - | save | Save; Copy, Copies it | - | -
+do 2826 move save
+is - | - | save | Save; Copy, Copies it | - | -
+do 2942 wait 100
+is - | - | save | Save; Copy, Copies it | - | -
+do 3076 press save
+is - | - | save | Save; Copy, Copies it | - | -
+do 3125 wait 800
+is - | - | save | Save; Copy, Copies it | - | -
+case a press leaves it open
+set closeOnPress false
+do 257 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 375 wait 800
+is 210,132,80,24 | - | - | Save; Copy, Copies it | - | save open trigger-hover
+do 1207 press save
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 1257 move 40,300
+is - | - | save | Save; Copy, Copies it | - | save close trigger-hover
+do 1374 wait 100
+is - | - | save | Save; Copy, Copies it | - | -
+case a press opens it
+set toggleable true
+do 256 press save
+is 210,132,80,24 | - | save | Save; Copy, Copies it | Save | save open trigger-press
+do 323 press save
+is - | - | save | Save; Copy, Copies it | - | save close trigger-press
+do 373 move save
+is - | - | save | Save; Copy, Copies it | - | -
+do 489 wait 800
+is - | - | save | Save; Copy, Copies it | - | -
+do 1322 press save
+is 210,132,80,24 | - | save | Save; Copy, Copies it | Save | save open trigger-press
+do 1373 move 40,300
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 1488 wait 100
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 1623 press 40,300
+is - | - | - | Save; Copy, Copies it | - | save close outside-press
+case disabled
+set disabled true
+do 236 move save
+is - | - | - | Save; Copy, Copies it | - | -
+do 354 wait 800
+is - | - | - | Save; Copy, Copies it | - | -
+do 1188 key Tab
+is - | - | before | Save; Copy, Copies it | - | -
+do 1237 key Tab
+is - | - | save | Save; Copy, Copies it | - | -
+case the pointer leaves one the keyboard opened
+do 267 key Tab
+is - | - | before | Save; Copy, Copies it | - | -
+do 318 key Tab
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | save open trigger-focus
+do 369 move save
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 500 wait 50
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 584 move 40,300
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+do 701 wait 100
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | -
+case another window comes to the front
+do 248 key Tab
+is - | - | before | Save; Copy, Copies it | - | -
+do 299 key Tab
+is 210,132,80,24 | - | save | Save; Copy, Copies it | - | save open trigger-focus
+do 349 window inactive
+is - | - | save | Save; Copy, Copies it | - | save close focus-out
+do 398 window active
+is - | - | save | Save; Copy, Copies it | - | -
+do 448 move save
+is 210,132,80,24 | at once | save | Save; Copy, Copies it | - | save open trigger-hover
+do 566 wait 800
+is 210,132,80,24 | at once | save | Save; Copy, Copies it | - | -
+do 1398 window inactive
+is - | - | save | Save; Copy, Copies it | - | save close window-blur

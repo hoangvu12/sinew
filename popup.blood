@@ -78,6 +78,17 @@ pub enum FinalFocus {
     None
 }
 
+/// What a press on a popup's trigger does to it.
+@derive(Copy, Eq, Hash, Show)
+pub enum TriggerPress {
+    /// Opens or closes it.
+    Toggle
+    /// Closes it. The press stays the part's own, which can be another control's.
+    Close
+    /// Nothing, for a link or a button whose tooltip turns into "Copied".
+    Keep
+}
+
 @derive(Copy, Eq, Hash, Show)
 priv enum OpenedBy {
     Press
@@ -140,6 +151,7 @@ pub struct Popup.Change {
     priv returns_focus: bool = true
     priv tab: Option<TabWay> = .None
     priv asks_to_open: bool = false
+    priv announces: bool = false
     priv waits: Option<std.time.Duration> = .None
 }
 
@@ -162,7 +174,8 @@ pub struct Popup {
     pub delay: std.time.Duration = std.time.millis(300)
     /// How long it stays once the pointer has left.
     pub close_delay: std.time.Duration = std.time.millis(0)
-    /// Keeps hover and focus from opening it.
+    pub on_press: TriggerPress = .Toggle
+    /// Keeps its triggers from opening it.
     pub disabled: bool = false
     /// Whether work a part of it started still runs, like a [[Button]]'s. Until that ends, only the
     /// app closes it.
@@ -176,6 +189,8 @@ pub struct Popup {
     pub max_height: Option<f32> = .None
     /// What the trigger that opened it stands for.
     pub payload: str = ""
+    /// Whether a tooltip opened at once, because another one was open a moment ago.
+    pub instant: bool = false
     pub phase: Phase = .Closed
     priv trigger: Option<ui.Id> = .None
     priv focused_before: ui.Id = ui.Id.none()
@@ -252,6 +267,7 @@ pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Pl
 /// or scale. Give [[Popup.exit]] the time `token` takes to leave. It starts just above 0, because
 /// Blood takes focus from a fully transparent part.
 pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 needs { Places } {
+    if p.is_open() && p.instant { return 1.0 }
     let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, token)
     std.num.max(shown, FAINTEST_FOCUSABLE)
 }
@@ -309,13 +325,16 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     }
     let (open, returns_focus) = (change.open, change.returns_focus)
     if change.tab is .Some(way) && (open == .Some(false) || !(tab_mode(p) is .Close)) { Places.pass_tab(way) }
-    if open == .Some(false) && change.reason is .WindowBlur { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
+    if open == .Some(false) && change.reason is .WindowBlur && takes_focus(p) { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     if change.waits is .Some(time) { cmds.after(time, wrap(.Waited { wait: change.next.wait })) }
     let payload = change.payload.clone()
     p = change.next
     if payload is .Some(chosen) { p.payload = chosen.clone() }
     match open {
-        .Some(true) => p.show(mut cmds)
+        .Some(true) => {
+            p.show(mut cmds)
+            if change.announces { Places.announce(p.payload, .Polite) }
+        }
         .Some(false) => p.hide(returns_focus, mut cmds, wrap)
         .None => ()
     }
@@ -329,8 +348,8 @@ pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Ms
 }
 
 /// Attaches the trigger to the part drawn last. Several parts can open one popup, each with its
-/// own `payload`. A press opens it, except for a tooltip and a hover card: those leave the part's
-/// presses alone, so it can be another control's.
+/// own `payload`. A tooltip's payload is its text: a screen reader reads it as the name of a part
+/// that has none, like an icon, and as a description of any other.
 pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, payload: str = "", wrap: (move Popup.Event) -> Msg) needs { Places } {
     let id = last_part(v)
     watch(id)
@@ -340,8 +359,13 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, payload: str = "", wrap
         let notices: Vec<Notice> = [.PressTrigger, .PointerEntered, .PointerLeft, .FocusEntered, .FocusLeft]
         for notice in notices { v.key(notice_key(id, notice), ui.Mods {}, wrap(.Noticed { notice, trigger: .Some(id), payload: payload.clone() })) }
     }
-    if is_preview(p.kind) { return }
-    v.describe(if p.is_open() && p.trigger == .Some(id) { ui.EXPANDED } else { 0u8 }, "")
+    if p.kind is .Tooltip { tell_about(mut v, payload) }
+    if !(p.on_press is .Toggle) { return }
+    if p.disabled && !is_preview(p.kind) {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    v.describe(if p.is_open() && p.trigger == .Some(id) && !is_preview(p.kind) { ui.EXPANDED } else { 0u8 }, "")
     v.on_click(wrap(.Activated { id, payload: payload.clone() }))
     v.on_input { move input =>
         match input.kind {
@@ -349,6 +373,22 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, payload: str = "", wrap
             _ => .Pass
         }
     }
+}
+
+priv fn tell_about<Msg>(mut v: ui.View<Msg>, text: str) {
+    let .Some(node) = ui.last_scoped_node(v) else { return }
+    let has_label = for mark in v.decl.marks { if mark.node == node && mark.extra == ui.engine.MARK_LABEL { break true } } else { false }
+    let words: Vec<str> = []
+    for part in node.to_u64()..v.decl.end[node.to_u64()].to_u64() {
+        let (at, len) = (v.decl.text_at[part].to_u64(), v.decl.text_len[part].to_u64())
+        if len > 0 { words.push(std.text.from_utf8(v.decl.bytes[at..at + len].to_vec()) ?? "") }
+    }
+    if !has_label && words.is_empty() {
+        v.describe_label(text)
+        return
+    }
+    if !has_label { v.describe_label(std.text.join(words, " ")) }
+    v.describe(0u8, text)
 }
 
 /// Draws the popup in its place while it is open or closing. Call it as a direct child of
@@ -501,6 +541,7 @@ priv fn popup_cover_id(p: Popup) -> ui.Id {
 priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>) needs { Places } {
     p.phase = .Open
     p.pending = false
+    p.instant = p.kind is .Tooltip && Places.seen().is_warm
     p.turn += 1
     p.wait += 1
     p.focused_before = Places.seen().focus
@@ -525,7 +566,7 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
     } else {
         p.phase = .Closed
     }
-    if !returns_focus || !(holds_focus(p) || Places.seen().focus.is_none()) { return }
+    if !returns_focus || !(holds_focus(p) || (takes_focus(p) && Places.seen().focus.is_none())) { return }
     let target = match p.final_focus {
         .Trigger => if p.opened_by is .Code && !p.focused_before.is_none() { p.focused_before } else { p.trigger ?? popup_first_trigger(p) }
         .Part { id } => id
@@ -584,11 +625,13 @@ priv fn Popup.Change.dismiss(mut c: Popup.Change, reason: Reason, source: Source
 }
 
 priv fn Popup.Change.press(mut c: Popup.Change, id: ui.Id, payload: str, source: Source) {
+    if c.next.disabled { return }
     if c.next.is_open() && c.next.trigger == .Some(id) {
         if c.next.opened_by is .Hover { c.next.opened_by = .Press } else { c.ask(false, .TriggerPress, source) }
         return
     }
     c.open_by(.Press, id, payload, .TriggerPress, source)
+    c.announces = c.next.kind is .Tooltip
 }
 
 priv fn Popup.Change.open_by(mut c: Popup.Change, by: OpenedBy, id: ui.Id, payload: str, reason: Reason, source: Source) {
@@ -614,7 +657,7 @@ priv fn Popup.Change.notice(mut c: Popup.Change, notice: Notice, trigger: Option
                 c.refused = .Some(.OutsidePress)
             }
         }
-        .PressTrigger => if !(c.next.kind is .HoverCard) && !(trigger is .Some(_) && c.next.kind is .Popover) {
+        .PressTrigger => if trigger is .None || c.next.on_press is .Close {
             c.next.wait += 1
             if is_open { c.ask(false, .TriggerPress, .Mouse) }
         }
@@ -630,7 +673,7 @@ priv fn Popup.Change.notice(mut c: Popup.Change, notice: Notice, trigger: Option
         }
         .WindowLeft => {
             c.returns_focus = false
-            c.dismiss(.WindowBlur, .Programmatic)
+            c.dismiss(if c.next.opened_by is .Focus { .FocusOut } else { .WindowBlur }, .Programmatic)
         }
         .ParentClosed => c.ask(false, .ParentClose, .Programmatic)
         .PointerEntered => c.point(trigger, payload)

@@ -1,0 +1,81 @@
+namespace sinew
+
+@derive(Eq)
+priv enum TooltipMsg {
+    Save(Popup.Event)
+    Copy(Popup.Event)
+    Nothing
+}
+
+priv struct TooltipPage {
+    save: Popup
+    copy: Popup = tooltip("copy")
+    log: Vec<str> = []
+}
+
+priv fn TooltipPage.open(settings: Settings) -> TooltipPage {
+    let save = tooltip("save")
+    if settings.text("closeOnPress") == "false" { save.on_press = .Keep }
+    if settings.is_on("toggleable") { save.on_press = .Toggle }
+    save.disabled = settings.is_on("disabled")
+    TooltipPage { save }
+}
+
+impl TestPage<TooltipMsg> for TooltipPage {
+    fn part(_p: TooltipPage, name: str) -> ui.Id {
+        placed_id(ui.key(LAYERS).child("page"), name)
+    }
+
+    fn step(_p: TooltipPage, _word: str, _rest: str) -> Option<TooltipMsg> {
+        .None
+    }
+}
+
+priv fn tooltip_draw(p: TooltipPage, mut v: ui.View<TooltipMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            place(mut v, "save", "", ui.Rect.new(200.0, 160.0, 100.0, 32.0)) { mut v =>
+                if !(p.save.on_press is .Toggle) { v.on_click(.Nothing) }
+                p.save.trigger(mut v, "Save") { move event => .Save(event) }
+            }
+            place(mut v, "copy", "Copy", ui.Rect.new(400.0, 160.0, 100.0, 32.0)) { mut v =>
+                v.on_click(.Nothing)
+                p.copy.trigger(mut v, "Copies it") { move event => .Copy(event) }
+            }
+        }
+        p.save.content(mut v, { move event => .Save(event) }) { mut v => v.spacer("tip", .Fixed { pt: 80.0 }, .Fixed { pt: 24.0 }) }
+        p.copy.content(mut v, { move event => .Copy(event) }) { mut v => v.spacer("tip", .Fixed { pt: 80.0 }, .Fixed { pt: 24.0 }) }
+    }
+}
+
+priv fn tooltip_on(mut p: TooltipPage, move msg: TooltipMsg, mut cmds: ui.Cmds<TooltipMsg>) needs { Places } {
+    match move msg {
+        .Save(event) => p.log.push(popup_said("save ", p.save.on(move event, mut cmds) { move event => .Save(event) }))
+        .Copy(event) => p.log.push(popup_said("copy ", p.copy.on(move event, mut cmds) { move event => .Copy(event) }))
+        .Nothing => ()
+    }
+}
+
+priv fn tooltip_snapshot(mut w: TestWindow<TooltipPage, TooltipMsg>) -> str needs { Places } {
+    let open = if w.page.save.is_open() { w.page.save.clone() } else { w.page.copy.clone() }
+    let instant = if open.is_open() && open.instant { "at once" } else { "-" }
+    let names: Vec<str> = []
+    for name in ["save", "copy"] { names.push(w.scene.a11y.speak(w.page.part(name)).replace(", button", "")) }
+    let events = joined(w.page.log.filter { said => !said.is_empty() }, "; ")
+    w.page.log.clear()
+    let focus = name_among(w.page, w.scene, ["before", "save", "copy"])
+    "${rect_or_dash(shown_rect(open, w.scene))} | $instant | $focus | ${joined(names, "; ")} | ${take_said(mut w)} | $events"
+}
+
+test "a tooltip does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("tooltip")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TooltipPage.open(one.settings), { p, mut v => tooltip_draw(p, mut v) }, { mut p, move msg, mut cmds => tooltip_on(mut p, move msg, mut cmds) }) { mut w => tooltip_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

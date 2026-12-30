@@ -415,6 +415,13 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     }
     let (path, before) = (path_to(scene, focus), path_to(scene, seen.focus))
     let around = stack.around(path)
+    for i in 0..stack.ids.len() {
+        let was_inside = seen.focus_is_in.contains(stack.ids[i])
+        let trigger = stack.popups[i].trigger ?? ui.Id.none()
+        let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
+        let is_here = around.contains(stack.ids[i]) || path.contains(trigger)
+        if (was_inside || was_on_trigger) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
+    }
     for opener in stack.openers {
         if !(opener.role is .Listener) || path.contains(opener.id) == before.contains(opener.id) { continue }
         if before.contains(opener.id) {
@@ -422,13 +429,6 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         } else if !scene.eph.pointer_focus && !was_moved_back {
             tell(mut told, opener.id, .FocusEntered)
         }
-    }
-    for i in 0..stack.ids.len() {
-        let was_inside = seen.focus_is_in.contains(stack.ids[i])
-        let trigger = stack.popups[i].trigger ?? ui.Id.none()
-        let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
-        let is_here = around.contains(stack.ids[i]) || path.contains(trigger)
-        if (was_inside || was_on_trigger) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
     }
 }
 

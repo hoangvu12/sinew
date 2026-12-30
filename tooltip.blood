@@ -1,0 +1,10 @@
+namespace sinew
+
+/// A short text about the part it is attached to. It opens when the pointer rests there and at
+/// once on keyboard focus, and only one is open at a time.
+pub fn tooltip(name: str) -> Popup {
+    Popup {
+        name: name.clone(), kind: .Tooltip, position: Position { side: .Top, align: .Center }
+        delay: std.time.millis(600), on_press: .Close
+    }
+}
