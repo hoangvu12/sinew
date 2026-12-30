@@ -162,13 +162,12 @@ priv fn Move.group_of(m: Move, key: str, items: [MoveItem]) -> Vec<str> {
 priv fn Move.Change.on_drag(mut c: Move.Change, key: str, input: ui.InputEvent, items: [MoveItem]) {
     match c.next.drag.follow(input) {
         .Pressed { x, y } => {
-            let keys = c.next.group_of(key, items)
-            if !keys.contains(key) { c.next.drag.stop() }
             c.next.start_x = x
             c.next.start_y = y
         }
         .Moved(moved) => {
             let keys = if c.draft is .Some(draft) { draft.keys.clone() } else { c.next.group_of(key, items) }
+            if !keys.contains(key) { return }
             let scale = c.next.scale
             c.draft = .Some(Move.Draft { keys, dx: (moved.x - c.next.start_x) / scale, dy: (moved.y - c.next.start_y) / scale })
         }

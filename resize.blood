@@ -274,9 +274,10 @@ priv fn Resize.key_offset(r: Resize, handle: ResizeHandle, key: ui.KeyIn, is_shi
 
 priv fn Resize.Change.on_drag(mut c: Resize.Change, item: ResizeItem, input: ui.InputEvent, is_new: bool) {
     match c.next.drag.follow(input) {
-        .Pressed { x, y } => if item.disabled { c.next.drag.stop() } else { c.next.start = .Some(ResizeStart { item: item.clone(), x, y }) }
+        .Pressed { x, y } => c.next.start = .Some(ResizeStart { item: item.clone(), x, y })
         .Moved(moved) => {
             let .Some(start) = c.next.start.clone() else { return }
+            if item.disabled { return }
             let (dx, dy) = ((moved.x - start.x) / c.next.scale, (moved.y - start.y) / c.next.scale)
             if is_new { c.handle = if dy < 0.0 { if dx < 0.0 { .Nw } else { .Ne } } else if dx < 0.0 { .Sw } else { .Se } }
             if start.item.aspect is .None && input.mods.shift { start.item.aspect = .Some(if is_new { 1.0 } else { start.item.box.width / start.item.box.height }) }
@@ -288,7 +289,6 @@ priv fn Resize.Change.on_drag(mut c: Resize.Change, item: ResizeItem, input: ui.
             c.draft = .None
             if canceled { return }
             let (step, box) = (c.next.step, draft.box)
-            c.handle = draft.handle
             c.resize_to(item, ResizeBox { x: on_grid(box.x, step), y: on_grid(box.y, step), width: on_grid(box.width, step), height: on_grid(box.height, step) })
             c.reason = .Drag
             c.source = .Mouse
