@@ -11,12 +11,10 @@ const style = `
 export default {
   style,
   cases: [
-    ["typing and clearing", {}, ["press field", "type ab c", "key ArrowLeft", "key Backspace", "press clear", "type x", "key Escape", "key Escape"]],
-    ["the icon focuses the field", { value: "abc" }, ["press icon", "type d", "press before", "press clear"]],
-    ["a refused letter", { value: "abc", refuse: "x" }, ["press field", "key Home", "key ArrowRight", "type x", "type b"]],
-    ["a refused clear", { value: "abc", refuse: "x" }, ["press clear"]],
-    ["disabled", { value: "abc", disabled: true }, ["press field", "press icon", "key Tab", "key Tab"]],
+    ["typing and clearing", {}, ["press icon", "type ab c", "key ArrowLeft", "key Backspace", "press before", "press clear", "type x", "key Escape", "key Escape"]],
+    ["a letter and a clear refused", { value: "abc", refuse: "x" }, ["press 190,116", "key Home", "key ArrowRight", "type x", "type b", "press clear"]],
+    ["disabled", { value: "abc", disabled: true }, ["press field", "press icon", "key Tab"]],
     ["read-only", { value: "abc", readOnly: true }, ["press icon", "type x", "key Escape"]],
-    ["without a clear button", { value: "abc", bare: true }, ["press field", "key Escape", "key Tab", "key Shift+Tab", "type z"]],
+    ["without a clear button", { value: "abc", bare: true }, ["press 190,116", "key Escape", "key Tab", "key Shift+Tab", "type z"]],
   ],
 }

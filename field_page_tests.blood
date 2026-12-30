@@ -24,7 +24,16 @@ priv fn focused_name<P: TestPage<Msg>, Msg>(page: P, scene: ui.Scene<Msg>, names
     "-"
 }
 
-priv fn caret_text(field: ui.TextField) -> str {
-    let place = field.selection
-    "${field.value[0..place.start()].char_count()},${field.value[0..place.end()].char_count()}"
+priv fn caret_text<Msg>(scene: ui.Scene<Msg>, field: ui.TextField) -> str {
+    if field.read_only { return "-" }
+    let (start, end) = (field.selection.start(), field.selection.end())
+    if scene.eph.caret is .Some(caret) {
+        start = caret.at.to_u64()
+        end = start
+    }
+    if scene.eph.selection is .Some(range) {
+        start = std.num.min(range.anchor, range.head).to_u64()
+        end = std.num.max(range.anchor, range.head).to_u64()
+    }
+    "${field.value[0..start].char_count()},${field.value[0..end].char_count()}"
 }

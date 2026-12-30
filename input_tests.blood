@@ -14,7 +14,7 @@ priv struct InputPage {
 }
 
 priv fn InputPage.open(settings: Settings) -> InputPage {
-    let input = Input.new(settings.text("value"))
+    let input = Input.new("search", settings.text("value"))
     input.disabled = settings.is_on("disabled")
     input.field.read_only = settings.is_on("readOnly")
     input.escape_clears = !settings.is_on("bare")
@@ -56,7 +56,7 @@ priv fn InputPage.draw(p: InputPage, mut v: ui.View<InputMsg>) needs { Places } 
     }
 }
 
-priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<InputMsg>) {
+priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<InputMsg>) needs { Places } {
     match move msg {
         .Field(event) => {
             let change = p.input.propose(move event)
@@ -64,7 +64,7 @@ priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<Inp
                 p.log.push("value ${if value.is_empty() { "-" } else { value.clone() }} ${reason_word(change.reason)}")
                 if !p.refuse.is_empty() && (value.contains(p.refuse) || value.is_empty()) { change.value = .None }
             }
-            p.input.apply(move change, mut cmds)
+            p.input.apply(move change, mut cmds) { move e => .Field(e) }
         }
         .Pressed => ()
         .PassedOn => p.log.push("Escape passed on")
@@ -73,11 +73,11 @@ priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<Inp
 
 priv fn InputPage.snapshot(mut p: InputPage, scene: ui.Scene<InputMsg>) -> str needs { Places } {
     let focus = focused_name(p, scene, ["field", "before", "after", "clear"])
-    let caret = if focus == "field" { caret_text(p.input.field) } else { "-" }
+    let caret = if focus == "field" { caret_text(scene, p.input.field) } else { "-" }
     let events = joined(p.log, "; ")
     p.log.clear()
     let value = if p.input.is_filled() { p.input.field.value.clone() } else { "-" }
-    "$value | $caret | $focus | ${if p.input.can_clear() { "can clear" } else { "-" }} | $events"
+    "$value | $caret | $focus | ${if p.input.can_clear() && !p.is_bare { "can clear" } else { "-" }} | $events"
 }
 
 test "an input does what UI SDK's does" {

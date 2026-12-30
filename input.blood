@@ -3,9 +3,12 @@ namespace sinew
 /// What happened on an input's parts. Hand it to [[Input.on]] or [[Input.propose]].
 pub enum Input.Event {
     Field(ui.FieldChange)
-    Clear { field: ui.Id, source: Source }
+    Clear { source: Source }
     /// A press on the group beside its field.
-    Surroundings { field: ui.Id }
+    Surroundings
+    Focused
+    /// Focus has settled in the field. When it came from the keyboard, the text is selected.
+    Settled
 }
 
 /// What an input wants to change. Set `value` to `.None` to refuse it, or to another text to show that.
@@ -14,12 +17,14 @@ pub struct Input.Change {
     pub reason: Reason
     pub source: Source
     priv next: ui.TextField
-    priv focus: Option<ui.Id> = .None
+    priv takes_focus: bool = false
+    priv is_settling: bool = false
 }
 
 /// A field for one line of text, with a part that clears it and a group around it. Blood's own field
-/// does the typing, the caret and the undo.
+/// does the typing, the caret and the undo. `name` tells it from the window's other fields.
 pub struct Input {
+    pub name: str
     /// The text, the selection and `read_only`.
     pub field: ui.TextField = ui.TextField {}
     pub disabled: bool = false
@@ -27,8 +32,8 @@ pub struct Input {
     pub escape_clears: bool = false
 }
 
-pub fn Input.new(text: str = "") -> Input {
-    let input = Input {}
+pub fn Input.new(name: str, text: str = "") -> Input {
+    let input = Input { name: name.clone() }
     input.field.set(text)
     input
 }
@@ -39,56 +44,68 @@ pub fn Input.is_filled(i: Input) -> bool { !i.field.value.is_empty() }
 pub fn Input.can_clear(i: Input) -> bool { i.is_filled() && !i.disabled && !i.field.read_only }
 
 /// What `event` would change, without changing it.
-pub fn Input.propose(i: Input, move event: Input.Event) -> Input.Change {
+pub fn Input.propose(i: Input, move event: Input.Event) -> Input.Change needs { Places } {
     let change = Input.Change { value: .None, reason: .InputChange, source: .Keyboard, next: i.field.clone() }
     match move event {
         .Field(edit) => if change.next.apply_change(edit) is .Changed { change.value = .Some(change.next.value.clone()) }
-        .Clear { field, source } => {
+        .Clear { source } => {
             change.next.select_all()
             let _ = change.next.cut()
             change.value = .Some("")
             change.reason = .ClearPress
             change.source = source
-            change.focus = .Some(field)
+            change.takes_focus = true
         }
-        .Surroundings { field } => change.focus = .Some(field)
+        .Surroundings => change.takes_focus = !i.disabled
+        .Focused => change.is_settling = true
+        .Settled => if Places.is_focus_from_keyboard() { change.next.select_all() }
     }
     change
 }
 
 /// Carries out what [[Input.propose]] returned. A refused change leaves the text and the caret alone.
-pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cmds<Msg>) {
-    if change.focus is .Some(field) { cmds.focus(field) }
+pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Input.Event) -> Msg) needs { Places } {
+    if change.takes_focus { i.focus(mut cmds) }
+    if change.is_settling { cmds.after(std.time.millis(0), wrap(.Settled)) }
     if change.value is .None && change.next.value != i.field.value { return }
     i.field = change.next
     if change.value is .Some(value) && value != i.field.value { i.field.set(value) }
 }
 
 /// [[Input.propose]] and [[Input.apply]] in one, for an app that refuses nothing.
-pub fn Input.on<Msg>(mut i: Input, move event: Input.Event, mut cmds: ui.Cmds<Msg>) -> Input.Change {
+pub fn Input.on<Msg>(mut i: Input, move event: Input.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Input.Event) -> Msg) -> Input.Change needs { Places } {
     let change = i.propose(move event)
-    i.apply(change.clone(), mut cmds)
+    i.apply(change.clone(), mut cmds, wrap)
     change
 }
 
-/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
-pub fn Input.text_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) {
-    v.text_field(key, label, i.field, spec) { move edit => wrap(.Field(edit)) }
-    if i.disabled { v.describe(ui.DISABLED, i.field.value) }
-    if i.escape_clears && i.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { field: drawn_field(v), source: .Keyboard })) }
+/// Moves focus to the field.
+pub fn Input.focus<Msg>(i: Input, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if Places.part_named(field_name(i.name)) is .Some(id) {
+        Places.move_focus(id)
+        cmds.focus(id)
+    }
 }
 
-/// Attaches to the part drawn last, which empties the field drawn before it and focuses it.
+priv fn field_name(name: str) -> ui.Id { ui.key("field").child(name) }
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn Input.text_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) needs { Places } {
+    v.text_field(key, label, i.field, spec) { move edit => wrap(.Field(edit)) }
+    Places.name_part(field_name(i.name), v.last_id())
+    v.on_input { move input => if input.kind is .Focus { .Send(wrap(.Focused)) } else { .Pass } }
+    if i.disabled { v.describe(ui.DISABLED, i.field.value) }
+    if i.escape_clears && i.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { source: .Keyboard })) }
+}
+
+/// Attaches to the part drawn last, which empties the field and focuses it.
 pub fn Input.clear<Msg>(_i: Input, mut v: ui.View<Msg>, wrap: (move Input.Event) -> Msg) {
-    v.on_click(wrap(.Clear { field: drawn_field(v), source: .Mouse }))
+    v.on_click(wrap(.Clear { source: .Mouse }))
 }
 
 /// Attaches to the container drawn last, so a press on the text and icons in it focuses its field.
 pub fn Input.group<Msg>(_i: Input, mut v: ui.View<Msg>, wrap: (move Input.Event) -> Msg) {
-    let field = drawn_field(v)
     v.on_input { move input =>
-        if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Surroundings { field })) } else { .Pass }
+        if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Surroundings)) } else { .Pass }
     }
 }
-
-priv fn drawn_field<Msg>(v: ui.View<Msg>) -> ui.Id { v.fields[v.fields.len() - 1].id }

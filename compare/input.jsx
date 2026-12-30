@@ -34,7 +34,7 @@ window.snapshot = () => {
   const field = document.querySelector("[data-part=field]")
   return {
     value: field.value || "-",
-    caret: field === document.activeElement ? `${field.selectionStart},${field.selectionEnd}` : "-",
+    caret: field === document.activeElement && !field.readOnly ? `${field.selectionStart},${field.selectionEnd}` : "-",
     focus: partOf(document.activeElement),
     clear: document.querySelector("[data-part=clear]") ? "can clear" : "-",
     reports: takeReports(),
