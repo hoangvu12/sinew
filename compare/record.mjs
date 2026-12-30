@@ -18,6 +18,15 @@ async function pointOf(page, target) {
   return box && [box.x + 10, box.y + box.height / 2]
 }
 
+function switchWindow(isActive) {
+  document.hasFocus = () => isActive
+  const active = document.activeElement
+  const types = isActive ? ["focus", "focusin"] : ["blur", "focusout"]
+  if (isActive) window.dispatchEvent(new FocusEvent("focus"))
+  if (active !== document.body) types.forEach((type) => active.dispatchEvent(new FocusEvent(type, { bubbles: type.length > 5 })))
+  if (!isActive) window.dispatchEvent(new FocusEvent("blur"))
+}
+
 async function play(page, step) {
   const at = step.indexOf(" ")
   const [verb, rest] = at < 0 ? [step, ""] : [step.slice(0, at), step.slice(at + 1)]
@@ -28,6 +37,7 @@ async function play(page, step) {
     const [width, height] = rest.split("x").map(Number)
     return page.setViewportSize({ width, height })
   }
+  if (verb === "window") return page.evaluate(switchWindow, rest === "active")
   if (verb === "wheel") {
     await page.mouse.wheel(0, Number(rest))
     return page.waitForTimeout(400)

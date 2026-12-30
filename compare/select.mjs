@@ -61,6 +61,9 @@ const written = [
   ["the window gets shorter around a long list", { items: "towns", values: ["town30"], trigger: [40, 300, 160, 32] }, ["press trigger", "resize 640x380", "key ArrowDown", "key End", "resize 640x700", "key ArrowUp", "key Home", "press 80,340"]],
   ["the window gets narrower", { trigger: [400, 100, 160, 32] }, ["press trigger", "resize 500x480", "key ArrowDown", "resize 640x480", "press item:cherry"]],
   ["the window gets narrower than a long list", { items: "towns" }, ["key Tab", "key Enter", "key End", "resize 640x300", "resize 120x480", "key ArrowUp", "resize 640x480", "key Home"]],
+  ["another window comes to the front", {}, ["press trigger", "key ArrowDown", "window inactive", "window active", "key ArrowDown", "press trigger", "key Escape", "window inactive", "window active", "key Enter", "window inactive", "window active", "type c"]],
+  ["another window comes to the front during a drag", {}, ["move trigger", "down", "move item:cherry", "window inactive", "window active", "up", "press trigger"]],
+  ["another window comes to the front while several values are chosen", { multiple: true }, ["press trigger", "press item:apple", "window inactive", "window active", "press trigger", "press item:cherry", "key Escape", "window inactive", "window active", "key End"]],
   ["centers", { align: "center", trigger: [300, 100, 40, 32] }, ["press trigger"]],
 ]
 
@@ -77,7 +80,7 @@ const moves = [
   "key ArrowDown", "key ArrowDown", "key ArrowUp", "key ArrowUp", "key Home", "key End", "key PageDown", "key PageUp",
   "key Enter", "key Enter", "key Space", "key Escape", "type b", "type b", "type l", "type c", "type g", "type o", "type m",
   "wait 600", "press trigger", "press trigger", "press 5,5", "move item:cherry", "move item:grape", "move item:orange",
-  "press item:apple", "press item:mango", "press item:grape", "drag item:lemon", "drag item:banana",
+  "press item:apple", "press item:mango", "press item:grape", "drag item:lemon", "drag item:banana", "switch",
 ]
 
 const walks = Array.from({ length: 60 }, (_, seed) => {
@@ -87,6 +90,7 @@ const walks = Array.from({ length: 60 }, (_, seed) => {
   while (steps.length < 25) {
     const move = moves[Math.floor(next() * moves.length)]
     if (move.startsWith("drag ")) steps.push("move trigger", "down", `move ${move.slice(5)}`, "up")
+    else if (move === "switch") steps.push("window inactive", "window active")
     else steps.push(move)
   }
   return [`walk ${seed + 1}`, options, steps]

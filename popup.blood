@@ -53,6 +53,8 @@ pub struct Popup {
     pub position: Position = Position {}
     /// Whether Escape, an outside press and focus leaving may close it.
     pub dismissible: bool = true
+    /// Whether it closes when another window comes to the front.
+    pub closes_with_window: bool = true
     /// How long it stays drawn after closing, for an animation of the app's own.
     pub exit: std.time.Duration = std.time.millis(0)
     /// How tall it may get, for a popup whose content scrolls. It then never grows past the room
@@ -94,7 +96,7 @@ pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -
 }
 
 /// What `event` would change, without changing it.
-pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change {
+pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { Places } {
     let change = popup_unchanged(p)
     match move event {
         .Trigger { id, input } => {
@@ -120,7 +122,11 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change {
         .Woke => ()
         .Left { turn } => if turn == p.turn && p.is_open() && !p.has_focus {
             change.returns_focus = false
-            change.dismiss(.FocusOut, .Programmatic)
+            if Places.kept_focus() is .None {
+                change.dismiss(.FocusOut, .Programmatic)
+            } else if p.closes_with_window {
+                change.dismiss(.WindowBlur, .Programmatic)
+            }
         }
         .Gone { turn } => if turn == p.turn && p.phase is .Closing { change.next.phase = .Closed }
     }
@@ -132,10 +138,11 @@ priv fn popup_unchanged(p: Popup) -> Popup.Change {
 }
 
 /// Carries out what [[Popup.propose]] returned, and queues the focus moves and timers it needs.
-pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     let had_focus = p.has_focus
     let was_open = p.is_open()
     let (open, returns_focus) = (change.open, change.returns_focus)
+    if open == .Some(false) && change.reason is .WindowBlur { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     p = change.next
     if had_focus && !p.has_focus && was_open { cmds.after(std.time.millis(0), wrap(.Left { turn: p.turn })) }
     match open {
@@ -146,7 +153,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
 }
 
 /// [[Popup.propose]] and [[Popup.apply]] in one, for an app that refuses nothing.
-pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) -> Popup.Change {
+pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) -> Popup.Change needs { Places } {
     let change = p.propose(move event)
     p.apply(change.clone(), mut cmds, wrap)
     change

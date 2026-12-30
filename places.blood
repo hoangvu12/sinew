@@ -13,6 +13,17 @@ pub service Places {
     fn put(id: ui.Id, rect: Option<ui.Rect>)
     /// Whether something moved since the last call.
     fn take_moved() -> bool
+    /// The part that gets focus back, while another window is in front.
+    fn kept_focus() -> Option<KeptFocus>
+    fn keep_focus(kept: Option<KeptFocus>)
+}
+
+/// Where focus was when another window came to the front.
+@derive(Copy, Eq)
+pub struct KeptFocus {
+    pub id: ui.Id
+    /// It came from a press, so no focus ring is drawn.
+    pub is_from_pointer: bool
 }
 
 /// What a scrolling part holds.
@@ -36,6 +47,7 @@ priv struct Place {
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     has_moved: bool = false
+    kept: Option<KeptFocus> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -82,23 +94,48 @@ pub layer Places.Live: Places {
             has_moved
         }
     }
+    fn kept_focus() -> Option<KeptFocus> {
+        known.with { mut k => k.kept }
+    }
+    fn keep_focus(kept: Option<KeptFocus>) {
+        known.with { mut k => k.kept = kept }
+    }
 }
 
-/// Notes where a scene's parts were just drawn. When it returns true something moved, so
-/// invalidate the scene and draw it once more.
-pub fn look_at<Msg>(scene: ui.Scene<Msg>) -> bool needs { Places } {
+/// Notes where a scene's parts were just drawn, and takes focus from them while another window is
+/// in front. When it returns true something changed, so invalidate the scene and draw it once more.
+/// When focus changed, also send the scene an [[ui.Input.Tick]]: its parts hear of it then.
+pub fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.asked() { Places.put(id, scene.rect_of(id)) }
-    Places.take_moved()
+    let has_switched = switch_focus(mut scene, is_active)
+    Places.take_moved() || has_switched
 }
 
-/// [[look_at]] for a runner's window. Call it after every [[ui.app.Runner.next]].
-pub fn look<WinId, Msg>(mut runner: ui.app.Runner<WinId, Msg>) needs { Places } {
+priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
+    let kept = Places.kept_focus()
+    if is_active == (kept is .None) { return false }
+    if kept is .Some(before) {
+        Places.keep_focus(.None)
+        if !scene.focused().is_none() || scene.rect_of(before.id) is .None { return false }
+        let _ = scene.eph.focus_to(before.id)
+        scene.eph.pointer_focus = before.is_from_pointer
+        return true
+    }
+    Places.keep_focus(.Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus }))
+    scene.eph.focus_to(ui.Id.none())
+}
+
+/// [[look_at]] for a runner's only window. Call it after every [[ui.app.Runner.next]].
+pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
+    let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
-        let has_moved = look_at(window.session.scene)
-        if has_moved { window.session.scene.invalidate() }
+        let focused = window.session.scene.focused()
+        let has_changed = look_at(mut window.session.scene, is_active)
+        if has_changed { window.session.scene.invalidate() }
+        if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         runner.restore_slot(0, move window)
-        if has_moved { runner.wake_now() }
+        if has_changed { runner.wake_now() }
     }
 }
 
@@ -133,7 +170,7 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     ) {
         if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
         has_opened = true
-        look(mut runner)
+        look(mut runner, ui.app.MAIN)
     }
     0
 }

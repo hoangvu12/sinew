@@ -22,7 +22,7 @@ pub struct Select.Change {
     priv next: Select
     priv popup: Popup.Change
     priv start: Option<str> = .None
-    priv focus: Option<ui.Id> = .None
+    priv focus: Option<u64> = .None
     priv glides: u64 = 0
 }
 
@@ -48,7 +48,8 @@ pub struct Select {
     /// Opens and moves, but keeps its value.
     pub read_only: bool = false
     priv press: Option<Press> = .None
-    /// The highlighted item was given focus and hasn't said so yet.
+    priv focused: Option<u64> = .None
+    /// An item was given focus and hasn't said so yet.
     priv awaits_focus: bool = false
     priv pointer: Option<(f32, f32)> = .None
 }
@@ -88,7 +89,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
 }
 
 /// Carries out what [[Select.propose]] returned.
-pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) {
+pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) needs { Places } {
     let (focus, glides) = (change.focus, change.glides)
     let was_open = s.is_open()
     s = change.next
@@ -98,13 +99,14 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
     if s.is_open() && !was_open {
         s.list.highlighted = change.start
     } else if !s.is_open() && was_open {
+        s.focused = .None
         s.list.highlighted = .None
         s.list.typeahead.reset()
     }
     if !s.is_open() { return }
-    if focus is .Some(id) {
+    if focus is .Some(index) && focus != s.focused {
         s.awaits_focus = true
-        popup_focus(mut cmds, id) { move e => wrap(.Popup(e)) }
+        popup_focus(mut cmds, select_item_id(s, index)) { move e => wrap(.Popup(e)) }
     }
     for step in 1..=glides { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
 }
@@ -295,8 +297,12 @@ priv fn Select.Change.on_item(mut c: Select.Change, index: u64, input: ui.InputE
         .Focus => {
             c.popup = c.next.popup.propose(.Content { input: input.clone() })
             c.next.awaits_focus = false
+            c.next.focused = .Some(index)
         }
-        .Blur => c.popup = c.next.popup.propose(.Content { input: input.clone() })
+        .Blur => {
+            c.popup = c.next.popup.propose(.Content { input: input.clone() })
+            if c.next.focused == .Some(index) { c.next.focused = .None }
+        }
         .Move => {
             let at = (input.rect.x + input.x, input.rect.y + input.y)
             let is_still = c.next.pointer is .Some(before) && before == at
@@ -309,7 +315,7 @@ priv fn Select.Change.on_item(mut c: Select.Change, index: u64, input: ui.InputE
 
 priv fn Select.Change.point_at(mut c: Select.Change, items: [Item], index: u64) {
     c.next.list.highlighted = .Some(items[index].value.clone())
-    c.focus = .Some(select_item_id(c.next, index))
+    c.focus = .Some(index)
 }
 
 priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, items: [Item]) needs { Places } {
@@ -353,7 +359,7 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
 priv fn Select.Change.focus_highlighted(mut c: Select.Change, items: [Item]) {
     let .Some(at) = c.next.list.index(items) else { return }
     scroll_reveal(mut c.next.scroll, at)
-    c.focus = .Some(select_item_id(c.next, at))
+    c.focus = .Some(at)
 }
 
 priv fn Select.Change.choose(mut c: Select.Change, items: [Item], index: u64, source: Source) {

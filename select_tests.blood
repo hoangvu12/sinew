@@ -65,6 +65,7 @@ priv fn word(reason: Reason) -> str {
         .OutsidePress => "outside-press"
         .EscapeKey => "escape-key"
         .FocusOut => "focus-out"
+        .WindowBlur => "window-blur"
         .Imperative => "imperative"
     }
 }
@@ -74,6 +75,7 @@ priv struct Rig {
     scene: ui.Scene<Msg>
     shell: ui.FakeShell
     now_ns: u64
+    is_active: bool = true
 }
 
 priv fn Rig.open(move page: Page) -> Rig needs { Places } {
@@ -84,14 +86,18 @@ priv fn Rig.open(move page: Page) -> Rig needs { Places } {
 
 /// Lets the window go on only as long as [[run]] would before Blood sleeps.
 priv fn Rig.settle(mut r: Rig) needs { Places } {
+    let is_woken = false
     for _ in 0..12u64 {
         let _ = r.scene.step_with(r.page, mut r.shell, ui.OutlineText {}) { p, mut v => page_draw(p, mut v) }
-        let is_due = r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns
+        let is_due = is_woken || (r.scene.next_deadline_ns() is .Some(due) && due <= r.now_ns)
         if is_due || r.scene.wants_frame_now() {
             r.now_ns += 100_000
             r.route(.Tick { now_ns: r.now_ns })
         }
-        if look_at(r.scene) { r.scene.invalidate() } else if !is_due && !r.scene.wants_frame_now() { return }
+        let focused = r.scene.focused()
+        let has_changed = look_at(mut r.scene, r.is_active)
+        is_woken = r.scene.focused() != focused
+        if has_changed { r.scene.invalidate() } else if !is_due && !r.scene.wants_frame_now() { return }
     }
 }
 
@@ -156,6 +162,11 @@ priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
         "type" => r.send(.Commit { text: words[1].clone() })
         "down" => r.send(.Down { x, y })
         "up" => r.send(.Up { x, y })
+        "window" => {
+            r.is_active = words[1] == "active"
+            if !r.is_active { r.route(.Cancel) }
+            r.settle()
+        }
         "resize" => {
             let size = words[1].split("x")
             r.send(.Resize { width: number(size[0]), height: number(size[1]) })
@@ -185,10 +196,10 @@ priv fn Rig.pointer(r: Rig) -> (f32, f32) {
     (r.scene.eph.pointer_x, r.scene.eph.pointer_y)
 }
 
-priv fn Rig.snapshot(mut r: Rig) -> str {
+priv fn Rig.snapshot(mut r: Rig) -> str needs { Places } {
     let fruit = r.page.fruit.clone()
     let is_open = fruit.is_open()
-    let focused = r.scene.focused()
+    let focused = if Places.kept_focus() is .Some(kept) { kept.id } else { r.scene.focused() }
     let focus = if focused == trigger_id() { "trigger" } else if focused == popup_content_id(fruit.popup) { "list" } else { "-" }
     for i in 0..r.page.items.len() {
         if focused == select_item_id(fruit, i) { focus = r.page.items[i].value.clone() }
