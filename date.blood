@@ -31,20 +31,17 @@ pub enum DateStyle {
     Month
 }
 
-priv const SUNDAY_REGIONS: str = " AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW "
-priv const SATURDAY_REGIONS: str = " AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY "
-priv const SUNDAY_LANGUAGES: str = " af am bn en gu he hi id is ja km kn ko lo ml mr mt my ne pa pt sd ta te th ur xh zu "
-priv const SATURDAY_LANGUAGES: str = " ar fa ps "
+priv const SUNDAY_PLACES: str = " AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW af am bn en gu he hi id is ja km kn ko lo ml mr mt my ne pa pt sd ta te th ur xh zu "
+priv const SATURDAY_PLACES: str = " AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY ar fa ps "
 
 /// The day a week starts on where `locale` is spoken: Sunday in the United States, Monday in most
 /// of Europe, Saturday in much of the Middle East.
 pub fn first_day_of_week(locale: str) -> std.time.Weekday {
-    let parts = (to_locale(locale) ?? "").split("-")
-    let (place, sundays, saturdays) = (" ${parts[0]} ", SUNDAY_LANGUAGES, SATURDAY_LANGUAGES)
-    for i in 1..parts.len() {
-        if parts[i].len() == 2 { (place, sundays, saturdays) = (" ${parts[i]} ", SUNDAY_REGIONS, SATURDAY_REGIONS) }
+    let place = ""
+    for part in (to_locale(locale) ?? "").split("-") {
+        if place.is_empty() || part.len() == 2 { place = " $part " }
     }
-    if sundays.contains(place) { .Sun } else if saturdays.contains(place) { .Sat } else if place == " MV " { .Fri } else { .Mon }
+    if SUNDAY_PLACES.contains(place) { .Sun } else if SATURDAY_PLACES.contains(place) { .Sat } else if place == " MV " { .Fri } else { .Mon }
 }
 
 /// The first day of the week `date` is in.
@@ -64,8 +61,8 @@ pub fn month_grid(date: std.time.Date, week_starts_on: std.time.Weekday = .Sun, 
     let first = std.time.add_days(date, 1 - date.day.to_i64())
     let start = start_of_week(first, week_starts_on)
     let shown = std.time.days_from_civil(first) - std.time.days_from_civil(start) + std.time.days_in_month(date.year, date.month).to_i64()
-    let weeks = if has_fixed_weeks { 6 } else { (shown + 6) / 7 }
-    [[std.time.add_days(start, week * 7 + day) for day in 0..7] for week in 0..weeks]
+    let weeks: i64 = if has_fixed_weeks { 6 } else { (shown + 6) / 7 }
+    [[std.time.add_days(start, week * 7 + day) for day in 0i64..7] for week in 0i64..weeks]
 }
 
 /// A date as people read it in English.
@@ -92,9 +89,9 @@ pub fn format_date_range(start: std.time.Date, end: std.time.Date, pattern: Date
     let days = if start.month != end.month {
         "${day_and_month(start.day, from, pattern)} – ${day_and_month(end.day, to, pattern)}"
     } else if pattern.order is .DayMonthYear {
-        "${start.day}–${end.day} $to"
+        "${start.day.to_i64()}–${end.day.to_i64()} $to"
     } else {
-        "$from ${start.day} – ${end.day}"
+        "$from ${start.day.to_i64()} – ${end.day.to_i64()}"
     }
     with_year(days, "${end.year}", pattern)
 }
@@ -105,16 +102,16 @@ pub fn date_placeholder(pattern: DatePattern = DatePattern {}) -> str {
 }
 
 priv fn numeric_date(day: str, month: str, year: str, pattern: DatePattern) -> str {
-    let parts = match pattern.order {
-        .MonthDayYear => [month, day, year]
-        .DayMonthYear => [day, month, year]
-        .YearMonthDay => [year, month, day]
+    let between = pattern.separator
+    match pattern.order {
+        .MonthDayYear => "$month$between$day$between$year"
+        .DayMonthYear => "$day$between$month$between$year"
+        .YearMonthDay => "$year$between$month$between$day"
     }
-    std.text.join(parts, pattern.separator)
 }
 
 priv fn day_and_month(day: std.time.Day, month: str, pattern: DatePattern) -> str {
-    if pattern.order is .DayMonthYear { "$day $month" } else { "$month $day" }
+    if pattern.order is .DayMonthYear { "${day.to_i64()} $month" } else { "$month ${day.to_i64()}" }
 }
 
 priv fn with_year(days: str, year: str, pattern: DatePattern) -> str {
@@ -139,11 +136,12 @@ pub fn parse_date(text: str, today: std.time.Date, pattern: DatePattern = DatePa
 }
 
 priv fn read_date(typed: str, today: std.time.Date, pattern: DatePattern) -> Option<std.time.Date> {
+    let words = date_words(typed)
     let numbers: Vec<str> = []
     let month: Option<str> = .None
-    for word in date_words(typed) {
+    for word in move words {
         if std.text.is_ascii_digit(word.byte(0)) {
-            numbers.push(word)
+            numbers.push(move word)
         } else if month is .None && month_named(word) is .Some(found) {
             month = .Some("$found")
         } else if !is_weekday(word) {
@@ -163,7 +161,7 @@ priv fn read_date(typed: str, today: std.time.Date, pattern: DatePattern) -> Opt
         let year = if year_first { digits.len() - 4 } else { 2 }
         numbers = [digits[0..year].clone(), digits[year..year + 2].clone(), digits[year + 2..digits.len()].clone()]
     }
-    if numbers.len() == 2 { numbers.insert(if year_first { 0 } else { 2 }, "") }
+    if numbers.len() == 2 { numbers = if year_first { ["", numbers[0].clone(), numbers[1].clone()] } else { [numbers[0].clone(), numbers[1].clone(), ""] } }
     if numbers.len() != 3 { return .None }
     match pattern.order {
         .MonthDayYear => typed_date(numbers[2], numbers[0], numbers[1], today)
