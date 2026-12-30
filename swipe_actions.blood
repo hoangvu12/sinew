@@ -120,14 +120,12 @@ pub fn SwipeActions.row<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, box
 /// open on that side.
 pub fn SwipeActions.actions<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, side: SwipeSide, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let offset = s.drawn_offset(mut v, key)
-    let is_shown = offset != 0.0 && side_of(offset, v.rtl()) == side
+    let is_shown = side_of(offset, v.rtl()) == side
     let name = side.name()
     let style = v.style(ui.Style { opacity: if is_shown { 1.0 } else { 0.0 } })
     v.row(name, ui.Box { w: .Fill, h: .Fill, justify: if side is .Start { .Start } else { .End }, style }) { mut v =>
         Places.name_part(s.part(key, name), v.scope_id().child("actions"))
         v.row("actions", ui.Box { w: .Hug, h: .Fill }) { mut v => body(mut v) }
-        v.on_input { move input => if input.kind is .Down { .. } { .Take } else { .Pass } }
-        Places.pass_over(last_part(v), .Always)
     }
     if !s.is_open(key, side) { v.describe(ui.DISABLED, "") }
 }
@@ -225,17 +223,18 @@ priv fn SwipeActions.drawn_offset<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key
 }
 
 priv fn SwipeActions.action_at(s: SwipeActions, open: SwipeOpen, index: i64) -> Option<ui.Id> needs { Places } {
-    let .Some(id) = Places.part_named(s.part(open.key, open.side.name()).child("$index")) else { return .None }
-    if Places.of(id) is .Some(_) { .Some(id) } else { .None }
+    Places.part_named(s.part(open.key, open.side.name()).child("$index"))
 }
 
 priv fn SwipeActions.Change.on_mouse(mut c: SwipeActions.Change, s: SwipeActions, key: str, input: ui.InputEvent, is_rtl: bool) needs { Places } {
     match c.drag.follow(input) {
         .Pressed { x, y } => {
             if s.open is .Some(open) && open.key != key { c.open = .None }
-            let swipe = Swipe { key: key.clone(), from: s.rest_of(key, is_rtl), press_x: x, press_y: y }
-            swipe.velocity.add(input.time_ns, x)
-            c.swipe = .Some(swipe)
+            if s.open is .Some(open) && open.key == key && named_place(s.part(key, open.side.name())) is .Some(actions) && actions.contains(x, y) {
+                c.drag.stop()
+                return
+            }
+            c.swipe = .Some(Swipe { key: key.clone(), from: s.rest_of(key, is_rtl), press_x: x, press_y: y })
         }
         .Moved(moved) => {
             let .Some(swipe) = c.swipe.clone() else { return }
@@ -272,10 +271,10 @@ priv fn SwipeActions.Change.on_mouse(mut c: SwipeActions.Change, s: SwipeActions
                 c.full = .Some(SwipeOpen { key: key.clone(), side })
                 return
             }
-            let speed = if canceled { 0.0 } else { swipe.velocity.velocity(input.time_ns) }
+            let speed = swipe.velocity.velocity(input.time_ns)
             let room = s.width(key, side)
             let is_opening = if std.f32.abs(speed) >= FLICK { (speed > 0.0) == (offset > 0.0) } else { std.f32.abs(offset) >= room / 2.0 }
-            if is_opening && room > 0.0 && offset != 0.0 { c.open = .Some(SwipeOpen { key: key.clone(), side }) }
+            if is_opening && room > 0.0 { c.open = .Some(SwipeOpen { key: key.clone(), side }) }
         }
         .Nothing => ()
     }

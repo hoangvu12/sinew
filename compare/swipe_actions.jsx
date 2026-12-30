@@ -62,7 +62,7 @@ function Page({ full }) {
       <button data-part="before" />
       <parts.Root data-part="rows">
         <parts.Row value="mail" data-part="mail">
-          <parts.Content value="mail" data-part="mail-content" {...press("mail")} />
+          <parts.Content value="mail" data-part="mail-content" {...press("mail")}><i data-part="mark" /></parts.Content>
           <Actions row="mail" side="start">{action("read")}</Actions>
           <Actions row="mail" side="end">{action("later")}{action("delete")}</Actions>
         </parts.Row>
@@ -74,17 +74,23 @@ function Page({ full }) {
           <parts.Content value="locked" data-part="locked-content" />
           <Actions row="locked" side="end">{action("lose")}</Actions>
         </parts.Row>
+        <parts.Row value="plain" data-part="plain">
+          <parts.Content value="plain" data-part="plain-content" {...press("plain")} />
+        </parts.Row>
       </parts.Root>
       <button data-part="after" />
     </>
   )
 }
 
+document.addEventListener("pointerdown", (event) => event.target === document.documentElement && !swipe.open() && report("page"), true)
+
 window.snapshot = () => ({
-  places: ["mail", "note", "locked"].map((row) => {
+  places: ["mail", "note", "locked", "plain"].map((row) => {
     const content = document.querySelector(`[data-part=${row}-content]`)
     const words = ["swiping", "full"].filter((word) => content.hasAttribute(`data-${word}`))
-    return [rounded([content.getBoundingClientRect().x]), ...words].join(" ")
+    const side = content.dataset.swipe ?? []
+    return [rounded([(content.firstElementChild ?? content).getBoundingClientRect().x]), ...words].concat(side).join(" ")
   }).join("; "),
   open: swipe.open() ? `${swipe.open().key} ${swipe.open().side}` : "-",
   focus: partOf(document.activeElement),
