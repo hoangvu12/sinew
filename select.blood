@@ -99,7 +99,7 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
         s.list.typeahead.reset()
     }
     if !s.is_open() { return }
-    if focus is .Some(row) { cmds.focus(row) }
+    if focus is .Some(row) { popup_focus(mut cmds, row) }
     for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
 }
 

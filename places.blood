@@ -28,9 +28,26 @@ pub service Places {
     fn keep_usable(id: ui.Id)
     fn seen() -> Seen
     fn see(seen: Seen)
-    /// Focus goes back to this part because a popup closed, not because the person moved it.
-    fn move_back(id: ui.Id)
-    fn take_moved_back() -> Option<ui.Id>
+    /// Has a screen reader say `text`, for a change on screen that focus doesn't move to. The same
+    /// text twice is said twice. A newer text takes the place of one that was not said yet.
+    fn announce(text: str, priority: Priority)
+    fn take_announcement(priority: Priority) -> str
+    /// Whether focus came to where it is from the keyboard, and not from the mouse, from a popup or
+    /// from the window coming back. Known from the frame after focus moved.
+    fn is_focus_from_keyboard() -> bool
+    /// Says that a popup is about to give focus to this part, and not the person.
+    fn move_focus(id: ui.Id)
+    fn moving_to() -> ui.Id
+    fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+}
+
+/// How soon a screen reader says a text.
+@derive(Copy, Eq, Hash, Show)
+pub enum Priority {
+    /// Once it has finished what it is saying.
+    Polite
+    /// At once.
+    Assertive
 }
 
 @derive(Copy, Eq)
@@ -71,7 +88,11 @@ priv struct Known {
     openers: Vec<Opener> = []
     usable: Vec<ui.Id> = []
     seen: Seen = Seen {}
-    moved_back: Option<ui.Id> = .None
+    polite: str = ""
+    assertive: str = ""
+    focused: ui.Id = ui.Id.none()
+    moving_to: ui.Id = ui.Id.none()
+    is_focus_from_keyboard: bool = false
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -172,14 +193,36 @@ pub layer Places.Live: Places {
     fn see(seen: Seen) {
         known.with { mut k => k.seen = seen.clone() }
     }
-    fn move_back(id: ui.Id) {
-        known.with { mut k => k.moved_back = .Some(id) }
-    }
-    fn take_moved_back() -> Option<ui.Id> {
+    fn announce(text: str, priority: Priority) {
         known.with { mut k =>
-            let moved = k.moved_back
-            k.moved_back = .None
-            moved
+            match priority {
+                .Polite => k.polite = text.clone()
+                .Assertive => k.assertive = text.clone()
+            }
+        }
+    }
+    fn take_announcement(priority: Priority) -> str {
+        known.with { mut k =>
+            let text = if priority is .Polite { k.polite.clone() } else { k.assertive.clone() }
+            if priority is .Polite { k.polite = "" } else { k.assertive = "" }
+            text
+        }
+    }
+    fn is_focus_from_keyboard() -> bool {
+        known.with { mut k => k.is_focus_from_keyboard }
+    }
+    fn move_focus(id: ui.Id) {
+        known.with { mut k => k.moving_to = id }
+    }
+    fn moving_to() -> ui.Id {
+        known.with { mut k => k.moving_to }
+    }
+    fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
+        known.with { mut k =>
+            if id == k.focused { return }
+            if !id.is_none() { k.is_focus_from_keyboard = is_from_keyboard && id != k.moving_to }
+            k.moving_to = ui.Id.none()
+            k.focused = id
         }
     }
 }
@@ -194,6 +237,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
     let (has_moved, inputs) = look_at_popups(mut scene, is_active, has_switched)
+    Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     Looked { has_changed: Places.take_changed() || has_switched || has_moved, inputs }
 }
 
@@ -212,8 +256,8 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 }
 
 /// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved. Takes focus from them while another window is in front. Call it after every
-/// [[ui.app.Runner.next]].
+/// something moved. Takes focus from them while another window is in front, and has a screen reader
+/// say what was announced. Call it after every [[ui.app.Runner.next]].
 pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
@@ -225,6 +269,8 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
             if input is .Tick { .. } { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         }
         let has_changed = looked.has_changed
+        let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
+        let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
     }

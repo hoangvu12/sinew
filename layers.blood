@@ -214,7 +214,7 @@ priv fn focus_part<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) {
     let _ = ui.engine.place_field_focus(mut scene, id)
 }
 
-priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) {
+priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
     next.open = []
     for i in 0..stack.ids.len() {
         let popup = stack.popups[i]
@@ -223,7 +223,7 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
         if seen.open.contains(opened) { continue }
         if popup.opened_by is .Hover | .Focus { close_previews(stack, i, seen.focus_is_in, path_to(scene, popup.trigger ?? ui.Id.none()), mut told) }
         if takes_focus(popup) && popup.initial_focus is .Auto {
-            for stop in tab_stops(scene, stack) { if stop.owner == stack.ids[i] { focus_part(mut scene, stop.id); break } }
+            for stop in tab_stops(scene, stack) { if stop.owner == stack.ids[i] { Places.move_focus(stop.id); focus_part(mut scene, stop.id); break } }
         }
     }
     for before in seen.open {
@@ -332,7 +332,7 @@ priv fn notice_pointer<Msg>(scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut 
 
 priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut told: Vec<ui.Input>) needs { Places } {
     let focus = scene.focused()
-    let was_moved_back = Places.take_moved_back() == .Some(focus)
+    let was_moved_back = Places.moving_to() == focus
     if focus == seen.focus { return }
     if focus.is_none() {
         for id in seen.focus_is_in { if stack.ids.contains(id) { focus_part(mut scene, id); return } }

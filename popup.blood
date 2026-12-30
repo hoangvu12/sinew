@@ -405,10 +405,15 @@ priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>) needs { Places } {
     p.focused_before = Places.seen().focus
     if !takes_focus(p) { return }
     match p.initial_focus {
-        .Auto | .Content => cmds.focus(popup_content_id(p))
-        .Part { id } => cmds.focus(id)
+        .Auto | .Content => popup_focus(mut cmds, popup_content_id(p))
+        .Part { id } => popup_focus(mut cmds, id)
         .None => ()
     }
+}
+
+priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id) needs { Places } {
+    Places.move_focus(id)
+    cmds.focus(id)
 }
 
 priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
@@ -425,8 +430,7 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
         .Part { id } => id
         .None => return
     }
-    Places.move_back(target)
-    cmds.focus(target)
+    popup_focus(mut cmds, target)
 }
 
 priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {
