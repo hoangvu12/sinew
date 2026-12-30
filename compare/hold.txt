@@ -1,0 +1,122 @@
+case moving away cancels a press until it is held
+do 253 move hold
+is - | - | -
+do 370 down
+is pressed | hold | press mouse
+do 420 move 58,60
+is pressed | hold | -
+do 536 move 75,60
+is - | hold | end canceled
+do 652 up
+is - | hold | -
+do 703 down
+is pressed | hold | press mouse
+do 753 wait 700
+is held | hold | held 1
+do 1487 move 300,300
+is held | hold | -
+do 1603 up
+is - | hold | end held
+do 1653 move 44,60
+is - | hold | -
+do 1769 down
+is pressed | hold | press mouse
+do 1820 move 37,60
+is pressed | hold | -
+do 1937 up
+is - | hold | end
+case Space and Enter press it, and Escape lets go
+do 233 key Tab
+is - | hold | -
+do 285 key Space
+is - | hold | press keyboard; end; click
+do 333 key Control+Enter
+is - | hold | -
+do 384 hold Enter
+is pressed | hold | press keyboard
+do 434 move 300,300
+is pressed | hold | -
+do 551 wait 700
+is held | hold | held 1
+do 1285 release Enter
+is - | hold | end held
+do 1334 hold Space
+is pressed | hold | press keyboard
+do 1385 key Escape
+is - | hold | end canceled
+do 1434 hold Space
+is - | hold | -
+do 1484 release Space
+is - | hold | -
+case focus or the window going elsewhere cancels it
+do 249 key Tab
+is - | hold | -
+do 299 hold Space
+is pressed | hold | press keyboard
+do 349 key Tab
+is - | step | end canceled
+do 399 release Space
+is - | step | -
+do 449 move hold
+is - | step | -
+do 565 down
+is pressed | hold | press mouse
+do 615 window inactive
+is - | hold | end canceled
+case disabling it stops the repeats
+set repeat 200
+do 184 move hold
+is - | - | -
+do 301 down
+is pressed | hold | press mouse
+do 351 wait 580
+is held | hold | held 1
+do 968 disable
+is held | hold | -
+do 1018 wait 400
+is held | hold | -
+do 1451 up
+is - | hold | end held
+do 1502 down
+is - | hold | -
+do 1551 up
+is - | hold | -
+case a step at once, and more while held on the part
+do 166 press step
+is - | step | step 1 mouse; end 1
+do 232 down
+is - | step | step 1 mouse
+do 283 move 300,300
+is - | step | -
+do 399 wait 600
+is - | step | -
+do 1032 move step
+is - | step | -
+do 1150 wait 340
+is - | step | step 2 mouse; step 3 mouse
+do 1516 move 300,300
+is - | step | -
+do 1633 up
+is - | step | end 3
+do 1683 hold Enter
+is - | step | step 1 keyboard
+do 1733 wait 680
+is - | step | step 2 keyboard; step 3 keyboard
+do 2450 release Enter
+is - | step | end 3
+case steps end at a bound, and start again with the next press
+set stopAt 2
+do 181 move step
+is - | - | -
+do 298 down
+is - | step | step 1 mouse
+do 348 wait 1000
+is - | step | step 2 mouse
+do 1381 up
+is - | step | end 2
+do 1431 key Enter
+is - | step | step 1 keyboard; end 1
+do 1481 activate step
+is - | step | step 1 click
+do 1531 activate hold
+is - | step | click
