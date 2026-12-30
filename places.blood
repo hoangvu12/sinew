@@ -15,13 +15,22 @@ pub service Places {
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
     fn keep_focus(kept: Option<KeptFocus>)
-    /// Gives focus to this part if nothing has it after the frame that is being drawn, as when the
-    /// focused part became disabled or is gone.
-    fn hold_focus(id: ui.Id)
-    fn take_holder() -> Option<ui.Id>
-    /// Presses Tab once more after this frame, from where focus is then.
+    /// Moves focus on like Tab after this frame, from where it is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    fn popups() -> Vec<Popup>
+    fn draw_popup(popup: Popup)
+    fn forget_popup(id: ui.Id)
+    fn openers() -> Vec<Opener>
+    fn draw_opener(opener: Opener)
+    fn forget_opener(opener: Opener)
+    fn usable() -> Vec<ui.Id>
+    fn keep_usable(id: ui.Id)
+    fn seen() -> Seen
+    fn see(seen: Seen)
+    /// Focus goes back to this part because a popup closed, not because the person moved it.
+    fn move_back(id: ui.Id)
+    fn take_moved_back() -> Option<ui.Id>
 }
 
 @derive(Copy, Eq)
@@ -57,8 +66,12 @@ priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
-    holder: Option<ui.Id> = .None
     tab: Option<TabWay> = .None
+    popups: Vec<Popup> = []
+    openers: Vec<Opener> = []
+    usable: Vec<ui.Id> = []
+    seen: Seen = Seen {}
+    moved_back: Option<ui.Id> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -111,16 +124,6 @@ pub layer Places.Live: Places {
     fn keep_focus(kept: Option<KeptFocus>) {
         known.with { mut k => k.kept = kept }
     }
-    fn hold_focus(id: ui.Id) {
-        known.with { mut k => k.holder = .Some(id) }
-    }
-    fn take_holder() -> Option<ui.Id> {
-        known.with { mut k =>
-            let holder = k.holder
-            k.holder = .None
-            holder
-        }
-    }
     fn pass_tab(way: TabWay) {
         known.with { mut k => k.tab = .Some(way) }
     }
@@ -131,14 +134,67 @@ pub layer Places.Live: Places {
             tab
         }
     }
+    fn popups() -> Vec<Popup> {
+        known.with { mut k => k.popups.clone() }
+    }
+    fn draw_popup(popup: Popup) {
+        known.with { mut k =>
+            for i in 0..k.popups.len() {
+                if popup_content_id(k.popups[i]) == popup_content_id(popup) {
+                    k.popups[i] = popup.clone()
+                    return
+                }
+            }
+            k.popups.push(popup.clone())
+        }
+    }
+    fn forget_popup(id: ui.Id) {
+        known.with { mut k => k.popups = k.popups.filter { popup => popup_content_id(popup) != id } }
+    }
+    fn openers() -> Vec<Opener> {
+        known.with { mut k => k.openers.clone() }
+    }
+    fn draw_opener(opener: Opener) {
+        known.with { mut k => if !k.openers.contains(opener) { k.openers.push(opener) } }
+    }
+    fn forget_opener(opener: Opener) {
+        known.with { mut k => k.openers = k.openers.filter { other => other != opener } }
+    }
+    fn usable() -> Vec<ui.Id> {
+        known.with { mut k => k.usable.clone() }
+    }
+    fn keep_usable(id: ui.Id) {
+        known.with { mut k => if !k.usable.contains(id) { k.usable.push(id) } }
+    }
+    fn seen() -> Seen {
+        known.with { mut k => k.seen.clone() }
+    }
+    fn see(seen: Seen) {
+        known.with { mut k => k.seen = seen.clone() }
+    }
+    fn move_back(id: ui.Id) {
+        known.with { mut k => k.moved_back = .Some(id) }
+    }
+    fn take_moved_back() -> Option<ui.Id> {
+        known.with { mut k =>
+            let moved = k.moved_back
+            k.moved_back = .None
+            moved
+        }
+    }
 }
 
-priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
+@derive(Eq)
+priv struct Looked {
+    has_changed: bool
+    inputs: Vec<ui.Input>
+}
+
+priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
-    let holder = Places.take_holder()
-    let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
-    Places.take_changed() || has_switched || is_held
+    let (has_moved, inputs) = look_at_popups(mut scene, is_active, has_switched)
+    Looked { has_changed: Places.take_changed() || has_switched || has_moved, inputs }
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -162,13 +218,13 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
-        let focused = window.session.scene.focused()
-        let has_changed = look_at(mut window.session.scene, is_active)
-        if has_changed { window.session.scene.invalidate() }
-        if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
-        if Places.take_tab() is .Some(way) {
-            let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
+        let looked = look_at(mut window.session.scene, is_active)
+        if looked.has_changed { window.session.scene.invalidate() }
+        for input in looked.inputs {
+            if input is .Key { key: .Hotkey { id }, .. } { let _ = window.sh.post_event(ui.engine.EV_HOTKEY, 0, id.to_i32(), 0) }
+            if input is .Tick { .. } { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         }
+        let has_changed = looked.has_changed
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
     }
