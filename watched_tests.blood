@@ -106,7 +106,11 @@ priv fn change_text(change: ObservedChange) -> str {
 
 priv fn watched_snapshot(w: TestWindow<WatchedPage, WatchedMsg>) -> str needs { Places } {
     let inside = w.page.part(w.page.within)
-    joined([change_text(change) for change in take_changes() if w.page.within.is_empty() || change.is_within(inside)], "; ")
+    let changes: Vec<str> = []
+    for event in take_events() {
+        if event is .Changed(change) && (w.page.within.is_empty() || change.is_within(inside)) { changes.push(change_text(change)) }
+    }
+    joined(changes, "; ")
 }
 
 test "watching a window tells what UI SDK's observe tells" {

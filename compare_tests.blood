@@ -165,7 +165,8 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
         }
         if Places.take_tab() is .Some(way) { route(mut w, .Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }, draw, on) }
         let focused = w.scene.focused()
-        let has_changed = look_at(mut w.scene, w.is_active)
+        let has_changed = look_at(mut w.scene, w.is_active || is_agent_working(), w.now_ns)
+        for input in take_agent_inputs() { route(mut w, input, draw, on) }
         for priority in [Priority.Polite, Priority.Assertive] {
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }

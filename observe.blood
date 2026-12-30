@@ -3,7 +3,7 @@ namespace sinew
 /// A change of a control in the window, made by a person, an agent or the app.
 @derive(Eq)
 pub struct ObservedChange {
-    /// The control, by the name [[controls]] gives it, like "c4".
+    /// The control, by the name agents use for it, like "c4".
     pub ref: str
     pub id: ui.Id
     pub kind: ControlKind
@@ -39,10 +39,21 @@ priv struct HeldChange {
     ref: str
     key: str
     previous: str
+    secret: str
+}
+
+/// What happened in a window that the app watches.
+@derive(Eq)
+pub enum WindowEvent {
+    /// A control changed.
+    Changed(ObservedChange)
+    /// An agent wants to do this. Decide with [[answer_agent]].
+    Asked(AgentAction)
+    /// The call of an agent with this number, which [[agent_act]] returned, is over.
+    Acted { call: u64, result: AgentResult }
 }
 
 /// What Sinew keeps about the window while the app watches it.
-@derive(Eq)
 pub struct Watched {
     priv is_on: bool = false
     priv is_live: bool = false
@@ -51,7 +62,8 @@ pub struct Watched {
     priv controls: Vec<Control> = []
     priv report: Option<ChangeReport> = .None
     priv held: Vec<HeldChange> = []
-    priv changes: Vec<ObservedChange> = []
+    priv events: Vec<WindowEvent> = []
+    priv agent: Agent = Agent {}
 }
 
 /// Starts to watch the controls in the window. Call it before the window opens. A drag is one
@@ -63,21 +75,13 @@ pub fn observe(is_live: bool = false) needs { Places } {
     Places.put_watched(move watched)
 }
 
-/// The changes since the last call, for an app with a loop of its own. [[run_watched]] hands them
+/// What happened since the last call, for an app with a loop of its own. [[run_watched]] hands it
 /// to the app as messages.
-pub fn take_changes() -> Vec<ObservedChange> needs { Places } {
+pub fn take_events() -> Vec<WindowEvent> needs { Places } {
     let watched = Places.take_watched()
-    let changes = std.mem.replace(mut watched.changes, [])
+    let events = std.mem.replace(mut watched.events, [])
     Places.put_watched(move watched)
-    changes
-}
-
-/// The controls in the window, as they were last drawn.
-pub fn controls() -> Vec<Control> needs { Places } {
-    let watched = Places.take_watched()
-    let controls = watched.controls.filter { control => !control.is_popup_list }
-    Places.put_watched(move watched)
-    controls
+    events
 }
 
 /// Says why and with what a control changes. A component calls it when it applies a change that a
@@ -104,7 +108,7 @@ priv fn ref_of(mut refs: Map<ui.Id, str>, id: ui.Id) -> str {
     ref
 }
 
-priv fn watch_scene<Msg>(scene: ui.Scene<Msg>) needs { Places } {
+priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64) -> bool needs { Places } {
     let watched = Places.take_watched()
     if watched.is_on {
         let before = std.mem.replace(mut watched.controls, [])
@@ -116,12 +120,19 @@ priv fn watch_scene<Msg>(scene: ui.Scene<Msg>) needs { Places } {
             let is_shown = why.frame is .Some(frame) && scene.frames > frame
             watched.report = if is_shown { .None } else { .Some(ChangeReport { frame: .Some(why.frame ?? scene.frames), ..why }) }
         }
+        agent_turn(mut watched, mut scene, now_ns)
     }
+    let is_busy = !watched.agent.calls.is_empty() && !agent_waits(watched.agent)
     Places.put_watched(move watched)
+    is_busy
 }
 
 priv fn Watched.compare(mut w: Watched, before: [Control], near: Vec<ui.Id>, focused: ui.Id) {
     let changes = w.differences(before)
+    if agent_works(w.agent) {
+        for change in changes { w.hold(change, before) }
+        return
+    }
     let is_one = changes.all { change => change.ref == changes[0].ref }
     for change in changes {
         let known = change.clone()
@@ -129,17 +140,19 @@ priv fn Watched.compare(mut w: Watched, before: [Control], near: Vec<ui.Id>, foc
             known.reason = why.reason
             known.source = why.source
             if !w.is_live && (why.is_step || w.is_held(change)) {
-                if !w.is_held(change) { w.held.push(HeldChange { ref: change.ref.clone(), key: change.key.clone(), previous: change.previous.clone() }) }
+                w.hold(change, before)
                 continue
             }
-        } else if change.kind is .Field && change.id == focused {
+        } else if change.kind is .Input && change.id == focused {
             known.reason = .InputChange
             known.source = .Keyboard
         }
         w.held.retain { held => held.ref != change.ref || held.key != change.key }
-        w.changes.push(known)
+        w.events.push(.Changed(known))
     }
-    if w.report is .Some(why) && !why.is_step { w.let_go(why) }
+    if w.report is .Some(why) && !why.is_step {
+        for change in let_go(mut w, why) { w.events.push(.Changed(change.clone())) }
+    }
 }
 
 priv fn Watched.differences(w: Watched, before: [Control]) -> Vec<ObservedChange> {
@@ -172,12 +185,20 @@ priv fn Watched.is_held(w: Watched, change: ObservedChange) -> bool {
     w.held.any { held => held.ref == change.ref && held.key == change.key }
 }
 
-priv fn Watched.let_go(mut w: Watched, why: ChangeReport) {
+priv fn Watched.hold(mut w: Watched, change: ObservedChange, before: [Control]) {
+    if w.is_held(change) { return }
+    let secret = if control_named(before, change.ref) is .Some(old) { old.secret } else { "" }
+    w.held.push(HeldChange { ref: change.ref.clone(), key: change.key.clone(), previous: change.previous.clone(), secret })
+}
+
+priv fn let_go(mut w: Watched, why: ChangeReport) -> Vec<ObservedChange> {
+    let changes: Vec<ObservedChange> = []
     for held in std.mem.replace(mut w.held, []) {
         let .Some(control) = control_named(w.controls, held.ref) else { continue }
-        if held_word(control, held.key) == held.previous { continue }
-        w.changes.push(ObservedChange { reason: why.reason, source: why.source, ..observed(control, held.key, held.previous) })
+        if held_word(control, held.key) == held.previous && (held.key != "value" || control.secret == held.secret) { continue }
+        changes.push(ObservedChange { reason: why.reason, source: why.source, ..observed(control, held.key, held.previous) })
     }
+    changes
 }
 
 priv fn control_named(controls: [Control], ref: str) -> Option<Control> {
@@ -198,8 +219,8 @@ priv fn held_word(control: Control, key: str) -> str {
     }
 }
 
-/// [[run]], for an app that hears what changes in its window: `heard` makes a message of a change,
-/// or `.None` for one the app doesn't need.
+/// [[run]], for an app that hears what happens in its window: `heard` makes a message of it, or
+/// `.None` for what the app doesn't need.
 @inline
 pub fn run_watched<S: std.Storable, Msg: std.Clone + std.Storable>(
     title: str,
@@ -208,16 +229,16 @@ pub fn run_watched<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-    heard: (ObservedChange) -> Option<Msg>,
+    heard: (WindowEvent) -> Option<Msg>,
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
     observe()
     run_telling(title, w, h, move state, draw, on, heard)
 }
 
-priv fn tell_changes<Msg: std.Storable>(mut scene: ui.Scene<Msg>, heard: (ObservedChange) -> Option<Msg>) -> bool needs { Places } {
+priv fn tell_events<Msg: std.Storable>(mut scene: ui.Scene<Msg>, heard: (WindowEvent) -> Option<Msg>) -> bool needs { Places } {
     let has_told = false
-    for change in take_changes() {
-        if heard(change) is .Some(msg) {
+    for event in take_events() {
+        if heard(event) is .Some(msg) {
             scene.later.push(ui.engine.Later { due_ns: scene.now_ns, msg: move msg })
             has_told = true
         }

@@ -1,0 +1,159 @@
+namespace sinew
+
+@derive(Eq)
+priv enum AgentMsg {
+    Wifi(Switch.Event)
+    Volume(Slider.Event)
+    Region(Select.Event)
+    Plan(RadioGroup.Event)
+    Mail(Switch.Event)
+    Name { text: str }
+    Save
+    Act { steps: Vec<AgentStep> }
+    Answer { is_allowed: bool }
+}
+
+priv struct AgentPage {
+    wifi: Switch = Switch {}
+    volume: Slider = Slider.new("volume", [50.0])
+    area: Select
+    plan: RadioGroup
+    mail: Switch = Switch {}
+    name: str = "Ana"
+    keeps: bool
+    marks: bool
+    shows_focus: bool
+    told: Vec<str> = []
+}
+
+priv fn AgentPage.open(settings: Settings) -> AgentPage {
+    let area = Select.new("region")
+    area.selection.values = ["Europe"]
+    let plan = RadioGroup.new("plan")
+    plan.value = .Some("Free")
+    let page = AgentPage { area, plan, keeps: settings.is_on("keeps"), marks: settings.is_on("marks"), shows_focus: settings.is_on("focus") }
+    page.volume.step = 5.0
+    page
+}
+
+priv fn agent_steps(text: str) -> Vec<AgentStep> {
+    let steps: Vec<AgentStep> = []
+    for line in text.split("; ") {
+        let words = line.split("|")
+        steps.push(AgentStep { ref: words[0].clone(), action: words[1].clone(), args: words.view_of()[2..words.len()].to_vec() })
+    }
+    steps
+}
+
+impl TestPage<AgentMsg> for AgentPage {
+    fn part(p: AgentPage, name: str) -> ui.Id { ui.key("layers").child("page").child(name) }
+
+    fn step(_p: AgentPage, word: str, rest: str) -> Option<AgentMsg> {
+        match word {
+            "act" => .Some(.Act { steps: agent_steps(rest) })
+            "answer" => .Some(.Answer { is_allowed: rest == "yes" })
+            _ => .None
+        }
+    }
+}
+
+priv fn agent_draw(p: AgentPage, mut v: ui.View<AgentMsg>) needs { Places } {
+    let words = v.style(ui.Style {})
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 16.0, pad: ui.Insets { left: 20.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("sound", ui.Box { gap: 16.0 }) { mut v =>
+                v.describe_label("Sound")
+                v.row("wifi", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+                p.wifi.part(mut v) { move event => .Wifi(event) }
+                v.describe_label("Wifi")
+            }
+            v.row("region", ui.Box.fixed(160.0, 24.0)) { mut v => v.text("value", p.area.labels(region_items())[0], words) }
+            p.area.trigger(mut v) { move event => .Region(event) }
+            v.describe_label("Region")
+            v.row("plan", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                v.describe_label("Plan")
+                for plan in PLANS {
+                    v.row(plan, ui.Box.fixed(60.0, 24.0)) { mut v => v.text("label", plan, words) }
+                    p.plan.item(mut v, Item { value: plan.clone(), label: plan.clone() }) { move event => .Plan(event) }
+                }
+            }
+            v.field("name", "Name", p.name, ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 24.0 } }) { move text => .Name { text } }
+            agent_mark(v, AgentMark { secret: p.marks })
+            v.row("alerts", ui.Box {}) { mut v =>
+                v.describe_label("Alerts")
+                v.row("mail", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+                p.mail.part(mut v) { move event => .Mail(event) }
+                v.describe_label("Wifi")
+                agent_mark(v, AgentMark { hidden: p.marks })
+            }
+            v.row("save", ui.Box.fixed(60.0, 24.0)) { mut v => v.text("label", "Save", words) }
+            v.on_click(.Save)
+            agent_mark(v, AgentMark { confirm: if p.marks { "Charges $20 to your card" } else { "" } })
+            p.volume.control(mut v, ui.Box { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 24.0 }, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 10.0 } }, { move event => .Volume(event) }) { mut v =>
+                p.volume.track(mut v, ui.Box.fixed(200.0, 4.0)) { mut v =>
+                    p.volume.thumb(mut v, 0, ui.Size { w: 20.0, h: 20.0 }, "Volume", { move event => .Volume(event) }) { mut v => v.space() }
+                }
+            }
+        }
+        p.area.content(mut v, region_items(), ui.Box {}, { move event => .Region(event) }) { mut v =>
+            for item in region_items() {
+                p.area.item(mut v, item, ui.Box.fixed(160.0, 28.0), { move event => .Region(event) }) { mut v => v.text("label", item.label, words) }
+            }
+        }
+    }
+}
+
+priv fn agent_on(mut p: AgentPage, move msg: AgentMsg, mut cmds: ui.Cmds<AgentMsg>) needs { Places } {
+    match move msg {
+        .Wifi(event) => {
+            let change = p.wifi.propose(event)
+            if p.keeps { change.checked = .None }
+            p.wifi.apply(change)
+        }
+        .Volume(event) => { let _ = p.volume.on(move event, mut cmds) }
+        .Region(event) => { let _ = p.area.on(move event, region_items(), mut cmds) { move event => .Region(event) } }
+        .Plan(event) => { let _ = p.plan.on(move event, mut cmds) }
+        .Mail(event) => { let _ = p.mail.on(event) }
+        .Name { text } => p.name = text
+        .Save => ()
+        .Act { steps } => {
+            p.told = []
+            let _ = agent_act(steps)
+        }
+        .Answer { is_allowed } => answer_agent(is_allowed)
+    }
+}
+
+priv fn agent_told(event: WindowEvent) -> str {
+    match event {
+        .Changed(change) => change_text(change)
+        .Asked(action) => "asked ${action.action} ${action.label} ${std.text.join(action.args.clone(), " ")}"
+        .Acted { result, .. } => if result.error is .Some(error) { "step ${error.step} failed: ${error.message}" } else {
+            let said = [" [${step.result}]" for step in result.steps if !step.result.is_empty()]
+            "done${std.text.join(said, "")}"
+        }
+    }
+}
+
+priv fn agent_told_now(mut w: TestWindow<AgentPage, AgentMsg>) -> str needs { Places } {
+    for event in take_events() {
+        if event is .Changed(change) && change.key == "open" && change.source is .Agent { continue }
+        w.page.told.push(agent_told(event))
+    }
+    let told = std.text.join(w.page.told.clone(), "; ")
+    if w.page.shows_focus { "${name_of_focused(w, ["name", "region", "volume"])} | $told" } else { told }
+}
+
+test "an agent uses a window as with UI SDK's createAgent" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("agent")? {
+            provide { Places.Live } {
+                observe()
+                if one.settings.is_on("asks") { ask_before_agents(std.time.seconds(1)) }
+                found.push(first_difference(one, AgentPage.open(one.settings), { p, mut v => agent_draw(p, mut v) }, { mut p, move msg, mut cmds => agent_on(mut p, move msg, mut cmds) }) { mut w => agent_told_now(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

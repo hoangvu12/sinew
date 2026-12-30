@@ -11,41 +11,35 @@ pub enum ControlKind {
     /// One or more of its items are chosen: tabs, radio buttons, a rating, a list.
     Choice
     Slider
-    Field
+    /// A text field.
+    Input
 }
 
-/// A control in the window, in the words a person sees or a screen reader says.
 @derive(Eq)
-pub struct Control {
-    /// Names it as long as the app runs, like "c4".
-    pub ref: str
-    /// The part it is drawn as.
-    pub id: ui.Id
-    pub kind: ControlKind
-    pub label: str
-    /// The named regions around it, outermost first, like "Notifications > Email".
-    pub section: str = ""
-    /// The other text of the list row it is in.
-    pub row: str = ""
-    /// What it holds, or `"[redacted]"` for a secret that is filled in.
-    pub value: Option<str> = .None
-    pub checked: Option<CheckedState> = .None
-    pub open: Option<bool> = .None
-    /// What can be chosen. The items of a popup are known while it is open.
-    pub items: Vec<str> = []
-    pub min: Option<f32> = .None
-    pub max: Option<f32> = .None
-    pub disabled: bool = false
-    pub read_only: bool = false
-    /// What a person has to agree to before an agent uses it.
-    pub confirm: str = ""
-    priv secret: str = ""
-    priv is_hidden: bool = false
-    priv is_popup_list: bool = false
-    priv content: ui.Id = ui.Id.none()
-    priv path: Vec<ui.Id> = []
-    priv parts: Vec<ui.Id> = []
-    priv chosen: Vec<str> = []
+priv struct Control {
+    ref: str
+    id: ui.Id
+    kind: ControlKind
+    label: str
+    section: str = ""
+    row: str = ""
+    value: Option<str> = .None
+    number: Option<f32> = .None
+    checked: Option<CheckedState> = .None
+    open: Option<bool> = .None
+    items: Vec<str> = []
+    min: f32 = 0.0
+    max: f32 = 0.0
+    disabled: bool = false
+    read_only: bool = false
+    confirm: str = ""
+    secret: str = ""
+    is_hidden: bool = false
+    is_popup_list: bool = false
+    content: ui.Id = ui.Id.none()
+    path: Vec<ui.Id> = []
+    parts: Vec<ui.Id> = []
+    chosen: Vec<str> = []
 }
 
 /// What agents may see and do on a part and on everything inside it.
@@ -94,7 +88,7 @@ priv struct Said {
     label: Span = Span {}
     value: Span = Span {}
     flags: u8 = 0u8
-    range: Option<(f32, f32)> = .None
+    range: Option<SaidRange> = .None
     is_silent: bool = false
 }
 
@@ -102,6 +96,13 @@ priv struct Said {
 priv struct Span {
     at: u32 = 0u32
     len: u32 = 0u32
+}
+
+@derive(Copy)
+priv struct SaidRange {
+    value: f32
+    min: f32
+    max: f32
 }
 
 @derive(Copy, Eq)
@@ -135,7 +136,7 @@ priv fn read_said(decl: ui.engine.Decl) -> Vec<Said> {
             if mark.extra == 0u8 { part.value = Span { at: mark.value_at, len: mark.value_len } }
         }
         if mark.extra == ui.engine.MARK_SLIDER || mark.extra == ui.engine.MARK_RANGE_ADJ {
-            part.range = .Some((std.f32.from_bits(mark.aux1), std.f32.from_bits(mark.aux2)))
+            part.range = .Some(SaidRange { value: std.f32.from_bits(mark.aux0), min: std.f32.from_bits(mark.aux1), max: std.f32.from_bits(mark.aux2) })
         }
         said[at] = part
     }
@@ -174,7 +175,7 @@ priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartN
     }
     let kind: ControlKind = if part.range is .Some(_) { .Slider } else if note.opens is .Some(_) { .Opener } else {
         match part.role {
-            .Field => .Field
+            .Field => .Input
             .Switch => .Switch
             .Button => .Button
             _ => return
@@ -187,12 +188,13 @@ priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartN
     control.read_only = (part.flags & ui.READ_ONLY) != 0
     match kind {
         .Switch => control.checked = .Some(if value == "mixed" { .Indeterminate } else if (part.flags & ui.CHECKED) != 0 { .Checked } else { .Unchecked })
-        .Field => control.value = .Some(value)
+        .Input => control.value = .Some(value)
         .Slider => {
             control.value = .Some(value)
-            if part.range is .Some(limits) {
-                control.min = .Some(limits.0)
-                control.max = .Some(limits.1)
+            if part.range is .Some(range) {
+                control.number = .Some(range.value)
+                control.min = range.min
+                control.max = range.max
             }
         }
         .Opener => {

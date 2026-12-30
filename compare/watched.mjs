@@ -7,7 +7,7 @@ const cases = [
   ["a secret", { secret: true }, ["press name", "key End", "type b"]],
 ]
 
-const style = `
+export const style = `
   [data-part=sound] { position: absolute; left: 0; top: 0; width: 300px; height: 90px; }
   [data-part=wifi], [data-part=region], [data-part=name], [data-part=reset], [data-part=volume], [data-part=plan] { position: absolute; left: 20px; height: 24px; padding: 0; border: 0; margin: 0; }
   [data-part=wifi], [data-part=reset] { width: 60px; }

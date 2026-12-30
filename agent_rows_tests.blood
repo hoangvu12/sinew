@@ -1,0 +1,132 @@
+namespace sinew
+
+@derive(Eq)
+priv enum RowsMsg {
+    Remove { name: str }
+    More(Popup.Event)
+    Pressed { word: str }
+    Details(Collapsible.Event)
+    Locked(Switch.Event)
+    Days(Select.Event)
+    Called { tool: str, input: str }
+}
+
+priv struct RowsPage {
+    people: Vec<str> = ["Jane Doe", "Bo Li"]
+    more: Popup = Popup { name: "more" }
+    details: Collapsible = Collapsible {}
+    locked: Switch = Switch { disabled: true }
+    days: Select
+    told: Vec<str> = []
+}
+
+priv fn RowsPage.open() -> RowsPage {
+    let days = Select.new("days")
+    days.selection = Selection { multiple: true, values: ["Monday"] }
+    RowsPage { days }
+}
+
+impl TestPage<RowsMsg> for RowsPage {
+    fn part(_p: RowsPage, name: str) -> ui.Id { ui.key("layers").child("page").child(name) }
+
+    fn step(_p: RowsPage, word: str, rest: str) -> Option<RowsMsg> {
+        match word {
+            "act" | "query" => .Some(.Called { tool: word.clone(), input: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn day_items() -> Vec<Item> { [Item { value: name.clone(), label: name.clone() } for name in ["Monday", "Tuesday", "Friday"]] }
+
+priv fn rows_draw(p: RowsPage, mut v: ui.View<RowsMsg>) needs { Places } {
+    let words = v.style(ui.Style {})
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            let count = p.people.len()
+            v.list("people", ui.Box { w: .Fixed { pt: 300.0 }, h: .Fixed { pt: 80.0 } }, ui.ListAt { first: 0, end: count, anchor: 0, top: 0.0, sticky: .None, count }) { mut v =>
+                for name in p.people {
+                    v.row(name, ui.Box.fixed(300.0, 24.0)) { mut v =>
+                        v.text("name", name, words)
+                        if name == "Bo Li" { rows_button(mut v, "Edit", .Pressed { word: "edited" }) }
+                        rows_button(mut v, "Remove", .Remove { name: name.clone() })
+                    }
+                }
+            }
+            v.row("more", ui.Box.fixed(80.0, 24.0)) { mut v => v.text("label", "More", words) }
+            p.more.trigger(mut v) { move event => .More(event) }
+            v.row("details", ui.Box.fixed(80.0, 24.0)) { mut v => v.text("label", "Details", words) }
+            p.details.trigger(mut v) { move event => .Details(event) }
+            v.row("locked", ui.Box.fixed(24.0, 24.0)) { mut v => v.space() }
+            p.locked.part(mut v) { move event => .Locked(event) }
+            v.describe_label("Locked")
+            v.row("days", ui.Box.fixed(160.0, 24.0)) { mut v => v.text("value", std.text.join(p.days.labels(day_items()), ", "), words) }
+            p.days.trigger(mut v) { move event => .Days(event) }
+            v.describe_label("Days")
+        }
+        p.more.content(mut v, { move event => .More(event) }) { mut v =>
+            v.col("box", ui.Box {}) { mut v =>
+                rows_button(mut v, "Copy", .Pressed { word: "copied" })
+                rows_button(mut v, "Share", .Pressed { word: "shared" })
+            }
+        }
+        p.days.content(mut v, day_items(), ui.Box {}, { move event => .Days(event) }) { mut v =>
+            for item in day_items() {
+                p.days.item(mut v, item, ui.Box.fixed(160.0, 28.0), { move event => .Days(event) }) { mut v => v.text("label", item.label, words) }
+            }
+        }
+    }
+}
+
+priv fn rows_button(mut v: ui.View<RowsMsg>, name: str, move msg: RowsMsg) {
+    let words = v.style(ui.Style {})
+    v.row(name, ui.Box.fixed(80.0, 24.0)) { mut v => v.text("label", name, words) }
+    v.on_click(move msg)
+}
+
+priv fn rows_on(mut p: RowsPage, move msg: RowsMsg, mut cmds: ui.Cmds<RowsMsg>) needs { Places } {
+    match move msg {
+        .Remove { name } => p.people.retain { held => held != name }
+        .More(event) => { let _ = p.more.on(move event, mut cmds) { move event => .More(event) } }
+        .Pressed { word } => p.told.push(word)
+        .Details(event) => { let _ = p.details.on(event, mut cmds) { move event => .Details(event) } }
+        .Locked(event) => { let _ = p.locked.on(event) }
+        .Days(event) => { let _ = p.days.on(move event, day_items(), mut cmds) { move event => .Days(event) } }
+        .Called { tool, input } => p.told = if agent_call(tool, input) is .Now(answer) { [found_text(answer)] } else { [] }
+    }
+}
+
+priv fn found_text(answer: str) -> str {
+    match try std.json.decode<Vec<AgentComponent>>(answer) {
+        .Ok(found) => {
+            let lines: Vec<str> = []
+            for one in found {
+                let row = if one.row.is_empty() { "" } else { " (${one.row})" }
+                let items = if one.items.is_empty() { "" } else { ": ${std.text.join(one.items.clone(), ", ")}" }
+                lines.push("${one.label}$row$items")
+            }
+            std.text.join(lines, "; ")
+        }
+        .Err(_) => after(answer, "{\"error\":\"").replace("\"}", "").replace("\\\"", "\"")
+    }
+}
+
+priv fn rows_told(mut w: TestWindow<RowsPage, RowsMsg>) -> str needs { Places } {
+    for event in take_events() {
+        if event is .Acted { result, .. } { w.page.told.push(if result.error is .Some(error) { "step ${error.step} failed: ${error.message}" } else { "done" }) }
+    }
+    std.text.join(w.page.told.clone(), "; ")
+}
+
+test "an agent finds rows, popups and lists as with UI SDK's createAgent" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("agent_rows")? {
+            provide { Places.Live } {
+                observe()
+                found.push(first_difference(one, RowsPage.open(), { p, mut v => rows_draw(p, mut v) }, { mut p, move msg, mut cmds => rows_on(mut p, move msg, mut cmds) }) { mut w => rows_told(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
