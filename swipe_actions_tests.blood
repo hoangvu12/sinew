@@ -4,7 +4,6 @@ namespace sinew
 priv enum SwipeMsg {
     Swipe(SwipeActions.Event)
     Do { name: str }
-    Page
     Nothing
 }
 
@@ -22,7 +21,7 @@ priv fn SwipePage.open(settings: Settings) -> SwipePage {
 
 impl TestPage<SwipeMsg> for SwipePage {
     fn part(_p: SwipePage, name: str) -> ui.Id {
-        let page = ui.key("around").child("page")
+        let page = ui.key("page")
         let rows = page.child("line").child("rows")
         match name {
             "before" | "after" => page.child(name)
@@ -44,12 +43,6 @@ impl TestPage<SwipeMsg> for SwipePage {
 priv fn SwipePage.draw(p: SwipePage, mut v: ui.View<SwipeMsg>) needs { Places } {
     let outer = v.style(ui.Style { direction: .LeftToRight })
     let inner = v.style(ui.Style { direction: p.direction })
-    v.col("around", ui.Box.fill()) { mut v => p.draw_page(mut v, outer, inner) }
-    v.on_input { move input => if input.kind is .Down { .. } { .Send(.Page) } else { .Pass } }
-    Places.pass_over(last_part(v), .Always)
-}
-
-priv fn SwipePage.draw_page(p: SwipePage, mut v: ui.View<SwipeMsg>, outer: ui.StyleId, inner: ui.StyleId) needs { Places } {
     v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 40.0, top: 0.0, right: 0.0, bottom: 0.0 }, style: outer }) { mut v =>
         v.rect("before", ui.Box.fixed(60.0, 40.0))
         v.on_click(.Nothing)
@@ -95,7 +88,6 @@ priv fn SwipePage.on(mut p: SwipePage, move msg: SwipeMsg, mut cmds: ui.Cmds<Swi
             if change.full is .Some(full) { p.log.push("full ${swipe_text(full)}") }
             if change.pressed is .Some(key) { p.log.push("press $key") }
         }
-        .Page => p.log.push("page")
         .Do { name } => p.log.push("do $name")
         .Nothing => ()
     }

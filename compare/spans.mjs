@@ -3,8 +3,14 @@ const style = `
   [data-part=after] { left: 620px; top: 460px; }
   [data-part=down], [data-part=across] { position: absolute; left: 40px; top: 40px; display: flex; }
   [data-part=across] { flex-direction: column; }
-  [data-part=down] > div { position: relative; width: 100px; height: 200px; }
-  [data-part=across] > div { position: relative; width: 200px; height: 40px; }
+  [data-part=down] > div { width: 100px; height: 200px; }
+  [data-part=across] > div { width: 200px; height: 40px; }
+  [data-over] { position: absolute; left: 0; top: 0; pointer-events: none; }
+  [data-over] > div { pointer-events: auto; }
+  [data-part=down] [data-over="1"] { left: 100px; }
+  [data-part=down] [data-over="2"] { left: 200px; }
+  [data-part=across] [data-over="1"] { top: 40px; }
+  [data-part=across] [data-over="2"] { top: 80px; }
   [data-span-edge] { position: absolute; }
   [data-part=down] [data-span-edge] { left: 0; width: 100%; height: 6px; }
   [data-part=down] [data-span-edge=start] { top: 0; }

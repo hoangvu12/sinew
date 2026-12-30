@@ -154,7 +154,7 @@ pub fn SwipeActions.content<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str,
 /// press. Call it after the page that holds the list.
 pub fn SwipeActions.outside<Msg>(s: SwipeActions, mut v: ui.View<Msg>, wrap: (move SwipeActions.Event) -> Msg) needs { Places } {
     Places.pass_over(last_part(v), .Always)
-    v.on_input { move input => if input.kind is .Down { .. } && s.open is .Some(_) { .Send(wrap(.Outside)) } else { .Pass } }
+    v.on_input { move input => if input.kind is .Down { .. } { .Send(wrap(.Outside)) } else { .Pass } }
 }
 
 /// What `event` would change, without changing it.

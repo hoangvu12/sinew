@@ -21,14 +21,14 @@ const plan = definePrimitive({
     spans = createSpans(context, {
       key: "spans",
       draft: "draft",
-      set: (value, details) => (report(`${details.reason} ${details.action} ${details.id}`), change("spans", value, details)),
+      set: (value, details) => (report(`${details.reason} ${details.action} ${details.id}`), (made += details.action === "draw"), change("spans", value, details)),
       axis: settings.across ? "x" : "y",
       max: () => 20,
       overlap: settings.overlap,
       minSize: given("minSize"),
       maxSize: given("maxSize"),
       size: given("size"),
-      create: settings.draws ? (span) => ({ ...span, id: `new${made++}` }) : undefined,
+      create: settings.draws ? (span) => ({ ...span, id: `new${made}` }) : undefined,
       disabled: (span) => span.locked,
       createAutoScroll: false,
     })
@@ -56,6 +56,8 @@ const parts = createParts(plan, { root: "div", track: "div", span: "div" })
 
 const styleOf = (text) => Object.fromEntries(text.split(";").map((line) => line.split(/:(.*)/)).map(([name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]))
 
+const tracks = ["mon", "tue", "wed"]
+
 function Page(given) {
   settings = given
   window.steps = {
@@ -76,16 +78,17 @@ function Page(given) {
         {({ shown }) => {
           window.shown = shown
           const lanes = stackSpans(shown)
-          return ["mon", "tue", "wed"].map((track) => (
-            <parts.Track key={track} value={track} data-part={track}>
-              {shown.filter((span) => span.track === track).map((span) => (
-                <parts.Span key={span.id} value={span.id} data-part={span.id} style={styleOf(spans.spanStyle(span, lanes.get(span.id)))}>
+          return [
+            ...tracks.map((track) => <parts.Track key={track} value={track} data-part={track} />),
+            ...shown.map((span) => (
+              <div key={span.id} data-over={tracks.indexOf(span.track)}>
+                <parts.Span value={span.id} data-part={span.id} style={styleOf(spans.spanStyle(span, lanes.get(span.id)))}>
                   <i data-span-edge="start" />
                   <i data-span-edge="end" />
                 </parts.Span>
-              ))}
-            </parts.Track>
-          ))
+              </div>
+            )),
+          ]
         }}
       </parts.Root>
       <button data-part="after" />
