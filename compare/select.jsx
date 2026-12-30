@@ -1,79 +1,77 @@
 import { useState } from "react"
-import { createRoot } from "react-dom/client"
-import { flushSync } from "react-dom"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
+import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 
-const events = []
-const rounded = (numbers) => numbers.map(Math.round).join(",")
-let root
-
-function rowHeight(items, at) {
-  return items === "uneven" && at % 4 === 1 ? 61 : 28
-}
-
+const fruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+  { value: "blueberry", label: "Blueberry" },
+  { value: "cherry", label: "Cherry" },
+  { value: "grape", label: "Grape", disabled: true },
+  { value: "lemon", label: "Old lemon" },
+  { value: "mango", label: "Mango" },
+  { value: "orange", label: "Orange" },
+]
+const letters = "abcdefghijklmnopqrstuvwxyz"
+const towns = Array.from({ length: 60 }, (_, at) => ({
+  value: `town${at}`, label: `${letters[(at * 7) % 26]}town ${at}`, disabled: at % 13 === 5,
+}))
 const bare = { position: "absolute", padding: 0, border: 0, width: 20, height: 20 }
+let chosen
 
-function Page({ options, trigger, items: given, refuse }) {
-  const [items, setItems] = useState(given)
-  window.remove = (value) => setItems(items.filter((item) => item.value !== value))
-  window.disable = (value) => setItems(items.map((item) => (item.value === value ? { ...item, disabled: true } : item)))
-  const [values, setValues] = useState(options.multiple ? options.values : (options.values[0] ?? null))
-  window.values = [].concat(values ?? [])
+function Page({ items: list = "fruits", values: start = [], trigger = [40, 100, 160, 32], multiple, readOnly, disabled, loop, side, align, scrollPadding, refuse }) {
+  const [items, setItems] = useState(list === "fruits" ? fruits : towns)
+  const [values, setValues] = useState(multiple ? start : (start[0] ?? null))
+  chosen = [].concat(values ?? [])
+  window.steps = {
+    remove: (value) => setItems(items.filter((item) => item.value !== value)),
+    disable: (value) => setItems(items.map((item) => (item.value === value ? { ...item, disabled: true } : item))),
+  }
   return (
     <>
-    <button id="before" style={{ ...bare, left: 0, top: 0 }} />
-    <Select
-      items={items}
-      multiple={options.multiple}
-      readOnly={options.readOnly}
-      disabled={options.disabled}
-      loop={options.loop}
-      value={values}
-      onValueChange={(next, { reason }) => {
-        events.push(`value ${[].concat(next ?? []).join("+")} ${reason}`)
-        if (![].concat(next ?? []).includes(refuse)) setValues(next)
-      }}
-      onOpenChange={(open, { reason }) => events.push(`${open ? "open" : "close"} ${reason}`)}
-    >
-      <SelectTrigger aria-label="Fruit" id="trigger" style={{ left: trigger[0], top: trigger[1], width: trigger[2], height: trigger[3] }}>
-        <SelectValue placeholder="Pick" />
-      </SelectTrigger>
-      <SelectContent id="list" side={options.side} align={options.align} style={{ scrollPaddingBlock: options.scrollPadding }}>
-        {items.map((item, at) => (
-          <SelectItem key={item.value} value={item.value} disabled={item.disabled} data-item={item.value} style={{ height: rowHeight(options.items, at) }}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-    <button id="after" style={{ ...bare, left: 620, top: 460 }} />
+      <button data-part="before" style={{ ...bare, left: 0, top: 0 }} />
+      <Select
+        items={items} multiple={multiple} readOnly={readOnly} disabled={disabled} loop={loop} value={values}
+        onValueChange={(next, { reason }) => {
+          report(`value ${[].concat(next ?? []).join("+")} ${reason}`)
+          if (![].concat(next ?? []).includes(refuse)) setValues(next)
+        }}
+        onOpenChange={(open, { reason }) => report(`${open ? "open" : "close"} ${reason}`)}
+      >
+        <SelectTrigger aria-label="Fruit" data-part="trigger" style={{ left: trigger[0], top: trigger[1], width: trigger[2], height: trigger[3] }}>
+          <SelectValue placeholder="Pick" />
+        </SelectTrigger>
+        <SelectContent data-part="list" side={side} align={align} style={{ scrollPaddingBlock: scrollPadding }}>
+          {items.map((item, at) => (
+            <SelectItem key={item.value} value={item.value} disabled={item.disabled} data-part={`item:${item.value}`} style={{ height: list === "uneven" && at % 4 === 1 ? 61 : 28 }}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <button data-part="after" style={{ ...bare, left: 620, top: 460 }} />
     </>
   )
 }
 
-window.start = (props) => {
-  root?.unmount()
-  events.length = 0
-  root = createRoot(document.getElementById("app"))
-  flushSync(() => root.render(<Page {...props} />))
-}
+const nameOf = (element) => partOf(element).replace("item:", "")
 
 window.snapshot = () => {
   const list = document.querySelector("[role=listbox]")
-  const isOpen = document.getElementById("trigger")?.getAttribute("aria-expanded") === "true"
-  const pressed = document.activeElement
-  const highlighted = isOpen && document.querySelector("[data-highlighted]")
-  const active = pressed?.hasAttribute("data-disabled") ? highlighted : pressed
+  const isOpen = document.querySelector("[data-part=trigger]").getAttribute("aria-expanded") === "true"
+  const highlighted = isOpen ? document.querySelector("[data-highlighted]") : null
+  const active = document.activeElement.hasAttribute("data-disabled") ? highlighted : document.activeElement
   const rect = isOpen && list ? list.getBoundingClientRect() : null
-  const name = active?.dataset?.item ?? (["trigger", "before", "after"].includes(active?.id) ? active.id : active === list ? "list" : "-")
   return {
     open: isOpen ? "open" : "closed",
-    focus: active?.getAttribute("aria-selected") === "true" ? `${name} chosen` : name,
-    highlighted: highlighted?.dataset?.item || "-",
-    values: window.values.join("+") || "-",
+    focus: `${nameOf(active)}${active?.getAttribute("aria-selected") === "true" ? " chosen" : ""}`,
+    highlighted: nameOf(highlighted),
+    values: chosen.join("+") || "-",
     popup: rect ? rounded([rect.x, rect.y, rect.width, rect.height]) : "-",
     growsFrom: rect ? rounded(getComputedStyle(list).getPropertyValue("--transform-origin").split(" ").map(parseFloat)) : "-",
     scroll: rect ? Math.round(list.scrollTop) : "-",
-    events: events.splice(0).join("; ") || "-",
+    events: takeReports(),
   }
 }
+
+show(Page)
