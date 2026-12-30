@@ -276,6 +276,15 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
                 acts.push(.Settle)
             }
         }
+        "flick" => {
+            let (x, y) = point_of(w, rest)
+            for hop in 1..=4u64 {
+                let part = hop.to_f32() / 4.0
+                acts.push(.Input(.Move { x: from_x + (x - from_x) * part, y: from_y + (y - from_y) * part }))
+                acts.push(.Pass { ms: 8 })
+            }
+            acts.push(.Input(.Up { x, y }))
+        }
         "activate" => acts.push(.Input(.Activate { id: w.page.part(rest) }))
         "window" => {
             w.is_active = rest == "active"
