@@ -30,7 +30,7 @@ priv fn placed_id(around: ui.Id, name: str) -> ui.Id {
 priv fn popup_said(name: str, change: Popup.Change) -> str {
     if change.refused is .Some(reason) { return "${name}refused ${reason_word(reason)}" }
     let .Some(open) = change.open else { return "" }
-    "$name${if open { "open" } else { "close" }} ${reason_word(change.reason)}"
+    "$name${if open { "open" } else { "close" }} ${reason_word(change.reason)}${if change.value.is_empty() { "" } else { " ${change.value}" }}"
 }
 
 priv fn shown_rect<Msg>(popup: Popup, scene: ui.Scene<Msg>) -> Option<ui.Rect> {

@@ -1,0 +1,120 @@
+namespace sinew
+
+@derive(Eq)
+priv enum DialogMsg {
+    Outer(Popup.Event)
+    Inner(Popup.Event)
+    Save(Button.Event)
+    Saved
+    Failed
+    Gone
+    Open
+    Nothing
+}
+
+priv struct DialogPage {
+    outer: Popup
+    inner: Popup = dialog("inner")
+    save: Button = Button {}
+    is_slow: bool
+    is_gone: bool = false
+    log: Vec<str> = []
+}
+
+priv fn DialogPage.open(settings: Settings) -> DialogPage {
+    let outer = if settings.is_on("alert") { alert_dialog("popup") } else { dialog("popup") }
+    if settings.is_given("modal") { outer.modal = modal_named(settings.text("modal")) }
+    outer.dismissible = settings.text("dismissible") != "false"
+    if settings.is_on("closeOnOutsidePress") { outer.closes_on_outside_press = .Some(true) }
+    DialogPage { outer, is_slow: settings.is_on("slow") }
+}
+
+impl TestPage<DialogMsg> for DialogPage {
+    fn part(p: DialogPage, name: str) -> ui.Id {
+        match name {
+            "popup" => popup_content_id(p.outer)
+            "deep" => placed_id(popup_content_id(p.inner).child("box"), name)
+            "first" | "nest" | "close" | "save" => placed_id(popup_content_id(p.outer).child("box"), name)
+            _ => placed_id(ui.key(LAYERS).child("page"), name)
+        }
+    }
+
+    fn step(_p: DialogPage, word: str, _rest: str) -> Option<DialogMsg> {
+        match word {
+            "finish" => .Some(.Saved)
+            "fail" => .Some(.Failed)
+            "gone" => .Some(.Gone)
+            _ => .None
+        }
+    }
+}
+
+priv fn DialogPage.draw(p: DialogPage, mut v: ui.View<DialogMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            place(mut v, "before", "", ui.Rect.new(0.0, 0.0, 20.0, 20.0)) { mut v => v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Send(.Open) } }
+            if !p.is_gone { place(mut v, "trigger", "Edit", ui.Rect.new(40.0, 0.0, 60.0, 20.0)) { mut v => p.outer.trigger(mut v) { move event => .Outer(event) } } }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(200.0, 120.0)) { mut v =>
+                placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
+                place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+                place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v, "no") { move event => .Outer(event) } }
+                place(mut v, "save", "Save", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v =>
+                    if p.is_slow { p.save.part(mut v) { event => .Save(event) } } else { p.outer.close(mut v, "yes") { move event => .Outer(event) } }
+                }
+            }
+        }
+        p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+        }
+    }
+}
+
+priv fn DialogPage.on(mut p: DialogPage, move msg: DialogMsg, mut cmds: ui.Cmds<DialogMsg>) needs { Places } {
+    match move msg {
+        .Outer(event) => p.log.push(popup_said("", p.outer.on(move event, mut cmds) { move event => .Outer(event) }))
+        .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
+        .Save(event) => if p.save.on(event) is .Some(_) {
+            p.outer.pending = true
+            p.save.start(mut cmds) { event => .Save(event) }
+        }
+        .Saved => {
+            p.save.finish()
+            p.outer.shut(mut cmds, .Action) { move event => .Outer(event) }
+            p.log.push("close action yes")
+        }
+        .Failed => {
+            p.save.finish(.Some("No room"))
+            p.outer.pending = false
+        }
+        .Open => {
+            p.outer.open(.None, mut cmds)
+            p.log.push("open imperative")
+        }
+        .Gone => p.is_gone = true
+        .Nothing => ()
+    }
+}
+
+priv fn DialogPage.snapshot(mut p: DialogPage, scene: ui.Scene<DialogMsg>) -> str needs { Places } {
+    let popup = shown_rect(p.outer, scene)
+    let stack = if popup is .Some(_) { "${p.outer.stack()}" } else { "-" }
+    let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
+    p.log.clear()
+    let focus = name_among(p, scene, ["trigger", "before", "after", "popup", "first", "nest", "close", "save", "deep"])
+    "${rect_or_dash(popup)} | $stack | ${if p.inner.is_open() { "open" } else { "-" }} | $focus | $events"
+}
+
+test "a dialog does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("dialog")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, DialogPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

@@ -17,7 +17,7 @@ function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160
         onOpenChange={said("")} onDismissAttempt={({ reason }) => report(`refused ${reason}`)}
         onPayloadChange={(next) => setPayload(next)}
       >
-        <PopoverTrigger data-part="trigger" payload="one" hidden={isGone} style={at(trigger)}>One</PopoverTrigger>
+        <PopoverTrigger data-part="trigger" payload="one" shortcut="mod+i" hidden={isGone} style={at(trigger)}>One</PopoverTrigger>
         <PopoverTrigger data-part="other" payload="two" style={at([400, 160, 100, 32])}>Two</PopoverTrigger>
         <PopoverContent data-part="popup" side={side} align={align} initialFocus={initialFocus}>
           {!untitled && <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>}

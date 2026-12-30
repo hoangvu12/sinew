@@ -42,12 +42,19 @@ pub enum Notice {
     TriggerGone
 }
 
-/// A part that opens a popup.
+/// A part that opens or closes a popup.
 @derive(Copy, Eq)
-pub struct Opener {
+pub struct PopupPart {
     priv id: ui.Id
     priv popup: ui.Id
-    priv listens: bool
+    priv role: PartRole
+}
+
+@derive(Copy, Eq)
+priv enum PartRole {
+    Trigger
+    Listener
+    Close
 }
 
 /// What the window looked like at the last [[look]].
@@ -63,16 +70,18 @@ pub struct Seen {
     priv over: Vec<ui.Id> = []
     priv near: Vec<ui.Id> = []
     priv open: Vec<Opened> = []
+    priv tabs: Vec<ui.Id> = []
     priv warm_until_ns: u64 = 0
     priv is_warm: bool = false
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Opened {
     popup: ui.Id
     turn: u64
     parent: ui.Id
-    is_tooltip: bool
+    kind: PopupKind
+    focus_after: Vec<ui.Id>
 }
 
 @derive(Eq)
@@ -86,7 +95,8 @@ priv struct Stack {
     popups: Vec<Popup>
     ids: Vec<ui.Id>
     parents: Vec<ui.Id>
-    openers: Vec<Opener>
+    openers: Vec<PopupPart>
+    closers: Vec<PopupPart>
     usable: Vec<ui.Id>
 }
 
@@ -115,6 +125,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
+    next.tabs = [stop.id for stop in tab_stops(scene, stack)]
     next.focus_is_in = stack.around(path_to(scene, next.focus))
     next.is_from_pointer = scene.eph.pointer_focus
     if !told.is_empty() { next.restores_pointer_focus = .Some(next.is_from_pointer) }
@@ -125,7 +136,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
 }
 
 priv fn stack_of<Msg>(scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places } {
-    let stack = Stack { popups: [], ids: [], parents: [], openers: [], usable: [] }
+    let stack = Stack { popups: [], ids: [], parents: [], openers: [], closers: [], usable: [] }
     for popup in Places.popups() {
         let id = popup_content_id(popup)
         if scene.rect_of(id) is .None {
@@ -135,12 +146,19 @@ priv fn stack_of<Msg>(scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places 
             stack.ids.push(id)
         }
     }
-    for opener in Places.openers() { if scene.rect_of(opener.id) is .None { Places.forget_opener(opener) } else { stack.openers.push(opener) } }
+    for part in Places.popup_parts() {
+        if scene.rect_of(part.id) is .None {
+            Places.forget_part(part)
+        } else if part.role is .Close {
+            stack.closers.push(part)
+        } else {
+            stack.openers.push(part)
+        }
+    }
     for id in Places.usable() { if scene.rect_of(id) is .Some(_) { stack.usable.push(id) } }
     for i in 0..stack.ids.len() {
-        let known: Option<ui.Id> = for opened in seen.open { if opened.popup == stack.ids[i] && opened.turn == stack.popups[i].turn { break .Some(opened.parent) } } else { .None }
         let path = path_to(scene, stack.popups[i].trigger ?? stack.popups[i].focused_before)
-        stack.parents.push(known ?? stack.innermost(path))
+        stack.parents.push(if opened_before(seen, stack.popups[i]) is .Some(before) { before.parent } else { stack.innermost(path) })
     }
     stack
 }
@@ -192,7 +210,7 @@ priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
     false
 }
 
-priv fn Stack.beside(s: Stack, press: Press) -> Vec<u64> {
+priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> {
     let beside: Vec<u64> = []
     for id in s.usable { if press.path.contains(id) { return beside } }
     let around = s.around(press.path)
@@ -201,12 +219,12 @@ priv fn Stack.beside(s: Stack, press: Press) -> Vec<u64> {
     while i > 0 {
         i -= 1
         let popup = s.popups[i]
-        let is_inside = around.contains(s.ids[i]) || (keeps_trigger(popup.kind) && s.is_on_trigger(i, press.path))
+        if !is_among(open, s.ids[i]) { continue }
+        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path)
         if is_inside && is_preview(popup.kind) && !press.path.contains(s.ids[i]) { continue }
         if is_inside || (popup.kind is .Dialog && is_kept) { return beside }
         if keeps_press(popup) { is_kept = true }
         beside.push(i)
-        if popup.kind is .Dialog { return beside }
     }
     beside
 }
@@ -230,24 +248,65 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
     next.open = []
     for i in 0..stack.ids.len() {
         let popup = stack.popups[i]
-        let opened = Opened { popup: stack.ids[i], turn: popup.turn, parent: stack.parents[i], is_tooltip: popup.kind is .Tooltip }
-        next.open.push(opened)
-        if seen.open.contains(opened) {
+        let known = opened_before(seen, popup)
+        if known is .Some(before) {
+            next.open.push(before.clone())
             if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None { tell(mut told, stack.ids[i], .TriggerGone) }
             continue
         }
+        next.open.push(Opened { popup: stack.ids[i], turn: popup.turn, parent: stack.parents[i], kind: popup.kind, focus_after: focus_after(stack, i, seen.tabs) })
         if popup.opened_by is .Hover | .Focus { close_previews(stack, i, seen.focus_is_in, path_to(scene, popup.trigger ?? ui.Id.none()), mut told) }
-        if takes_focus(popup) && popup.initial_focus is .Auto {
-            for stop in tab_stops(scene, stack) { if stop.owner == stack.ids[i] { Places.move_focus(stop.id); focus_part(mut scene, stop.id); break } }
+        if takes_focus(popup) && popup.initial_focus is .Auto | .Close {
+            let first: Option<ui.Id> = .None
+            for stop in tab_stops(scene, stack) {
+                if stop.owner != stack.ids[i] { continue }
+                if popup.initial_focus is .Auto || is_closer(stack, stop.id) { first = .Some(stop.id); break }
+                if first is .None { first = .Some(stop.id) }
+            }
+            if first is .Some(id) {
+                Places.move_focus(id)
+                focus_part(mut scene, id)
+            }
         }
     }
     for before in seen.open {
         if is_among(next.open, before.popup) { continue }
-        if before.is_tooltip { next.warm_until_ns = scene.now_ns + WARM_NS }
+        if scene.focused().is_none() && !Places.moving_to().is_none() && scene.control(Places.moving_to()) is .None {
+            for id in before.focus_after { if scene.control(id) is .Some(_) { focus_part(mut scene, id); break } }
+        }
+        if before.kind is .Tooltip { next.warm_until_ns = scene.now_ns + WARM_NS }
         for opened in next.open { if opened.parent == before.popup { tell(mut told, opened.popup, .ParentClosed) } }
     }
     next.is_warm = scene.now_ns < next.warm_until_ns
-    for opened in next.open { if opened.is_tooltip { next.is_warm = true } }
+    for opened in next.open { if opened.kind is .Tooltip { next.is_warm = true } }
+}
+
+priv fn opened_before(seen: Seen, popup: Popup) -> Option<Opened> {
+    for before in seen.open { if before.popup == popup_content_id(popup) && before.turn == popup.turn { return .Some(before.clone()) } }
+    .None
+}
+
+priv fn is_closer(stack: Stack, id: ui.Id) -> bool {
+    for closer in stack.closers { if closer.id == id { return true } }
+    false
+}
+
+priv fn focus_after(stack: Stack, at: u64, tabs: [ui.Id]) -> Vec<ui.Id> {
+    let popup = stack.popups[at]
+    let ids: Vec<ui.Id> = [popup.focused_before]
+    if stack.index(stack.parents[at]) is .Some(parent) && stack.popups[parent].trigger is .Some(id) { ids.push(id) }
+    let trigger = popup.trigger ?? popup.focused_before
+    let before: Vec<ui.Id> = []
+    let is_past = false
+    for id in tabs { if id == trigger { is_past = true } else if is_past { ids.push(id) } else { before.push(id) } }
+    for i in 1..=before.len() { ids.push(before[before.len() - i]) }
+    ids
+}
+
+priv fn dialogs_above(open: [Opened], popup: ui.Id) -> u64 {
+    let most: u64 = 0
+    for opened in open { if opened.parent == popup && opened.kind is .Dialog { most = std.num.max(most, dialogs_above(open, opened.popup) + 1) } }
+    most
 }
 
 priv fn is_among(open: [Opened], popup: ui.Id) -> bool {
@@ -286,8 +345,8 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         } else if stack.is_cover(part) {
             focus_part(mut scene, seen.focus)
         }
-        for opener in stack.openers { if opener.listens && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
-        let beside = stack.beside(press)
+        for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
+        let beside = stack.beside(press, seen.open)
         next.press = .None
         if beside.is_empty() { return }
         if !(stack.popups[beside[0]].kind is .Dialog) {
@@ -300,7 +359,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     let waiting = next.press.clone()
     if waiting is .Some(press) {
         next.press = .None
-        let beside = stack.beside(press)
+        let beside = stack.beside(press, seen.open)
         if beside.is_empty() || stack.around(path_under_pointer(scene)).contains(stack.ids[beside[0]]) { return }
         tell_beside(stack, beside, press, mut told)
     }
@@ -324,7 +383,7 @@ priv fn notice_pointer<Msg>(scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut 
     next.over = []
     next.near = []
     for opener in stack.openers {
-        if !opener.listens { continue }
+        if !(opener.role is .Listener) { continue }
         let was_over = seen.over.contains(opener.id)
         if path.contains(opener.id) {
             next.over.push(opener.id)
@@ -357,7 +416,7 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     let (path, before) = (path_to(scene, focus), path_to(scene, seen.focus))
     let around = stack.around(path)
     for opener in stack.openers {
-        if !opener.listens || path.contains(opener.id) == before.contains(opener.id) { continue }
+        if !(opener.role is .Listener) || path.contains(opener.id) == before.contains(opener.id) { continue }
         if before.contains(opener.id) {
             if stack.index(opener.popup) is .None { tell(mut told, opener.id, .FocusLeft) }
         } else if !scene.eph.pointer_focus && !was_moved_back {

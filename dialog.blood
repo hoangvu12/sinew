@@ -1,0 +1,13 @@
+namespace sinew
+
+/// A window over the page that asks for something first. A press outside, Escape or a Close part
+/// closes it, and focus goes back to where it was.
+pub fn dialog(name: str) -> Popup {
+    Popup { name: name.clone(), kind: .Dialog, modal: .Full, anchor: .Window {} }
+}
+
+/// A dialog for a question that has to be answered, like one before deleting. A press outside
+/// doesn't close it, and it starts on its first Close part, which should be the safe answer.
+pub fn alert_dialog(name: str) -> Popup {
+    Popup { closes_on_outside_press: .Some(false), initial_focus: .Close, ..dialog(name) }
+}

@@ -64,11 +64,13 @@ pub enum InitialFocus {
     /// The first part Tab would reach, or the popup itself.
     Auto
     Content
+    /// The first [[Popup.close]] part, for a question whose safest answer is Cancel.
+    Close
     Part { id: ui.Id }
     None
 }
 
-/// Where focus goes when a popup closes.
+/// Where focus goes when a popup closes. A part that is gone by then hands it to the one after it.
 @derive(Copy, Eq, Show)
 pub enum FinalFocus {
     Trigger
@@ -162,6 +164,9 @@ pub struct Popup {
     pub close_delay: std.time.Duration = std.time.millis(0)
     /// Keeps hover and focus from opening it.
     pub disabled: bool = false
+    /// Whether work a part of it started still runs, like a [[Button]]'s. Until that ends, only the
+    /// app closes it.
+    pub pending: bool = false
     pub initial_focus: InitialFocus = .Auto
     pub final_focus: FinalFocus = .Trigger
     /// How long it stays drawn after closing, for an animation of the app's own.
@@ -271,7 +276,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             change.ask(false, .ClosePress, if Places.seen().is_from_pointer { .Mouse } else { .Keyboard })
         }
         .Escape => change.dismiss(.EscapeKey, .Keyboard)
-        .Shortcut { id, payload } => if p.is_open() { change.ask(false, .Shortcut, .Keyboard) } else { change.open_by(.Press, id, payload, .Shortcut, .Keyboard) }
+        .Shortcut { id, payload } => if p.is_open() { change.ask(false, .Shortcut, .Keyboard) } else { change.open_by(.Code, id, payload, .Shortcut, .Keyboard) }
         .Tab { way } => change.move_on(way)
         .Noticed { notice, trigger, payload } => change.notice(notice, trigger, payload)
         .Waited { wait } => if wait == p.wait {
@@ -330,7 +335,7 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, payload: str = "", wrap
     let id = last_part(v)
     watch(id)
     let listens = p.opens_on_hover || is_preview(p.kind)
-    Places.draw_opener(Opener { id, popup: popup_content_id(p), listens })
+    Places.draw_part(PopupPart { id, popup: popup_content_id(p), role: if listens { .Listener } else { .Trigger } })
     if listens {
         let notices: Vec<Notice> = [.PressTrigger, .PointerEntered, .PointerLeft, .FocusEntered, .FocusLeft]
         for notice in notices { v.key(notice_key(id, notice), ui.Mods {}, wrap(.Noticed { notice, trigger: .Some(id), payload: payload.clone() })) }
@@ -401,8 +406,10 @@ priv fn Popup.bind_keys<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Ev
 
 /// Makes the part drawn last close the popup when it is pressed. `value` is what the app reads in
 /// [[Popup.Change.value]].
-pub fn Popup.close<Msg>(p: Popup, mut v: ui.View<Msg>, value: str = "", wrap: (move Popup.Event) -> Msg) {
-    if p.is_open() { v.on_click(wrap(.Close { value: value.clone() })) }
+pub fn Popup.close<Msg>(p: Popup, mut v: ui.View<Msg>, value: str = "", wrap: (move Popup.Event) -> Msg) needs { Places } {
+    if !p.is_open() { return }
+    Places.draw_part(PopupPart { id: last_part(v), popup: popup_content_id(p), role: .Close })
+    v.on_click(wrap(.Close { value: value.clone() }))
 }
 
 /// Names the popup after the text drawn last, for a screen reader. A popup without a title is named
@@ -469,6 +476,20 @@ pub fn Popup.open<Msg>(mut p: Popup, trigger: Option<ui.Id>, mut cmds: ui.Cmds<M
     p.show(mut cmds)
 }
 
+/// Closes it from code, even while it is `pending`.
+pub fn Popup.shut<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>, reason: Reason = .Imperative, wrap: (move Popup.Event) -> Msg) needs { Places } {
+    if !p.is_open() { return }
+    let change = popup_unchanged(p)
+    change.open = .Some(false)
+    change.reason = reason
+    p.apply(change, mut cmds, wrap)
+}
+
+/// How many dialogs opened from inside this one are open above it, for styles that stack them.
+pub fn Popup.stack(p: Popup) -> u64 needs { Places } {
+    dialogs_above(Places.seen().open, popup_content_id(p))
+}
+
 priv fn popup_content_id(p: Popup) -> ui.Id {
     popup_cover_id(p).child(LINE).child(CONTENT)
 }
@@ -479,12 +500,13 @@ priv fn popup_cover_id(p: Popup) -> ui.Id {
 
 priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>) needs { Places } {
     p.phase = .Open
+    p.pending = false
     p.turn += 1
     p.wait += 1
     p.focused_before = Places.seen().focus
     if !takes_focus(p) { return }
     match p.initial_focus {
-        .Auto | .Content => popup_focus(mut cmds, popup_content_id(p))
+        .Auto | .Content | .Close => popup_focus(mut cmds, popup_content_id(p))
         .Part { id } => popup_focus(mut cmds, id)
         .None => ()
     }
@@ -505,11 +527,16 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
     }
     if !returns_focus || !(holds_focus(p) || Places.seen().focus.is_none()) { return }
     let target = match p.final_focus {
-        .Trigger => if p.opened_by is .Code && !p.focused_before.is_none() { p.focused_before } else { p.trigger ?? p.focused_before }
+        .Trigger => if p.opened_by is .Code && !p.focused_before.is_none() { p.focused_before } else { p.trigger ?? popup_first_trigger(p) }
         .Part { id } => id
         .None => return
     }
     popup_focus(mut cmds, target)
+}
+
+priv fn popup_first_trigger(p: Popup) -> ui.Id needs { Places } {
+    for part in Places.popup_parts() { if part.popup == popup_content_id(p) && !(part.role is .Close) { return part.id } }
+    ui.Id.none()
 }
 
 priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {
@@ -542,6 +569,10 @@ priv fn popup_place<Msg>(p: Popup, mut v: ui.View<Msg>) -> Placement needs { Pla
 }
 
 priv fn Popup.Change.ask(mut c: Popup.Change, open: bool, reason: Reason, source: Source) {
+    if !open && c.next.pending && !(reason is .ParentClose) {
+        if reason.is_dismissal() { c.refused = .Some(reason) }
+        return
+    }
     c.open = .Some(open)
     c.asks_to_open = open
     c.reason = reason

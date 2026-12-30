@@ -21,9 +21,9 @@ pub service Places {
     fn popups() -> Vec<Popup>
     fn draw_popup(popup: Popup)
     fn forget_popup(id: ui.Id)
-    fn openers() -> Vec<Opener>
-    fn draw_opener(opener: Opener)
-    fn forget_opener(opener: Opener)
+    fn popup_parts() -> Vec<PopupPart>
+    fn draw_part(part: PopupPart)
+    fn forget_part(part: PopupPart)
     fn usable() -> Vec<ui.Id>
     fn keep_usable(id: ui.Id)
     fn seen() -> Seen
@@ -85,7 +85,7 @@ priv struct Known {
     kept: Option<KeptFocus> = .None
     tab: Option<TabWay> = .None
     popups: Vec<Popup> = []
-    openers: Vec<Opener> = []
+    popup_parts: Vec<PopupPart> = []
     usable: Vec<ui.Id> = []
     seen: Seen = Seen {}
     polite: str = ""
@@ -172,14 +172,14 @@ pub layer Places.Live: Places {
     fn forget_popup(id: ui.Id) {
         known.with { mut k => k.popups = k.popups.filter { popup => popup_content_id(popup) != id } }
     }
-    fn openers() -> Vec<Opener> {
-        known.with { mut k => k.openers.clone() }
+    fn popup_parts() -> Vec<PopupPart> {
+        known.with { mut k => k.popup_parts.clone() }
     }
-    fn draw_opener(opener: Opener) {
-        known.with { mut k => if !k.openers.contains(opener) { k.openers.push(opener) } }
+    fn draw_part(part: PopupPart) {
+        known.with { mut k => if !k.popup_parts.contains(part) { k.popup_parts.push(part) } }
     }
-    fn forget_opener(opener: Opener) {
-        known.with { mut k => k.openers = k.openers.filter { other => other != opener } }
+    fn forget_part(part: PopupPart) {
+        known.with { mut k => k.popup_parts = k.popup_parts.filter { other => other != part } }
     }
     fn usable() -> Vec<ui.Id> {
         known.with { mut k => k.usable.clone() }
