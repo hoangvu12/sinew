@@ -1,0 +1,159 @@
+# What gets ported
+
+Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. Windows comes first. Mac, Linux and phones come later.
+
+- **Done**: works, and does the same as UI SDK in every recorded case.
+- **Planned**: the number is the batch it is in.
+- **Windows version**: does the same job another way.
+- **Left out**: exists only because of the browser, or Blood already does it.
+
+Names keep UI SDK's words in Blood's spelling: `createRovingFocus` becomes `RovingFocus`.
+
+## Batches
+
+1. The behaviors under everything else, in five groups that share no files: popups, lists and focus, the pointer, values and text, state.
+2. The components made from them.
+3. Watching changes, history, agents, the helper for testing your own app, and the skill that teaches coding agents to use Sinew.
+
+A group is finished when its cases are recorded in UI SDK, Sinew does the same in all of them, it was watched in a real window, and the tests passed on Windows.
+
+## Behaviors
+
+### Focus and keys
+
+| UI SDK | Sinew |
+|---|---|
+| `createTypeahead` | Done |
+| `createRovingFocus`, `createGridFocus`, `spatialMove`, `nearestInDirection`, `createFocusRecovery` | Planned, 1 |
+| `registerShortcut`, `matchesShortcut`, `formatShortcut` | Planned, 1 |
+| `byCell` | Left out. Blood draws from state, so there is no single cell to update |
+| `keepFocus` | Left out. Blood keeps focus by a part's name |
+| `inputHints` | Left out until phones. Windows picks its touch keyboard itself |
+| `ariaKeyshortcuts` | Left out. It writes a web attribute |
+
+### Text
+
+| UI SDK | Sinew |
+|---|---|
+| `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Planned, 1 |
+| `pageLocale`, `userLocale` | Windows version, 1. The app's language, and the one set in Windows |
+| `isComposing`, `isRTL` | Left out. Blood handles both |
+| `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
+
+### Selection
+
+| UI SDK | Sinew |
+|---|---|
+| `createSelection` | Done for one and several values. Ranges and "select all" are not compared yet, 1 |
+| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Planned, 1 |
+| `byCellRange` | Left out, like `byCell` |
+
+### Drag and drop
+
+| UI SDK | Sinew |
+|---|---|
+| `bindDrag`, `dragThreshold`, `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `createAutoScroll`, `subtreeEnd` | Planned, 1 |
+| `reorderMessage`, `treeReorderMessage`, `transferMessage` | Planned, 1 |
+| `settleDraft` | Left out. Your state changes in the same step |
+
+### Moving and resizing
+
+| UI SDK | Sinew |
+|---|---|
+| `createMove`, `createResize`, `createSwipeActions`, `bindHold`, `bindRepeat`, `createArea`, `createSpans`, `stackSpans`, `isSpanFree`, `createPreview` | Planned, 1 |
+| `moveMessage`, `resizeMessage`, `spansMessage` | Planned, 1 |
+
+### Lists and trees
+
+| UI SDK | Sinew |
+|---|---|
+| `createListbox` | Done for lists without a search field. Filtering, 1 |
+| `createVirtualizer`, `createStickToBottom`, `bindScrollPicker`, `createInlineEdit` | Planned, 1 |
+| `createTreeCollection`, `treeDataNodes`, `treeFromPaths`, `visibleTreeRows`, `treeCheckedStates`, `toggleTreeChecked` | Planned, 1 |
+
+### Motion
+
+| UI SDK | Sinew |
+|---|---|
+| `animateIn`, `animateOut` | Done for popups (`Popup.progress`, `Popup.exit`). For everything else, 1 |
+| `bindPanel` | Planned, 1 |
+| `createVelocityTracker`, `projectDistance`, `solveSpring`, `rubberBand`, `sectorOf` | Planned, 1 |
+| `hiddenAttrs`, `bindFindable`, `supportsHiddenUntilFound` | Left out. They serve the browser's own page search |
+
+### Popups and layers
+
+| UI SDK | Sinew |
+|---|---|
+| `position` | Done for the four sides, flipping and shifting. Compared only through the dropdown so far, 1 |
+| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for the kind a dropdown uses. Dialog, popover, tooltip, hover card and navigation kinds, 1 |
+| `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupViewport`, `popupSlots` | Planned, 1 |
+| `bindLayer`, `bindPersistentLayer`, `isDismissal`, `matchesSheet` | Planned, 1 |
+| `supportsTopLayer` | Left out. A Blood window draws popups on top by itself |
+
+### Preferences and storage
+
+| UI SDK | Sinew |
+|---|---|
+| `createPreference` | Planned, 1 |
+| `createColorScheme` | Windows version, 1. Follows the light or dark setting of Windows |
+| `createPointerKind` | Windows version, 1. Says whether the computer has a mouse or a touch screen |
+| `createLocalStorage` | Windows version, 1. A file in the app's own data folder |
+| `createSessionStorage` | Windows version, 1. Kept while the app runs |
+| `createCookieStorage`, `colorSchemeOf`, `preferencesScript`, `pointerKindOf` | Left out. They are for web servers |
+
+### Canvas
+
+| UI SDK | Sinew |
+|---|---|
+| `createViewport`, `createConnect`, `connectMessage` | Planned, 1 |
+
+### Platform and phones
+
+| UI SDK | Sinew |
+|---|---|
+| `announce` | Planned, 1 |
+| `prepareAnnouncements` | Left out. Windows needs no preparing |
+| `bindViewport`, `bindAvoidKeyboard` | Left out until phones |
+
+### Changes and history
+
+| UI SDK | Sinew |
+|---|---|
+| `createChange`, `dispatch` | Done. Every behavior has `propose` and `apply` |
+| `sourceOf` | Done for mouse, keyboard and code. Touch and pen wait for Blood |
+| `isFocusFromKeyboard` | Planned, 1 |
+| `createCommit`, `createUndoStack` | Planned, 1 |
+| `createController` | Left out. Your code holds the state and can call its methods |
+| `observe`, `createHistory`, `describeEntry`, `stageChanges` | Planned, 3 |
+| `elementOf`, `withSource` | Left out. They find web elements and carry a source across `await` |
+
+### Building blocks
+
+`definePrimitive`, `idPart`, `elements`, `openAttrs`, `checkedAttrs`, `css`, `live`, `selects` and `direct` are left out. They connect UI SDK to web elements and web frameworks. [How Sinew works](design.md) says what takes their place.
+
+### Agents
+
+| UI SDK | Sinew |
+|---|---|
+| `createAgent`, `agentTools` | Planned, 3 |
+| `registerTools` | Left out. It offers the tools to an agent inside the browser |
+
+### Values
+
+| UI SDK | Sinew |
+|---|---|
+| Number, date, color and image helpers | Planned, 1 |
+
+## Components
+
+| UI SDK | Sinew |
+|---|---|
+| `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 2 |
+| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog`, `drawer`, `toast` | Planned, 1. They come with the popup behaviors |
+| `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
+| `listbox`, `tree`, `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `stepper`, `pagination`, `timeline`, `waterfall` | Planned, 2 |
+| `button`, `toggle`, `checkbox`, `switch`, `radio`, `rating`, `slider`, `meter`, `progress` | Planned, 2 |
+| `input`, `textarea`, `label`, `field`, `number-input`, `password-input`, `otp-input`, `token-input` | Planned, 2 |
+| `date-input`, `time-input`, `calendar`, `date-picker`, `color-picker` | Planned, 2 |
+| `carousel`, `scroll-area`, `resizable`, `separator`, `avatar`, `image-cropper` | Planned, 2 |
+| `file-input` | Windows version, 2. Opens the file window of Windows |

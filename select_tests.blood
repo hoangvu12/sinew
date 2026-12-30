@@ -90,7 +90,6 @@ priv fn Rig.open(move page: Page) -> Rig needs { Places } {
     r
 }
 
-/// Lets the window go on only as long as [[run]] would before Blood sleeps.
 priv fn Rig.settle(mut r: Rig) needs { Places } {
     let is_woken = false
     for _ in 0..12u64 {
@@ -309,8 +308,6 @@ priv fn after_words(words: Vec<str>, count: u64) -> str {
     std.text.join(words.slice(count, words.len()), " ")
 }
 
-/// The first step of every wanted case where Sinew did something else than UI SDK, with and
-/// without a fade.
 priv fn differences(is_wanted: str -> bool) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let found = ""
     for one in recorded_cases()? {

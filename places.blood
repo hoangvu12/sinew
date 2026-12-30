@@ -157,7 +157,6 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
     }
 }
 
-/// The part drawn last in the open container. [[ui.View.last_id]] is the last thing inside it.
 priv fn last_part<Msg>(v: ui.View<Msg>) -> ui.Id {
     let around = if v.open.is_empty() { ui.NO_NODE } else { v.open[v.open.len() - 1] }
     let at = v.decl.id.len().to_u32() - 1

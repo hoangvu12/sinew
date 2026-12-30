@@ -2,8 +2,7 @@ namespace sinew
 
 priv const LAYERS: str = "layers"
 
-/// Not to be seen, but there for Blood: it takes focus from a fully transparent part.
-priv const FAINT: f32 = 0.001
+priv const FAINTEST_FOCUSABLE: f32 = 0.001
 
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
@@ -43,8 +42,7 @@ pub struct Popup.Change {
     pub source: Source
     priv next: Popup
     priv returns_focus: bool = true
-    /// Tab closed it, so focus goes on from the trigger, back for Shift+Tab.
-    priv tab: Option<bool> = .None
+    priv tabs_back: Option<bool> = .None
 }
 
 /// A layer beside its trigger: it opens, stays in view, takes focus, and closes on Escape, on a
@@ -94,7 +92,7 @@ pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Pl
 /// Blood takes focus from a fully transparent part.
 pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 needs { Places } {
     let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, token)
-    std.num.max(shown, FAINT)
+    std.num.max(shown, FAINTEST_FOCUSABLE)
 }
 
 /// What `event` would change, without changing it.
@@ -118,7 +116,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             .Blur => change.next.has_focus = false
             .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
             .Key { key: .Tab, .. } => {
-                change.tab = .Some(input.mods.shift)
+                change.tabs_back = .Some(input.mods.shift)
                 change.dismiss(.FocusOut, .Keyboard)
             }
             _ => ()
@@ -147,7 +145,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     let had_focus = p.has_focus
     let was_open = p.is_open()
     let (open, returns_focus) = (change.open, change.returns_focus)
-    if open == .Some(false) && change.tab is .Some(is_back) { Places.pass_tab(is_back) }
+    if open == .Some(false) && change.tabs_back is .Some(is_back) { Places.pass_tab(is_back) }
     if open == .Some(false) && change.reason is .WindowBlur { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     p = change.next
     if had_focus && !p.has_focus && was_open { cmds.after(std.time.millis(0), wrap(.Left { turn: p.turn })) }
@@ -191,7 +189,7 @@ pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event
     let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
     let takes_wheel = p.takes_wheel
     let layer = v.style(ui.Style { overlay: true, blocks_input: is_open, direction: .LeftToRight })
-    let shown = v.style(ui.Style { direction, opacity: if is_placed { 1.0 } else { FAINT } })
+    let shown = v.style(ui.Style { direction, opacity: if is_placed { 1.0 } else { FAINTEST_FOCUSABLE } })
     v.col(p.name, ui.Box { w: .Fill, h: .Fill, style: layer }) { mut v =>
         if is_above { v.space() } else { v.spacer("above", .Fill, .Fixed { pt: std.num.max(0.0, place.y) }) }
         let room = v.vp().w
@@ -230,7 +228,6 @@ priv fn popup_content_id(p: Popup) -> ui.Id {
     ui.key(LAYERS).child(p.name).child("line").child("content")
 }
 
-/// Gives `id` focus and waits up for its report.
 priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id, wrap: (move Popup.Event) -> Msg) {
     cmds.focus(id)
     cmds.after(std.time.millis(0), wrap(.Woke))
@@ -259,28 +256,25 @@ priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {
     Places.of(id) ?? ui.Rect.zero()
 }
 
-/// Whether its size is known, so it can be seen in its place.
 priv fn popup_is_placed(p: Popup) -> bool needs { Places } {
     Places.of(popup_content_id(p)) is .Some(_)
 }
 
-/// The size it would have with nothing scrolled out of view.
-priv fn popup_size(p: Popup) -> ui.Size needs { Places } {
+priv fn popup_whole_size(p: Popup) -> ui.Size needs { Places } {
     let id = popup_content_id(p)
     if Places.content_of(id) is .Some(content) { return content.size }
     let rect = Places.of(id) ?? ui.Rect.zero()
     ui.Size { w: rect.w, h: rect.h }
 }
 
-/// How tall it is at `place`.
 priv fn popup_height(p: Popup, place: Placement) -> f32 needs { Places } {
-    let whole = popup_size(p).h
+    let whole = popup_whole_size(p).h
     let .Some(most) = p.max_height else { return whole }
     std.num.min(whole, std.num.min(most, place.available.h))
 }
 
 priv fn popup_place<Msg>(p: Popup, mut v: ui.View<Msg>) -> Placement needs { Places } {
-    let (anchor, whole, window, is_rtl) = (popup_anchor(p), popup_size(p), ui.Size { w: v.width(), h: v.height() }, v.rtl())
+    let (anchor, whole, window, is_rtl) = (popup_anchor(p), popup_whole_size(p), ui.Size { w: v.width(), h: v.height() }, v.rtl())
     let place = p.position.place(anchor, whole, window, is_rtl)
     p.position.place(anchor, ui.Size { w: whole.w, h: popup_height(p, place) }, window, is_rtl)
 }

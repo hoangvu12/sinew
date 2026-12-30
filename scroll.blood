@@ -15,74 +15,66 @@ pub struct Scroll {
     priv turn: u64 = 0
 }
 
-/// A list and its rows as they were last drawn, in points of the list itself.
 @derive(Copy, Eq)
-priv struct Span {
+priv struct DrawnList {
     list: ui.Id
     first: f32
     pad: ui.Insets
     /// How much an animation shrinks what is drawn.
-    scale: f32
+    drawn_scale: f32
     width: f32
     height: f32
     view: f32
 }
 
-/// The list drawn at `list`, inside `frame`, with `count` rows and `pad` around them. `view` is
-/// how much of it can be seen.
-priv fn span_of(list: ui.Id, frame: ui.Id, count: u64, pad: ui.Insets, view: f32) -> Option<Span> needs { Places } {
+priv fn drawn_list(list: ui.Id, frame: ui.Id, count: u64, pad: ui.Insets, view: f32) -> Option<DrawnList> needs { Places } {
     if count == 0 { return .None }
     let .Some(outer) = Places.of(frame) else { return .None }
     let .Some(rect) = Places.of(list) else { return .None }
     let .Some(first) = Places.of(list.index(0)) else { return .None }
     let .Some(last) = Places.of(list.index(count - 1)) else { return .None }
-    let scale = if outer.h > 0.0 { rect.h / outer.h } else { 1.0 }
-    let height = (last.y + last.h - first.y) / scale + pad.top + pad.bottom
-    .Some(Span { list, first: first.y, pad, scale, width: rect.w / scale, height, view })
+    let drawn_scale = if outer.h > 0.0 { rect.h / outer.h } else { 1.0 }
+    let height = (last.y + last.h - first.y) / drawn_scale + pad.top + pad.bottom
+    .Some(DrawnList { list, first: first.y, pad, drawn_scale, width: rect.w / drawn_scale, height, view })
 }
 
-priv fn Span.clamp(s: Span, offset: f32) -> f32 {
+priv fn DrawnList.clamp(s: DrawnList, offset: f32) -> f32 {
     std.num.clamp(offset, 0.0, std.num.max(0.0, s.height - s.view))
 }
 
-/// The top and the bottom of a row.
-priv fn Span.row(s: Span, index: u64) -> Option<(f32, f32)> needs { Places } {
+priv fn DrawnList.row(s: DrawnList, index: u64) -> Option<(f32, f32)> needs { Places } {
     let .Some(rect) = Places.of(s.list.index(index)) else { return .None }
-    let top = (rect.y - s.first) / s.scale + s.pad.top
-    .Some((top, top + rect.h / s.scale))
+    let top = (rect.y - s.first) / s.drawn_scale + s.pad.top
+    .Some((top, top + rect.h / s.drawn_scale))
 }
 
-/// Where the list is scrolled to in `span`, with the row it has to show in view.
-priv fn scroll_offset(s: Scroll, span: Span) -> f32 needs { Places } {
-    let from = span.clamp(s.offset)
+priv fn scroll_offset(s: Scroll, drawn: DrawnList) -> f32 needs { Places } {
+    let from = drawn.clamp(s.offset)
     let .Some(index) = s.reveals else { return from }
-    let .Some((top, bottom)) = span.row(index) else { return from }
-    if top - s.padding < from { return span.clamp(top - s.padding) }
-    if bottom + s.padding > from + span.view { return span.clamp(bottom + s.padding - span.view) }
+    let .Some((top, bottom)) = drawn.row(index) else { return from }
+    if top - s.padding < from { return drawn.clamp(top - s.padding) }
+    if bottom + s.padding > from + drawn.view { return drawn.clamp(bottom + s.padding - drawn.view) }
     from
 }
 
-/// Keeps the list where it is in `span` from here on.
-priv fn scroll_settle(mut s: Scroll, span: Span) needs { Places } {
-    s.offset = scroll_offset(s, span)
+priv fn scroll_settle(mut s: Scroll, drawn: DrawnList) needs { Places } {
+    s.offset = scroll_offset(s, drawn)
     s.reveals = .None
 }
 
-/// Brings row `index` into view, once it is known where it is.
 priv fn scroll_reveal(mut s: Scroll, index: u64) {
     s.stop()
     s.reveals = .Some(index)
 }
 
-/// Turns a mouse wheel by `dy`. Returns how many steps of [[scroll_glide]] it takes to get there.
-priv fn scroll_wheel(mut s: Scroll, span: Span, dy: f32, is_precise: bool) -> u64 {
+priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 {
     if is_precise {
         s.stop()
-        s.offset = span.clamp(s.offset + dy)
+        s.offset = drawn.clamp(s.offset + dy)
         return 0
     }
     let glide = s.glide ?? motion.WheelEase.still(s.offset.to_f64(), .Chromium)
-    let to = span.clamp(glide.target().to_f32() + dy)
+    let to = drawn.clamp(glide.target().to_f32() + dy)
     s.turn += 1
     if !glide.retarget_with(to.to_f64(), 1.0, .Chromium) {
         s.glide = .None

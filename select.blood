@@ -26,9 +26,8 @@ pub struct Select.Change {
     priv glides: u64 = 0
 }
 
-/// A press on the trigger that is still held.
 @derive(Copy, Eq)
-priv struct Press {
+priv struct HeldPress {
     x: f32
     y: f32
     since_ns: u64
@@ -47,9 +46,8 @@ pub struct Select {
     pub disabled: bool = false
     /// Opens and moves, but keeps its value.
     pub read_only: bool = false
-    priv press: Option<Press> = .None
+    priv press: Option<HeldPress> = .None
     priv focused: Option<u64> = .None
-    /// An item was given focus and hasn't said so yet.
     priv awaits_focus: bool = false
     priv pointer: Option<(f32, f32)> = .None
 }
@@ -78,7 +76,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
         values: .None, open: .None, reason: .Imperative, source: .Programmatic,
         next: s.clone(), popup: popup_unchanged(s.popup),
     }
-    if select_span(s, items) is .Some(span) { scroll_settle(mut change.next.scroll, span) }
+    if select_drawn_list(s, items) is .Some(drawn) { scroll_settle(mut change.next.scroll, drawn) }
     match move event {
         .Popup(e) => change.on_popup(s, move e, items)
         .Item { index, input } => change.on_item(index, input, items)
@@ -142,7 +140,7 @@ pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Ev
 @inline
 pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v =>
-        let (list, offset) = select_drawn(s, mut v, items, surface)
+        let (list, offset) = select_list_box(s, mut v, items, surface)
         let at = ui.ListAt { first: 0, end: items.len, anchor: 0, top: -offset, sticky: .None, count: items.len }
         v.list("items", list, at) { mut v => body(mut v) }
     }
@@ -165,23 +163,21 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, index: u64, item: Item, 
     }
 }
 
-/// The list's own box and how far it is scrolled. Until its size is known it is drawn whole.
-priv fn select_drawn<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box) -> (ui.Box, f32) needs { Places } {
+priv fn select_list_box<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box) -> (ui.Box, f32) needs { Places } {
     if !popup_is_placed(s.popup) { return (surface, 0.0) }
     let view = popup_height(s.popup, popup_place(s.popup, mut v))
     let style = v.lookup_style(surface.style)
     let pad = if surface.pad.specified { surface.pad } else { style.pad }
     let content = popup_content_id(s.popup)
-    let .Some(span) = span_of(content.child("items"), content, items.len(), pad, view) else { return (surface, 0.0) }
-    Places.set_content(content, Content { size: ui.Size { w: span.width, h: span.height }, pad, view })
-    (ui.Box { h: .Fixed { pt: view }, ..surface }, scroll_offset(s.scroll, span))
+    let .Some(drawn) = drawn_list(content.child("items"), content, items.len(), pad, view) else { return (surface, 0.0) }
+    Places.set_content(content, Content { size: ui.Size { w: drawn.width, h: drawn.height }, pad, view })
+    (ui.Box { h: .Fixed { pt: view }, ..surface }, scroll_offset(s.scroll, drawn))
 }
 
-/// The list as it was last drawn in its place, or `.None` before that.
-priv fn select_span(s: Select, items: [Item]) -> Option<Span> needs { Places } {
+priv fn select_drawn_list(s: Select, items: [Item]) -> Option<DrawnList> needs { Places } {
     let id = popup_content_id(s.popup)
     let .Some(content) = Places.content_of(id) else { return .None }
-    span_of(id.child("items"), id, items.len(), content.pad, content.view)
+    drawn_list(id.child("items"), id, items.len(), content.pad, content.view)
 }
 
 priv fn select_item_id(s: Select, index: u64) -> ui.Id {
@@ -248,16 +244,16 @@ priv fn Select.Change.on_trigger(mut c: Select.Change, input: ui.InputEvent, ite
     let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
     match input.kind {
         .Down { .. } => {
-            c.next.press = .Some(Press { x, y, since_ns: input.time_ns })
+            c.next.press = .Some(HeldPress { x, y, since_ns: input.time_ns })
             c.open_list(items, .Selected, .Mouse)
         }
-        .Move => if c.next.press is .Some(_) && c.row_at(items, x, y) is .Some(at) { c.point_at(items, at) }
+        .Move => if c.next.press is .Some(_) && c.enabled_row_at(items, x, y) is .Some(at) { c.point_at(items, at) }
         .Up { .. } => if c.next.press is .Some(press) {
             let is_held = input.time_ns >= press.since_ns + HOLD_NS
             let (dx, dy) = (x - press.x, y - press.y)
             let is_dragged = dx * dx + dy * dy > DRAG_DISTANCE * DRAG_DISTANCE
             c.next.press = .None
-            if (is_held || is_dragged) && c.row_at(items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
+            if (is_held || is_dragged) && c.enabled_row_at(items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
         }
         .Cancel => c.next.press = .None
         .Key { key, .. } => match key {
@@ -349,8 +345,8 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
             }
         }
         .Text { text } => if c.next.list.type_text(items, text, input.time_ns) { c.focus_highlighted(items) }
-        .Wheel { dy, precise, .. } => if select_span(c.next, items) is .Some(span) {
-            c.glides = scroll_wheel(mut c.next.scroll, span, dy, precise)
+        .Wheel { dy, precise, .. } => if select_drawn_list(c.next, items) is .Some(drawn) {
+            c.glides = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
         }
         _ => ()
     }
@@ -383,8 +379,7 @@ priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source
     c.source = source
 }
 
-/// The enabled item drawn at a point of the window.
-priv fn Select.Change.row_at(c: Select.Change, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
+priv fn Select.Change.enabled_row_at(c: Select.Change, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
     let .Some(list) = Places.of(popup_content_id(c.next.popup).child("items")) else { return .None }
     if !list.contains(x, y) { return .None }
     for i in 0..items.len() {
