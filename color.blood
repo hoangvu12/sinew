@@ -208,8 +208,7 @@ priv fn srgb_to_hsl(c: [f64; 3]) -> [f64; 3] {
     let lightness = (high + low) / 2.0
     let hue = rgb_hue(c, high, high - low)
     let reach = std.num.min(lightness, 1.0 - lightness)
-    let saturation = if std.f64.is_nan(hue) || reach == 0.0 { 0.0 } else { (high - lightness) / reach }
-    if saturation < 0.0 { [whole_turn(hue + 180.0), -saturation * 100.0, lightness * 100.0] } else { [hue, saturation * 100.0, lightness * 100.0] }
+    [hue, if std.f64.is_nan(hue) { 0.0 } else { (high - lightness) / reach * 100.0 }, lightness * 100.0]
 }
 
 priv fn rgb_hue(c: [f64; 3], high: f64, spread: f64) -> f64 {
@@ -286,7 +285,6 @@ priv fn mapped_to_gamut(color: Color, gamut: ColorGamut) -> Color {
     let (lightness, chroma, hue) = three(origin)
     if (lightness ?? 0.0) >= 1.0 { return Color { space, coords: [.Some(1.0), .Some(1.0), .Some(1.0)], alpha: color.alpha } }
     if (lightness ?? 0.0) <= 0.0 { return Color { space, coords: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: color.alpha } }
-    if is_in_gamut(origin, gamut) { return color }
     let clipped = clipped_to(origin, space)
     if color_distance(clipped, origin) < 0.02 { return clipped }
     let (low, high) = (0.0f64, chroma ?? 0.0)
@@ -516,8 +514,7 @@ priv fn signed_channel(whole: f64) -> Channel { .Number { scale: 1.0, whole, min
 priv fn channels_of(space: ColorSpace) -> [Channel; 3] {
     let byte: Channel = .Number { scale: 1.0 / 255.0, whole: 1.0, min: 0.0, max: 1.0 }
     match space {
-        .Hsl => [.Hue, .Number { scale: 1.0, whole: 100.0, min: 0.0, max: std.f64.INFINITY }, signed_channel(100.0)]
-        .Hwb => [.Hue, signed_channel(100.0), signed_channel(100.0)]
+        .Hsl | .Hwb => [.Hue, signed_channel(100.0), signed_channel(100.0)]
         .Lab => [.Number { scale: 1.0, whole: 100.0, min: 0.0, max: 100.0 }, signed_channel(125.0), signed_channel(125.0)]
         .Lch => [.Number { scale: 1.0, whole: 100.0, min: 0.0, max: 100.0 }, .Number { scale: 1.0, whole: 150.0, min: 0.0, max: std.f64.INFINITY }, .Hue]
         .Oklab => [.Number { scale: 1.0, whole: 1.0, min: 0.0, max: 1.0 }, signed_channel(0.4), signed_channel(0.4)]

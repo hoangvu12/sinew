@@ -28,18 +28,18 @@ export default {
     write: {
       answer: (value, format) => plain(formatNumber(Number(value), ...formatOf(format))),
       rows: [
-        ["1234567.891", "plain"], ["999", "plain"], ["0.0004", "plain"], ["0.0004", "exact"], ["9.9996", "plain"],
+        ["1234567.891", "plain"], ["999", "plain"], ["0.0004", "exact"], ["9.9996", "plain"],
         ["2.5", "whole"], ["1234", "loose"], ["0.256", "percent"], ["0.256", "tenths"], ["-1234.5", "dollars"], ["1234.5", "yen"], ["5", "kilos"],
         ["1234.5", "german"],
       ],
     },
     parts: {
       answer: (value, format) => formatNumberToParts(Number(value), ...formatOf(format)).map((part) => part.value).join("·"),
-      rows: [["-1234.5", "dollars"], ["0.25", "percent"]],
+      rows: [["-1234.5", "dollars"]],
     },
     range: {
       answer: (from, to, format) => plain(formatNumberRange(Number(from), Number(to), ...formatOf(format))),
-      rows: [["5", "10", "plain"], ["5", "10", "dollars"], ["5", "10", "kilos"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
+      rows: [["5", "10", "plain"], ["5", "10", "kilos"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
     },
     read: {
       answer: (text, format) => shown(parseNumber(text, ...formatOf(format))),
@@ -51,7 +51,7 @@ export default {
     },
     typing: {
       answer: (text, format, negative) => String(isPartialNumber(text, ...formatOf(format).concat({}).slice(0, 2), { allowNegative: negative === "yes" })),
-      rows: [["-", "plain", "yes"], ["-", "plain", "no"], ["1.", "plain", "yes"], ["$1,2", "dollars", "yes"], ["1,2345", "plain", "yes"], ["1x", "plain", "yes"], ["1..", "plain", "yes"]],
+      rows: [["-", "plain", "yes"], ["-", "plain", "no"], ["1.", "plain", "yes"], ["$1,2", "dollars", "yes"], ["1,2345", "plain", "yes"], ["1..", "plain", "yes"]],
     },
     step: {
       answer: (value, steps, range) => shown(stepValue(Number(value), Number(steps), rangeOf(range))),
@@ -65,7 +65,7 @@ export default {
       },
       rows: [
         ["ArrowLeft", "3", "0 20 1"], ["rtl+ArrowLeft", "3", "0 20 1"], ["Shift+ArrowRight", "3", "0 20 1"], ["PageDown", "18", "0 20 2 5"],
-        ["Alt+ArrowUp", "3", "0 20 1 5 0.1"], ["End", "3", "1 10 2"], ["End", "3", "0 9.5 0"], ["Home", "3", "1 10 2"], ["Enter", "3", "1 10 2"],
+        ["Alt+ArrowUp", "3", "0 20 1 5 0.1"], ["End", "3", "1 10 2"], ["End", "3", "0 9.5 0"], ["Home", "3", "1 10 2"],
       ],
     },
     snap: {

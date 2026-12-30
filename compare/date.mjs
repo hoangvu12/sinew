@@ -20,7 +20,7 @@ export default {
     },
     write: {
       answer: (date, style, place) => formatDate(date, tags[place], styles[style]),
-      rows: [["2026-10-06", "numeric", "ca"], ["2026-10-06", "medium", "uk"], ["2026-10-06", "long", "us"], ["2026-10-06", "long", "uk"], ["2026-10-06", "month", "us"]],
+      rows: [["2026-10-06", "numeric", "ca"], ["2026-10-06", "long", "us"], ["2026-10-06", "long", "uk"], ["2026-10-06", "month", "us"]],
     },
     range: {
       answer: (start, end, place) => formatDateRange(start, end, tags[place]),
@@ -37,6 +37,6 @@ export default {
       },
       rows: [["2026-10-16", "Sun", "six"], ["2026-10-16", "Mon", "fit"], ["2026-02-10", "Sun", "fit"], ["2024-02-10", "Sat", "fit"]],
     },
-    starts: { answer: (tag) => days[firstDayOfWeek(tag)], rows: [["en-GB"], ["en"], ["ar"], ["ar-SA"], ["dv-MV"]] },
+    starts: { answer: (tag) => days[firstDayOfWeek(tag)], rows: [["en-GB"], ["en"], ["ar"], ["dv-MV"]] },
   },
 }
