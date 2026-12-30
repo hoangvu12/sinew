@@ -46,8 +46,6 @@ pub fn Timeline.item<Msg>(t: Timeline, mut v: ui.View<Msg>, value: str, status: 
     let (is_right_to_left, orientation) = (v.rtl(), t.roving.orientation)
     v.on_input { move input =>
         match input.kind {
-            .Down { button: .Left, .. } => .Take
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .PageDown | .PageUp, .. } if t.feed && !input.mods.shift && !input.mods.opt && !has_modifier(input.mods) =>
                 .Send(wrap(.Page { value: value.clone(), way: .By(if input.kind is .Key { key: .PageDown, .. } { 1 } else { -1 }) }))
             .Key { key, .. } => if !input.mods.shift && roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_) {

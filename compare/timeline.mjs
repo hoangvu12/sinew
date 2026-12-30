@@ -1,7 +1,7 @@
 const cases = [
   ["down", {}, ["key Tab", "key Tab", "key ArrowUp", "key ArrowUp", "key Shift+ArrowUp", "key ArrowRight", "key PageUp", "key Home", "key Tab", "key ArrowDown", "press packed", "press before", "key Tab"]],
   ["tab goes to the current event", { statuses: ["complete", "current", "upcoming", "upcoming"], loop: false }, ["key Tab", "key Tab", "key Tab", "key Tab", "key Tab", "key Tab", "key Tab", "key Shift+Tab", "key Shift+Tab", "key Shift+Tab", "key Shift+Tab", "key End", "key ArrowDown"]],
-  ["a feed", { feed: true }, ["press sent>more", "key PageDown", "key PageDown", "key PageUp", "key Control+PageUp"]],
+  ["a feed", { feed: true }, ["press sent>more", "key PageDown", "key PageDown", "key PageUp", "key Control+PageUp", "press packed>more", "key PageUp"]],
   ["across", { orientation: "horizontal", rtl: true }, ["press packed", "key ArrowLeft", "key ArrowDown"]],
 ]
 

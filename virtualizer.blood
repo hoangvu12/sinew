@@ -47,6 +47,7 @@ pub struct Virtualizer {
     priv sizes: Map<str, f32> = Map.new()
     priv asked_for: Option<u64> = .None
     priv glide: Option<motion.WheelEase> = .None
+    priv glide_pace: f64 = 1.0
     priv turn: u64 = 0
 }
 
@@ -89,7 +90,7 @@ pub fn Virtualizer.on<Msg>(mut r: Virtualizer, event: Virtualizer.Event, keys: [
         .Glide { turn } => if turn == r.turn && r.glide is .Some(held) {
             let glide = held.clone()
             let before = glide.value().to_f32()
-            glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0, false)
+            glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0 * r.glide_pace, false)
             r.glide = if glide.done() { .None } else { .Some(glide) }
             r.move_by(keys, from, glide.value().to_f32() - before)
         }
@@ -97,7 +98,7 @@ pub fn Virtualizer.on<Msg>(mut r: Virtualizer, event: Virtualizer.Event, keys: [
     r.is_near_end(keys)
 }
 
-/// Scrolls to a row. Returns what [[Virtualizer.on]] does.
+/// Scrolls to a row, which lets go of the end. Returns what [[Virtualizer.on]] does.
 pub fn Virtualizer.scroll_to(mut r: Virtualizer, keys: [str], key: str, align: VirtualAlign = .Auto) -> bool needs { Places } {
     let .Some(at) = keys.find_index { held => held == key } else { return false }
     let shown = r.settle(keys)
@@ -115,10 +116,12 @@ pub fn Virtualizer.scroll_to(mut r: Virtualizer, keys: [str], key: str, align: V
 pub fn Virtualizer.scroll_to_bottom<Msg>(mut r: Virtualizer, keys: [str], is_smooth: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) needs { Places } {
     if keys.is_empty() { return }
     let from = r.settle(keys)
-    r.note_end(keys)
-    if is_smooth {
-        r.glide_by(keys, from, r.room_below(keys, from, std.f32.INFINITY), mut cmds, wrap)
+    let by = r.room_below(keys, from, std.f32.INFINITY)
+    if is_smooth && by > 0.0 {
+        let glide = motion.WheelEase.new(0.0, by.to_f64(), 1.0, SMOOTH_CURVE)
+        r.start(glide, glide.duration() / smooth_seconds(by), mut cmds, wrap)
     } else {
+        r.glide = .None
         r.place = .End
     }
     r.has_let_go = false
@@ -143,7 +146,7 @@ pub fn Virtualizer.is_at_bottom(r: Virtualizer, keys: [str]) -> bool needs { Pla
 
 /// Whether something new came below what is in view since someone scrolled up.
 pub fn Virtualizer.has_unseen(r: Virtualizer, keys: [str]) -> bool needs { Places } {
-    r.has_let_go && r.has_grown(keys) && !r.is_at_bottom(keys)
+    r.has_grown(keys) && !r.is_at_bottom(keys)
 }
 
 /// Draws the rows in view. `body` gets their indexes and draws one part for each, named by its key.
@@ -160,8 +163,7 @@ pub fn Virtualizer.rows<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str], f
     if kept is .Some(at) { drawn.push(at) }
     let sticky = kept.map { move at => ui.Sticky { row: at, y: if at < first { -2.0 * view } else { 2.0 * view } } }
     let before = v.decl.id.len()
-    v.list(r.name, frame, ui.ListAt { first, end, anchor: shown.at, top: shown.top, sticky, count: keys.len }) { mut v => body(mut v, drawn.clone()) }
-    for at in drawn { watch(list.child(keys[at])) }
+    v.list(r.name, frame, ui.ListAt { first, end, anchor: shown.at, top: shown.top, sticky, count: keys.len }) { mut v => body(mut v, move drawn) }
     Places.name_part(ui.key(r.name), list)
     r.listen(mut v, keys, before, wrap)
 }
@@ -180,6 +182,10 @@ priv fn Virtualizer.listen<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str]
     v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
         if input.kind is .Wheel { dy, precise, .. } { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
     }
+}
+
+priv fn Virtualizer.is_pulled_down(r: Virtualizer) -> bool {
+    r.is_following() && r.glide is .None
 }
 
 priv fn Virtualizer.list(r: Virtualizer) -> ui.Id needs { Places } {
@@ -210,7 +216,7 @@ priv fn Virtualizer.shown(r: Virtualizer, keys: [str]) -> VirtualTop needs { Pla
     if keys.is_empty() { return VirtualTop { at: 0, top: 0.0 } }
     let view = r.view()
     let last = keys.len - 1
-    let place = if r.is_following() && r.has_grown(keys) { VirtualPlace.End } else { r.place.clone() }
+    let place = if r.is_pulled_down() && r.has_grown(keys) { VirtualPlace.End } else { r.place.clone() }
     match place {
         .End => r.seated(keys, VirtualTop { at: last, top: view - r.size(keys[last]) })
         .At { key, at, top } => r.seated(keys, VirtualTop { at: index_near(keys, key, at), top })
@@ -299,7 +305,7 @@ priv fn Virtualizer.settle(mut r: Virtualizer, keys: [str]) -> VirtualTop needs 
     for at in (if shown.at > r.overscan { shown.at - r.overscan } else { 0 })..end {
         if Places.of(r.list().child(keys[at])) is .Some(rect) { r.sizes.insert(keys[at].clone(), rect.h) }
     }
-    if r.is_following() { r.note_end(keys) }
+    if r.is_pulled_down() { r.note_end(keys) }
     r.stay(keys, shown)
     shown
 }
@@ -333,10 +339,12 @@ priv fn Virtualizer.glide_by<Msg>(mut r: Virtualizer, keys: [str], from: Virtual
     let glide = r.glide.clone() ?? motion.WheelEase.still(0.0, .Chromium)
     let left = (glide.target() - glide.value()).to_f32() + by
     let to = if left < 0.0 { -std.num.min(-left, r.room_above(keys, from, -left)) } else { std.num.min(left, r.room_below(keys, from, left)) }
+    if glide.retarget_with(glide.value() + to.to_f64(), 1.0, .Chromium) { r.start(glide, 1.0, mut cmds, wrap) } else { r.glide = .None }
+}
+
+priv fn Virtualizer.start<Msg>(mut r: Virtualizer, glide: motion.WheelEase, pace: f64, mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) {
     r.turn += 1
-    r.glide = .None
-    if !glide.retarget_with(glide.value() + to.to_f64(), 1.0, .Chromium) { return }
-    if by < 0.0 { r.has_let_go = true }
     r.glide = .Some(glide)
-    for step in 1..=(glide.duration() * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2 { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: r.turn })) }
+    r.glide_pace = pace
+    for step in 1..=(glide.duration() / pace * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2 { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: r.turn })) }
 }

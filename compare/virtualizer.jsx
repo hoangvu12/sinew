@@ -4,7 +4,7 @@ import { partOf, report, show, takeReports } from "./page.jsx"
 
 const heightOf = (row) => 30 + ((((row * 7) % 5) + 5) % 5) * 10
 const first = (count) => Array.from({ length: count }, (_, at) => at)
-let log, scroller
+let log, moves
 
 function useRows(settings) {
   const [rows, setRows] = useState(() => first(Number(settings.count ?? 100)))
@@ -24,7 +24,13 @@ function Log(settings) {
   const ref = useRef()
   log = useMemo(createStickToBottom, [])
   useLayoutEffect(() => log.connect(ref.current), [])
-  Object.assign(window.steps, { let_go: () => log.release(), bottom: (way) => log.scrollToBottom({ behavior: way || undefined }) })
+  Object.assign(window.steps, {
+    show: (what) => {
+      log.release()
+      ref.current.querySelector(`[data-part="${what.split(" ")[0]}"]`).scrollIntoView({ block: what.split(" ")[1] })
+    },
+    let_go: () => log.release(), bottom: (way) => log.scrollToBottom({ behavior: way || undefined }),
+  })
   return <div data-part="list" ref={ref}>{rows.map((row) => draw(row))}</div>
 }
 
@@ -67,10 +73,13 @@ window.snapshot = () => {
   const { following, atBottom, unseen } = log?.get() ?? {}
   return {
     focus: partOf(document.activeElement),
-    shown: shown.length ? `${shown[0][0]} at ${Math.round(shown[0][1].top - box.top)} to ${shown.at(-1)[0]}` : "-",
+    shown: shown.length && !moves ? `${shown[0][0]} at ${Math.round(shown[0][1].top - box.top)} to ${shown.at(-1)[0]}` : "-",
     state: [following && "following", atBottom && "bottom", unseen && "unseen"].filter(Boolean).join("+") || "-",
     events: takeReports(),
   }
 }
 
-show((settings) => (settings.log ? <Log {...settings} /> : <List {...settings} />))
+show((settings) => {
+  moves = settings.moves
+  return settings.log ? <Log {...settings} /> : <List {...settings} />
+})

@@ -14,6 +14,7 @@ priv enum RowsMsg {
 
 priv struct RowsPage {
     list: Virtualizer
+    hides_rows: bool
     rows: Vec<i64>
     tall: Vec<i64> = []
     log: Vec<str> = []
@@ -23,7 +24,7 @@ priv fn RowsPage.open(settings: Settings) -> RowsPage {
     let list = Virtualizer.new("list", 50.0)
     list.sticks_to_bottom = settings.is_on("log")
     let count = if settings.is_given("count") { number(settings.text("count")).to_i64() } else { 100 }
-    RowsPage { list, rows: [row for row in 0i64..count] }
+    RowsPage { list, hides_rows: settings.is_on("moves"), rows: [row for row in 0i64..count] }
 }
 
 priv fn RowsPage.keys(p: RowsPage) -> Vec<str> { ["$row" for row in p.rows] }
@@ -124,7 +125,8 @@ priv fn RowsPage.snapshot(mut w: TestWindow<RowsPage, RowsMsg>) -> str needs { P
     }
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
-    "${name_of_focused(w, keys)} | $first to $last | ${joined(state, "+")} | $events"
+    let shown = if w.page.hides_rows { "-" } else { "$first to $last" }
+    "${name_of_focused(w, keys)} | $shown | ${joined(state, "+")} | $events"
 }
 
 test "a long list and a log do what UI SDK's do" {
