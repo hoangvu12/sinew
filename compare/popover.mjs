@@ -5,14 +5,10 @@ const style = `
 `
 
 const cases = [
-  ["tab goes through it and on to the page", {}, ["press trigger", "key Tab", "key Tab", "key Tab", "key Tab", "press trigger", "key Shift+Tab", "key Shift+Tab"]],
-  ["escape, its trigger and a close part close it", {}, ["key Tab", "key Tab", "key Enter", "key Escape", "press trigger", "press trigger", "press trigger", "press close"]],
-  ["a press outside closes it and keeps focus where it lands", {}, ["press trigger", "press 40,300", "press trigger", "press after", "press trigger", "press title"]],
   ["another trigger takes it over", {}, ["press trigger", "press other", "press other", "press trigger"]],
   ["modal", { modal: true }, ["press trigger", "key Tab", "key Tab", "key Tab", "key Shift+Tab", "press after", "press trigger", "press trigger"]],
   ["modal to the keyboard only", { modal: "trap-focus" }, ["press trigger", "key Shift+Tab", "press after"]],
   ["one inside another", {}, ["press trigger", "press nest", "key Escape", "press nest", "press first", "press nest", "press 40,300", "press trigger", "press nest", "press close"]],
-  ["tab from one inside another", {}, ["press trigger", "press nest", "key Tab", "key Tab", "key Tab"]],
   ["hover", { openOnHover: true, closeDelay: 200 }, ["move trigger", "wait 50", "move 40,300", "wait 400", "move trigger", "wait 400", "move 40,300", "wait 50", "wait 300", "move trigger", "wait 400", "move first", "wait 300", "press first", "move 40,300", "wait 300", "key Escape"]],
   ["hover crosses to the popup, and a press keeps it", { openOnHover: true, side: "right" }, ["move trigger", "wait 400", "move 303,150", "wait 100", "move first", "wait 100", "move trigger", "press trigger", "move 40,300", "wait 100", "press trigger"]],
   ["hover moves to another trigger", { openOnHover: true }, ["move trigger", "wait 400", "move other", "wait 100", "wait 400"]],

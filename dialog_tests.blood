@@ -6,7 +6,6 @@ priv enum DialogMsg {
     Inner(Popup.Event)
     Save(Button.Event)
     Saved
-    Failed
     Gone
     Open
     Nothing
@@ -25,7 +24,6 @@ priv fn DialogPage.open(settings: Settings) -> DialogPage {
     let outer = if settings.is_on("alert") { alert_dialog("popup") } else { dialog("popup") }
     if settings.is_given("modal") { outer.modal = modal_named(settings.text("modal")) }
     outer.dismissible = settings.text("dismissible") != "false"
-    if settings.is_on("closeOnOutsidePress") { outer.closes_on_outside_press = .Some(true) }
     DialogPage { outer, is_slow: settings.is_on("slow") }
 }
 
@@ -42,7 +40,6 @@ impl TestPage<DialogMsg> for DialogPage {
     fn step(_p: DialogPage, word: str, _rest: str) -> Option<DialogMsg> {
         match word {
             "finish" => .Some(.Saved)
-            "fail" => .Some(.Failed)
             "gone" => .Some(.Gone)
             _ => .None
         }
@@ -84,10 +81,6 @@ priv fn DialogPage.on(mut p: DialogPage, move msg: DialogMsg, mut cmds: ui.Cmds<
             p.save.finish()
             p.outer.shut(mut cmds, .Action) { move event => .Outer(event) }
             p.log.push("close action yes")
-        }
-        .Failed => {
-            p.save.finish(.Some("No room"))
-            p.outer.pending = false
         }
         .Open => {
             p.outer.open(.None, mut cmds)

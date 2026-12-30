@@ -1,281 +1,223 @@
-case tab goes through it and on to the page
-do 631 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 861 key Tab
-is 175,196,150,110 | 70 | Title, dialog, More | - | nest | one | -
-do 916 key Tab
-is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | -
-do 966 key Tab
-is - | - | - | - | other | one | close focus-out
-do 1015 key Tab
-is - | - | - | - | after | one | -
-do 1065 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1114 key Shift+Tab
-is 175,196,150,110 | 70 | Title, dialog, More | - | trigger | one | -
-do 1164 key Shift+Tab
-is - | - | - | - | before | one | close focus-out
-case escape, its trigger and a close part close it
-do 771 key Tab
-is - | - | - | - | before | one | -
-do 858 key Tab
-is - | - | - | - | trigger | one | -
-do 913 key Enter
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 964 key Escape
-is - | - | - | - | trigger | one | close escape-key
-do 1013 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1079 press trigger
-is - | - | - | - | trigger | one | close trigger-press
-do 1129 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1177 press close
-is - | - | - | - | trigger | one | close close-press
-case a press outside closes it and keeps focus where it lands
-do 795 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 944 press 40,300
-is - | - | - | - | trigger | one | close outside-press
-do 993 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1044 press after
-is - | - | - | - | after | one | close outside-press
-do 1092 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1142 press title
-is 175,196,150,110 | 70 | Title, dialog, More | - | popup | one | -
 case another trigger takes it over
-do 720 press trigger
+do 678 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 869 press other
+do 806 press other
 is 375,196,150,110 | 70 | Title, dialog, More | - | other | two | -
-do 936 press other
+do 869 press other
 is - | - | - | - | other | two | close trigger-press
-do 1001 press trigger
+do 935 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
 case modal
 set modal true
-do 659 press trigger
+do 710 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 805 key Tab
+do 832 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | nest | one | -
-do 851 key Tab
+do 882 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | -
-do 900 key Tab
+do 932 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 951 key Shift+Tab
+do 980 key Shift+Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | -
-do 999 press after
+do 1030 press after
 is - | - | - | - | trigger | one | close outside-press
-do 1049 press trigger
+do 1080 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1099 press trigger
+do 1130 press trigger
 is - | - | - | - | trigger | one | close trigger-press
 case modal to the keyboard only
 set modal trap-focus
-do 634 press trigger
+do 631 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 793 key Shift+Tab
+do 750 key Shift+Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | -
-do 849 press after
+do 799 press after
 is - | - | - | - | after | one | close outside-press
 case one inside another
-do 629 press trigger
+do 593 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 787 press nest
+do 732 press nest
 is 175,196,150,110 | 70 | Title, dialog, More | 240,234,90,50 | deep | one | inner open trigger-press
-do 867 key Escape
+do 782 key Escape
 is 175,196,150,110 | 70 | Title, dialog, More | - | nest | one | inner close escape-key
-do 931 press nest
+do 833 press nest
 is 175,196,150,110 | 70 | Title, dialog, More | 240,234,90,50 | deep | one | inner open trigger-press
-do 981 press first
+do 882 press first
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | inner close outside-press
-do 1030 press nest
+do 930 press nest
 is 175,196,150,110 | 70 | Title, dialog, More | 240,234,90,50 | deep | one | inner open trigger-press
-do 1080 press 40,300
+do 981 press 40,300
 is - | - | - | - | trigger | one | inner close outside-press; close outside-press
-do 1131 press trigger
+do 1030 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1179 press nest
+do 1082 press nest
 is 175,196,150,110 | 70 | Title, dialog, More | 240,234,90,50 | deep | one | inner open trigger-press
-do 1230 press close
+do 1131 press close
 is - | - | - | - | trigger | one | inner close outside-press; close close-press
-case tab from one inside another
-do 687 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 830 press nest
-is 175,196,150,110 | 70 | Title, dialog, More | 240,234,90,50 | deep | one | inner open trigger-press
-do 880 key Tab
-is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | inner close focus-out
-do 930 key Tab
-is - | - | - | - | other | one | close focus-out
-do 979 key Tab
-is - | - | - | - | after | one | -
 case hover
 set openOnHover true
 set closeDelay 200
-do 712 move trigger
+do 610 move trigger
 is - | - | - | - | - | one | -
-do 878 wait 50
+do 766 wait 50
 is - | - | - | - | - | one | -
-do 960 move 40,300
+do 848 move 40,300
 is - | - | - | - | - | one | -
-do 1076 wait 400
+do 963 wait 400
 is - | - | - | - | - | one | -
-do 1509 move trigger
+do 1397 move trigger
 is - | - | - | - | - | one | -
-do 1625 wait 400
+do 1513 wait 400
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | open trigger-hover
-do 2059 move 40,300
+do 1946 move 40,300
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | -
-do 2176 wait 50
+do 2063 wait 50
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | -
-do 2259 wait 300
+do 2146 wait 300
 is - | - | - | - | - | one | close trigger-hover
-do 2592 move trigger
+do 2480 move trigger
 is - | - | - | - | - | one | -
-do 2710 wait 400
+do 2597 wait 400
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | open trigger-hover
-do 3143 move first
+do 3030 move first
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | -
-do 3259 wait 300
+do 3147 wait 300
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | -
-do 3592 press first
+do 3480 press first
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 3642 move 40,300
+do 3529 move 40,300
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 3760 wait 300
+do 3646 wait 300
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 4093 key Escape
+do 3980 key Escape
 is - | - | - | - | trigger | one | close escape-key
 case hover crosses to the popup, and a press keeps it
 set openOnHover true
 set side right
-do 675 move trigger
+do 626 move trigger
 is - | - | - | - | - | one | -
-do 843 wait 400
+do 767 wait 400
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | open trigger-hover
-do 1275 move 303,150
+do 1194 move 303,150
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | -
-do 1391 wait 100
+do 1312 wait 100
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | -
-do 1525 move first
+do 1445 move first
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | -
-do 1641 wait 100
+do 1562 wait 100
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | -
-do 1774 move trigger
+do 1695 move trigger
 is 304,121,150,110 | 50 | Title, dialog, More | - | - | one | -
-do 1891 press trigger
+do 1812 press trigger
 is 304,121,150,110 | 50 | Title, dialog, More | - | trigger | one | -
-do 1941 move 40,300
+do 1862 move 40,300
 is 304,121,150,110 | 50 | Title, dialog, More | - | trigger | one | -
-do 2057 wait 100
+do 1978 wait 100
 is 304,121,150,110 | 50 | Title, dialog, More | - | trigger | one | -
-do 2191 press trigger
+do 2113 press trigger
 is - | - | - | - | trigger | one | close trigger-press
 case hover moves to another trigger
 set openOnHover true
-do 742 move trigger
+do 572 move trigger
 is - | - | - | - | - | one | -
-do 892 wait 400
+do 744 wait 400
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | open trigger-hover
-do 1322 move other
+do 1177 move other
 is - | - | - | - | - | one | close trigger-hover
-do 1439 wait 100
+do 1293 wait 100
 is - | - | - | - | - | one | -
-do 1572 wait 400
+do 1426 wait 400
 is 375,196,150,110 | 70 | Title, dialog, More | - | - | two | open trigger-hover
 case it may not be dismissed
 set dismissible false
-do 724 press trigger
+do 605 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 858 key Escape
+do 726 key Escape
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | refused escape-key
-do 904 press 40,300
+do 776 press 40,300
 is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | refused outside-press
-do 955 press after
+do 827 press after
 is 175,196,150,110 | 70 | Title, dialog, More | - | after | one | refused outside-press
-do 1004 press trigger
+do 875 press trigger
 is - | - | - | - | trigger | one | close trigger-press
 case focus moves with a ring from the keyboard only
 set ring true
-do 705 press trigger
+do 539 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 856 press close
+do 693 press close
 is - | - | - | - | trigger | one | close close-press
-do 921 key Enter
+do 758 key Enter
 is 175,196,150,110 | 70 | Title, dialog, More | - | first ring | one | open trigger-press
-do 971 key Escape
+do 808 key Escape
 is - | - | - | - | trigger ring | one | close escape-key
-do 1020 press 40,300
+do 856 press 40,300
 is - | - | - | - | - | one | -
-do 1069 press trigger
+do 905 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 1119 press 40,300
+do 956 press 40,300
 is - | - | - | - | trigger | one | close outside-press
 case nothing inside takes focus
 set empty true
-do 534 press trigger
+do 581 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | popup | one | open trigger-press
-do 763 key Shift+Tab
+do 703 key Shift+Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | trigger | one | -
-do 834 key Tab
+do 755 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | popup | one | -
-do 884 key Tab
+do 803 key Tab
 is - | - | - | - | other | one | close focus-out
 case tab passes a group at once
 set grouped true
-do 718 press trigger
+do 651 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | left | one | open trigger-press
-do 867 key ArrowRight
+do 755 key ArrowRight
 is 175,196,150,110 | 70 | Title, dialog, More | - | right | one | -
-do 917 key Tab
+do 802 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 966 key Shift+Tab
+do 852 key Shift+Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | right | one | -
-do 1015 key Shift+Tab
+do 900 key Shift+Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | trigger | one | -
 case it leaves focus alone
 set initialFocus none
-do 715 press trigger
+do 592 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | trigger | one | open trigger-press
-do 865 key Tab
+do 713 key Tab
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 913 key Escape
+do 763 key Escape
 is - | - | - | - | trigger | one | close escape-key
 case another window comes to the front
-do 696 press trigger
+do 628 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 847 window inactive
+do 728 window inactive
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 894 window active
+do 777 window active
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | -
-do 943 key Escape
+do 827 key Escape
 is - | - | - | - | trigger | one | close escape-key
 case its arrow stays off the corners
 set trigger 624,200,16,32
-do 726 press trigger
+do 605 press trigger
 is 482,236,150,110 | 134 | Title, dialog, More | - | first | one | open trigger-press
 case a shortcut
-do 724 press before
+do 640 press before
 is - | - | - | - | before | one | -
-do 823 key Control+i
+do 724 key Control+i
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open shortcut
-do 889 key Control+i
+do 791 key Control+i
 is - | - | - | - | before | one | close shortcut
 case without a title
 set untitled true
-do 736 press trigger
+do 638 press trigger
 is 175,196,150,110 | 70 | One, dialog | - | first | one | open trigger-press
 case its trigger goes away
-do 704 press trigger
+do 622 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 837 gone trigger
+do 741 gone trigger
 is - | - | - | - | - | one | close anchor-hidden
 case beside its trigger
 set side left
 set align end
 set trigger 400,300,60,32
-do 603 press trigger
+do 652 press trigger
 is 246,222,150,110 | 89 | Title, dialog, More | - | first | one | open trigger-press

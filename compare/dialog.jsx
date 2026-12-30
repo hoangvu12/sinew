@@ -9,15 +9,15 @@ const asked = (name) => ({ reason }) => report(`${name}refused ${reason}`)
 
 const controllers = [createDialogController(), createAlertDialogController()]
 
-function Page({ modal, alert, dismissible, closeOnOutsidePress, slow }) {
+function Page({ modal, alert, dismissible, slow }) {
   const [Root, Trigger, Content, Close] = alert ? [AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogClose] : [Dialog, DialogTrigger, DialogContent, DialogClose]
   const [isGone, setIsGone] = useState(false)
-  const save = () => new Promise((finish, fail) => Object.assign(window.steps, { finish, fail }))
+  const save = () => new Promise((finish) => Object.assign(window.steps, { finish }))
   window.steps = { ...window.steps, gone: () => setIsGone(true) }
   return (
     <>
       <button data-part="before" onPointerDown={() => controllers[alert ? 1 : 0].open()} style={at([0, 0, 20, 20])} />
-      <Root controller={controllers[alert ? 1 : 0]} modal={modal} dismissible={dismissible} closeOnOutsidePress={closeOnOutsidePress} onOpenChange={said("")} onDismissAttempt={asked("")}>
+      <Root controller={controllers[alert ? 1 : 0]} modal={modal} dismissible={dismissible} onOpenChange={said("")} onDismissAttempt={asked("")}>
         <Trigger data-part="trigger" hidden={isGone} style={at([40, 0, 60, 20])}>Edit</Trigger>
         <Content data-part="popup">
           <button data-part="first" style={at([10, 10, 60, 24])} />

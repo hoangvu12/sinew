@@ -5,11 +5,11 @@ import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name} ${open ? "open" : "close"} ${reason}`)
 
-function Page({ closeOnPress, toggleable, disabled, both }) {
+function Page({ toggleable, disabled, both }) {
   return (
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
-      <Tooltip onOpenChange={said("save")} closeOnPress={closeOnPress} toggleable={toggleable} disabled={disabled}>
+      <Tooltip onOpenChange={said("save")} toggleable={toggleable} disabled={disabled}>
         <TooltipTrigger data-part="save" style={at([200, 160, 100, 32])} />
         <TooltipContent data-part="save tip">Save</TooltipContent>
       </Tooltip>

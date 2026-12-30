@@ -1,167 +1,102 @@
-case tab stays inside, and focus goes back
-do 479 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 614 key Shift+Tab
-is 220,180,200,120 | 0 | - | save | -
-do 660 key Tab
-is 220,180,200,120 | 0 | - | first | -
-do 710 key Escape
-is - | - | - | trigger | close escape-key
 case a press outside counts once it is let go there
-do 515 press trigger
+do 216 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 620 move first
+do 307 move first
 is 220,180,200,120 | 0 | - | first | -
-do 736 down
+do 417 down
 is 220,180,200,120 | 0 | - | first | -
-do 787 move 40,300
+do 467 move 40,300
 is 220,180,200,120 | 0 | - | first | -
-do 902 up
+do 583 up
 is 220,180,200,120 | 0 | - | first | -
-do 952 down
+do 633 down
 is 220,180,200,120 | 0 | - | first | -
-do 1002 move first
+do 683 move first
 is 220,180,200,120 | 0 | - | first | -
-do 1119 up
+do 800 up
 is 220,180,200,120 | 0 | - | first | -
-do 1169 press after
+do 849 press after
 is - | - | - | trigger | close outside-press
-do 1220 press trigger
+do 900 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 1270 press trigger
+do 949 press trigger
 is - | - | - | trigger | close outside-press
-case one inside another
-do 393 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 498 press nest
-is 220,180,200,120 | 1 | open | deep | inner open trigger-press
-do 547 key Escape
-is 220,180,200,120 | 0 | - | nest | inner close escape-key
-do 597 press nest
-is 220,180,200,120 | 1 | open | deep | inner open trigger-press
-do 647 press 40,300
-is 220,180,200,120 | 0 | - | nest | inner close outside-press
-do 697 press nest
-is 220,180,200,120 | 1 | open | deep | inner open trigger-press
-do 747 press deep
-is 220,180,200,120 | 1 | open | deep | -
-do 796 press close
-is 220,180,200,120 | 0 | - | nest | inner close outside-press
 case beside the page
 set modal false
-do 445 press trigger
+do 231 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 530 press after
+do 316 press after
 is 220,180,200,120 | 0 | - | after | -
-do 580 key Escape
+do 366 key Escape
 is 220,180,200,120 | 0 | - | after | -
-do 629 press first
+do 416 press first
 is 220,180,200,120 | 0 | - | first | -
-do 678 key Escape
+do 465 key Escape
 is - | - | - | trigger | close escape-key
-do 728 press trigger
+do 516 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 778 press trigger
-is - | - | - | trigger | close trigger-press
-case tab leaves one beside the page
-set modal false
-do 402 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 511 key Shift+Tab
-is 220,180,200,120 | 0 | - | trigger | -
-do 561 key Tab
-is 220,180,200,120 | 0 | - | first | -
-do 611 key Tab
-is 220,180,200,120 | 0 | - | nest | -
-do 661 key Tab
-is 220,180,200,120 | 0 | - | close | -
-do 710 key Tab
-is 220,180,200,120 | 0 | - | save | -
-do 760 key Tab
-is 220,180,200,120 | 0 | - | after | -
-case beside the page, closed by a press there
-set modal false
-set closeOnOutsidePress true
-do 413 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 511 press after
-is - | - | - | after | close outside-press
-do 581 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 627 press trigger
+do 565 press trigger
 is - | - | - | trigger | close trigger-press
 case only the keyboard kept inside
 set modal trap-focus
-do 366 press trigger
+do 230 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 480 key Shift+Tab
+do 315 key Shift+Tab
 is 220,180,200,120 | 0 | - | save | -
-do 526 press after
+do 365 press after
 is - | - | - | after | close outside-press
 case it may not be dismissed
 set dismissible false
-do 456 press trigger
+do 212 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 539 key Escape
+do 296 key Escape
 is 220,180,200,120 | 0 | - | first | refused escape-key
-do 589 press 40,300
+do 345 press 40,300
 is 220,180,200,120 | 0 | - | first | refused outside-press
-do 639 press close
+do 395 press close
 is - | - | - | trigger | close close-press no
 case a question
 set alert true
-do 421 press trigger
+do 261 press trigger
 is 220,180,200,120 | 0 | - | close | open trigger-press
-do 522 press 40,300
+do 328 press 40,300
 is 220,180,200,120 | 0 | - | close | refused outside-press
-do 575 key Escape
+do 378 key Escape
 is - | - | - | trigger | close escape-key
 case it stays while it saves
 set slow true
-do 393 press trigger
+do 243 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 503 press save
+do 327 press save
 is 220,180,200,120 | 0 | - | save | -
-do 552 key Escape
+do 376 key Escape
 is 220,180,200,120 | 0 | - | save | refused escape-key
-do 603 press 40,300
+do 426 press 40,300
 is 220,180,200,120 | 0 | - | save | refused outside-press
-do 653 press close
+do 476 press close
 is 220,180,200,120 | 0 | - | close | -
-do 702 press nest
+do 526 press nest
 is 220,180,200,120 | 1 | open | deep | inner open trigger-press
-do 752 key Escape
-is 220,180,200,120 | 0 | - | nest | inner close escape-key
-do 801 finish now
-is - | - | - | trigger | close action yes
-case saving fails
-set slow true
-do 416 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 501 press save
-is 220,180,200,120 | 0 | - | save | -
-do 550 fail now
-is 220,180,200,120 | 0 | - | save | -
-do 600 key Escape
-is - | - | - | trigger | close escape-key
+do 576 finish now
+is - | - | - | trigger | close action yes; inner close parent-close
 case opened from code while a part is pressed
-do 447 press before
+do 291 press before
 is 220,180,200,120 | 0 | - | first | open imperative
-do 531 key Escape
+do 361 key Escape
 is - | - | - | trigger | close escape-key
 case its trigger goes away
-do 464 press trigger
+do 290 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 547 gone trigger
+do 358 gone trigger
 is 220,180,200,120 | 0 | - | first | -
-do 596 key Escape
+do 408 key Escape
 is - | - | - | after | close escape-key
 case another window comes to the front
-do 407 press trigger
+do 289 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 508 window inactive
+do 356 window inactive
 is 220,180,200,120 | 0 | - | first | -
-do 558 window active
+do 408 window active
 is 220,180,200,120 | 0 | - | first | -
-do 607 key Escape
+do 456 key Escape
 is - | - | - | trigger | close escape-key

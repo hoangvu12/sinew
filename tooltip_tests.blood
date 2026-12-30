@@ -20,7 +20,6 @@ priv struct TooltipPage {
 
 priv fn TooltipPage.open(settings: Settings) -> TooltipPage {
     let save = tooltip("save")
-    if settings.text("closeOnPress") == "false" { save.on_press = .Keep }
     if settings.is_on("toggleable") { save.on_press = .Toggle }
     save.disabled = settings.is_on("disabled")
     TooltipPage { save, has_both: settings.is_on("both") }
