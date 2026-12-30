@@ -1,0 +1,342 @@
+namespace sinew
+
+priv const ARROW_SCROLL: f32 = 40.0
+priv const PAGE_SCROLL: f32 = 0.875
+priv const SCROLL_KEYS: [ui.KeyIn; 6] = [.Up, .Down, .PageUp, .PageDown, .Home, .End]
+
+/// Where [[Virtualizer.scroll_to]] puts a row. `Auto` scrolls only as far as it takes to show it.
+@derive(Copy, Eq, Hash, Show)
+pub enum VirtualAlign {
+    Auto
+    Start
+    Center
+    End
+}
+
+/// The wheel or a key over a long list. Hand it to [[Virtualizer.on]].
+@derive(Eq)
+pub enum Virtualizer.Event {
+    Wheel { dy: f32, is_precise: bool }
+    Key { key: ui.KeyIn }
+    Glide { turn: u64 }
+}
+
+/// A list or a log that can be very long: only the rows in view are drawn. Rows can have any height.
+/// It is measured once a row is drawn, and what is in view stays still while rows above it come, go
+/// or change their height.
+@derive(Eq)
+pub struct Virtualizer {
+    pub name: str
+    /// How high a row is before it was drawn. A close guess helps the wheel over rows never seen.
+    pub estimate: f32
+    /// How many rows are drawn beyond each edge.
+    pub overscan: u64 = 4
+    /// How close to the last row [[Virtualizer.on]] asks for more, in rows.
+    pub end_threshold: u64 = 10
+    /// A row that is drawn wherever the list is scrolled, like the one with focus, so that scrolling
+    /// it away doesn't lose focus.
+    pub keep: Option<str> = .None
+    /// Whether it follows new rows at its end, for a chat or a log, until someone scrolls up.
+    pub sticks_to_bottom: bool = false
+    /// How close to its end still counts as at the bottom.
+    pub threshold: f32 = 24.0
+    priv place: VirtualPlace = VIRTUAL_START
+    priv has_let_go: bool = false
+    priv last_seen: str = ""
+    priv last_seen_size: f32 = 0.0
+    priv sizes: Map<str, f32> = Map.new()
+    priv asked_for: Option<u64> = .None
+    priv glide: Option<motion.WheelEase> = .None
+    priv turn: u64 = 0
+}
+
+@derive(Eq)
+priv enum VirtualPlace {
+    At { key: str, at: u64, top: f32 }
+    Near { key: str, at: u64, align: VirtualAlign }
+    End
+}
+
+priv const VIRTUAL_START: VirtualPlace = .Near { key: "", at: 0, align: .Start }
+
+@derive(Copy, Eq)
+priv struct VirtualTop {
+    at: u64
+    top: f32
+}
+
+/// A list at its top. `name` tells it from the window's other lists.
+pub fn Virtualizer.new(name: str, estimate: f32) -> Virtualizer {
+    Virtualizer { name: name.clone(), estimate }
+}
+
+/// Follows an event. `keys` names every row, in order. Returns whether the rows in view are close to
+/// the last, to load more of them; it asks once for each length of the list.
+pub fn Virtualizer.on<Msg>(mut r: Virtualizer, event: Virtualizer.Event, keys: [str], mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) -> bool needs { Places } {
+    if keys.is_empty() { return false }
+    let from = r.settle(keys)
+    let page = (r.view() * PAGE_SCROLL).floor()
+    match event {
+        .Wheel { dy, is_precise } => if is_precise { r.move_by(keys, from, dy) } else { r.glide_by(keys, from, dy, mut cmds, wrap) }
+        .Key { key } => r.glide_by(keys, from, match key {
+            .Down => ARROW_SCROLL
+            .Up => -ARROW_SCROLL
+            .PageDown => page
+            .PageUp => -page
+            .Home => -std.f32.INFINITY
+            _ => std.f32.INFINITY
+        }, mut cmds, wrap)
+        .Glide { turn } => if turn == r.turn && r.glide is .Some(held) {
+            let glide = held.clone()
+            let before = glide.value().to_f32()
+            glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0, false)
+            r.glide = if glide.done() { .None } else { .Some(glide) }
+            r.move_by(keys, from, glide.value().to_f32() - before)
+        }
+    }
+    r.is_near_end(keys)
+}
+
+/// Scrolls to a row. Returns what [[Virtualizer.on]] does.
+pub fn Virtualizer.scroll_to(mut r: Virtualizer, keys: [str], key: str, align: VirtualAlign = .Auto) -> bool needs { Places } {
+    let .Some(at) = keys.find_index { held => held == key } else { return false }
+    let shown = r.settle(keys)
+    let edge: Option<VirtualAlign> = if align is .Auto { r.hidden_edge(keys, shown, at) } else { .Some(align) }
+    if edge is .Some(to) {
+        r.glide = .None
+        r.turn += 1
+        r.has_let_go = !(at + 1 == keys.len && to is .End)
+        r.place = .Near { key: key.clone(), at, align: to }
+    }
+    r.is_near_end(keys)
+}
+
+/// Goes to the end and follows it again.
+pub fn Virtualizer.scroll_to_bottom<Msg>(mut r: Virtualizer, keys: [str], is_smooth: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) needs { Places } {
+    if keys.is_empty() { return }
+    let from = r.settle(keys)
+    r.note_end(keys)
+    if is_smooth {
+        r.glide_by(keys, from, r.room_below(keys, from, std.f32.INFINITY), mut cmds, wrap)
+    } else {
+        r.place = .End
+    }
+    r.has_let_go = false
+}
+
+/// Stops following the end, as if someone scrolled up.
+pub fn Virtualizer.release(mut r: Virtualizer, keys: [str]) needs { Places } {
+    if keys.is_empty() { return }
+    let _ = r.settle(keys)
+    r.has_let_go = true
+}
+
+/// Whether new rows at the end scroll into view.
+pub fn Virtualizer.is_following(r: Virtualizer) -> bool {
+    r.sticks_to_bottom && !r.has_let_go
+}
+
+/// Whether the end is in view.
+pub fn Virtualizer.is_at_bottom(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    keys.is_empty() || r.room_below(keys, r.shown(keys), r.threshold + 1.0) <= r.threshold
+}
+
+/// Whether something new came below what is in view since someone scrolled up.
+pub fn Virtualizer.has_unseen(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    r.has_let_go && r.has_grown(keys) && !r.is_at_bottom(keys)
+}
+
+/// Draws the rows in view. `body` gets their indexes and draws one part for each, named by its key.
+pub fn Virtualizer.rows<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str], frame: ui.Box, wrap: (move Virtualizer.Event) -> Msg, body: (mut ui.View<Msg>, move Vec<u64>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(r.name)
+    let pad = if frame.pad.specified { frame.pad } else { v.lookup_style(frame.style).pad }
+    Places.set_content(list, Content { full_size: ui.Size { w: 0.0, h: 0.0 }, pad, visible_height: 0.0 })
+    let shown = r.shown(keys)
+    let view = if Places.of(list) is .Some(_) { r.view() } else { v.height() }
+    let first = if shown.at > r.overscan { shown.at - r.overscan } else { 0 }
+    let end = std.num.min(keys.len, r.end_of_view(keys, shown, view) + r.overscan)
+    let drawn: Vec<u64> = [at for at in first..end]
+    let kept = r.kept(keys, first, end)
+    if kept is .Some(at) { drawn.push(at) }
+    let sticky = kept.map { move at => ui.Sticky { row: at, y: if at < first { -2.0 * view } else { 2.0 * view } } }
+    let before = v.decl.id.len()
+    v.list(r.name, frame, ui.ListAt { first, end, anchor: shown.at, top: shown.top, sticky, count: keys.len }) { mut v => body(mut v, drawn.clone()) }
+    for at in drawn { watch(list.child(keys[at])) }
+    Places.name_part(ui.key(r.name), list)
+    r.listen(mut v, keys, before, wrap)
+}
+
+priv fn Virtualizer.kept(r: Virtualizer, keys: [str], first: u64, end: u64) -> Option<u64> {
+    let .Some(key) = r.keep else { return .None }
+    let .Some(at) = keys.find_index { held => held == key } else { return .None }
+    if at < first || at >= end { .Some(at) } else { .None }
+}
+
+priv fn Virtualizer.listen<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str], before: u64, wrap: (move Virtualizer.Event) -> Msg) needs { Places } {
+    if !r.can_scroll(keys) { return }
+    if has_focus_since(v, before) {
+        for key in SCROLL_KEYS { v.key(key, ui.Mods {}, wrap(.Key { key })) }
+    }
+    v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
+        if input.kind is .Wheel { dy, precise, .. } { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
+    }
+}
+
+priv fn Virtualizer.list(r: Virtualizer) -> ui.Id needs { Places } {
+    Places.part_named(ui.key(r.name)) ?? ui.Id.none()
+}
+
+priv fn Virtualizer.view(r: Virtualizer) -> f32 needs { Places } {
+    let list = r.list()
+    let .Some(rect) = Places.of(list) else { return 0.0 }
+    let .Some(content) = Places.content_of(list) else { return rect.h }
+    rect.h - content.pad.top - content.pad.bottom
+}
+
+priv fn Virtualizer.size(r: Virtualizer, key: str) -> f32 needs { Places } {
+    if Places.of(r.list().child(key)) is .Some(rect) { rect.h } else { r.sizes.lookup(key) ?? r.estimate }
+}
+
+priv fn Virtualizer.end_of_view(r: Virtualizer, keys: [str], shown: VirtualTop, view: f32) -> u64 needs { Places } {
+    let (at, bottom) = (shown.at, shown.top)
+    while at < keys.len && bottom < view {
+        bottom += r.size(keys[at])
+        at += 1
+    }
+    at
+}
+
+priv fn Virtualizer.shown(r: Virtualizer, keys: [str]) -> VirtualTop needs { Places } {
+    if keys.is_empty() { return VirtualTop { at: 0, top: 0.0 } }
+    let view = r.view()
+    let last = keys.len - 1
+    let place = if r.is_following() && r.has_grown(keys) { VirtualPlace.End } else { r.place.clone() }
+    match place {
+        .End => r.seated(keys, VirtualTop { at: last, top: view - r.size(keys[last]) })
+        .At { key, at, top } => r.seated(keys, VirtualTop { at: index_near(keys, key, at), top })
+        .Near { key, at, align } => {
+            let row = index_near(keys, key, at)
+            let room = view - r.size(keys[row])
+            r.seated(keys, VirtualTop { at: row, top: match align {
+                .Center => room / 2.0
+                .End => room
+                _ => 0.0
+            } })
+        }
+    }
+}
+
+priv fn index_near(keys: [str], key: str, at: u64) -> u64 {
+    if at < keys.len && keys[at] == key { return at }
+    keys.find_index { held => held == key } ?? std.num.min(at, keys.len - 1)
+}
+
+priv fn Virtualizer.seated(r: Virtualizer, keys: [str], from: VirtualTop) -> VirtualTop needs { Places } {
+    let view = r.view()
+    let below = r.room_below(keys, from, 0.0)
+    let raised = r.raised(keys, VirtualTop { at: from.at, top: from.top - std.num.min(below, 0.0) })
+    if raised.at == 0 && raised.top > 0.0 { return VirtualTop { at: 0, top: 0.0 } }
+    let seat = raised
+    while seat.at + 1 < keys.len && seat.top + r.size(keys[seat.at]) <= 0.0 {
+        seat.top += r.size(keys[seat.at])
+        seat.at += 1
+    }
+    seat
+}
+
+priv fn Virtualizer.raised(r: Virtualizer, keys: [str], from: VirtualTop) -> VirtualTop needs { Places } {
+    let seat = from
+    while seat.at > 0 && seat.top > 0.0 {
+        seat.at -= 1
+        seat.top -= r.size(keys[seat.at])
+    }
+    seat
+}
+
+priv fn Virtualizer.room_below(r: Virtualizer, keys: [str], from: VirtualTop, enough: f32) -> f32 needs { Places } {
+    let below = from.top - r.view()
+    for at in from.at..keys.len {
+        if below > enough { break }
+        below += r.size(keys[at])
+    }
+    below
+}
+
+priv fn Virtualizer.room_above(r: Virtualizer, keys: [str], from: VirtualTop, enough: f32) -> f32 needs { Places } {
+    let (at, above) = (from.at, -from.top)
+    while at > 0 && above <= enough {
+        at -= 1
+        above += r.size(keys[at])
+    }
+    above
+}
+
+priv fn Virtualizer.can_scroll(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    let shown = r.shown(keys)
+    !keys.is_empty() && (shown.at > 0 || shown.top < 0.0 || r.room_below(keys, shown, 0.0) > 0.0)
+}
+
+priv fn Virtualizer.hidden_edge(r: Virtualizer, keys: [str], shown: VirtualTop, at: u64) -> Option<VirtualAlign> needs { Places } {
+    if at < shown.at || (at == shown.at && shown.top < 0.0) { return .Some(.Start) }
+    let bottom = shown.top
+    for i in shown.at..=at {
+        bottom += r.size(keys[i])
+        if bottom > r.view() { return .Some(.End) }
+    }
+    .None
+}
+
+priv fn Virtualizer.is_near_end(mut r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    let end = r.end_of_view(keys, r.shown(keys), r.view())
+    if end + r.end_threshold < keys.len || r.asked_for == .Some(keys.len) { return false }
+    r.asked_for = .Some(keys.len)
+    true
+}
+
+priv fn Virtualizer.settle(mut r: Virtualizer, keys: [str]) -> VirtualTop needs { Places } {
+    let shown = r.shown(keys)
+    let end = std.num.min(keys.len, r.end_of_view(keys, shown, r.view()) + r.overscan)
+    for at in (if shown.at > r.overscan { shown.at - r.overscan } else { 0 })..end {
+        if Places.of(r.list().child(keys[at])) is .Some(rect) { r.sizes.insert(keys[at].clone(), rect.h) }
+    }
+    if r.is_following() { r.note_end(keys) }
+    r.stay(keys, shown)
+    shown
+}
+
+priv fn Virtualizer.stay(mut r: Virtualizer, keys: [str], shown: VirtualTop) {
+    let is_at_top = shown.at == 0 && shown.top == 0.0 && !r.sticks_to_bottom
+    r.place = if is_at_top { VIRTUAL_START } else { .At { key: keys[shown.at].clone(), at: shown.at, top: shown.top } }
+}
+
+priv fn Virtualizer.note_end(mut r: Virtualizer, keys: [str]) needs { Places } {
+    let last = keys[keys.len - 1]
+    r.last_seen = last.clone()
+    r.last_seen_size = r.size(last)
+}
+
+priv fn Virtualizer.has_grown(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    let last = keys[keys.len - 1]
+    last != r.last_seen || r.size(last) > r.last_seen_size
+}
+
+priv fn Virtualizer.move_by(mut r: Virtualizer, keys: [str], from: VirtualTop, by: f32) needs { Places } {
+    let shown = r.seated(keys, r.raised(keys, VirtualTop { at: from.at, top: from.top - by }))
+    r.stay(keys, shown)
+    if by == 0.0 { return }
+    let is_at_bottom = r.is_at_bottom(keys)
+    if is_at_bottom { r.note_end(keys) }
+    r.has_let_go = !is_at_bottom && (r.has_let_go || by < 0.0)
+}
+
+priv fn Virtualizer.glide_by<Msg>(mut r: Virtualizer, keys: [str], from: VirtualTop, by: f32, mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) needs { Places } {
+    let glide = r.glide.clone() ?? motion.WheelEase.still(0.0, .Chromium)
+    let left = (glide.target() - glide.value()).to_f32() + by
+    let to = if left < 0.0 { -std.num.min(-left, r.room_above(keys, from, -left)) } else { std.num.min(left, r.room_below(keys, from, left)) }
+    r.turn += 1
+    r.glide = .None
+    if !glide.retarget_with(glide.value() + to.to_f64(), 1.0, .Chromium) { return }
+    if by < 0.0 { r.has_let_go = true }
+    r.glide = .Some(glide)
+    for step in 1..=(glide.duration() * 1000.0 / GLIDE_STEP_MS.to_f64()).to_u64() + 2 { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: r.turn })) }
+}

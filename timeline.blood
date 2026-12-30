@@ -35,9 +35,7 @@ pub fn Timeline.item<Msg>(t: Timeline, mut v: ui.View<Msg>, value: str, status: 
     v.row(value, row) { mut v =>
         let first = v.decl.id.len()
         body(mut v)
-        let focused = Places.focused_before()
-        let has_focus = v.decl.id.find_index { id => id == focused } is .Some(at) && at >= first
-        if t.feed && has_focus {
+        if t.feed && has_focus_since(v, first) {
             v.key(.PageDown, ui.Mods {}, wrap(.Page { value: value.clone(), way: .By(1) }))
             v.key(.PageUp, ui.Mods {}, wrap(.Page { value: value.clone(), way: .By(-1) }))
         }
@@ -58,6 +56,11 @@ pub fn Timeline.item<Msg>(t: Timeline, mut v: ui.View<Msg>, value: str, status: 
             _ => .Pass
         }
     }
+}
+
+priv fn has_focus_since<Msg>(v: ui.View<Msg>, first: u64) -> bool needs { Places } {
+    let focused = Places.focused_before()
+    v.decl.id.find_index { id => id == focused } is .Some(at) && at >= first
 }
 
 /// Moves focus the way the key goes.
