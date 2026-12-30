@@ -191,7 +191,8 @@ pub fn Reorder.on(mut r: Reorder, move event: Reorder.Event, mut items: Vec<Item
     change
 }
 
-/// What a screen reader should hear about this change.
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
 pub fn Reorder.Change.message(c: Reorder.Change) -> Option<ReorderMessage> {
     if c.order is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
 }

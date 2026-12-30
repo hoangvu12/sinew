@@ -187,7 +187,8 @@ pub fn TreeReorder.on(mut t: TreeReorder, move event: TreeReorder.Event, mut row
     change
 }
 
-/// What a screen reader should hear about this change.
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
 pub fn TreeReorder.Change.message(c: TreeReorder.Change) -> Option<TreeReorderMessage> {
     if c.landing is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
 }

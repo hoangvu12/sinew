@@ -32,7 +32,7 @@ fn items(labels: [str]) -> Vec<sinew.Item> {
 fn start() -> State {
     State {
         queue: sinew.Reorder.new("queue")
-        songs: items(["Paper Boats", "Night Bus Home", "Salt and Honey", "Open Windows", "Kite Weather"])
+        songs: items(["Paper Boats", "Night Bus Home", "Salt and Honey", "Open Windows", "Kite Weather", "Lantern Street", "Second Harbor", "Low Tide", "Small Hours"])
         board: sinew.Transfer.new("board")
         lists: [
             sinew.ItemList { key: "todo", label: "To do", items: items(["Water plants", "Fix the gate", "Call Sam"]) }
@@ -69,9 +69,11 @@ fn title(mut v: ui.View<Msg>, text: str) {
 fn queue(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     v.col("queue", ui.Box { w: .Fixed { pt: 240.0 }, gap: 6.0 }) { mut v =>
         title(mut v, "Next up")
-        for song in s.queue.items(s.songs) {
-            card(mut v, song.value, song.label, look(s.queue.is_dragging(song.value), s.queue.is_moving(song.value)), 44.0, v.scope_id().child(song.value))
-            s.queue.item(mut v, song) { move event => .Queue(event) }
+        v.scroll("songs", ui.Box { w: .Fill, h: .Fixed { pt: 250.0 }, gap: 6.0 }) { mut v =>
+            for song in s.queue.items(s.songs) {
+                card(mut v, song.value, song.label, look(s.queue.is_dragging(song.value), s.queue.is_moving(song.value)), 44.0, v.scope_id().child(song.value))
+                s.queue.item(mut v, song) { move event => .Queue(event) }
+            }
         }
     }
 }
@@ -121,20 +123,25 @@ fn card(mut v: ui.View<Msg>, key: str, label: str, look: Look, height: f32, focu
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: height }, align: .Center, style: face }) { mut v => v.text_box("label", label, .Fill, .Hug, ink) }
 }
 
+fn State.say(mut s: State, text: str) needs { sinew.Places } {
+    s.said = text.clone()
+    sinew.Places.announce(text, .Assertive)
+}
+
 fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Queue(event) => {
             let change = s.queue.on(event, mut s.songs)
-            if change.message() is .Some(message) { s.said = sinew.reorder_message(message) }
+            if change.message() is .Some(message) { s.say(sinew.reorder_message(message)) }
         }
         .Pages(event) => {
             let change = s.outline.on(event, mut s.pages)
-            if change.message() is .Some(message) { s.said = sinew.tree_reorder_message(message) }
+            if change.message() is .Some(message) { s.say(sinew.tree_reorder_message(message)) }
         }
         .Board(event) => {
             let is_full = s.lists[1].items.len() >= 2
             let change = s.board.propose(event, s.lists) { _, list => list != "doing" || !is_full }
-            if change.message() is .Some(message) { s.said = sinew.transfer_message(message) }
+            if change.message() is .Some(message) { s.say(sinew.transfer_message(message)) }
             s.board.apply(change, mut s.lists)
         }
     }

@@ -194,7 +194,8 @@ pub fn Transfer.on(mut t: Transfer, move event: Transfer.Event, mut lists: Vec<I
     change
 }
 
-/// What a screen reader should hear about this change.
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
 pub fn Transfer.Change.message(c: Transfer.Change) -> Option<TransferMessage> {
     if c.landing is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
 }

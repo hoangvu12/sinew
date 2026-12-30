@@ -52,7 +52,7 @@ priv fn AutoScrollPage.draw(p: AutoScrollPage, mut v: ui.View<AutoScrollMsg>) ne
                     v.row("line", ui.Box { pad: ui.Insets { left: 40.0 } }) { mut v => draw_rows(mut v, "list", 200.0, 280.0, 12) }
                     v.spacer("below", .Fill, .Fixed { pt: 256.0 })
                 }
-                v.col("beside", ui.Box { pad: ui.Insets { top: 40.0, left: 20.0 } }) { mut v => draw_rows(mut v, "short", 120.0, 60.0, 4) }
+                v.col("beside", ui.Box { w: .Hug, pad: ui.Insets { top: 40.0, left: 20.0 } }) { mut v => draw_rows(mut v, "short", 120.0, 60.0, 4) }
             }
         }
     }
@@ -61,7 +61,7 @@ priv fn AutoScrollPage.draw(p: AutoScrollPage, mut v: ui.View<AutoScrollMsg>) ne
 priv fn draw_rows(mut v: ui.View<AutoScrollMsg>, name: str, width: f32, height: f32, count: u64) needs { Places } {
     v.scroll(name, ui.Box.fixed(width, height)) { mut v =>
         for i in 1..=count {
-            v.spacer("$name$i", .Fill, .Fixed { pt: 40.0 })
+            v.row("$name$i", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v => v.space() }
             watch(last_part(v))
         }
     }
