@@ -5,6 +5,10 @@ enum Msg {
     Queue(sinew.Reorder.Event)
     Board(sinew.Transfer.Event)
     Pages(sinew.TreeReorder.Event)
+    Canvas(sinew.Viewport.Event)
+    Fit
+    Select { step: str }
+    Focus { step: str }
 }
 
 struct State {
@@ -14,6 +18,8 @@ struct State {
     lists: Vec<sinew.ItemList>
     outline: sinew.TreeReorder
     pages: Vec<sinew.TreeReorder.Row>
+    canvas: sinew.Viewport
+    selected: str = ""
     said: str = ""
 }
 
@@ -41,7 +47,17 @@ fn start() -> State {
         ]
         outline: sinew.TreeReorder.new("outline")
         pages: [sinew.TreeReorder.Row { item: sinew.Item { value: label.clone(), label: label.clone() }, depth } for (label, depth) in [("Guides", 0u64), ("Install", 1), ("Forms", 1), ("Reference", 0), ("Hooks", 1), ("Changelog", 0)]]
+        canvas: sinew.Viewport.new("canvas")
     }
+}
+
+fn steps() -> Vec<(str, ui.Rect)> {
+    [
+        ("New order", ui.Rect.new(300.0, 24.0, 150.0, 56.0))
+        ("Send receipt", ui.Rect.new(120.0, 150.0, 150.0, 56.0))
+        ("Update stock", ui.Rect.new(480.0, 150.0, 150.0, 56.0))
+        ("Ask for review", ui.Rect.new(1040.0, 330.0, 150.0, 56.0))
+    ]
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -53,6 +69,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 board(mut v, s)
                 outline(mut v, s)
             }
+            flow(mut v, s)
             v.space()
             v.text("said", s.said, v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 13.0 } }))
         }
@@ -104,6 +121,32 @@ fn outline(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     }
 }
 
+fn flow(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+    v.row("flow title", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+        title(mut v, "When an order comes in")
+        v.space()
+        button(mut v, "Zoom out", .Canvas(.ZoomBy { factor: 0.8, around: .None }))
+        button(mut v, "Zoom in", .Canvas(.ZoomBy { factor: 1.25, around: .None }))
+        button(mut v, "Fit", .Fit)
+    }
+    let edge = v.style(ui.Style { bg: color(0x151517), border: color(if s.canvas.is_panning() { ACCENT } else { LINE }), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child("canvas") })
+    s.canvas.frame(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 280.0 }, style: edge }, { move event => .Canvas(event) }) { mut v =>
+        for (step, rect) in steps() {
+            s.canvas.place(mut v, step, rect) { mut v =>
+                card(mut v, "card", step, if s.selected == step { .Lifted } else { .Still }, rect.h, v.scope_id().child("card"))
+                v.on_click(.Select { step: step.clone() })
+                v.on_input_masked(ui.InputMask.of(.Focus)) { move _input => .Send(.Focus { step: step.clone() }) }
+            }
+        }
+    }
+}
+
+fn button(mut v: ui.View<Msg>, label: str, move msg: Msg) {
+    let face = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 6.0, pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 }, focus_for: v.scope_id().child(label) })
+    v.row(label, ui.Box { w: .Hug, h: .Hug, style: face }) { mut v => v.text("label", label, v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 12.0 } })) }
+    v.on_click(msg)
+}
+
 @derive(Copy, Eq)
 enum Look { Still, Lifted, Slot }
 
@@ -138,6 +181,18 @@ fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { sinew.Places
             let change = s.outline.on(event, mut s.pages)
             if change.message() is .Some(message) { s.say(sinew.tree_reorder_message(message)) }
         }
+        .Canvas(event) => {
+            let change = s.canvas.on(event)
+            if change.is_click { s.selected = "" }
+            if change.message() is .Some(zoom) { s.say(sinew.zoom_message(zoom)) }
+        }
+        .Fit => {
+            let _ = s.canvas.on(.Fit { rect: ui.Rect.new(120.0, 24.0, 1070.0, 362.0), padding: ui.Insets.all(24.0), max_zoom: 1.0 })
+        }
+        .Select { step } => s.selected = step
+        .Focus { step } => for (name, rect) in steps() {
+            if name == step { let _ = s.canvas.on(.Reveal { rect, padding: ui.Insets.all(24.0) }) }
+        }
         .Board(event) => {
             let is_full = s.lists[1].items.len() >= 2
             let change = s.board.propose(event, s.lists) { _, list => list != "doing" || !is_full }
@@ -149,6 +204,6 @@ fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { sinew.Places
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew drag and drop", 1200.0, 420.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew drag and drop", 1200.0, 740.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }
