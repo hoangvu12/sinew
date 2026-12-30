@@ -22,6 +22,9 @@ pub service Places {
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
+    fn name_part(name: ui.Id, part: ui.Id)
+    fn part_named(name: ui.Id) -> Option<ui.Id>
 }
 
 @derive(Copy, Eq)
@@ -46,22 +49,24 @@ pub struct Content {
     pub visible_height: f32
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct Place {
     rect: Option<ui.Rect> = .None
     content: Option<Content> = .None
     is_asked: bool = true
+    name: Option<ui.Id> = .None
 }
 
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
+    names: Map<ui.Id, ui.Id> = Map.new()
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
     holder: Option<ui.Id> = .None
     tab: Option<TabWay> = .None
 }
 
-priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
+priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
     let before = k.places.lookup(id) ?? Place {}
     if before.rect != place.rect || before.content != place.content { k.has_changed = true }
     k.places.insert(id, place)
@@ -92,10 +97,11 @@ pub layer Places.Live: Places {
         known.with { mut k =>
             let place = k.places.lookup(id) ?? Place {}
             if rect is .None && !place.is_asked {
+                if place.name is .Some(name) && k.names.lookup(name) == .Some(id) { let _ = k.names.remove(name) }
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false })
+            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, name: place.name })
         }
     }
     fn take_changed() -> bool {
@@ -130,6 +136,16 @@ pub layer Places.Live: Places {
             k.tab = .None
             tab
         }
+    }
+    fn name_part(name: ui.Id, part: ui.Id) {
+        known.with { mut k =>
+            let place = k.places.lookup(part) ?? Place {}
+            k.places.insert(part, Place { is_asked: true, name: .Some(name), ..place })
+            k.names.insert(name, part)
+        }
+    }
+    fn part_named(name: ui.Id) -> Option<ui.Id> {
+        known.with { mut k => k.names.lookup(name) }
     }
 }
 
