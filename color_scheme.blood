@@ -1,0 +1,50 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorSchemeValue {
+    /// Follows the light or dark setting of the system.
+    System
+    Light
+    Dark
+}
+
+/// The app's color scheme: a choice that is kept between visits, and what it comes to.
+@derive(Eq)
+pub struct ColorScheme { priv choice: Preference }
+
+/// Starts with the saved choice, or with `default_value`.
+pub fn ColorScheme.new(default_value: ColorSchemeValue, move storage: Option<ValueStorage>) -> ColorScheme needs { Storage } {
+    let values: Vec<str> = [scheme_word(.System), scheme_word(.Light), scheme_word(.Dark)]
+    ColorScheme { choice: Preference.new(move values, scheme_word(default_value), move storage) }
+}
+
+pub fn ColorScheme.value(c: ColorScheme) -> ColorSchemeValue {
+    if c.choice.value == scheme_word(.Light) { .Light } else if c.choice.value == scheme_word(.Dark) { .Dark } else { .System }
+}
+
+/// What shows: the choice, or what the system is set to for `.System`. Ask while you draw.
+pub fn ColorScheme.resolved(c: ColorScheme) -> SystemColorScheme needs { System } {
+    match c.value() {
+        .System => System.color_scheme()
+        .Light => .Light
+        .Dark => .Dark
+    }
+}
+
+/// Changes the choice and saves it. Returns whether it changed.
+pub fn ColorScheme.set(mut c: ColorScheme, value: ColorSchemeValue) -> bool needs { Storage } {
+    c.choice.set(scheme_word(value))
+}
+
+/// Takes over a choice saved elsewhere, like [[Preference.read]].
+pub fn ColorScheme.read(mut c: ColorScheme) -> bool needs { Storage } {
+    c.choice.read()
+}
+
+priv fn scheme_word(value: ColorSchemeValue) -> str {
+    match value {
+        .System => "system"
+        .Light => "light"
+        .Dark => "dark"
+    }
+}

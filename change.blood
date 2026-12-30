@@ -170,3 +170,7 @@ pub fn index_of(items: [Item], value: str) -> Option<u64> {
     }
     .None
 }
+
+priv fn in_order(values: Vec<str>, items: [Item]) -> Vec<str> {
+    [item.value.clone() for item in items if values.contains(item.value)]
+}

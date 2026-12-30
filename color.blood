@@ -1,0 +1,552 @@
+namespace sinew
+
+/// How a color's three numbers are meant, in the order CSS writes them.
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorSpace {
+    /// Red, green and blue from 0 to 1.
+    Srgb
+    SrgbLinear
+    DisplayP3
+    /// Hue in degrees, then saturation and lightness from 0 to 100.
+    Hsl
+    /// Hue in degrees, then saturation and value from 0 to 100, as in a color picker's square.
+    Hsv
+    /// Hue in degrees, then whiteness and blackness from 0 to 100.
+    Hwb
+    Lab
+    Lch
+    Oklab
+    /// Lightness from 0 to 1, chroma from 0 to about 0.4 and hue in degrees.
+    Oklch
+    XyzD65
+    XyzD50
+}
+
+/// A color as plain numbers. A missing one, like the hue of a grey, is `.None`.
+@derive(Copy, Eq, Show)
+pub struct Color {
+    pub space: ColorSpace
+    pub coords: [Option<f64>; 3]
+    /// From 0, which can't be seen, to 1.
+    pub alpha: f64 = 1.0
+}
+
+/// How `format_color` writes a color.
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorFormat {
+    /// In the space it is in. HSV writes `hsl()`.
+    Own
+    /// "#ff0000", or "#ff000080" for one that can be seen through.
+    Hex
+    In(ColorSpace)
+}
+
+/// The colors a screen can show.
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorGamut {
+    Srgb
+    /// The wider range of most new laptops and phones.
+    P3
+}
+
+/// Which way a mix goes around the circle of hues.
+@derive(Copy, Eq, Hash, Show)
+pub enum HuePath { Shorter, Longer, Increasing, Decreasing }
+
+priv const LINEAR_SRGB_TO_XYZ: [[f64; 3]; 3] = [[0.4123907992659595, 0.35758433938387796, 0.1804807884018343], [0.21263900587151036, 0.7151686787677559, 0.07219231536073371], [0.01933081871559185, 0.11919477979462599, 0.9505321522496606]]
+priv const XYZ_TO_LINEAR_SRGB: [[f64; 3]; 3] = [[3.2409699419045213, -1.5373831775700935, -0.4986107602930033], [-0.9692436362808798, 1.8759675015077206, 0.04155505740717561], [0.05563007969699361, -0.20397695888897657, 1.0569715142428786]]
+priv const LINEAR_P3_TO_XYZ: [[f64; 3]; 3] = [[0.48657094864821626, 0.26566769316909294, 0.1982172852343625], [0.22897456406974884, 0.6917385218365062, 0.079286914093745], [0.0, 0.045113381858902575, 1.0439443689009757]]
+priv const XYZ_TO_LINEAR_P3: [[f64; 3]; 3] = [[2.4934969119414245, -0.9313836179191236, -0.40271078445071684], [-0.829488969561575, 1.7626640603183468, 0.02362468584194359], [0.035845830243784335, -0.07617238926804171, 0.9568845240076873]]
+priv const D65_TO_D50: [[f64; 3]; 3] = [[1.0479297925449969, 0.022946870601609652, -0.05019226628920524], [0.02962780877005599, 0.9904344267538799, -0.017073799063418826], [-0.009243040646204504, 0.015055191490298152, 0.7518742814281371]]
+priv const D50_TO_D65: [[f64; 3]; 3] = [[0.955473421488075, -0.02309845494876471, 0.06325924320057072], [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323], [0.012314014864481998, -0.020507649298898964, 1.330365926242124]]
+priv const XYZ_TO_LMS: [[f64; 3]; 3] = [[0.819022437996703, 0.3619062600528904, -0.1288737815209879], [0.0329836539323885, 0.9292868615863434, 0.0361446663506424], [0.0481771893596242, 0.2642395317527308, 0.6335478284694309]]
+priv const LMS_TO_OKLAB: [[f64; 3]; 3] = [[0.210454268309314, 0.7936177747023054, -0.0040720430116193], [1.9779985324311684, -2.42859224204858, 0.450593709617411], [0.0259040424655478, 0.7827717124575296, -0.8086757548750474]]
+priv const OKLAB_TO_LMS: [[f64; 3]; 3] = [[1.0, 0.3963377773761749, 0.2158037573099136], [1.0, -0.1055613458156586, -0.0638541728258133], [1.0, -0.0894841775298119, -1.2914855480194092]]
+priv const LMS_TO_XYZ: [[f64; 3]; 3] = [[1.2268798758459243, -0.5578149944602171, 0.2813910456659647], [-0.0405757452148008, 1.112286803280317, -0.0717110580655164], [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816]]
+priv const D50_WHITE: [f64; 3] = [0.9642956764295677, 1.0, 0.8251046025104602]
+priv const LAB_KAPPA: f64 = 903.2962962962963
+priv const LAB_EPSILON: f64 = 0.008856451679035631
+
+/// The same color in another space. A missing number counts as 0, and a hue that doesn't show, like
+/// a grey's, comes back missing.
+pub fn convert_color(color: Color, space: ColorSpace) -> Color {
+    if color.space == space { return color }
+    let (a, b, c) = three(color)
+    let coords = converted([a ?? 0.0, b ?? 0.0, c ?? 0.0], color.space, space)
+    Color { space, coords: [shown_or_none(coords[0]), shown_or_none(coords[1]), shown_or_none(coords[2])], alpha: color.alpha }
+}
+
+priv fn three(color: Color) -> (Option<f64>, Option<f64>, Option<f64>) { (color.coords[0], color.coords[1], color.coords[2]) }
+
+priv fn shown_or_none(value: f64) -> Option<f64> {
+    if std.f64.is_nan(value) { .None } else { .Some(value) }
+}
+
+priv fn converted(coords: [f64; 3], from: ColorSpace, to: ColorSpace) -> [f64; 3] {
+    if from == to { return coords }
+    if is_made_from(to, from) { return from_base(converted(coords, from, base_of(to)), to) }
+    converted(to_base(coords, from), base_of(from), to)
+}
+
+priv fn is_made_from(space: ColorSpace, other: ColorSpace) -> bool {
+    let step = space
+    while step != .XyzD65 {
+        step = base_of(step)
+        if step == other { return true }
+    }
+    false
+}
+
+priv fn base_of(space: ColorSpace) -> ColorSpace {
+    match space {
+        .Srgb => .SrgbLinear
+        .Hsl | .Hsv => .Srgb
+        .Hwb => .Hsv
+        .Lab => .XyzD50
+        .Lch => .Lab
+        .Oklch => .Oklab
+        _ => .XyzD65
+    }
+}
+
+priv fn to_base(c: [f64; 3], space: ColorSpace) -> [f64; 3] {
+    match space {
+        .Srgb => each(c, to_linear)
+        .SrgbLinear => multiplied(LINEAR_SRGB_TO_XYZ, c)
+        .DisplayP3 => multiplied(LINEAR_P3_TO_XYZ, each(c, to_linear))
+        .Hsl => {
+            let (s, l) = (c[1] / 100.0, c[2] / 100.0)
+            let reach = s * std.num.min(l, 1.0 - l)
+            [hsl_channel(c[0], 0.0, l, reach), hsl_channel(c[0], 8.0, l, reach), hsl_channel(c[0], 4.0, l, reach)]
+        }
+        .Hsv => {
+            let (s, v) = (c[1] / 100.0, c[2] / 100.0)
+            [hsv_channel(c[0], 5.0, s, v), hsv_channel(c[0], 3.0, s, v), hsv_channel(c[0], 1.0, s, v)]
+        }
+        .Hwb => {
+            let total = c[1] + c[2]
+            if total >= 100.0 { return [c[0], 0.0, c[1] / total * 100.0] }
+            let value = 100.0 - c[2]
+            [c[0], (1.0 - c[1] / value) * 100.0, value]
+        }
+        .Lab => {
+            let y = (c[0] + 16.0) / 116.0
+            [lab_light(c[1] / 500.0 + y) * D50_WHITE[0], lab_light(y) * D50_WHITE[1], lab_light(y - c[2] / 200.0) * D50_WHITE[2]]
+        }
+        .Lch | .Oklch => {
+            let angle = c[2] * std.f64.PI / 180.0
+            [c[0], c[1] * std.f64.cos(angle), c[1] * std.f64.sin(angle)]
+        }
+        .Oklab => multiplied(LMS_TO_XYZ, each(multiplied(OKLAB_TO_LMS, c), { value => value * value * value }))
+        .XyzD50 => multiplied(D50_TO_D65, c)
+        .XyzD65 => c
+    }
+}
+
+priv fn from_base(c: [f64; 3], space: ColorSpace) -> [f64; 3] {
+    match space {
+        .Srgb => each(c, from_linear)
+        .SrgbLinear => multiplied(XYZ_TO_LINEAR_SRGB, c)
+        .DisplayP3 => each(multiplied(XYZ_TO_LINEAR_P3, c), from_linear)
+        .Hsl => srgb_to_hsl(c)
+        .Hsv => {
+            let (high, spread) = (highest(c), highest(c) - lowest(c))
+            let hue = rgb_hue(c, high, spread)
+            [hue, if std.f64.is_nan(hue) { 0.0 } else { spread / high * 100.0 }, high * 100.0]
+        }
+        .Hwb => [c[0], (100.0 - c[1]) * c[2] / 100.0, 100.0 - c[2]]
+        .Lab => {
+            let (x, y, z) = (lab_step(c[0] / D50_WHITE[0]), lab_step(c[1] / D50_WHITE[1]), lab_step(c[2] / D50_WHITE[2]))
+            [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
+        }
+        .Lch => around(c, 0.0015)
+        .Oklch => around(c, 0.000004)
+        .Oklab => multiplied(LMS_TO_OKLAB, each(multiplied(XYZ_TO_LMS, c), std.f64.cbrt))
+        .XyzD50 => multiplied(D65_TO_D50, c)
+        .XyzD65 => c
+    }
+}
+
+priv fn multiplied(m: [[f64; 3]; 3], c: [f64; 3]) -> [f64; 3] {
+    [
+        m[0][0] * c[0] + m[0][1] * c[1] + m[0][2] * c[2]
+        m[1][0] * c[0] + m[1][1] * c[1] + m[1][2] * c[2]
+        m[2][0] * c[0] + m[2][1] * c[1] + m[2][2] * c[2]
+    ]
+}
+
+priv fn each(c: [f64; 3], change: f64 -> f64) -> [f64; 3] {
+    [change(c[0]), change(c[1]), change(c[2])]
+}
+
+priv fn to_linear(value: f64) -> f64 {
+    let size = std.f64.abs(value)
+    if size <= 0.04045 { return value / 12.92 }
+    let light = std.f64.pow((size + 0.055) / 1.055, 2.4)
+    if value < 0.0 { -light } else { light }
+}
+
+priv fn from_linear(value: f64) -> f64 {
+    let size = std.f64.abs(value)
+    if size <= 0.0031308 { return 12.92 * value }
+    let shade = 1.055 * std.f64.pow(size, 1.0 / 2.4) - 0.055
+    if value < 0.0 { -shade } else { shade }
+}
+
+priv fn hsl_channel(hue: f64, n: f64, l: f64, reach: f64) -> f64 {
+    let k = std.f64.rem_euclid(n + hue / 30.0, 12.0)
+    l - reach * std.num.max(-1.0, std.num.min(std.num.min(k - 3.0, 9.0 - k), 1.0))
+}
+
+priv fn hsv_channel(hue: f64, n: f64, s: f64, v: f64) -> f64 {
+    let k = std.f64.rem_euclid(n + hue / 60.0, 6.0)
+    v - v * s * std.num.max(0.0, std.num.min(std.num.min(k, 4.0 - k), 1.0))
+}
+
+priv fn srgb_to_hsl(c: [f64; 3]) -> [f64; 3] {
+    let (high, low) = (highest(c), lowest(c))
+    let lightness = (high + low) / 2.0
+    let hue = rgb_hue(c, high, high - low)
+    let reach = std.num.min(lightness, 1.0 - lightness)
+    [hue, if std.f64.is_nan(hue) { 0.0 } else { (high - lightness) / reach * 100.0 }, lightness * 100.0]
+}
+
+priv fn rgb_hue(c: [f64; 3], high: f64, spread: f64) -> f64 {
+    if spread < 0.0000001 { return std.f64.NAN }
+    whole_turn(60.0 * if high == c[0] { (c[1] - c[2]) / spread } else if high == c[1] { (c[2] - c[0]) / spread + 2.0 } else { (c[0] - c[1]) / spread + 4.0 })
+}
+
+priv fn whole_turn(degrees: f64) -> f64 { std.f64.rem_euclid(degrees, 360.0) }
+
+priv fn highest(c: [f64; 3]) -> f64 { std.num.max(std.num.max(c[0], c[1]), c[2]) }
+
+priv fn lowest(c: [f64; 3]) -> f64 { std.num.min(std.num.min(c[0], c[1]), c[2]) }
+
+priv fn lab_light(step: f64) -> f64 {
+    let cube = step * step * step
+    if cube > LAB_EPSILON { cube } else { (116.0 * step - 16.0) / LAB_KAPPA }
+}
+
+priv fn lab_step(light: f64) -> f64 {
+    if light > LAB_EPSILON { std.f64.cbrt(light) } else { (LAB_KAPPA * light + 16.0) / 116.0 }
+}
+
+priv fn around(c: [f64; 3], least_chroma: f64) -> [f64; 3] {
+    let chroma = std.f64.hypot(c[1], c[2])
+    [c[0], chroma, if chroma < least_chroma { std.f64.NAN } else { whole_turn(std.f64.atan2(c[2], c[1]) * 180.0 / std.f64.PI) }]
+}
+
+/// The color to paint with. A color the screen can't show loses what is out of range: use
+/// `to_gamut` first to keep its lightness and hue.
+pub fn paint_of(color: Color) -> ui.Color {
+    let (r, g, b) = three(convert_color(color, .SrgbLinear))
+    ui.Color { r: unit(r).to_f32(), g: unit(g).to_f32(), b: unit(b).to_f32(), a: color.alpha.to_f32() }
+}
+
+priv fn unit(value: Option<f64>) -> f64 { std.num.clamp(value ?? 0.0, 0.0, 1.0) }
+
+/// How different two colors look. About 0.02 is the least most people notice. How far they can be
+/// seen through doesn't count.
+pub fn color_distance(first: Color, second: Color) -> f64 {
+    let ((l1, a1, b1), (l2, a2, b2)) = (three(convert_color(first, .Oklab)), three(convert_color(second, .Oklab)))
+    std.f64.hypot(std.f64.hypot((l1 ?? 0.0) - (l2 ?? 0.0), (a1 ?? 0.0) - (a2 ?? 0.0)), (b1 ?? 0.0) - (b2 ?? 0.0))
+}
+
+/// How well one color reads on another, from 1 to 21, by WCAG 2. Text needs 4.5, or 3 when it is
+/// large. How far they can be seen through doesn't count.
+pub fn contrast_ratio(first: Color, second: Color) -> f64 {
+    let (a, b) = (luminance(first), luminance(second))
+    (std.num.max(a, b) + 0.05) / (std.num.min(a, b) + 0.05)
+}
+
+priv fn luminance(color: Color) -> f64 { std.num.max(0.0, convert_color(color, .XyzD65).coords[1] ?? 0.0) }
+
+/// Whether a screen can show the color.
+pub fn is_in_gamut(color: Color, gamut: ColorGamut = .Srgb) -> bool {
+    for value in convert_color(color, space_of(gamut)).coords {
+        if (value ?? 0.0) < -0.000075 || (value ?? 0.0) > 1.000075 { return false }
+    }
+    true
+}
+
+/// The closest color the screen can show, in the color's own space. It keeps the lightness and the
+/// hue, and lowers the chroma until the color fits.
+pub fn to_gamut(color: Color, gamut: ColorGamut = .Srgb) -> Color {
+    convert_color(mapped_to_gamut(color, gamut), color.space)
+}
+
+priv fn space_of(gamut: ColorGamut) -> ColorSpace {
+    if gamut is .P3 { .DisplayP3 } else { .Srgb }
+}
+
+priv fn mapped_to_gamut(color: Color, gamut: ColorGamut) -> Color {
+    let space = space_of(gamut)
+    let origin = convert_color(color, .Oklch)
+    let (lightness, chroma, hue) = three(origin)
+    if (lightness ?? 0.0) >= 1.0 { return Color { space, coords: [.Some(1.0), .Some(1.0), .Some(1.0)], alpha: color.alpha } }
+    if (lightness ?? 0.0) <= 0.0 { return Color { space, coords: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: color.alpha } }
+    let clipped = clipped_to(origin, space)
+    if color_distance(clipped, origin) < 0.02 { return clipped }
+    let (low, high) = (0.0f64, chroma ?? 0.0)
+    let is_low_inside = true
+    while high - low > 0.0001 {
+        let middle = (low + high) / 2.0
+        let current = Color { coords: [lightness, .Some(middle), hue], ..origin }
+        if is_low_inside && is_in_gamut(current, gamut) {
+            low = middle
+            continue
+        }
+        clipped = clipped_to(current, space)
+        let distance = color_distance(clipped, current)
+        if distance >= 0.02 {
+            high = middle
+        } else if 0.02 - distance < 0.0001 {
+            return clipped
+        } else {
+            is_low_inside = false
+            low = middle
+        }
+    }
+    clipped
+}
+
+priv fn clipped_to(color: Color, space: ColorSpace) -> Color {
+    let (a, b, c) = three(convert_color(color, space))
+    Color { space, coords: [.Some(unit(a)), .Some(unit(b)), .Some(unit(c))], alpha: color.alpha }
+}
+
+/// Two colors mixed: `amount` of the second, from 0 to 1. A number missing from one color is the
+/// other's. The result is in the space they are mixed in.
+pub fn mix_color(first: Color, second: Color, amount: f64 = 0.5, space: ColorSpace = .Oklab, path: HuePath = .Shorter) -> Color {
+    let weight = std.num.clamp(amount, 0.0, 1.0)
+    let (a, b) = (convert_color(first, space), convert_color(second, space))
+    let alpha = a.alpha + (b.alpha - a.alpha) * weight
+    let mixed = a
+    mixed.alpha = alpha
+    for i in 0..3u64 {
+        let .Some(from) = (if a.coords[i] is .Some(_) { a.coords[i] } else { b.coords[i] }) else { continue }
+        let to = b.coords[i] ?? from
+        mixed.coords[i] = .Some(if hue_place(space) is .Some(at) && at == i {
+            let (start, end) = hues_along(whole_turn(from), whole_turn(to), path)
+            whole_turn(start + (end - start) * weight)
+        } else if alpha == 0.0 {
+            from + (to - from) * weight
+        } else {
+            (from * a.alpha + (to * b.alpha - from * a.alpha) * weight) / alpha
+        })
+    }
+    mixed
+}
+
+priv fn hue_place(space: ColorSpace) -> Option<u64> {
+    match space {
+        .Hsl | .Hsv | .Hwb => .Some(0)
+        .Lch | .Oklch => .Some(2)
+        _ => .None
+    }
+}
+
+priv fn hues_along(first: f64, second: f64, path: HuePath) -> (f64, f64) {
+    let delta = second - first
+    let (first_turns, second_turns) = match path {
+        .Shorter => (delta > 180.0, delta < -180.0)
+        .Longer => (delta > 0.0 && delta < 180.0, delta > -180.0 && delta <= 0.0)
+        .Increasing => (false, delta < 0.0)
+        .Decreasing => (delta > 0.0, false)
+    }
+    (if first_turns { first + 360.0 } else { first }, if second_turns { second + 360.0 } else { second })
+}
+
+/// Writes a color as CSS does. `precision` is the number of digits that count. "#ff0000", `rgb()`,
+/// `hsl()` and `hwb()` hold only what every screen can show, so a wider color loses the rest: use
+/// `to_gamut` first to keep its lightness and hue. A missing number writes `none`.
+pub fn format_color(color: Color, format: ColorFormat = .Own, precision: u64 = 5) -> str {
+    let space: ColorSpace = match format {
+        .Own => color.space
+        .Hex => .Srgb
+        .In(space) => space
+    }
+    if space == .Hsv { space = .Hsl }
+    let (a, b, c) = three(fitted(color, space))
+    if format is .Hex {
+        let bytes = "#${hex_byte(a ?? 0.0)}${hex_byte(b ?? 0.0)}${hex_byte(c ?? 0.0)}"
+        return if color.alpha < 1.0 { "$bytes${hex_byte(color.alpha)}" } else { bytes }
+    }
+    let short = if precision > 1 { precision - 1 } else { 0 }
+    let long = if precision > 3 { precision - 3 } else { 0 }
+    let texts = match space {
+        .Srgb => [written_channel(a, 255.0, long), written_channel(b, 255.0, long), written_channel(c, 255.0, long)]
+        .Hsl | .Hwb => [written_channel(a, 1.0, long), with_percent(written_channel(b, 1.0, long)), with_percent(written_channel(c, 1.0, long))]
+        .Lab | .Lch => [written_channel(a, 1.0, long), written_channel(b, 1.0, long), written_channel(c, 1.0, long)]
+        .Oklch => [written_channel(a, 1.0, short), written_channel(b, 1.0, short), written_channel(c, 1.0, long)]
+        _ => [written_channel(a, 1.0, short), written_channel(b, 1.0, short), written_channel(c, 1.0, short)]
+    }
+    let alpha = if color.alpha < 1.0 { " / ${written_channel(.Some(color.alpha), 1.0, short)}" } else { "" }
+    "${css_name(space)}${texts[0]} ${texts[1]} ${texts[2]}$alpha)"
+}
+
+priv fn css_name(space: ColorSpace) -> str {
+    match space {
+        .Srgb => "rgb("
+        .Hsl | .Hsv => "hsl("
+        .Hwb => "hwb("
+        .Lab => "lab("
+        .Lch => "lch("
+        .Oklab => "oklab("
+        .Oklch => "oklch("
+        .SrgbLinear => "color(srgb-linear "
+        .DisplayP3 => "color(display-p3 "
+        .XyzD65 => "color(xyz-d65 "
+        .XyzD50 => "color(xyz-d50 "
+    }
+}
+
+priv fn fitted(color: Color, space: ColorSpace) -> Color {
+    let is_bound = space == .Srgb || space == .Hsl || space == .Hwb
+    let (a, b, c) = three(color)
+    if color.space == space {
+        if !is_bound { return color }
+        let most: f64 = if space == .Srgb { 1.0 } else { 100.0 }
+        return Color { coords: [if space == .Srgb { limited(a, 1.0) } else { a }, limited(b, most), limited(c, most)], ..color }
+    }
+    let (x, y, z) = three(convert_color(if is_bound { clipped_to(color, .Srgb) } else { color }, space))
+    Color { space, coords: [.Some(x ?? 0.0), .Some(y ?? 0.0), .Some(z ?? 0.0)], alpha: color.alpha }
+}
+
+priv fn limited(value: Option<f64>, most: f64) -> Option<f64> {
+    .Some(std.num.clamp(value?, 0.0, most))
+}
+
+priv fn hex_byte(value: f64) -> str { std.text.fmt_hex_u64(std.f64.floor(value * 255.0 + 0.5).to_u64(), 2) }
+
+priv fn with_percent(text: str) -> str { if text == "none" { text.clone() } else { "$text%" } }
+
+priv fn written_channel(value: Option<f64>, scale: f64, decimals: u64) -> str {
+    let .Some(number) = value else { return "none" }
+    let text = std.text.fmt_f64_fixed(number * scale, decimals)
+    if text.contains(".") {
+        while text.ends_with("0") { text = text[0..text.len() - 1].clone() }
+        if text.ends_with(".") { text = text[0..text.len() - 1].clone() }
+    }
+    if text == "-0" { "0" } else { text }
+}
+
+/// Reads a CSS color: "#ff0000", a name like "tomato", `transparent`, or `rgb()`, `hsl()`, `hwb()`,
+/// `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`. It stays in the space it was written in.
+/// `.None` for anything else.
+pub fn parse_color(text: str) -> Option<Color> {
+    let typed = std.text.ascii_lower_str(text.trim())
+    if typed == "transparent" { return .Some(Color { space: .Srgb, coords: [.Some(0.0), .Some(0.0), .Some(0.0)], alpha: 0.0 }) }
+    if typed.starts_with("#") { return hex_color(typed[1..typed.len()].clone()) }
+    if find_from(typed, "(", 0) is .Some(open) {
+        if !typed.ends_with(")") { return .None }
+        return color_from_call(typed[0..open].clone(), typed[open + 1..typed.len() - 1].trim().clone())
+    }
+    if !is_all(typed, std.text.is_ascii_lower) { return .None }
+    let at = find_from(NAMED_COLORS, " $typed:", 0)? + typed.len() + 2
+    hex_color(NAMED_COLORS[at..at + 6].clone())
+}
+
+priv fn hex_color(digits: str) -> Option<Color> {
+    if !is_all(digits, std.text.is_ascii_hexdigit) { return .None }
+    let size: u64 = match digits.len() {
+        3 | 4 => 1
+        6 | 8 => 2
+        _ => return .None
+    }
+    let values: Vec<f64> = []
+    for i in 0..digits.len() / size {
+        let pair = digits[i * size..(i + 1) * size]
+        let bytes = std.text.from_hex(if size == 1 { "$pair$pair" } else { pair.clone() }) catch { _ => return .None }
+        values.push(bytes[0].to_f64() / 255.0)
+    }
+    .Some(Color { space: .Srgb, coords: [.Some(values[0]), .Some(values[1]), .Some(values[2])], alpha: if values.len() > 3 { values[3] } else { 1.0 } })
+}
+
+priv enum Channel {
+    Hue
+    Number { scale: f64, whole: f64, min: f64, max: f64 }
+}
+
+priv fn color_from_call(name: str, body: str) -> Option<Color> {
+    let has_commas = body.contains(",")
+    let halves = body.split("/")
+    let texts = [part.trim().clone() for part in halves[0].split(if has_commas { "," } else { " " }) if has_commas || !part.trim().is_empty()]
+    let alpha = if halves.len() == 2 { halves[1].trim().clone() } else { "1" }
+    if halves.len() > 2 || texts.is_empty() || has_commas && halves.len() > 1 { return .None }
+    let space: ColorSpace = match name {
+        "rgb" | "rgba" => .Srgb
+        "hsl" | "hsla" => .Hsl
+        "hwb" => .Hwb
+        "lab" => .Lab
+        "lch" => .Lch
+        "oklab" => .Oklab
+        "oklch" => .Oklch
+        "color" => match texts[0] {
+            "srgb" => .Srgb
+            "srgb-linear" => .SrgbLinear
+            "display-p3" => .DisplayP3
+            "xyz" | "xyz-d65" => .XyzD65
+            "xyz-d50" => .XyzD50
+            _ => return .None
+        }
+        _ => return .None
+    }
+    let is_plain = name == "color"
+    if is_plain { texts = texts.view_of()[1..texts.len()].to_vec() }
+    if has_commas {
+        if is_plain || space != .Srgb && space != .Hsl || texts.contains("none") { return .None }
+        if texts.len() == 4 {
+            alpha = texts[3].clone()
+            texts.truncate(3)
+        }
+    }
+    if texts.len() != 3 { return .None }
+    let channels = if is_plain { [plain_channel(), plain_channel(), plain_channel()] } else { channels_of(space) }
+    let read = [read_channel(texts[0], channels[0])?, read_channel(texts[1], channels[1])?, read_channel(texts[2], channels[2])?]
+    .Some(Color { space, coords: read, alpha: read_channel(alpha, .Number { scale: 1.0, whole: 1.0, min: 0.0, max: 1.0 })? ?? 0.0 })
+}
+
+priv fn plain_channel() -> Channel { signed_channel(1.0) }
+
+priv fn signed_channel(whole: f64) -> Channel { .Number { scale: 1.0, whole, min: std.f64.NEG_INFINITY, max: std.f64.INFINITY } }
+
+priv fn channels_of(space: ColorSpace) -> [Channel; 3] {
+    let byte: Channel = .Number { scale: 1.0 / 255.0, whole: 1.0, min: 0.0, max: 1.0 }
+    match space {
+        .Hsl | .Hwb => [.Hue, signed_channel(100.0), signed_channel(100.0)]
+        .Lab => [.Number { scale: 1.0, whole: 100.0, min: 0.0, max: 100.0 }, signed_channel(125.0), signed_channel(125.0)]
+        .Lch => [.Number { scale: 1.0, whole: 100.0, min: 0.0, max: 100.0 }, .Number { scale: 1.0, whole: 150.0, min: 0.0, max: std.f64.INFINITY }, .Hue]
+        .Oklab => [.Number { scale: 1.0, whole: 1.0, min: 0.0, max: 1.0 }, signed_channel(0.4), signed_channel(0.4)]
+        .Oklch => [.Number { scale: 1.0, whole: 1.0, min: 0.0, max: 1.0 }, .Number { scale: 1.0, whole: 0.4, min: 0.0, max: std.f64.INFINITY }, .Hue]
+        _ => [byte.clone(), byte.clone(), byte]
+    }
+}
+
+priv fn read_channel(text: str, channel: Channel) -> Option<Option<f64>> {
+    if text == "none" { return .Some(.None) }
+    let end = text.len()
+    while end > 0 && (std.text.is_ascii_lower(text.byte(end - 1)) || text.byte(end - 1) == '%') { end -= 1 }
+    let digits = text[0..end]
+    if !is_all(digits, { byte => std.text.is_ascii_digit(byte) || byte == '.' || byte == '-' || byte == '+' || byte == 'e' }) { return .None }
+    let value = std.num.parse_f64(digits) catch { _ => return .None }
+    let suffix = text[end..text.len()].clone()
+    match channel {
+        .Hue => {
+            let turn = match suffix {
+                "" | "deg" => 1.0
+                "grad" => 0.9
+                "rad" => 180.0 / std.f64.PI
+                "turn" => 360.0
+                _ => return .None
+            }
+            .Some(.Some(whole_turn(value * turn)))
+        }
+        .Number { scale, whole, min, max } => {
+            if suffix != "" && suffix != "%" { return .None }
+            .Some(.Some(std.num.clamp(if suffix == "%" { value / 100.0 * whole } else { value * scale }, min, max)))
+        }
+    }
+}
+
+priv const NAMED_COLORS: str = " aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32 "

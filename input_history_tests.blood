@@ -1,0 +1,37 @@
+namespace sinew
+
+priv fn history_answer(question: str, words: [str]) -> str {
+    let entries: Vec<str> = ["one", "two", "three"]
+    let shown = "new"
+    let history = InputHistory {}
+    let texts: Vec<str> = []
+    for step in words[0].split(" ") {
+        if step == "send" {
+            entries.push(shown)
+            shown = ""
+        } else if step == "reset" {
+            history.reset()
+        } else if step == "forget" {
+            entries = entries.view_of()[1..entries.len()].to_vec()
+        } else if step.starts_with("+") {
+            shown.push(after(step, "+"))
+        } else {
+            let keys: Vec<str> = if question == "keyed" { entries.clone() } else { [] }
+            let key: ui.KeyIn = if step.ends_with("Up") { .Up } else { .Down }
+            let found = history.propose(key, ui.Mods { shift: step.starts_with("Shift") }, entries, keys)
+            if found is .Some(earlier) && !step.starts_with("refused") {
+                history.apply(earlier, shown)
+                shown = earlier.text.clone()
+            }
+        }
+        texts.push(if shown.is_empty() { "-" } else { shown.clone() })
+    }
+    std.text.join(texts, " ")
+}
+
+test "Up and Down bring back earlier texts as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = table_differences("input_history", history_answer)?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

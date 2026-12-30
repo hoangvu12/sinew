@@ -1,0 +1,9 @@
+Package {
+    name: "sinew.windows"
+    caps: []
+    deps: [Dep { name: "sinew" }]
+    ffi: Ffi {
+        symbols: ["blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState"]
+        windows: Link { libs: ["user32"] }
+    }
+}

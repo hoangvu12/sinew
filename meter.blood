@@ -1,0 +1,33 @@
+namespace sinew
+
+/// A reading between two bounds, like how full a disk is.
+@derive(Eq)
+pub struct Meter {
+    pub value: f64
+    pub min: f64 = 0.0
+    /// The highest value. Below `min` it counts as `min`.
+    pub max: f64 = 100.0
+    /// How the value is written. Percents show its share of the range, any other style the value
+    /// itself.
+    pub format: NumberFormat = NumberFormat { style: .Percent }
+    /// What a screen reader says for the value when the written one says too little, like "3 of 12
+    /// files".
+    pub value_label: Option<str> = .None
+}
+
+/// Where the value is between the bounds, from 0 to 100, which is how much of the bar to fill.
+pub fn Meter.percent(m: Meter) -> f64 {
+    let top = std.num.max(m.min, m.max)
+    if top <= m.min { return if m.value >= top { 100.0 } else { 0.0 } }
+    round_to((std.num.clamp(m.value, m.min, top) - m.min) / (top - m.min) * 100.0, 4)
+}
+
+/// The value as people read it, like "40%".
+pub fn Meter.text(m: Meter) -> str {
+    format_number(if m.format.style is .Percent { m.percent() / 100.0 } else { m.value }, m.format)
+}
+
+/// Makes the part drawn last the meter, so that a screen reader says its value.
+pub fn Meter.part<Msg>(m: Meter, mut v: ui.View<Msg>) {
+    v.describe(0u8, m.value_label ?? m.text())
+}

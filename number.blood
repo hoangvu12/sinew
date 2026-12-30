@@ -192,7 +192,7 @@ pub enum NumberScale {
 pub fn fraction_of(value: f64, min: f64, max: f64, scale: NumberScale = .Linear) -> f64 {
     let low = scale_to(scale, min)
     let fraction = (scale_to(scale, std.num.clamp(value, min, max)) - low) / (scale_to(scale, max) - low)
-    if std.f64.is_finite(fraction) { std.num.clamp(fraction, 0.0, 1.0) } else { 0.0 }
+    if std.f64.is_finite(fraction) { fraction } else { 0.0 }
 }
 
 /// The value at a fraction from 0 to 1 between `min` and `max`: where a press on a track lands.
@@ -349,7 +349,6 @@ priv fn plus_one(digits: str) -> str {
 /// or unit of `format`. `.None` for text that isn't a number.
 pub fn parse_number(text: str, format: NumberFormat = NumberFormat {}) -> Option<f64> {
     let digits = plain_digits(text, format, false)?
-    if !has_digit(digits) { return .None }
     let value = std.num.parse_f64(digits) catch { _ => return .None }
     if !std.f64.is_finite(value) { return .None }
     let divisor: f64 = if format.style is .Percent { 100.0 } else { 1.0 }
@@ -360,13 +359,6 @@ pub fn parse_number(text: str, format: NumberFormat = NumberFormat {}) -> Option
 pub fn is_partial_number(text: str, format: NumberFormat = NumberFormat {}, allows_negative: bool = true) -> bool {
     let Option.Some(digits) = plain_digits(text, format, true) else { return false }
     allows_negative || !digits.starts_with("-")
-}
-
-priv fn has_digit(text: str) -> bool {
-    for i in 0..text.len() {
-        if std.text.is_ascii_digit(text.byte(i)) { return true }
-    }
-    false
 }
 
 priv const MINUS_SIGNS: str = "\u{2212}\u{2012}\u{2013}\u{FE63}\u{FF0D}"

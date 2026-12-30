@@ -42,6 +42,7 @@ const words = {
   up: (page) => page.mouse.up(),
   window: (page, state) => page.evaluate(switchWindow, state === "active"),
   activate: (page, target) => page.locator(`[data-part="${target}"]`).evaluate((part) => part.click()),
+  system: (page, colorScheme) => page.emulateMedia({ colorScheme }),
   async back(page, point) {
     await page.evaluate(switchWindow, true)
     await page.mouse.click(...point.replace("at ", "").split(",").map(Number))
@@ -81,8 +82,12 @@ function play(page, step) {
 const settle = (page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))))
 
-async function recordCase(browser, { style, script }, [name, settings, steps]) {
+async function recordCase(browser, { style, script, origin }, [name, settings, steps]) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 }, reducedMotion: "reduce" })
+  if (origin) {
+    await page.route(origin, (route) => route.fulfill({ contentType: "text/html", body: "" }))
+    await page.goto(origin)
+  }
   await page.setContent(`<html dir="${settings.rtl ? "rtl" : "ltr"}"><style>* { box-sizing: border-box; } body { margin: 0; font: 13px sans-serif; } ${style}</style><div id="app"></div>`)
   await page.addScriptTag({ content: script })
   await page.evaluate((settings) => window.start(settings), settings)
@@ -113,7 +118,7 @@ async function recordCases(browser, name, component) {
   const texts = []
   const waiting = [...cases.entries()]
   const work = async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[0]] = await recordCase(browser, { style: component.style, script }, next[1])
+    for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[0]] = await recordCase(browser, { ...component, script }, next[1])
   }
   await Promise.all(Array.from({ length: pagesAtOnce }, work))
   return texts

@@ -83,7 +83,7 @@ priv fn word_start(haystack: str, needle: str, first: u64) -> Option<u64> {
     let at: Option<u64> = .Some(first)
     while at is .Some(here) {
         if starts_word(haystack, here) { return at }
-        at = find_from(haystack, needle, here + haystack.decode_char(here).len)
+        at = find_from(haystack, needle, here + 1)
     }
     .None
 }
@@ -219,7 +219,6 @@ pub fn to_locale(tag: str) -> Option<str> {
     for i in 0..parts.len() {
         let part = std.text.ascii_lower_str(parts[i])
         let is_word = is_all(part, std.text.is_ascii_lower)
-        if !is_all(part, std.text.is_ascii_alnum) || part.len() > 8 { return .None }
         if i == 0 && !(is_word && (part.len() == 2 || part.len() == 3 || part.len() >= 5)) { return .None }
         parts[i] = if i > 0 && is_word && part.len() == 4 && i == 1 {
             "${std.text.ascii_upper_str(part[0..1].clone())}${part[1..4]}"

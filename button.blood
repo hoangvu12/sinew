@@ -38,7 +38,7 @@ pub fn Button.on(mut b: Button, event: Button.Event) -> Option<Source> needs { P
 }
 
 /// Says that the action goes on after the press, until [[Button.finish]].
-pub fn Button.start<Msg>(mut b: Button, mut cmds: ui.Cmds<Msg>, wrap: (Button.Event) -> Msg) {
+pub fn Button.start<Msg>(mut b: Button, mut cmds: ui.Cmds<Msg>, wrap: (move Button.Event) -> Msg) {
     b.pending = true
     b.turn += 1
     cmds.after(std.time.millis(1000), wrap(.Waited { turn: b.turn }))
@@ -51,10 +51,19 @@ pub fn Button.finish(mut b: Button, error: Option<str> = .None) {
 }
 
 /// Makes the part drawn last the button.
-pub fn Button.part<Msg>(b: Button, mut v: ui.View<Msg>, wrap: (Button.Event) -> Msg) {
+pub fn Button.part<Msg>(b: Button, mut v: ui.View<Msg>, wrap: (move Button.Event) -> Msg) {
     if b.disabled && !b.focusable_when_disabled { v.describe(ui.DISABLED, "") }
-    v.on_click(wrap(.Pressed { source: .Mouse }))
-    v.on_input { move input => if is_press(input) { .Send(wrap(.Pressed { source: .Keyboard })) } else { .Pass } }
+    press_part(mut v, { source => Button.Event.Pressed { source } }, wrap)
+}
+
+priv fn press_part<Event: std.Storable, Msg>(mut v: ui.View<Msg>, pressed: (Source) -> Event from {}, wrap: (move Event) -> Msg) {
+    v.on_click(wrap(pressed(.Mouse)))
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Space, repeat: true } => .Take
+            _ => if is_press(input) { .Send(wrap(pressed(.Keyboard))) } else { .Pass }
+        }
+    }
 }
 
 priv fn is_press(input: ui.InputEvent) -> bool {
