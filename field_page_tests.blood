@@ -20,6 +20,6 @@ priv fn test_page<Msg: std.Clone>(mut v: ui.View<Msg>, move pressed: Msg, body: 
 
 priv fn caret_text(field: ui.TextField) -> str needs { Places } {
     if field.read_only { return "-" }
-    let caret = Places.caret() ?? Caret { start: field.selection.start(), end: field.selection.end() }
-    "${field.value[0..caret.start].char_count()},${field.value[0..caret.end].char_count()}"
+    let caret = Places.caret() ?? Caret { anchor: field.selection.anchor, head: field.selection.caret }
+    "${field.value[0..caret.start()].char_count()},${field.value[0..caret.end()].char_count()}"
 }

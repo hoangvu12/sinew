@@ -1,0 +1,548 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum TokenStatus {
+    Ready
+    /// It is still loading, like a file on its way up.
+    Pending
+    /// The person has to say what it stands for, like one of two people with the same name.
+    Unresolved
+}
+
+/// A piece of a text that stands for something and stays whole, like a person who is mentioned or a
+/// file.
+@derive(Eq, Show)
+pub struct Token {
+    /// What it stands for, like "mention" or "file".
+    pub kind: str
+    /// Which one, like the person's id.
+    pub value: str
+    /// The text it shows and is read as.
+    pub label: str
+    /// Tells it from the others. A token gets one when it comes into an input.
+    pub id: u64 = 0
+    pub status: TokenStatus = .Ready
+    /// What was typed to get it, like "@". [[TokenDeletion.Revert]] puts it back before the label.
+    pub trigger: str = ""
+}
+
+@derive(Eq, Show)
+pub enum TokenPart {
+    Text(str)
+    Token(Token)
+}
+
+/// What Backspace and Delete do to a token beside the caret.
+@derive(Copy, Eq, Hash, Show)
+pub enum TokenDeletion {
+    /// Remove it.
+    Whole
+    /// Select it first, and remove it the second time.
+    Select
+    /// Turn it back into the text it was typed as.
+    Revert
+}
+
+/// What happened to a token input. Hand it to [[TokenInput.on]] or [[TokenInput.propose]]. The last
+/// six are for code.
+pub enum TokenInput.Event {
+    Field(ui.FieldChange)
+    Cross { is_forward: bool, is_selecting: bool }
+    Left
+    Undo
+    Redo
+    /// Puts parts in the place of `range`, or of what is selected. A token alone gets a space after it.
+    /// In a range every token counts as one byte.
+    Insert { parts: Vec<TokenPart>, range: Option<Caret> }
+    /// Changes the token with the same `id`, for news about it that isn't an edit.
+    Update { token: Token }
+    /// Takes a token out. One that couldn't be loaded isn't `undoable`: no undo brings it back.
+    Remove { id: u64, undoable: bool }
+    Set { parts: Vec<TokenPart> }
+}
+
+/// What a token input wants to change. Set `value` to `.None` to refuse it.
+pub struct TokenInput.Change {
+    pub value: Option<Vec<TokenPart>>
+    /// The tokens that were in the old value and aren't in this one.
+    pub removed: Vec<Token>
+    pub reason: Reason
+    pub source: Source
+    priv next: TokenInput
+    priv news: Vec<str>
+}
+
+/// A field for text with tokens in it. A token counts as one character: the caret goes past it, and
+/// one key removes it. `name` tells the input from the window's others.
+pub struct TokenInput {
+    pub name: str
+    pub deletion: TokenDeletion = .Whole
+    /// How a pasted text is read.
+    pub parse: fn(str) -> Vec<TokenPart>
+    /// What a screen reader says about a token besides its label.
+    pub describe: fn(Token) -> str
+    pub disabled: bool = false
+    pub read_only: bool = false
+    priv parts: Vec<TokenPart> = []
+    priv selection: Caret = Caret {}
+    priv rev: u64 = 0
+    priv last_id: u64 = 0
+    priv history: UndoStack<TokenState>
+    priv typed_to: Option<u64> = .None
+    priv is_after_space: bool = false
+}
+
+@derive(Eq)
+priv struct TokenState {
+    parts: Vec<TokenPart>
+    selection: Option<Caret>
+}
+
+pub fn TokenInput.new(name: str, parts: [TokenPart] = []) -> TokenInput {
+    let input = TokenInput { name: name.clone(), parse: parse_tokens, describe: token_description, history: UndoStack.new(TokenState { parts: [], selection: .None }) }
+    input.parts = input.normal(parts)
+    input.selection = caret_at(parts_len(input.parts))
+    input.history.reset(TokenState { parts: input.parts.clone(), selection: .None })
+    input
+}
+
+/// The text and the tokens, in order.
+pub fn TokenInput.value(t: TokenInput) -> Vec<TokenPart> { t.parts.clone() }
+
+pub fn TokenInput.can_undo(t: TokenInput) -> bool { t.history.can_undo() }
+
+pub fn TokenInput.can_redo(t: TokenInput) -> bool { t.history.can_redo() }
+
+/// A text with tokens as people read it, with each token's label.
+pub fn token_label(parts: [TokenPart]) -> str {
+    std.text.join([match part { .Text(text) => text.clone(), .Token(token) => token.label.clone() } for part in parts], "")
+}
+
+/// A text with tokens as text that [[parse_tokens]] reads back, to save or to send. A token is written
+/// as `[@label](kind:value)`.
+pub fn token_text(parts: [TokenPart]) -> str {
+    let text = ""
+    for at in 0..parts.len() {
+        match parts[at] {
+            .Token(token) => text.push("[@${escaped(token.label, "\\[]")}](${token.kind}:${escaped(token.value, "\\()")})")
+            .Text(plain) => {
+                let pieces = plain.split("[@")
+                for index in 0..pieces.len() {
+                    let piece = pieces[index].clone()
+                    if index > 0 { text.push("\\[@") }
+                    text.push(piece)
+                    if index + 1 < pieces.len() || at + 1 < parts.len() { text.push(piece[piece.len() - slashes_at_end(piece)..piece.len()]) }
+                }
+            }
+        }
+    }
+    text
+}
+
+/// Reads what [[token_text]] wrote. What isn't a whole token stays text.
+pub fn parse_tokens(text: str) -> Vec<TokenPart> {
+    let parts: Vec<TokenPart> = []
+    let plain = ""
+    let at = 0u64
+    loop {
+        let bracket = std.text.find_from(text, "[@", at) catch { _ => break }
+        let slashes = slashes_at_end(text[at..bracket])
+        plain.push(text[at..bracket - slashes + slashes / 2])
+        at = bracket + 2
+        if slashes % 2 == 0 && token_from(text, at) is .Some((token, end)) {
+            parts.push(.Text(plain))
+            parts.push(.Token(token))
+            plain = ""
+            at = end
+        } else {
+            plain.push("[@")
+        }
+    }
+    plain.push(text[at..text.len()])
+    parts.push(.Text(plain))
+    parts
+}
+
+/// "mention", or "file, loading".
+pub fn token_description(token: Token) -> str {
+    match token.status {
+        .Ready => token.kind.clone()
+        .Pending => "${token.kind}, loading"
+        .Unresolved => "${token.kind}, unresolved"
+    }
+}
+
+/// What `event` would change, without changing it.
+pub fn TokenInput.propose(t: TokenInput, move event: TokenInput.Event) -> TokenInput.Change needs { Places } {
+    let change = TokenInput.Change { value: .None, removed: [], reason: .Imperative, source: .Programmatic, next: t.clone(), news: [] }
+    change.next.selection = t.caret()
+    change.next.rev += 1
+    match move event {
+        .Field(edit) => {
+            change.reason = .InputChange
+            change.source = .Keyboard
+            change.edit(edit)
+        }
+        .Cross { is_forward, is_selecting } => {
+            let to = if is_forward { change.next.selection.head + 1 } else { change.next.selection.head - 1 }
+            change.next.selection = Caret { anchor: if is_selecting { change.next.selection.anchor } else { to }, head: to }
+        }
+        .Left => ()
+        .Undo => change.go_back()
+        .Redo => change.go_forward()
+        .Insert { parts, range } => change.insert(parts, range ?? change.next.selection)
+        .Update { token } => change.update(token)
+        .Remove { id, undoable } => change.take_out(id, undoable)
+        .Set { parts } => if change.replace_all(parts, .Some(parts_len(parts))) { change.record() }
+    }
+    change
+}
+
+/// Carries out what [[TokenInput.propose]] returned. A refused change leaves the text and the caret
+/// alone.
+pub fn TokenInput.apply(mut t: TokenInput, move change: TokenInput.Change) needs { Places } {
+    if change.value is .None && change.next.parts != t.parts {
+        t.selection = t.caret()
+        t.rev += 1
+        return
+    }
+    if !change.news.is_empty() { Places.announce(std.text.join(change.news, ". "), .Polite) }
+    t = change.next
+}
+
+/// [[TokenInput.propose]] and [[TokenInput.apply]] in one, for an app that refuses nothing.
+pub fn TokenInput.on(mut t: TokenInput, move event: TokenInput.Event) -> TokenInput.Change needs { Places } {
+    let change = t.propose(move event)
+    t.apply(change.clone())
+    change
+}
+
+/// Moves focus to the field.
+pub fn TokenInput.focus<Msg>(t: TokenInput, mut cmds: ui.Cmds<Msg>) needs { Places } { focus_field(t.name, mut cmds) }
+
+/// Draws the field, with each token as its label. `label` names it for a screen reader, and shows while
+/// it is empty.
+pub fn TokenInput.text_field<Msg>(t: TokenInput, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move TokenInput.Event) -> Msg) needs { Places } {
+    let is_rtl = v.rtl()
+    let field = ui.TextField { value: token_label(t.parts), rev: t.rev, read_only: t.read_only }
+    let shown = t.in_bytes(t.selection)
+    field.select(shown.anchor, shown.head)
+    v.text_field(key, label, field, spec) { move edit => wrap(.Field(edit)) }
+    Places.name_part(field_name(t.name), v.last_id())
+    Places.keep_whole(v.last_id(), token_ranges(t.parts))
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: pressed, .. } => if t.crossing(pressed, is_rtl, input.mods.shift) is .Some(is_forward) { .Send(wrap(.Cross { is_forward, is_selecting: input.mods.shift })) } else { .Pass }
+            .Blur => .Send(wrap(.Left))
+            _ => .Pass
+        }
+    }
+    if t.disabled { v.describe(ui.DISABLED, token_label(t.parts)) }
+}
+
+priv fn TokenInput.crossing(t: TokenInput, key: ui.KeyIn, is_rtl: bool, is_selecting: bool) -> Option<bool> needs { Places } {
+    if !(key is .Left | .Right) || t.read_only { return .None }
+    let is_forward = (key is .Right) != is_rtl
+    let selection = t.caret()
+    if !is_selecting && !selection.is_empty() || !is_forward && selection.head == 0 { return .None }
+    let _ = token_at(t.parts, if is_forward { selection.head } else { selection.head - 1 })?
+    .Some(is_forward)
+}
+
+/// What is selected, or where the caret is. Every token counts as one byte.
+pub fn TokenInput.caret(t: TokenInput) -> Caret needs { Places } {
+    let is_focused = Places.part_named(field_name(t.name)) == .Some(Places.followed_focus())
+    if is_focused && Places.caret() is .Some(caret) { t.in_places(caret) } else { t.selection }
+}
+
+priv fn TokenInput.in_bytes(t: TokenInput, selection: Caret) -> Caret {
+    Caret { anchor: token_label(slice_parts(t.parts, 0, selection.anchor)).len(), head: token_label(slice_parts(t.parts, 0, selection.head)).len() }
+}
+
+priv fn TokenInput.in_places(t: TokenInput, selection: Caret) -> Caret {
+    Caret { anchor: place_at_byte(t.parts, selection.anchor), head: place_at_byte(t.parts, selection.head) }
+}
+
+priv fn TokenInput.normal(mut t: TokenInput, parts: [TokenPart]) -> Vec<TokenPart> {
+    let tokens = tokens_in(parts)
+    for token in tokens { t.last_id = std.num.max(t.last_id, token.id) }
+    let used: Vec<u64> = []
+    let whole: Vec<TokenPart> = []
+    let text = ""
+    for part in parts {
+        match part {
+            .Text(more) => text.push(ui.field_single_line(more))
+            .Token(token) => {
+                let own = token.clone()
+                if own.id == 0 || used.contains(own.id) {
+                    t.last_id += 1
+                    own.id = t.last_id
+                }
+                used.push(own.id)
+                if !text.is_empty() { whole.push(.Text(text)) }
+                text = ""
+                whole.push(.Token(own))
+            }
+        }
+    }
+    if !text.is_empty() { whole.push(.Text(text)) }
+    whole
+}
+
+priv fn TokenInput.Change.replace_all(mut c: TokenInput.Change, parts: [TokenPart], caret: Option<u64>) -> bool {
+    let before = c.next.parts.clone()
+    let after = c.next.normal(parts)
+    let selection = if caret is .Some(at) { caret_at(at) } else { c.next.selection }
+    let end = parts_len(after)
+    c.next.selection = Caret { anchor: std.num.min(selection.anchor, end), head: std.num.min(selection.head, end) }
+    if after == before { return false }
+    let kept = [token.id for token in tokens_in(after)]
+    c.removed = [token.clone() for token in tokens_in(before) if !kept.contains(token.id)]
+    for token in c.removed { c.news.push("Removed ${(c.next.describe)(token)} ${token.label}") }
+    c.next.parts = after.clone()
+    c.next.typed_to = .None
+    c.value = .Some(after)
+    true
+}
+
+priv fn TokenInput.Change.replace(mut c: TokenInput.Change, range: Caret, parts: [TokenPart]) -> bool {
+    let all = slice_parts(c.next.parts, 0, range.start())
+    for part in parts { all.push(part.clone()) }
+    for part in slice_parts(c.next.parts, range.end(), parts_len(c.next.parts)) { all.push(part.clone()) }
+    c.replace_all(all, .Some(range.start() + parts_len(parts)))
+}
+
+priv fn TokenInput.Change.record(mut c: TokenInput.Change) {
+    c.next.history.record(TokenState { parts: c.next.parts.clone(), selection: .Some(c.next.selection) })
+}
+
+priv fn TokenInput.Change.record_typing(mut c: TokenInput.Change, group: str, now_ns: u64) {
+    c.next.history.record_in(group, TokenState { parts: c.next.parts.clone(), selection: .Some(c.next.selection) }, now_ns)
+    c.next.typed_to = .Some(c.next.selection.head)
+}
+
+priv fn TokenInput.Change.edit(mut c: TokenInput.Change, edit: ui.FieldChange) {
+    let was_empty = c.next.selection.is_empty()
+    let selection = c.next.in_places(Caret { anchor: edit.selection.anchor, head: edit.selection.caret })
+    match edit.operation {
+        .Select => c.next.selection = selection
+        .Undo => c.go_back()
+        .Redo => c.go_forward()
+        .Type | .Commit => c.type_text(selection, edit.text, edit.time_ns)
+        .Paste => {
+            c.reason = .Paste
+            let parts = c.next.normal((c.next.parse)(edit.text))
+            if !parts.is_empty() && c.replace(selection, parts) { c.record() }
+        }
+        .Cut => {
+            c.reason = .Cut
+            if c.replace(selection, []) { c.record() }
+        }
+        .Backspace | .ForwardDelete => if was_empty {
+            c.delete_beside(edit)
+        } else if c.replace(selection, []) {
+            c.record()
+        }
+    }
+}
+
+priv fn TokenInput.Change.type_text(mut c: TokenInput.Change, range: Caret, text: str, now_ns: u64) {
+    let is_space = text.trim().is_empty()
+    if c.next.typed_to != .Some(range.start()) || c.next.is_after_space && !is_space { c.next.history.seal() }
+    c.next.is_after_space = is_space
+    if c.replace(range, [.Text(text.clone())]) { c.record_typing("insert", now_ns) }
+}
+
+priv fn TokenInput.Change.delete_beside(mut c: TokenInput.Change, edit: ui.FieldChange) {
+    let is_backward = edit.operation is .Backspace
+    let caret = c.next.selection.head
+    let len = parts_len(c.next.parts)
+    if if is_backward { caret == 0 } else { caret == len } { return }
+    let beside = if is_backward { caret - 1 } else { caret }
+    if token_at(c.next.parts, beside) is .Some(token) {
+        c.delete_token(token, beside)
+        return
+    }
+    let shown = token_label(c.next.parts)
+    let at = c.next.in_bytes(c.next.selection).head
+    let far = if !edit.selection.is_empty() { edit.selection.caret } else { ui.field_boundary(shown, if is_backward { at - 1 } else { at + 1 }, !is_backward) }
+    let to = place_at_byte(c.next.parts, far)
+    for place in std.num.min(to, caret)..std.num.max(to, caret) {
+        if token_at(c.next.parts, place) is .None { continue }
+        to = if is_backward { place + 1 } else { place }
+        if !is_backward { break }
+    }
+    if c.next.typed_to != .Some(caret) { c.next.history.seal() }
+    if c.replace(Caret { anchor: caret, head: to }, []) { c.record_typing("delete", edit.time_ns) }
+}
+
+priv fn TokenInput.Change.delete_token(mut c: TokenInput.Change, token: Token, at: u64) {
+    let range = Caret { anchor: at, head: at + 1 }
+    match c.next.deletion {
+        .Whole => if c.replace(range, []) { c.record() }
+        .Revert => if c.replace(range, [.Text("${token.trigger}${token.label}")]) { c.record() }
+        .Select => {
+            c.next.selection = range
+            c.news.push("${token.label}, ${(c.next.describe)(token)}, selected. Press Backspace again to remove it")
+        }
+    }
+}
+
+priv fn TokenInput.Change.go_back(mut c: TokenInput.Change) {
+    let Option.Some(state) = c.next.history.undo() else { return }
+    c.reason = .Undo
+    c.show(state)
+}
+
+priv fn TokenInput.Change.go_forward(mut c: TokenInput.Change) {
+    let Option.Some(state) = c.next.history.redo() else { return }
+    c.reason = .Redo
+    c.show(state)
+}
+
+priv fn TokenInput.Change.show(mut c: TokenInput.Change, state: TokenState) {
+    let _ = c.replace_all(state.parts, .None)
+    if state.selection is .Some(selection) { c.next.selection = selection }
+}
+
+priv fn TokenInput.Change.insert(mut c: TokenInput.Change, parts: [TokenPart], range: Caret) {
+    let inserted = c.next.normal(parts)
+    let is_alone = inserted.len() == 1 && inserted[0] is .Token(_)
+    let after = token_label(slice_parts(c.next.parts, range.end(), parts_len(c.next.parts)))
+    if is_alone && (after.is_empty() || after.trim_start().len() == after.len()) { inserted.push(.Text(" ")) }
+    if !c.replace(range, inserted) { return }
+    c.record()
+    for token in tokens_in(inserted) { c.news.push("Inserted ${(c.next.describe)(token)} ${token.label}") }
+}
+
+priv fn TokenInput.Change.update(mut c: TokenInput.Change, token: Token) {
+    c.next.history.map { mut state => state.parts = with_token(state.parts, token) }
+    let was_pending = false
+    for old in tokens_in(c.next.parts) { if old.id == token.id && old.status is .Pending { was_pending = true } }
+    let _ = c.replace_all(with_token(c.next.parts, token), .None)
+    if was_pending && token.status is .Ready { c.news.push("${token.label} ready") }
+}
+
+priv fn TokenInput.Change.take_out(mut c: TokenInput.Change, id: u64, undoable: bool) {
+    if !undoable {
+        for token in tokens_in(c.next.parts) { if token.id == id { c.news.push("Couldn't add ${token.label}") } }
+        c.next.history.map { mut state => state.parts = without_token(state.parts, id) }
+    }
+    if c.replace_all(without_token(c.next.parts, id), .None) && undoable { c.record() }
+}
+
+priv fn with_token(parts: [TokenPart], token: Token) -> Vec<TokenPart> {
+    [if part is .Token(old) && old.id == token.id { TokenPart.Token(token.clone()) } else { part.clone() } for part in parts]
+}
+
+priv fn without_token(parts: [TokenPart], id: u64) -> Vec<TokenPart> {
+    [part.clone() for part in parts if !(part is .Token(token) && token.id == id)]
+}
+
+priv fn caret_at(place: u64) -> Caret { Caret { anchor: place, head: place } }
+
+priv fn part_len(part: TokenPart) -> u64 { match part { .Text(text) => text.len(), .Token(_) => 1 } }
+
+priv fn parts_len(parts: [TokenPart]) -> u64 {
+    let len = 0u64
+    for part in parts { len += part_len(part) }
+    len
+}
+
+priv fn slice_parts(parts: [TokenPart], from: u64, to: u64) -> Vec<TokenPart> {
+    let slice: Vec<TokenPart> = []
+    let at = 0u64
+    for part in parts {
+        let end = at + part_len(part)
+        let (first, last) = (std.num.max(from, at), std.num.min(to, end))
+        if first < last { slice.push(match part { .Text(text) => TokenPart.Text(text[first - at..last - at].clone()), .Token(_) => part.clone() }) }
+        at = end
+    }
+    slice
+}
+
+priv fn tokens_in(parts: [TokenPart]) -> Vec<Token> {
+    let tokens: Vec<Token> = []
+    for part in parts { if part is .Token(token) { tokens.push(token.clone()) } }
+    tokens
+}
+
+priv fn token_at(parts: [TokenPart], place: u64) -> Option<Token> {
+    let tokens = tokens_in(slice_parts(parts, place, place + 1))
+    if tokens.is_empty() { .None } else { .Some(tokens[0].clone()) }
+}
+
+priv fn token_ranges(parts: [TokenPart]) -> Vec<Caret> {
+    let ranges: Vec<Caret> = []
+    let at = 0u64
+    for part in parts {
+        let end = at + shown_len(part)
+        if part is .Token(_) { ranges.push(Caret { anchor: at, head: end }) }
+        at = end
+    }
+    ranges
+}
+
+priv fn shown_len(part: TokenPart) -> u64 { match part { .Text(text) => text.len(), .Token(token) => token.label.len() } }
+
+priv fn place_at_byte(parts: [TokenPart], byte: u64) -> u64 {
+    let (place, at) = (0u64, 0u64)
+    for part in parts {
+        let end = at + shown_len(part)
+        if byte < end { return if part is .Text(_) { place + byte - at } else { place } }
+        place += part_len(part)
+        at = end
+    }
+    place
+}
+
+priv fn escaped(text: str, special: str) -> str {
+    let safe = ""
+    for letter in text.chars() {
+        let one = std.text.from_scalar(letter)
+        if special.contains(one) { safe.push("\\") }
+        safe.push(one)
+    }
+    safe
+}
+
+priv fn unescaped(text: str) -> str {
+    let plain = ""
+    let is_escaped = false
+    for letter in text.chars() {
+        is_escaped = letter == '\\' && !is_escaped
+        if !is_escaped { plain.push(std.text.from_scalar(letter)) }
+    }
+    plain
+}
+
+priv fn slashes_at_end(text: str) -> u64 {
+    let count = 0u64
+    while text[0..text.len() - count].ends_with("\\") { count += 1 }
+    count
+}
+
+priv fn token_from(text: str, start: u64) -> Option<(Token, u64)> {
+    let label_end = closing(text, start, ']')?
+    if !text[label_end..text.len()].starts_with("](") { return .None }
+    let kind_start = label_end + 2
+    let value_end = closing(text, kind_start, ')')?
+    let inside = text[kind_start..value_end].clone()
+    let kind = inside.split(":")[0].clone()
+    if kind.is_empty() || kind.len() == inside.len() || !is_all(kind, is_kind_letter) { return .None }
+    let token = Token { kind: kind.clone(), value: unescaped(inside[kind.len() + 1..inside.len()]), label: unescaped(text[start..label_end]) }
+    .Some((token, value_end + 1))
+}
+
+priv fn is_kind_letter(letter: u8) -> bool { std.text.is_ascii_alnum(letter) || letter == '_' || letter == '-' }
+
+priv fn closing(text: str, start: u64, close: u8) -> Option<u64> {
+    let is_escaped = false
+    for at in start..text.len() {
+        let one = text.byte(at)
+        if !is_escaped && one == close { return .Some(at) }
+        if !is_escaped && close == ')' && one == '(' { return .None }
+        is_escaped = one == '\\' && !is_escaped
+    }
+    .None
+}

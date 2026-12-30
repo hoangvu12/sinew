@@ -191,7 +191,7 @@ priv fn NumberInput.join_groups(mut n: NumberInput, caret: Option<Caret>) {
     let grouped = n.field.value.clone()
     n.show()
     let .Some(at) = caret else { return }
-    let (before, through) = (grouped[0..at.start].clone(), grouped[0..at.end].clone())
+    let (before, through) = (grouped[0..at.start()].clone(), grouped[0..at.end()].clone())
     n.field.select(before.replace(n.format.group, "").len(), through.replace(n.format.group, "").len())
 }
 
