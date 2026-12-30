@@ -64,6 +64,8 @@ pub service Places {
     /// Says that a popup is about to give focus to this part, and not the person.
     fn move_focus(id: ui.Id)
     fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+    /// The part that had focus before this frame.
+    fn focused_before() -> ui.Id
     /// Notes how the computer is set up. A new answer draws the window once more.
     fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
 }
@@ -350,6 +352,9 @@ pub layer Places.Live: Places, System {
     }
     fn move_focus(id: ui.Id) {
         known.with { mut k => k.moving_to = id }
+    }
+    fn focused_before() -> ui.Id {
+        known.with { mut k => k.focused }
     }
     fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
         known.with { mut k =>

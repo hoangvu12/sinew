@@ -220,15 +220,46 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
             Places.await_member(if is_elsewhere { .None } else { .Some(Awaited { from: .Some(awaited.from ?? scene.focused()), ..awaited }) })
         }
     }
-    let on = member_at(members, scene.focused())
-    if on is .Some(member) && !scene.eph.pointer_focus && Places.focused_group() != .Some(member.group) {
-        if tab_stop(members, member.group) is .Some(stop) && stop.id != member.id {
-            let _ = scene.eph.focus_to(stop.id)
-            on = .Some(stop)
-        }
-    }
-    Places.note_focus(on)
+    if !scene.eph.pointer_focus { tab_on(mut scene, members) }
+    Places.note_focus(member_at(members, scene.focused()))
     scene.focused() != before
+}
+
+priv fn tab_on<Msg>(mut scene: ui.Scene<Msg>, members: [Member]) needs { Places } {
+    let .Some(on) = member_at(members, scene.focused()) else { return }
+    if Places.focused_group() == .Some(on.group) { return }
+    let .Some(stop) = tab_stop(members, on.group) else { return }
+    let from = Places.focused_before()
+    let way = tab_way(scene, from)
+    let was_inside = is_inside(scene, members, on.group, from)
+    for _ in 0..members.len() {
+        if scene.focused() == stop.id || way is .None { break }
+        let next = ui.tab_focus(scene, way == .Some(.Back))
+        let is_member = member_at(members, next) is .Some(other) && other.group == on.group
+        if !is_member && !was_inside && !is_inside(scene, members, on.group, next) { break }
+        let _ = scene.eph.focus_to(next)
+        if is_member { continue }
+        tab_on(mut scene, members)
+        return
+    }
+    let _ = scene.eph.focus_to(stop.id)
+}
+
+priv fn tab_way<Msg>(scene: ui.Scene<Msg>, from: ui.Id) -> Option<TabWay> {
+    let order = [tab.owner.key for tab in scene.routing.displayed.tabs]
+    let at = order.find_index { key => key == from.bits }?
+    let to = order.find_index { key => key == scene.focused().bits }?
+    if to == (at + 1) % order.len() { .Some(.Forward) } else if at == (to + 1) % order.len() { .Some(.Back) } else { .None }
+}
+
+priv fn is_inside<Msg>(scene: ui.Scene<Msg>, members: [Member], group: ui.Id, id: ui.Id) -> bool {
+    let .Some(found) = scene.slab.v.decl.find(id) else { return false }
+    let node = scene.slab.v.decl.parent[found.to_u64()]
+    while node != ui.NO_NODE {
+        if member_at(members, scene.slab.v.decl.id[node.to_u64()]) is .Some(around) && around.group == group { return true }
+        node = scene.slab.v.decl.parent[node.to_u64()]
+    }
+    false
 }
 
 priv fn drawn_members<Msg>(scene: ui.Scene<Msg>) -> Vec<Member> needs { Places } {
