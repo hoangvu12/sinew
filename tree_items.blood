@@ -1,0 +1,239 @@
+namespace sinew
+
+/// One item of a tree. `value` identifies it, `label` is what typing searches.
+@derive(Eq, Show)
+pub struct TreeItem {
+    pub value: str
+    pub label: str
+    /// What is in it. `.None` for an item that holds nothing. An empty list is a branch without
+    /// children, or one whose children load when it opens.
+    pub children: Option<Vec<TreeItem>> = .None
+    /// Whether it can't be selected, checked, expanded or run. It can still have focus.
+    pub disabled: bool = false
+}
+
+/// One item that shows, with what is needed to draw the tree as a plain list of rows.
+@derive(Eq, Show)
+pub struct TreeRow {
+    pub value: str
+    pub label: str
+    pub disabled: bool
+    /// Whether it has children, or can load them.
+    pub branch: bool
+    /// The item it is in, or `.None` at the top.
+    pub parent: Option<str>
+    /// How deep it is, 1 at the top.
+    pub level: u64
+    /// Its place among the rows that show, from 0.
+    pub index: u64
+}
+
+/// The rows that show when the branches in `expanded` are open, in order.
+pub fn visible_tree_rows(items: [TreeItem], expanded: [str]) -> Vec<TreeRow> {
+    let rows: Vec<TreeRow> = []
+    add_rows(items, .None, 1, set_of(expanded), mut rows)
+    rows
+}
+
+/// One node of a tree, as [[TreeCollection.new]] reads it.
+@derive(Eq, Show)
+pub struct TreeNode {
+    pub key: str
+    /// The key of the node it is in, or `.None` at the top.
+    pub parent: Option<str> = .None
+    /// Whether it has children, or can load them, even while none are known yet.
+    pub branch: bool = false
+}
+
+/// The nodes of a tree of items, parents before children.
+pub fn tree_nodes(items: [TreeItem]) -> Vec<TreeNode> {
+    let nodes: Vec<TreeNode> = []
+    add_nodes(items, .None, mut nodes)
+    nodes
+}
+
+/// A tree of items from file paths, like `["src/main.blood", "README.md"]`. Each folder becomes a
+/// branch whose value is its path. A path that ends in `/` is an empty folder. Folders come first,
+/// then files, each in the order of the list.
+pub fn tree_from_paths(paths: [str]) -> Vec<TreeItem> {
+    let found: Vec<TreeNode> = []
+    let known: Set<str> = Set.new()
+    for path in paths {
+        let parts = path.split("/")
+        let is_folder = path.ends_with("/")
+        let last = parts.len() - (if is_folder { 2 } else { 1 })
+        let at = ""
+        for i in 0..=last {
+            let parent: Option<str> = if at.is_empty() { .None } else { .Some(at.clone()) }
+            at = if at.is_empty() { parts[i].clone() } else { "$at/${parts[i]}" }
+            if known.insert(at.clone()) {
+                found.push(TreeNode { key: at.clone(), parent, branch: is_folder || i < last })
+            }
+        }
+    }
+    let tree = TreeCollection.new(found)
+    items_under(tree, tree.roots)
+}
+
+/// The shape of a tree: what each node is in, what it holds, and which nodes show while some of
+/// them are open.
+pub struct TreeCollection {
+    priv entries: Vec<TreeEntry> = []
+    priv roots: Vec<u64> = []
+    priv places: Map<str, u64> = Map.new()
+}
+
+priv struct TreeEntry {
+    node: TreeNode
+    parent: Option<u64> = .None
+    children: Vec<u64> = []
+    position: u64 = 0
+}
+
+/// The shape `nodes` make, siblings in the order they are listed. A node whose parent isn't listed
+/// is at the top.
+pub fn TreeCollection.new(nodes: [TreeNode]) -> TreeCollection {
+    let tree = TreeCollection {}
+    for node in nodes {
+        if tree.contains(node.key) { continue }
+        tree.places.insert(node.key.clone(), tree.entries.len())
+        tree.entries.push(TreeEntry { node: node.clone() })
+    }
+    for i in 0..tree.entries.len() {
+        let parent: Option<u64> = if tree.entries[i].node.parent is .Some(key) { tree.places.lookup(key) } else { .None }
+        tree.entries[i].parent = parent
+        if parent is .Some(at) {
+            tree.entries[at].children.push(i)
+            tree.entries[i].position = tree.entries[at].children.len()
+        } else {
+            tree.roots.push(i)
+            tree.entries[i].position = tree.roots.len()
+        }
+    }
+    tree
+}
+
+pub fn TreeCollection.len(t: TreeCollection) -> u64 {
+    t.entries.len()
+}
+
+pub fn TreeCollection.contains(t: TreeCollection, key: str) -> bool {
+    t.places.contains(key)
+}
+
+/// The node `key` is in, or `.None` at the top.
+pub fn TreeCollection.parent(t: TreeCollection, key: str) -> Option<str> {
+    let .Some(at) = t.places.lookup(key) else { return .None }
+    let .Some(parent) = t.entries[at].parent else { return .None }
+    .Some(t.entries[parent].node.key.clone())
+}
+
+/// What a node holds, or the nodes at the top for `.None`.
+pub fn TreeCollection.children(t: TreeCollection, key: Option<str>) -> Vec<str> {
+    let .Some(name) = key else { return t.keys_of(t.roots) }
+    let .Some(at) = t.places.lookup(name) else { return [] }
+    t.keys_of(t.entries[at].children)
+}
+
+/// Whether a node has children, or was listed as a branch.
+pub fn TreeCollection.is_branch(t: TreeCollection, key: str) -> bool {
+    let .Some(at) = t.places.lookup(key) else { return false }
+    t.entries[at].node.branch || !t.entries[at].children.is_empty()
+}
+
+/// How deep a node is, 1 at the top.
+pub fn TreeCollection.level(t: TreeCollection, key: str) -> u64 {
+    t.ancestors(key).len() + 1
+}
+
+/// A node's place among its siblings, from 1, and how many they are.
+pub fn TreeCollection.position(t: TreeCollection, key: str) -> (u64, u64) {
+    let .Some(at) = t.places.lookup(key) else { return (0, 0) }
+    let siblings = if t.entries[at].parent is .Some(parent) { t.entries[parent].children.len() } else { t.roots.len() }
+    (t.entries[at].position, siblings)
+}
+
+/// The nodes a node is in, outermost first.
+pub fn TreeCollection.ancestors(t: TreeCollection, key: str) -> Vec<str> {
+    let .Some(parent) = t.parent(key) else { return [] }
+    let found = t.ancestors(parent)
+    found.push(parent)
+    found
+}
+
+/// Every node under `key`, in order.
+pub fn TreeCollection.descendants(t: TreeCollection, key: str) -> Vec<str> {
+    let found: Vec<str> = []
+    if t.places.lookup(key) is .Some(at) { t.walk(t.entries[at].children, { _ => true }, mut found) }
+    found
+}
+
+/// Every node in order, parents before children.
+pub fn TreeCollection.keys(t: TreeCollection) -> Vec<str> {
+    let found: Vec<str> = []
+    t.walk(t.roots, { _ => true }, mut found)
+    found
+}
+
+/// The nodes that show when only the branches in `expanded` are open.
+pub fn TreeCollection.visible(t: TreeCollection, expanded: [str]) -> Vec<str> {
+    let open = set_of(expanded)
+    let found: Vec<str> = []
+    t.walk(t.roots, { key => open.contains(key) }, mut found)
+    found
+}
+
+priv fn TreeCollection.walk(t: TreeCollection, nodes: [u64], enters: (str) -> bool, mut found: Vec<str>) {
+    for at in nodes {
+        let key = t.entries[at].node.key
+        found.push(key.clone())
+        if enters(key) { t.walk(t.entries[at].children, enters, mut found) }
+    }
+}
+
+priv fn TreeCollection.keys_of(t: TreeCollection, nodes: [u64]) -> Vec<str> {
+    [t.entries[at].node.key.clone() for at in nodes]
+}
+
+priv fn set_of(keys: [str]) -> Set<str> {
+    let set: Set<str> = Set.new()
+    for key in keys { set.insert(key.clone()) }
+    set
+}
+
+priv fn add_rows(items: [TreeItem], parent: Option<str>, level: u64, open: Set<str>, mut rows: Vec<TreeRow>) {
+    for item in items {
+        rows.push(TreeRow {
+            value: item.value.clone(), label: item.label.clone(), disabled: item.disabled,
+            branch: item.children is .Some(_), parent: parent.clone(), level, index: rows.len(),
+        })
+        if item.children is .Some(children) && open.contains(item.value) {
+            add_rows(children, .Some(item.value.clone()), level + 1, open, mut rows)
+        }
+    }
+}
+
+priv fn add_nodes(items: [TreeItem], parent: Option<str>, mut nodes: Vec<TreeNode>) {
+    for item in items {
+        nodes.push(TreeNode { key: item.value.clone(), parent: parent.clone(), branch: item.children is .Some(_) })
+        if item.children is .Some(children) { add_nodes(children, .Some(item.value.clone()), mut nodes) }
+    }
+}
+
+priv fn items_under(t: TreeCollection, nodes: [u64]) -> Vec<TreeItem> {
+    let folders: Vec<TreeItem> = []
+    let files: Vec<TreeItem> = []
+    for at in nodes {
+        let entry = t.entries[at]
+        let label = entry.node.key.split("/")
+        let item = TreeItem { value: entry.node.key.clone(), label: label[label.len() - 1].clone() }
+        if entry.node.branch {
+            item.children = .Some(items_under(t, entry.children))
+            folders.push(item)
+        } else {
+            files.push(item)
+        }
+    }
+    for file in move files { folders.push(file) }
+    folders
+}
