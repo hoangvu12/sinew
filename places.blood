@@ -25,6 +25,9 @@ pub service Places {
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Has Tab go past this part to the next one, for a part that takes the mouse and has no keys.
+    fn pass_over(id: ui.Id)
+    fn is_passed_over(id: ui.Id) -> bool
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
@@ -38,6 +41,8 @@ pub service Places {
     /// Says that a popup is about to give focus to this part, and not the person.
     fn move_focus(id: ui.Id)
     fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+    /// The part that had focus after the last frame.
+    fn followed_focus() -> ui.Id
 }
 
 /// How soon a screen reader says a text.
@@ -77,6 +82,7 @@ priv struct Place {
     content: Option<Content> = .None
     is_asked: bool = true
     name: Option<ui.Id> = .None
+    is_passed_over: bool = false
 }
 
 priv struct Known {
@@ -130,7 +136,7 @@ pub layer Places.Live: Places {
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, name: place.name })
+            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
         }
     }
     fn take_changed() -> bool {
@@ -177,6 +183,15 @@ pub layer Places.Live: Places {
             tab
         }
     }
+    fn pass_over(id: ui.Id) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.places.insert(id, Place { is_asked: true, is_passed_over: true, ..place })
+        }
+    }
+    fn is_passed_over(id: ui.Id) -> bool {
+        known.with { mut k => k.places.lookup(id) is .Some(place) && place.is_passed_over }
+    }
     fn name_part(name: ui.Id, part: ui.Id) {
         known.with { mut k =>
             let place = k.places.lookup(part) ?? Place {}
@@ -208,6 +223,9 @@ pub layer Places.Live: Places {
     fn move_focus(id: ui.Id) {
         known.with { mut k => k.moving_to = id }
     }
+    fn followed_focus() -> ui.Id {
+        known.with { mut k => k.focused }
+    }
     fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
         known.with { mut k =>
             if id == k.focused { return }
@@ -221,12 +239,24 @@ pub layer Places.Live: Places {
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
+    let has_passed = tab_past(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
-    Places.take_changed() || has_switched || is_held
+    Places.take_changed() || has_switched || has_passed || is_held
+}
+
+priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    if scene.eph.pointer_focus || !Places.is_passed_over(scene.focused()) { return false }
+    let before = Places.followed_focus()
+    let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
+    for _ in 0..scene.node_count() {
+        let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
+        if !Places.is_passed_over(scene.focused()) { return true }
+    }
+    scene.eph.focus_to(ui.Id.none())
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
