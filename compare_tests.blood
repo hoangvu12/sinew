@@ -294,7 +294,8 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         }
         "wheel" => {
             for turn in rest.split(" ") {
-                acts.push(.Input(.Wheel { x: from_x, y: from_y, dy: number(turn), notch: true }))
+                let ways = turn.split(",")
+                acts.push(.Input(.Wheel { x: from_x, y: from_y, dx: if ways.len() > 1 { number(ways[0]) } else { 0.0 }, dy: number(ways[ways.len() - 1]), notch: true }))
                 acts.push(.Settle)
                 acts.push(.Pass { ms: 8 })
             }
