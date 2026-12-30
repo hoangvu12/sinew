@@ -3,6 +3,7 @@ namespace sinew
 @derive(Eq)
 priv enum Msg {
     Fruit(Select.Event)
+    Nothing
 }
 
 priv struct Page {
@@ -23,12 +24,16 @@ priv fn row_height(kind: str, at: u64) -> f32 {
 priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
     layers(mut v) { mut v =>
         v.col("page", ui.Box.fill()) { mut v =>
-            v.spacer("above", .Fill, .Fixed { pt: p.trigger.y })
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: p.trigger.y - 20.0 })
             v.row("line", ui.Box {}) { mut v =>
                 v.spacer("beside", .Fixed { pt: p.trigger.x }, .Fixed { pt: 0.0 })
                 v.row("trigger", ui.Box.fixed(p.trigger.w, p.trigger.h)) { mut v => v.rect("arrow", ui.Box.fixed(12.0, 12.0)) }
                 p.fruit.trigger(mut v) { move e => .Fruit(e) }
             }
+            v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
         }
         let shown = p.fruit.popup.progress(mut v, motion.SWIFT)
         let style = v.style(ui.Style { opacity: if p.fades { shown } else { 1.0 } })
@@ -53,6 +58,7 @@ priv fn page_on(mut p: Page, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<
             if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} ${word(change.reason)}") }
             p.fruit.apply(change, mut cmds) { move e => .Fruit(e) }
         }
+        .Nothing => ()
     }
     move cmds
 }
@@ -94,6 +100,7 @@ priv fn Rig.settle(mut r: Rig) needs { Places } {
             r.now_ns += 100_000
             r.route(.Tick { now_ns: r.now_ns })
         }
+        if Places.take_tab() is .Some(is_back) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: is_back } }) }
         let focused = r.scene.focused()
         let has_changed = look_at(mut r.scene, r.is_active)
         is_woken = r.scene.focused() != focused
@@ -158,7 +165,11 @@ priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
     let words = step.split(" ")
     let (x, y) = r.pointer()
     match words[0] {
-        "key" => r.send(.Key { key: key_named(words[1]) })
+        "key" => {
+            let name = words[1]
+            let is_shifted = name.starts_with("Shift+")
+            r.send(.Key { key: key_named(if is_shifted { name[6..name.len()] } else { name }), mods: ui.Mods { shift: is_shifted } })
+        }
         "type" => r.send(.Commit { text: words[1].clone() })
         "down" => r.send(.Down { x, y })
         "up" => r.send(.Up { x, y })
@@ -201,6 +212,9 @@ priv fn Rig.snapshot(mut r: Rig) -> str needs { Places } {
     let is_open = fruit.is_open()
     let focused = if Places.kept_focus() is .Some(kept) { kept.id } else { r.scene.focused() }
     let focus = if focused == trigger_id() { "trigger" } else if focused == popup_content_id(fruit.popup) { "list" } else { "-" }
+    for name in ["before", "after"] {
+        if focused == ui.key("layers").child("page").child(name) { focus = name.clone() }
+    }
     for i in 0..r.page.items.len() {
         if focused == select_item_id(fruit, i) { focus = r.page.items[i].value.clone() }
     }

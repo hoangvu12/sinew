@@ -16,6 +16,9 @@ pub service Places {
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
     fn keep_focus(kept: Option<KeptFocus>)
+    /// Presses Tab once more after this frame, from where focus is then.
+    fn pass_tab(is_back: bool)
+    fn take_tab() -> Option<bool>
 }
 
 /// Where focus was when another window came to the front.
@@ -48,6 +51,7 @@ priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     has_moved: bool = false
     kept: Option<KeptFocus> = .None
+    tab: Option<bool> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
@@ -100,11 +104,22 @@ pub layer Places.Live: Places {
     fn keep_focus(kept: Option<KeptFocus>) {
         known.with { mut k => k.kept = kept }
     }
+    fn pass_tab(is_back: bool) {
+        known.with { mut k => k.tab = .Some(is_back) }
+    }
+    fn take_tab() -> Option<bool> {
+        known.with { mut k =>
+            let tab = k.tab
+            k.tab = .None
+            tab
+        }
+    }
 }
 
 /// Notes where a scene's parts were just drawn, and takes focus from them while another window is
 /// in front. When it returns true something changed, so invalidate the scene and draw it once more.
-/// When focus changed, also send the scene an [[ui.Input.Tick]]: its parts hear of it then.
+/// When focus changed, also send the scene an [[ui.Input.Tick]]: its parts hear of it then. And
+/// when [[Places.take_tab]] returns something, send it that Tab.
 pub fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.asked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
@@ -134,6 +149,9 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         let has_changed = look_at(mut window.session.scene, is_active)
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
+        if Places.take_tab() is .Some(is_back) {
+            let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: is_back }), ui.engine.HOST_KEY_TAB, 0)
+        }
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
     }

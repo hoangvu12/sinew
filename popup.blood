@@ -43,6 +43,8 @@ pub struct Popup.Change {
     pub source: Source
     priv next: Popup
     priv returns_focus: bool = true
+    /// Tab closed it, so focus goes on from the trigger, back for Shift+Tab.
+    priv tab: Option<bool> = .None
 }
 
 /// A layer beside its trigger: it opens, stays in view, takes focus, and closes on Escape, on a
@@ -115,7 +117,10 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             .Focus => change.next.has_focus = true
             .Blur => change.next.has_focus = false
             .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
-            .Key { key: .Tab, .. } => change.dismiss(.FocusOut, .Keyboard)
+            .Key { key: .Tab, .. } => {
+                change.tab = .Some(input.mods.shift)
+                change.dismiss(.FocusOut, .Keyboard)
+            }
             _ => ()
         }
         .Outside { is_trigger } => if is_trigger { change.ask(false, .TriggerPress, .Mouse) } else { change.dismiss(.OutsidePress, .Mouse) }
@@ -142,6 +147,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     let had_focus = p.has_focus
     let was_open = p.is_open()
     let (open, returns_focus) = (change.open, change.returns_focus)
+    if open == .Some(false) && change.tab is .Some(is_back) { Places.pass_tab(is_back) }
     if open == .Some(false) && change.reason is .WindowBlur { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     p = change.next
     if had_focus && !p.has_focus && was_open { cmds.after(std.time.millis(0), wrap(.Left { turn: p.turn })) }

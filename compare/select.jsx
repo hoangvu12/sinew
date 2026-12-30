@@ -11,10 +11,14 @@ function rowHeight(items, at) {
   return items === "lopsided" && at < 20 ? 200 : 28
 }
 
+const bare = { position: "absolute", padding: 0, border: 0, width: 20, height: 20 }
+
 function Page({ options, trigger, items, refuse }) {
   const [values, setValues] = useState(options.multiple ? options.values : (options.values[0] ?? null))
   window.values = [].concat(values ?? [])
   return (
+    <>
+    <button id="before" style={{ ...bare, left: 0, top: 0 }} />
     <Select
       items={items}
       multiple={options.multiple}
@@ -39,6 +43,8 @@ function Page({ options, trigger, items, refuse }) {
         ))}
       </SelectContent>
     </Select>
+    <button id="after" style={{ ...bare, left: 620, top: 460 }} />
+    </>
   )
 }
 
@@ -58,7 +64,7 @@ window.snapshot = () => {
   const rect = isOpen && list ? list.getBoundingClientRect() : null
   return {
     open: isOpen ? "open" : "closed",
-    focus: active?.dataset?.item ?? (active?.id === "trigger" ? "trigger" : active === list ? "list" : "-"),
+    focus: active?.dataset?.item ?? (["trigger", "before", "after"].includes(active?.id) ? active.id : active === list ? "list" : "-"),
     highlighted: highlighted?.dataset?.item || "-",
     values: window.values.join("+") || "-",
     popup: rect ? [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(",") : "-",
