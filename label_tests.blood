@@ -1,0 +1,56 @@
+namespace sinew
+
+@derive(Copy, Eq)
+priv enum LabelMsg {
+    Control(Checkbox.Event)
+    Label
+    Beside
+}
+
+priv struct LabelPage { agree: Checkbox = Checkbox {} }
+
+impl TestPage<LabelMsg> for LabelPage {
+    fn part(_p: LabelPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: LabelPage, _word: str, _rest: str) -> Option<LabelMsg> {
+        .None
+    }
+}
+
+priv fn label_draw(p: LabelPage, mut v: ui.View<LabelMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        plain_button(mut v, "before", .Beside)
+        v.row("control", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.agree.part(mut v) { move event => .Control(event) }
+        plain_button(mut v, "after", .Beside)
+        v.row("label", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        label(mut v, .Label)
+    }
+}
+
+priv fn label_on(mut p: LabelPage, msg: LabelMsg, mut cmds: ui.Cmds<LabelMsg>) {
+    match msg {
+        .Control(event) => { let _ = p.agree.on(event) }
+        .Label => {
+            cmds.focus(p.part("control"))
+            let _ = p.agree.on(Checkbox.Event { source: .Mouse })
+        }
+        .Beside => ()
+    }
+}
+
+test "a label does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("label")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, LabelPage {}, { p, mut v => label_draw(p, mut v) }, { mut p, move msg, mut cmds => label_on(mut p, msg, mut cmds) }) { mut w =>
+                    "${name_of_focused(w, ["before", "control", "after"])} | ${checked_word(w, "control")}"
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
