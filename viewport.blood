@@ -17,6 +17,7 @@ pub struct Viewport {
     pub min_zoom: f32 = 0.1
     pub max_zoom: f32 = 4.0
     priv drag: Drag = Drag {}
+    priv start: PanStart = PanStart {}
     priv is_space_held: bool = false
     priv is_covered: bool = false
 }
@@ -27,6 +28,13 @@ pub struct Viewport.Position {
     pub x: f32 = 0.0
     pub y: f32 = 0.0
     pub zoom: f32 = 1.0
+}
+
+@derive(Copy, Eq)
+priv struct PanStart {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    at: Viewport.Position = Viewport.Position {}
 }
 
 /// What happened to a canvas. Everything but `Frame` and `Cover` is for code, like a zoom button
@@ -58,6 +66,7 @@ pub struct Viewport.Change {
     /// Empty space was clicked: pressed and let go without a drag.
     pub is_click: bool
     priv drag: Drag
+    priv start: PanStart
     priv is_space_held: bool
     priv is_covered: bool
 }
@@ -136,7 +145,7 @@ pub fn Viewport.visible(p: Viewport) -> ui.Rect needs { Places } {
 
 /// What `event` would change, without changing it.
 pub fn Viewport.propose(p: Viewport, move event: Viewport.Event) -> Viewport.Change needs { Places } {
-    let change = Viewport.Change { to: .None, reason: .Imperative, source: .Programmatic, is_click: false, drag: p.drag, is_space_held: p.is_space_held, is_covered: p.is_covered }
+    let change = Viewport.Change { to: .None, reason: .Imperative, source: .Programmatic, is_click: false, drag: p.drag, start: p.start, is_space_held: p.is_space_held, is_covered: p.is_covered }
     let next: Option<Viewport.Position> = match move event {
         .Frame { input } => change.on_input(p, input)
         .Cover { input } => {
@@ -165,6 +174,7 @@ pub fn Viewport.apply(mut p: Viewport, change: Viewport.Change) needs { Places }
     if p.is_covered && !change.is_covered && Places.part_named(ui.key(p.name)) is .Some(frame) { Places.hold_focus(frame) }
     p.at = change.to ?? p.at
     p.drag = change.drag
+    p.start = change.start
     p.is_space_held = change.is_space_held
     p.is_covered = change.is_covered
 }
@@ -192,6 +202,7 @@ priv fn Viewport.Change.on_input(mut c: Viewport.Change, p: Viewport, input: ui.
     let spot: Option<(f32, f32)> = .Some((input.rect.x + input.x, input.rect.y + input.y))
     if input.kind is .Wheel { dx, dy, .. } {
         c.reason = .Wheel
+        if input.mods.shift && dx == 0.0 { return .Some(p.panned(-dy, 0.0)) }
         if !input.mods.cmd { return .Some(p.panned(-dx, -dy)) }
         return .Some(p.zoomed(p.at.zoom * std.f32.exp(std.num.clamp(dy, -50.0, 50.0) * -0.01), spot))
     }
@@ -205,15 +216,20 @@ priv fn Viewport.Change.on_input(mut c: Viewport.Change, p: Viewport, input: ui.
     let report = c.drag.follow(as_left(input))
     if c.is_space_held || (p.is_covered && c.drag.is_pressed()) { c.is_covered = true }
     match report {
+        .Pressed { x, y } => {
+            c.start = PanStart { x, y, at: p.at }
+            .None
+        }
         .Moved(moved) => {
             c.reason = .Drag
-            .Some(p.panned(moved.movement_x, moved.movement_y))
+            let from = p.start.at
+            .Some(Viewport.Position { x: from.x + moved.x - p.start.x, y: from.y + moved.y - p.start.y, zoom: from.zoom })
         }
         .Ended { is_click, .. } => {
             c.is_click = is_click && input.kind is .Up { button: .Left }
             .None
         }
-        _ => .None
+        .Nothing => .None
     }
 }
 

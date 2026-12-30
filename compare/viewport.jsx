@@ -63,13 +63,14 @@ const boxOf = (text) => {
   return [{ left, top, right: left + width, bottom: top + height }, { top: side, right: side, bottom, left: side }]
 }
 
-function Page({ refuse, min, max }) {
+function Page({ limit = Infinity, min, max }) {
   const [value, setValue] = useState({ x: 0, y: 0, zoom: 1 })
   window.steps = {
     set: (text) => {
       const [x, y, zoom] = text.split(",").map(Number)
       byCode.setViewport({ x, y, zoom })
     },
+    shift: (by) => void document.querySelector("[data-part=bee]").dispatchEvent(new WheelEvent("wheel", { deltaX: Number(by), shiftKey: true, bubbles: true, cancelable: true })),
     pan: (text) => void byCode.panBy(...text.split(",").map(Number)),
     zoom: (text) => void byCode.zoomTo(Number(text)),
     factor: (text) => {
@@ -90,10 +91,9 @@ function Page({ refuse, min, max }) {
   return (
     <Root
       value={value} min={min} max={max}
-      onValueChange={(next, { reason, cancel }) => {
+      onValueChange={(next, { reason }) => {
         report(reason)
-        if (refuse) cancel()
-        else flushSync(() => setValue(next))
+        flushSync(() => setValue({ ...next, x: Math.min(limit, next.x) }))
       }}
     >
       <Frame data-part="frame">

@@ -1,154 +1,166 @@
 case the wheel pans, and with Ctrl it zooms at the mouse
 set max 2
-do 404 move bee
+do 388 move bee
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 520 wheel 30
+do 506 wheel 30
 is 0,-30,100 | 240,126,104,36 | - | false | - | wheel
-do 1087 wheel 20,-10
+do 1074 wheel 20,-10
 is -20,-20,100 | 220,136,104,36 | - | false | - | wheel
-do 1654 hold Control
-is -20,-20,100 | 220,136,104,36 | - | false | - | -
-do 1705 wheel -20
-is -71,-50,122 | 213,128,127,44 | - | false | - | wheel
-do 2270 wheel -400
-is -250,-154,200 | 190,98,208,72 | - | false | - | wheel
-do 2836 wheel 20 20
-is -98,-66,134 | 210,123,139,48 | - | false | - | wheel; wheel
-do 3437 wheel -90 -90
-is -250,-154,200 | 190,98,208,72 | - | false | - | wheel
+do 1640 shift 30
+is -50,-20,100 | 190,136,104,36 | - | false | - | wheel
+do 1690 hold Control
+is -50,-20,100 | 190,136,104,36 | - | false | - | -
+do 1739 wheel -400
+is -219,-107,165 | 151,111,171,59 | - | false | - | wheel
+do 2306 wheel -20
+is -310,-154,200 | 130,98,208,72 | - | false | - | wheel
+do 2874 wheel 20 20
+is -139,-66,134 | 170,123,139,48 | - | false | - | wheel; wheel
+do 3474 wheel -90 -90
+is -310,-154,200 | 130,98,208,72 | - | false | - | wheel
 case empty space pans when it is dragged and says when it was clicked
-do 433 move 400,300
+do 403 move 400,300
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 552 down
+do 519 down
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 601 move 404,304
+do 570 move 404,304
 is 4,4,100 | 244,160,104,36 | - | true | - | drag; drag; drag; drag
-do 718 move 300,220
+do 685 move 300,220
 is -100,-80,100 | 140,76,104,36 | - | true | - | drag; drag; drag; drag
-do 834 up
+do 802 up
 is -100,-80,100 | 140,76,104,36 | - | false | - | -
-do 884 press 400,300
-is -100,-80,100 | 140,76,104,36 | cat | false | - | click cat
-do 934 move ant
-is -100,-80,100 | 140,76,104,36 | cat | false | - | -
-do 1051 down
+do 852 press 300,340
+is -100,-80,100 | 140,76,104,36 | - | false | - | click canvas
+do 902 down middle
 is -100,-80,100 | 140,76,104,36 | - | false | - | -
-do 1101 move 200,300
+do 952 up middle
 is -100,-80,100 | 140,76,104,36 | - | false | - | -
-do 1217 up
+do 1007 move ant
 is -100,-80,100 | 140,76,104,36 | - | false | - | -
-do 1267 press bee
+do 1119 down
+is -100,-80,100 | 140,76,104,36 | - | false | - | -
+do 1169 move 200,300
+is -100,-80,100 | 140,76,104,36 | - | false | - | -
+do 1285 up
+is -100,-80,100 | 140,76,104,36 | - | false | - | -
+do 1336 press bee
 is -100,-80,100 | 140,76,104,36 | bee | false | - | click bee
 case the middle button and Space pan from on top of an item
-do 448 key Tab
+do 401 key Tab
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 500 move bee
+do 451 move bee
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 616 down middle
+do 567 down middle
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 666 move 300,260
+do 618 move 300,260
 is 50,86,100 | 290,242,104,36 | - | true | - | drag; drag; drag; drag
-do 783 up middle
+do 736 up middle
 is 50,86,100 | 290,242,104,36 | - | false | - | -
-do 833 hold Space
+do 784 hold Space
 is 50,86,100 | 290,242,104,36 | - | true | - | -
-do 882 press bee
+do 834 press bee
 is 50,86,100 | 290,242,104,36 | - | true | - | click canvas
-do 932 down
+do 884 down
 is 50,86,100 | 290,242,104,36 | - | true | - | -
-do 982 move 200,300
+do 934 move 200,300
 is -50,126,100 | 190,282,104,36 | - | true | - | drag; drag; drag; drag
-do 1099 release Space
+do 1050 release Space
 is -50,126,100 | 190,282,104,36 | - | true | - | -
-do 1149 move 220,280
+do 1101 move 220,280
 is -30,106,100 | 210,262,104,36 | - | true | - | drag; drag; drag; drag
-do 1266 up
+do 1217 up
 is -30,106,100 | 210,262,104,36 | - | false | - | -
-do 1318 type +
+do 1268 type +
 is -97,93,125 | 193,273,130,45 | - | false | Zoom 125% | zoom-key
-do 1366 press bee
+do 1317 press bee
 is -97,93,125 | 193,273,130,45 | bee | false | - | click bee
 case Space that is let go or lost pans no more
-do 326 key Tab
+do 330 key Tab
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 378 hold Space
+do 381 key Control+Space
+is 0,0,100 | 240,156,104,36 | - | false | - | -
+do 431 hold Space
 is 0,0,100 | 240,156,104,36 | - | true | - | -
-do 427 release Space
+do 480 release Space
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 477 hold Space
+do 530 hold Space
 is 0,0,100 | 240,156,104,36 | - | true | - | -
-do 527 window inactive
+do 580 window inactive
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 577 window active
+do 630 window active
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 626 press bee
+do 680 press bee
 is 0,0,100 | 240,156,104,36 | bee | false | - | click bee
 case keys zoom around the middle
 set max 1.5
-do 390 key Tab
+do 344 key Tab
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 442 type +
+do 396 type +
 is -60,-40,125 | 230,140,130,45 | - | false | Zoom 125% | zoom-key
-do 492 type =
+do 447 type =
 is -120,-80,150 | 220,124,156,54 | - | false | Zoom 150% | zoom-key
-do 543 type -
+do 498 type -
 is -48,-32,120 | 232,143,125,43 | - | false | Zoom 120% | zoom-key
-do 593 type _
+do 548 type _
 is 10,6,96 | 242,159,100,35 | - | false | Zoom 96% | zoom-key
-do 643 type 0
+do 597 type 0
 is 0,0,100 | 240,156,104,36 | - | false | Zoom 100% | zoom-key
-do 693 type 0
+do 647 type 0
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 741 type x
+do 697 type x
 is 0,0,100 | 240,156,104,36 | - | false | - | -
 case an item that gets focus comes into view
-do 323 key Tab
+do 327 key Tab
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 374 key Tab
+do 378 key Tab
 is 0,0,100 | 240,156,104,36 | ant | false | - | -
-do 423 key Tab
+do 427 key Tab
 is 0,0,100 | 240,156,104,36 | bee | false | - | -
-do 473 key Tab
+do 477 key Tab
 is -80,-32,100 | 160,124,104,36 | cat | false | - | focus-in
-do 524 key Tab
+do 527 key Tab
 is -460,-4,100 | -220,152,104,36 | dog | false | - | focus-in
-do 574 zoom 0.5
+do 577 zoom 0.5
 is -110,78,50 | 30,186,52,18 | dog | false | - | imperative
-do 624 key Shift+Tab
+do 627 key Shift+Tab
 is -110,78,50 | 30,186,52,18 | cat | false | - | -
 case code moves, zooms, fits and asks where things are
 set min 0.5
-do 322 set 40,-20,9
+do 392 set 40,-20,9
 is 40,-20,400 | 880,424,416,144 | - | false | - | imperative
-do 372 set 40,-20,2
+do 443 set 40,-20,2
 is 40,-20,200 | 480,232,208,72 | - | false | - | imperative
-do 421 pan -10,30
+do 493 pan -10,30
 is 30,10,200 | 470,262,208,72 | - | false | - | imperative
-do 472 points 100,200
+do 543 points 100,200
 is 30,10,200 | 470,262,208,72 | - | false | - | 15,65,270,470,-15,-5,225,155
-do 521 zoom 1
+do 592 zoom 1
 is 135,85,100 | 375,241,104,36 | - | false | - | imperative
-do 571 factor 0.8,40,60
+do 642 factor 0.8,40,60
 is 108,68,80 | 308,205,83,29 | - | false | - | imperative
-do 622 factor 0.1,40,60
+do 692 factor 0.1,40,60
 is 68,43,50 | 208,151,52,18 | - | false | - | imperative
-do 671 fit 0,0,2000,400,20,60
+do 742 fit 0,0,2000,400,20,60
 is -260,40,50 | -120,148,52,18 | - | false | - | imperative
-do 721 fit 100,50,40,30,20,60
+do 792 fit 0,0,100,400,20,60
+is 210,20,60 | 370,138,62,22 | - | false | - | imperative
+do 842 set -300,-400,1
+is -300,-400,100 | -60,-244,104,36 | - | false | - | imperative
+do 892 fit 100,50,40,30,20,60
 is 120,75,100 | 360,231,104,36 | - | false | - | imperative
-do 771 fill 100,50,240,40
+do 942 fill 100,50,240,40
 is -200,20,200 | 240,272,208,72 | - | false | - | imperative
-case a refused move
-set refuse true
-do 317 key Tab
+case an app keeps the canvas within limits
+set limit 50
+do 356 move 300,300
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 368 move 400,300
+do 474 down
 is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 483 down
-is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 534 move 300,200
-is 0,0,100 | 240,156,104,36 | - | true | - | drag; drag; drag; drag
-do 650 up
-is 0,0,100 | 240,156,104,36 | - | false | - | -
-do 701 type +
-is 0,0,100 | 240,156,104,36 | - | false | - | zoom-key
+do 524 move 400,320
+is 50,20,100 | 290,176,104,36 | - | true | - | drag; drag; drag; drag
+do 641 move 380,340
+is 50,40,100 | 290,196,104,36 | - | true | - | drag; drag; drag; drag
+do 756 move 320,340
+is 20,40,100 | 260,196,104,36 | - | true | - | drag; drag; drag
+do 874 up
+is 20,40,100 | 260,196,104,36 | - | false | - | -

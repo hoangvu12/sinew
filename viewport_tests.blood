@@ -10,7 +10,7 @@ priv enum ViewportMsg {
 
 priv struct ViewportPage {
     canvas: Viewport
-    refuses: bool
+    limit: f32
     said: str = "-"
     log: Vec<str> = []
 }
@@ -19,7 +19,7 @@ priv fn ViewportPage.open(settings: Settings) -> ViewportPage {
     let canvas = Viewport.new("canvas")
     if !settings.text("min").is_empty() { canvas.min_zoom = number(settings.text("min")) }
     if !settings.text("max").is_empty() { canvas.max_zoom = number(settings.text("max")) }
-    ViewportPage { canvas, refuses: settings.is_on("refuse") }
+    ViewportPage { canvas, limit: if settings.text("limit").is_empty() { 1e9 } else { number(settings.text("limit")) } }
 }
 
 priv fn viewport_items() -> Vec<(str, ui.Rect)> {
@@ -36,6 +36,7 @@ impl TestPage<ViewportMsg> for ViewportPage {
         let numbers = [number(part) for part in rest.split(",")]
         let event: Viewport.Event = match word {
             "set" => .MoveTo(Viewport.Position { x: numbers[0], y: numbers[1], zoom: numbers[2] })
+            "shift" => .Frame { input: ui.InputEvent { kind: .Wheel { dx: 0.0, dy: numbers[0], precise: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods: ui.Mods { shift: true }, time_ns: 0 } }
             "pan" => .PanBy { dx: numbers[0], dy: numbers[1] }
             "zoom" => .ZoomTo { zoom: numbers[0], around: .None }
             "factor" => .ZoomBy { factor: numbers[0], around: .Some((numbers[1], numbers[2])) }
@@ -76,7 +77,7 @@ priv fn ViewportPage.on(mut p: ViewportPage, move msg: ViewportMsg) needs { Plac
         .Canvas(event) => {
             let change = p.canvas.propose(event)
             if change.to is .Some(_) { p.log.push(reason_word(change.reason)) }
-            if p.refuses { change.to = .None }
+            if change.to is .Some(to) { change.to = .Some(Viewport.Position { x: std.num.min(p.limit, to.x), ..to }) }
             if change.is_click { p.log.push("click canvas") }
             if change.message() is .Some(zoom) { p.said = zoom_message(zoom) }
             p.canvas.apply(change)
