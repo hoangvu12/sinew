@@ -1,0 +1,122 @@
+namespace sinew
+
+/// What happened on a rating. Hand it to [[Rating.on]] or [[Rating.propose]].
+@derive(Eq)
+pub struct Rating.Event {
+    priv radio: RadioGroup.Event
+}
+
+/// What a rating wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct Rating.Change {
+    /// The score after it, 0 when it is cleared.
+    pub value: Option<f32>
+    pub reason: Reason
+    pub source: Source
+    priv focus: Option<RovingFocus.Change> = .None
+}
+
+/// A score in stars. Arrow keys raise and lower it, and the stars under the pointer show the score
+/// a press would give.
+@derive(Eq)
+pub struct Rating {
+    /// Tells it from the window's other groups.
+    pub name: str
+    /// The score, 0 before anyone rates. A read-only one can be any, like an average of 4.2.
+    pub value: f32 = 0.0
+    /// How many stars there are.
+    pub max: u64 = 5
+    /// The smallest change, as a fraction of a star: 0.5 for half stars.
+    pub step: f32 = 1.0
+    /// Whether a press on the current score clears it.
+    pub deselectable: bool = false
+    pub disabled: bool = false
+    pub read_only: bool = false
+    /// Whether arrow keys go on from the last star to the first.
+    pub wrap: bool = false
+    pub preview_on_hover: bool = true
+}
+
+/// What `event` would change, without changing it.
+pub fn Rating.propose(r: Rating, event: Rating.Event) -> Rating.Change needs { Places } {
+    let change = r.radios().propose(event.radio.clone())
+    if r.deselectable && r.is_press_on_score(event.radio) {
+        return Rating.Change { value: .Some(0.0), reason: .ItemPress, source: if event.radio is .Pressed { .. } { .Mouse } else { .Keyboard } }
+    }
+    let value: Option<f32> = if change.value is .Some(key) { .Some(r.score_of(key)) } else { .None }
+    Rating.Change { value, reason: change.reason, source: change.source, focus: change.focus.clone() }
+}
+
+/// Carries out what [[Rating.propose]] returned.
+pub fn Rating.apply<Msg>(mut r: Rating, change: Rating.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    r.value = change.value ?? r.value
+    if change.focus is .Some(moved) {
+        let radios = r.radios()
+        radios.roving.apply(moved, mut cmds)
+    }
+}
+
+/// [[Rating.propose]] and [[Rating.apply]] in one, for an app that refuses nothing.
+pub fn Rating.on<Msg>(mut r: Rating, event: Rating.Event, mut cmds: ui.Cmds<Msg>) -> Rating.Change needs { Places } {
+    let change = r.propose(event)
+    r.apply(change, mut cmds)
+    change
+}
+
+/// The score the pointer is over, if a press would give it.
+pub fn Rating.highlighted<Msg>(r: Rating, mut v: ui.View<Msg>) -> Option<f32> needs { Places } {
+    if !r.preview_on_hover { return .None }
+    for member in Places.members(ui.key(r.name)) { if v.is_hovered(member.id) { return .Some(r.score_of(member.key)) } }
+    .None
+}
+
+/// How much of `star`, counted from 1, the score covers, from 0 to 1. While the pointer is over the
+/// stars, it is the score a press would give.
+pub fn Rating.fill<Msg>(r: Rating, mut v: ui.View<Msg>, star: u64) -> f32 needs { Places } {
+    let shown = r.highlighted(mut v) ?? r.value
+    std.num.min(std.num.max(shown - (star - 1).to_f32(), 0.0), 1.0)
+}
+
+/// Lays what people press over a star, in the stack that is being drawn: one part, or several with
+/// a `step` below 1. `label` names a score for a screen reader. Does nothing while it is read-only.
+pub fn Rating.star<Msg>(r: Rating, mut v: ui.View<Msg>, star: u64, label: (f32) -> str, wrap: (move Rating.Event) -> Msg) needs { Places } {
+    if r.read_only { return }
+    let (radios, parts) = (r.radios(), r.parts())
+    v.row("parts", ui.Box.fill()) { mut v =>
+        for part in (star - 1) * parts + 1..=star * parts {
+            let key = "$part"
+            v.row(key, ui.Box.fill()) { mut v => v.space() }
+            v.describe_label(label(r.score_of(key)))
+            radios.item(mut v, Item { value: key.clone(), label: "" }) { move radio => wrap(Rating.Event { radio: move radio }) }
+        }
+    }
+}
+
+/// The English name of a score, like "3 stars".
+pub fn rating_label(value: f32) -> str {
+    if value == 1.0 { "1 star" } else { "${number_text(value)} stars" }
+}
+
+priv fn Rating.parts(r: Rating) -> u64 {
+    std.num.max(1, std.f32.round(1.0 / r.step).to_u64())
+}
+
+priv fn Rating.score_of(r: Rating, key: str) -> f32 {
+    (std.num.parse_f32(key) ?? 0.0) / r.parts().to_f32()
+}
+
+priv fn Rating.radios(r: Rating) -> RadioGroup {
+    let radios = RadioGroup.new(r.name)
+    radios.roving.wrap = r.wrap
+    radios.disabled = r.disabled
+    if r.value > 0.0 { radios.value = .Some("${std.f32.round(r.value * r.parts().to_f32()).to_u64()}") }
+    radios
+}
+
+priv fn Rating.is_press_on_score(r: Rating, event: RadioGroup.Event) -> bool {
+    let radios = r.radios()
+    match event {
+        .Pressed { value } => radios.is_checked(value)
+        .Key(pressed) => is_plain_press(pressed.input) && radios.is_checked(pressed.key)
+    }
+}
