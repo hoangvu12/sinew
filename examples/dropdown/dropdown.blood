@@ -86,7 +86,7 @@ fn list(mut v: ui.View<Msg>, field: u64, f: Field) needs { sinew.Places } {
         for item in f.items {
             let ink = color(if item.disabled { 0x5a5a61 } else { TEXT })
             let row = v.style(ui.Style {
-                bg: if one.list.is_highlighted(item.value) { color(0x2b2b30) } else { .None }, radius: 6.0
+                bg: if one.list.is_highlighted(f.items, item.value) { color(0x2b2b30) } else { .None }, radius: 6.0
                 pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }
             })
             one.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, gap: 8.0, style: row }, { move event => .Picked { field, event } }) { mut v =>

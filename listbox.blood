@@ -27,12 +27,19 @@ pub fn list_step(key: ui.KeyIn) -> Option<Step> {
 /// skipped.
 @derive(Eq, Show, std.Default)
 pub struct Listbox {
+    /// The item that was moved to or pointed at last. Ask [[Listbox.index]] which one is
+    /// highlighted now.
     pub highlighted: Option<str> = .None
     pub typeahead: Typeahead = Typeahead {}
+    /// Whether the first enabled item is highlighted while `highlighted` is not in the list, so
+    /// Enter takes the best match of a search.
+    pub picks_first: bool = false
 }
 
-pub fn Listbox.is_highlighted(l: Listbox, value: str) -> bool {
-    l.highlighted is .Some(at) && at == value
+/// Whether `value` is the highlighted one of `items`, the ones the list shows.
+pub fn Listbox.is_highlighted(l: Listbox, items: [Item], value: str) -> bool {
+    if l.highlighted is .Some(at) && at == value { return true }
+    l.picks_first && first_enabled(items) is .Some(first) && items[first].value == value && l.index(items) == .Some(first)
 }
 
 /// Moves the highlight. `wrap` lets a single step go around the ends; a page always stops there.
@@ -50,10 +57,17 @@ pub fn Listbox.type_text(mut l: Listbox, items: [Item], typed: str, now_ns: u64)
     true
 }
 
-/// Where the highlighted item is in `items`.
+/// Where the highlighted item is in `items`, the ones the list shows.
 pub fn Listbox.index(l: Listbox, items: [Item]) -> Option<u64> {
-    let .Some(value) = l.highlighted else { return .None }
-    index_of(items, value)
+    let at: Option<u64> = if l.highlighted is .Some(value) { index_of(items, value) } else { .None }
+    if at is .None && l.picks_first { first_enabled(items) } else { at }
+}
+
+priv fn first_enabled(items: [Item]) -> Option<u64> {
+    for i in 0..items.len() {
+        if !items[i].disabled { return .Some(i) }
+    }
+    .None
 }
 
 priv fn search_labels(items: [Item]) -> Vec<str> {
