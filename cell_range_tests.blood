@@ -1,0 +1,96 @@
+namespace sinew
+
+priv enum SheetMsg {
+    Cell(CellRangeSelection.Event)
+    Select { what: str }
+}
+
+priv struct SheetPage {
+    cells: CellRangeSelection
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn SheetPage.open(settings: Settings) -> SheetPage {
+    SheetPage {
+        cells: CellRangeSelection { grid: GridFocus { name: "sheet", rows: 4, cols: 4 } }
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+impl TestPage<SheetMsg> for SheetPage {
+    fn part(_p: SheetPage, name: str) -> ui.Id {
+        ui.key("layers").child("sheet").child(name.split(":")[1]).child(after(name, "cell:"))
+    }
+
+    fn step(_p: SheetPage, word: str, rest: str) -> Option<SheetMsg> {
+        if word == "range" { .Some(.Select { what: rest.clone() }) } else { .None }
+    }
+}
+
+priv fn SheetPage.draw(p: SheetPage, mut v: ui.View<SheetMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("sheet", ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+            for row in 0..4u64 {
+                v.row("$row", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                    for col in 0..4u64 {
+                        let cell = GridCell { row, col }
+                        v.row(cell_key(cell), ui.Box.fixed(40.0, 32.0)) { mut v => v.space() }
+                        p.cells.cell(mut v, cell) { move event => .Cell(event) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn SheetPage.on(mut p: SheetPage, move msg: SheetMsg, mut cmds: ui.Cmds<SheetMsg>) needs { Places } {
+    match move msg {
+        .Cell(event) => {
+            let change = p.cells.on(event, mut cmds) { _cell => false }
+            if change.from != change.to { p.log.push(reason_word(change.reason)) }
+            if change.message() is .Some(bounds) { Places.announce(cell_range_message(bounds), .Polite) }
+        }
+        .Select { what } => {
+            match what {
+                "rows" => p.cells.select_rows(1, 2)
+                "columns" => p.cells.select_columns(2, 3)
+                _ => p.cells.select_all()
+            }
+            p.log.push("imperative")
+        }
+    }
+}
+
+priv fn SheetPage.snapshot(mut w: TestWindow<SheetPage, SheetMsg>) -> str needs { Places } {
+    let names: Vec<str> = []
+    let selected: Vec<str> = []
+    for row in 0..4u64 {
+        for col in 0..4u64 {
+            let cell = GridCell { row, col }
+            names.push("cell:${cell_key(cell)}")
+            if w.page.cells.edges(cell) is .Some(edges) { selected.push("${cell_key(cell)}${edge_letters(edges)}") }
+        }
+    }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "${name_of_focused(w, names)} | ${joined(selected, " ")} | $events | ${take_said(mut w)}"
+}
+
+priv fn edge_letters(edges: CellEdges) -> str {
+    let letters = ""
+    for (is_there, letter) in [(edges.top, "t"), (edges.right, "r"), (edges.bottom, "b"), (edges.left, "l")] { if is_there { letters.push(letter) } }
+    letters
+}
+
+test "a range of cells grows like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("cell_range")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SheetPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => SheetPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
