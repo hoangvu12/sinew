@@ -1,0 +1,131 @@
+namespace sinew
+
+priv enum TabsMsg {
+    Tab(Tabs.Event)
+    Remove { value: str }
+    Nothing
+}
+
+priv struct TabsPage {
+    tabs: Tabs
+    items: Vec<Item>
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn TabsPage.open(settings: Settings) -> TabsPage {
+    let items = [Item { value: name.clone(), label: name.clone(), disabled: name == "drafts" } for name in ["home", "inbox", "drafts", "sent"]]
+    let tabs = Tabs.new("mail", items)
+    if settings.text("orientation") == "vertical" { tabs.roving.orientation = .Vertical }
+    if settings.text("activation") == "manual" { tabs.activation = .Manual }
+    if settings.text("loop") == "false" { tabs.roving.wrap = false }
+    TabsPage {
+        tabs, items
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+impl TestPage<TabsMsg> for TabsPage {
+    fn part(p: TabsPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name.starts_with("tab:") { return page.child("line").child("list").child(after(name, "tab:")) }
+        match name {
+            "inside" => page.child("under").child("panel").child("inside")
+            "panel" => page.child("under").child("panel")
+            "after" => page.child("corner").child("after")
+            _ => page.child(name)
+        }
+    }
+
+    fn step(_p: TabsPage, word: str, rest: str) -> Option<TabsMsg> {
+        if word == "remove" { .Some(.Remove { value: rest.clone() }) } else { .None }
+    }
+}
+
+priv fn TabsPage.draw(p: TabsPage, mut v: ui.View<TabsMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 80.0 })
+            v.row("line", ui.Box { h: .Fixed { pt: 200.0 } }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                let list = ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }
+                if p.tabs.roving.orientation is .Vertical {
+                    v.col("list", list) { mut v => p.draw_tabs(mut v) }
+                } else {
+                    v.row("list", list) { mut v => p.draw_tabs(mut v) }
+                }
+            }
+            v.row("under", ui.Box { h: .Fixed { pt: 60.0 } }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                let has_button = p.tabs.is_selected("inbox")
+                v.row("panel", ui.Box.fixed(200.0, 60.0)) { mut v =>
+                    if has_button {
+                        v.row("inside", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                        v.on_click(.Nothing)
+                    } else { v.space() }
+                }
+                if !has_button { p.tabs.panel(mut v) }
+            }
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
+        }
+    }
+}
+
+priv fn TabsPage.draw_tabs(p: TabsPage, mut v: ui.View<TabsMsg>) needs { Places } {
+    for item in p.items {
+        v.row(item.value, ui.Box.fixed(80.0, 32.0)) { mut v => v.space() }
+        p.tabs.tab(mut v, item) { move event => .Tab(event) }
+    }
+}
+
+priv fn TabsPage.on(mut p: TabsPage, move msg: TabsMsg, mut cmds: ui.Cmds<TabsMsg>) needs { Places } {
+    match move msg {
+        .Tab(event) => {
+            let change = p.tabs.on(move event, p.items, mut cmds)
+            p.report(change)
+        }
+        .Remove { value } => {
+            p.items = p.items.filter { item => item.value != value }
+            let change = p.tabs.check(p.items)
+            p.report(change)
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn TabsPage.report(mut p: TabsPage, change: Tabs.Change) {
+    if change.value is .Some(value) { p.log.push("value $value ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn TabsPage.snapshot(mut p: TabsPage, scene: ui.Scene<TabsMsg>) -> str needs { Places } {
+    let focused = focused_part(scene)
+    let selected = p.tabs.value ?? "-"
+    let focus = "-"
+    for item in p.items { if focused == p.part("tab:${item.value}") { focus = "tab:${item.value}" } }
+    for name in ["before", "after", "inside"] { if focused == p.part(name) { focus = name.clone() } }
+    if focused == p.part("panel") { focus = "panel:$selected" }
+    let list = scene.rect_of(ui.key("layers").child("page").child("line").child("list")) ?? ui.Rect.zero()
+    let place = p.tabs.selected_place() ?? ui.Rect.zero()
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$focus | tab:$selected | panel:$selected | ${direction_word(p.tabs.direction)} | ${rect_text(ui.Rect.new(place.x - list.x, place.y - list.y, place.w, place.h))} | $events"
+}
+
+test "tabs do what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("tabs")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TabsPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

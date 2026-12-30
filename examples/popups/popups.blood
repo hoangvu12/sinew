@@ -99,7 +99,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 button(mut v, "Cancel")
                 s.popups[REMOVE].close(mut v) { move event => .Popup { at: REMOVE, event } }
                 button(mut v, if s.delete.pending { "Deleting" } else { "Delete it" })
-                s.delete.part(mut v) { event => .Delete(event) }
+                s.delete.part(mut v) { move event => .Delete(event) }
             }
         }
         tip(mut v, s.popups[SAVE], SAVE, "Save the file")
@@ -183,7 +183,7 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
         }
         .Delete(event) => if s.delete.on(event) is .Some(_) {
             s.popups[REMOVE].pending = true
-            s.delete.start(mut cmds) { event => .Delete(event) }
+            s.delete.start(mut cmds) { move event => .Delete(event) }
             cmds.after(std.time.millis(1500), .Deleted)
         }
         .Deleted => {

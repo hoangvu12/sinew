@@ -1,0 +1,44 @@
+namespace sinew
+
+/// A setting that is on or off at once. Space and a press change it, Enter doesn't.
+@derive(Copy, Eq)
+pub struct Switch {
+    pub checked: bool = false
+    pub disabled: bool = false
+    /// Whether it can have focus but not change.
+    pub read_only: bool = false
+}
+
+/// A press on the part.
+@derive(Copy, Eq)
+pub struct Switch.Event { pub source: Source }
+
+/// What a press does. Set `checked` to `.None` to refuse it.
+@derive(Copy, Eq)
+pub struct Switch.Change {
+    pub checked: Option<bool>
+    pub reason: Reason
+    pub source: Source
+}
+
+/// What `event` would change, without changing it.
+pub fn Switch.propose(s: Switch, event: Switch.Event) -> Switch.Change {
+    Switch.Change { checked: if s.read_only { .None } else { .Some(!s.checked) }, reason: .Press, source: event.source }
+}
+
+/// Carries out what [[Switch.propose]] returned.
+pub fn Switch.apply(mut s: Switch, change: Switch.Change) {
+    s.checked = change.checked ?? s.checked
+}
+
+/// [[Switch.propose]] and [[Switch.apply]] in one, for an app that refuses nothing.
+pub fn Switch.on(mut s: Switch, event: Switch.Event) -> Switch.Change {
+    let change = s.propose(event)
+    s.apply(change)
+    change
+}
+
+/// Makes the part drawn last the switch.
+pub fn Switch.part<Msg>(s: Switch, mut v: ui.View<Msg>, wrap: (move Switch.Event) -> Msg) {
+    check_part(mut v, if s.checked { .Checked } else { .Unchecked }, s.disabled, s.read_only, { source => Switch.Event { source } }, wrap)
+}

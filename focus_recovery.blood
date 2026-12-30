@@ -1,0 +1,35 @@
+namespace sinew
+
+/// Moves focus to the first of `to` that is still drawn when the part drawn last goes away with
+/// focus on it or inside it, like a deleted row or an item of a branch that closes. Without it a
+/// keyboard user starts over at the window's top.
+pub fn recover_focus<Msg>(v: ui.View<Msg>, move to: Vec<ui.Id>) needs { Places } {
+    Places.recover(Recovery { id: last_part(v), to })
+}
+
+priv fn recover_lost<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let has_lost = scene.focused().is_none() && Places.recovering() is .Some(lost) && !is_drawn(scene, lost.id)
+    let has_recovered = false
+    if has_lost && Places.recovering() is .Some(lost) {
+        for id in lost.to {
+            if !has_recovered && is_drawn(scene, id) { has_recovered = scene.eph.focus_to(id) }
+        }
+    }
+    Places.keep_recoveries(Places.recoveries().filter { held => is_drawn(scene, held.id) })
+    Places.note_recovering(recovery_around(scene, scene.focused()))
+    has_recovered
+}
+
+priv fn is_drawn<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> bool {
+    scene.slab.v.decl.find(id) is .Some(_)
+}
+
+priv fn recovery_around<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Option<Recovery> needs { Places } {
+    let node = scene.slab.v.decl.find(id)?
+    let recoveries = Places.recoveries()
+    while node != ui.NO_NODE {
+        for held in recoveries { if held.id == scene.slab.v.decl.id[node.to_u64()] { return .Some(held.clone()) } }
+        node = scene.slab.v.decl.parent[node.to_u64()]
+    }
+    .None
+}

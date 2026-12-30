@@ -1,0 +1,28 @@
+case an image loads, and stays while the next one loads
+do 229 source a.png
+is - | fallback | loading src-change
+do 280 loads
+is image | - | loaded image-load
+do 330 source b.png
+is image | - | -
+do 380 loads
+is image | - | -
+do 430 remove
+is - | fallback | idle src-change
+case the next image can't be loaded
+do 227 source a.png
+is - | fallback | loading src-change
+do 277 loads
+is image | - | loaded image-load
+do 327 source b.png
+is image | - | -
+do 377 fails
+is - | fallback | error image-error
+do 427 source c.png
+is - | fallback | loading src-change
+case the fallback waits
+set delay 400
+do 242 source a.png
+is - | - | loading src-change
+do 292 wait 700
+is - | fallback | -

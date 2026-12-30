@@ -1,0 +1,115 @@
+namespace sinew
+
+/// What happened on a radio. Hand it to [[RadioGroup.on]] or [[RadioGroup.propose]].
+@derive(Eq)
+pub enum RadioGroup.Event {
+    Key(RovingFocus.Event)
+    Pressed { value: str }
+}
+
+/// What a radio group wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct RadioGroup.Change {
+    pub value: Option<str>
+    pub reason: Reason
+    pub source: Source
+    priv focus: Option<RovingFocus.Change> = .None
+}
+
+/// Options where exactly one is on: radios, or a segmented control with an indicator that slides to
+/// the checked item. Arrow keys of both axes check the next one and skip disabled ones.
+@derive(Eq)
+pub struct RadioGroup {
+    pub roving: RovingFocus
+    pub value: Option<str> = .None
+    pub disabled: bool = false
+    /// Arrow keys still move focus, but nothing changes the checked item.
+    pub read_only: bool = false
+    /// Which way the items run, for [[RadioGroup.direction]].
+    pub orientation: Orientation = .Horizontal
+    /// Which way the checked item last moved.
+    pub direction: Direction = .Still
+}
+
+/// A radio group with nothing checked. `name` tells it from the window's other groups.
+pub fn RadioGroup.new(name: str) -> RadioGroup {
+    RadioGroup { roving: RovingFocus { name: name.clone(), orientation: .Both, wrap: true, remember: false } }
+}
+
+pub fn RadioGroup.is_checked(r: RadioGroup, value: str) -> bool {
+    r.value is .Some(held) && held == value
+}
+
+/// What `event` would change, without changing it.
+pub fn RadioGroup.propose(r: RadioGroup, move event: RadioGroup.Event) -> RadioGroup.Change needs { Places } {
+    match move event {
+        .Pressed { value } => r.checking(value, .ItemPress, .Mouse)
+        .Key(pressed) => {
+            if is_plain_press(pressed.input) { return r.checking(pressed.key, .ItemPress, .Keyboard) }
+            let moved = r.roving.propose(pressed)
+            let change = unchanged_radio()
+            if moved.to is .Some(to) { change = r.checking(to, .ListNavigation, .Keyboard) }
+            change.focus = .Some(moved)
+            change
+        }
+    }
+}
+
+/// Carries out what [[RadioGroup.propose]] returned.
+pub fn RadioGroup.apply<Msg>(mut r: RadioGroup, change: RadioGroup.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(value) {
+        r.direction = r.direction_to(value)
+        r.value = .Some(value.clone())
+    }
+    if change.focus is .Some(moved) { r.roving.apply(moved, mut cmds) }
+}
+
+/// [[RadioGroup.propose]] and [[RadioGroup.apply]] in one, for an app that refuses nothing.
+pub fn RadioGroup.on<Msg>(mut r: RadioGroup, move event: RadioGroup.Event, mut cmds: ui.Cmds<Msg>) -> RadioGroup.Change needs { Places } {
+    let change = r.propose(move event)
+    r.apply(change, mut cmds)
+    change
+}
+
+/// Makes the part drawn last a radio.
+pub fn RadioGroup.item<Msg>(r: RadioGroup, mut v: ui.View<Msg>, item: Item, wrap: (move RadioGroup.Event) -> Msg) needs { Places } {
+    let is_checked = r.is_checked(item.value)
+    let is_disabled = r.disabled || item.disabled
+    watch(last_part(v))
+    r.roving.join(mut v, RovingItem { key: item.value.clone(), focusable: !is_disabled, preferred: is_checked })
+    v.describe_radio(is_checked)
+    if is_disabled { v.describe(ui.DISABLED, "") }
+    v.on_click(wrap(.Pressed { value: item.value.clone() }))
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key: .Enter, .. } => .Take
+            .Key { key: .Space | .Up | .Down | .Left | .Right, .. } => if !input.mods.shift {
+                .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Where the checked item is in the window, for a pill that moves to it.
+pub fn RadioGroup.checked_place(r: RadioGroup) -> Option<ui.Rect> needs { Places } {
+    let .Some(value) = r.value else { return .None }
+    place_of_member(r.roving, value)
+}
+
+priv fn unchanged_radio() -> RadioGroup.Change {
+    RadioGroup.Change { value: .None, reason: .Imperative, source: .Programmatic }
+}
+
+priv fn RadioGroup.checking(r: RadioGroup, value: str, reason: Reason, source: Source) -> RadioGroup.Change {
+    if r.is_checked(value) || r.read_only { return unchanged_radio() }
+    RadioGroup.Change { value: .Some(value.clone()), reason, source }
+}
+
+priv fn RadioGroup.direction_to(r: RadioGroup, value: str) -> Direction needs { Places } {
+    let .Some(from) = r.checked_place() else { return .Still }
+    let .Some(to) = place_of_member(r.roving, value) else { return .Still }
+    direction_between(from, to, r.orientation)
+}

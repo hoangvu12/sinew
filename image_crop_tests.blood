@@ -1,0 +1,74 @@
+namespace sinew
+
+priv fn photo() -> image.Image {
+    let pixels: Vec<u8> = []
+    for y in 0..30u64 {
+        for x in 0..40u64 { pixels.push_bytes(cell_color(y / 10 * 4 + x / 10)) }
+    }
+    image.Image { w: 40, h: 30, pixels }
+}
+
+priv fn cell_color(cell: u64) -> Vec<u8> {
+    [(cell % 4 * 80).to_u8(), (cell / 4 * 120).to_u8(), (255 - cell * 20).to_u8(), 255]
+}
+
+priv fn letter_at(cut: image.Image, x: u64, y: u64) -> str {
+    let at = (y * cut.w.to_u64() + x) * 4
+    if cut.pixels[at + 3] < 128 { return "." }
+    let nearest: u64 = 0
+    let least: i64 = 1_000_000
+    for cell in 0..12u64 {
+        let far: i64 = 0
+        let color = cell_color(cell)
+        for channel in 0..3u64 {
+            let off = color[channel].to_i64() - cut.pixels[at + channel].to_i64()
+            far += off * off
+        }
+        if far < least {
+            nearest = cell
+            least = far
+        }
+    }
+    "abcdefghijkl"[nearest..nearest + 1].clone()
+}
+
+priv fn cut_of(asked: str) -> str fails { image.Error } {
+    let words = asked.split(" ")
+    let place = [number(word).to_u32() for word in words[0].split(",")]
+    let crop = ImageCrop { x: place[0], y: place[1], width: place[2], height: place[3] }
+    let (wide, high): (Option<u32>, Option<u32>) = (.None, .None)
+    for word in words {
+        match word {
+            "turn90" => crop.rotation = .Right
+            "turn180" => crop.rotation = .Half
+            "turn270" => crop.rotation = .Left
+            "flipX" => crop.flip_x = true
+            "flipY" => crop.flip_y = true
+            _ => {
+                if word.starts_with("wide") { wide = .Some(number(after(word, "wide")).to_u32()) }
+                if word.starts_with("high") { high = .Some(number(after(word, "high")).to_u32()) }
+            }
+        }
+    }
+    let cut = crop_image(photo(), crop, wide, high, words.contains("circle"))?
+    let shown = "${cut.w}x${cut.h}"
+    let (rows, columns) = (crop.height.to_u64() / 5, crop.width.to_u64() / 5)
+    for row in 0..rows {
+        shown.push(" ")
+        for column in 0..columns { shown.push(letter_at(cut, (column * 2 + 1) * cut.w.to_u64() / (columns * 2), (row * 2 + 1) * cut.h.to_u64() / (rows * 2))) }
+    }
+    shown
+}
+
+test "an image is cut, turned and flipped as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("image_crop")? {
+            for recorded in one.steps {
+                let seen = cut_of(after(recorded.step, "crop "))?
+                if seen != recorded.wanted { found.push("${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n") }
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

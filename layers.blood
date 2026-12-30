@@ -121,7 +121,10 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     if is_active {
         notice_press(mut scene, stack, seen, mut next, mut told)
         notice_pointer(scene, stack, seen, mut next, mut told)
-        if Places.take_tab() is .Some(way) { focus_part(mut scene, next_stop(scene, stack, way)) }
+        if Places.take_tab() is .Some(way) {
+            let _ = Places.take_leave()
+            focus_part(mut scene, next_stop(scene, stack, way))
+        }
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
@@ -432,17 +435,23 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     }
 }
 
-priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> {
+priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { Places } {
     let stops: Vec<Stop> = []
+    let members = Places.joined()
+    let focused = member_at(members, scene.focused())
     for target in scene.routing.displayed.tabs {
         let id = ui.Id { bits: target.owner.key }
+        if member_at(members, id) is .Some(member) {
+            let stop = if focused is .Some(on) && on.group == member.group { focused.clone() } else { tab_stop(members, member.group) }
+            if !(stop is .Some(one)) || one.id != id { continue }
+        }
         if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
     stops
 }
 
-priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id {
+priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id needs { Places } {
     let focus = scene.focused()
     let root = ui.Id.none()
     for id in stack.around(path_to(scene, focus)) {

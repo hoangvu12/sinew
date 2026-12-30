@@ -1,0 +1,50 @@
+namespace sinew
+
+@derive(Copy, Eq, Hash, Show)
+pub enum ProgressStatus {
+    /// The task is under way, and nobody knows how far it is.
+    Indeterminate
+    Progressing
+    Complete
+}
+
+/// How far a task has come, like a download.
+@derive(Eq)
+pub struct Progress {
+    /// Without it the bar is indeterminate.
+    pub value: Option<f64> = .None
+    pub min: f64 = 0.0
+    /// The value at which the task is complete. Below `min` it counts as `min`.
+    pub max: f64 = 100.0
+    /// How the value is written. Percents show its share of the range, any other style the value
+    /// itself.
+    pub format: NumberFormat = NumberFormat { style: .Percent }
+    /// What a screen reader says for the value when the written one says too little, like "3 of 12
+    /// files".
+    pub value_label: Option<str> = .None
+}
+
+pub fn Progress.status(p: Progress) -> ProgressStatus {
+    let .Some(value) = p.value else { return .Indeterminate }
+    if value >= std.num.max(p.min, p.max) { .Complete } else { .Progressing }
+}
+
+/// Where the value is between the bounds, from 0 to 100, which is how much of the bar to fill.
+pub fn Progress.percent(p: Progress) -> Option<f64> {
+    if p.meter() is .Some(meter) { .Some(meter.percent()) } else { .None }
+}
+
+/// The value as people read it, like "40%". Empty while the bar is indeterminate.
+pub fn Progress.text(p: Progress) -> str {
+    if p.meter() is .Some(meter) { meter.text() } else { "" }
+}
+
+/// Makes the part drawn last the bar, so that a screen reader says its value.
+pub fn Progress.part<Msg>(p: Progress, mut v: ui.View<Msg>) {
+    v.describe(0u8, p.value_label ?? p.text())
+}
+
+priv fn Progress.meter(p: Progress) -> Option<Meter> {
+    let .Some(value) = p.value else { return .None }
+    .Some(Meter { value, min: p.min, max: p.max, format: p.format.clone() })
+}

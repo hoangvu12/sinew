@@ -1,0 +1,52 @@
+namespace sinew
+
+/// What belongs to one control of a form: its label, a description and what is wrong with its
+/// value. A problem shows once the person tried to send the form, not while they fill it in.
+@derive(Eq)
+pub struct Field {
+    pub label: str
+    pub description: str = ""
+    pub disabled: bool = false
+    /// Whether the problem shows, when your code decides, as for an answer from a server. Without
+    /// it, a problem shows once [[Field.submit]] found it.
+    pub invalid: Option<bool> = .None
+    priv problem: str = ""
+    priv is_revealed: bool = false
+}
+
+/// Notes what is wrong with the value now, or nothing with an empty `problem`. Call it whenever the
+/// value changes. A screen reader says a problem that appears while the person stays in the control.
+pub fn Field.check(mut f: Field, problem: str) needs { Places } {
+    let before = f.error()
+    f.problem = problem.clone()
+    if !f.error().is_empty() && f.error() != before { Places.announce(f.error(), .Polite) }
+}
+
+/// Shows the problem if there is one. Returns whether the form can be sent. If not, give focus to
+/// the control of the first field that refuses.
+pub fn Field.submit(mut f: Field) -> bool {
+    if !f.problem.is_empty() { f.is_revealed = true }
+    f.problem.is_empty()
+}
+
+/// Hides the problem until the next [[Field.submit]], for a form that went back to its first values.
+pub fn Field.reset(mut f: Field) {
+    f.is_revealed = false
+}
+
+/// The problem to show, or an empty text.
+pub fn Field.error(f: Field) -> str {
+    if f.invalid ?? f.is_revealed { f.problem.clone() } else { "" }
+}
+
+/// Makes the part drawn last the field's label. [[label]] says how to answer `pressed`.
+pub fn Field.label_part<Msg>(f: Field, mut v: ui.View<Msg>, move pressed: Msg) {
+    if !f.disabled { label(mut v, move pressed) }
+}
+
+/// Makes the part drawn last the field's control. A screen reader says the label, the description
+/// and the problem with it.
+pub fn Field.control<Msg>(f: Field, mut v: ui.View<Msg>) {
+    v.describe_label(std.text.join([text.clone() for text in [f.label.clone(), f.description.clone(), f.error()] if !text.is_empty()], ", "))
+    if f.disabled { v.describe(ui.DISABLED, "") }
+}

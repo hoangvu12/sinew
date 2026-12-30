@@ -50,7 +50,7 @@ impl TestPage<PopoverMsg> for PopoverPage {
 
 priv fn PopoverPage.draw(p: PopoverPage, mut v: ui.View<PopoverMsg>) needs { Places } {
     layers(mut v) { mut v =>
-        v.key(.Char { ch: 'i' }, ui.Mods { ctrl: true }, .Outer(.Shortcut { id: p.part("trigger"), payload: "one" }))
+        v.key(.Char { ch: 'i' }, ui.Mods { cmd: true }, .Outer(.Shortcut { id: p.part("trigger"), payload: "one" }))
         v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
             placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
             if !p.is_gone { place(mut v, "trigger", "One", p.trigger) { mut v => p.outer.trigger(mut v, "one") { move event => .Outer(event) } } }

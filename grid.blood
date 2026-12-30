@@ -1,0 +1,161 @@
+namespace sinew
+
+/// A cell by its row and column, counted from 0.
+@derive(Copy, Eq, Hash, Show)
+pub struct GridCell {
+    pub row: u64
+    pub col: u64
+}
+
+/// What happened on a cell. Hand it to [[GridFocus.on]] or [[GridFocus.propose]].
+@derive(Eq)
+pub enum GridFocus.Event {
+    Key { input: ui.InputEvent, is_right_to_left: bool }
+    Pressed { cell: GridCell, shift: bool }
+}
+
+/// Where the active cell would go. Set `to` to another cell, or to `.None` to refuse the move.
+@derive(Copy, Eq)
+pub struct GridFocus.Change {
+    pub from: Option<GridCell>
+    pub to: Option<GridCell>
+    pub reason: Reason
+    pub source: Source
+    /// Whether Shift was held, so a grid can extend a range.
+    pub shift: bool
+}
+
+/// One Tab stop for a grid, and keys that move it by row and column: arrows a cell, Home and End
+/// to the row's ends, with Ctrl to the grid's, Page Up and Page Down `page_size` rows. `name`
+/// tells it from the window's other groups.
+///
+/// It counts cells, so it can move to a row that isn't drawn yet. Scroll that row in when `active`
+/// changes, and focus follows once its cell is drawn.
+@derive(Eq)
+pub struct GridFocus {
+    pub name: str
+    pub rows: u64
+    pub cols: u64
+    pub page_size: u64 = 10
+    /// The cell Tab goes to. Before the grid was entered, that is the first one that can take focus.
+    pub active: Option<GridCell> = .None
+}
+
+pub fn GridFocus.is_active(g: GridFocus, cell: GridCell) -> bool {
+    g.active is .Some(held) && held == cell
+}
+
+/// Makes the part drawn last a cell. Draw one that can't take focus without calling this.
+pub fn GridFocus.cell<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, wrap: (move GridFocus.Event) -> Msg) needs { Places } {
+    g.join(mut v, cell)
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } => .Send(wrap(.Pressed { cell, shift: input.mods.shift }))
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if grid_takes(key, input.mods) { .Send(wrap(.Key { input, is_right_to_left })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Adds the part drawn last to the grid, without listening to its keys and presses.
+pub fn GridFocus.join<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell) needs { Places } {
+    Places.join(Member {
+        id: last_part(v), group: ui.key(g.name), key: cell_key(cell), disabled: false
+        focusable: true, preferred: g.is_active(cell), remember: false
+    })
+}
+
+/// Where `event` would move the active cell, without moving it. `is_disabled` says which cells
+/// can't take focus. The arrows skip them.
+pub fn GridFocus.propose(g: GridFocus, event: GridFocus.Event, is_disabled: GridCell -> bool) -> GridFocus.Change {
+    let change = GridFocus.Change { from: g.active, to: .None, reason: .Imperative, source: .Programmatic, shift: false }
+    match event {
+        .Pressed { cell, shift } => {
+            change.to = if is_disabled(cell) { .None } else { .Some(cell) }
+            change.reason = .ItemPress
+            change.source = .Mouse
+            change.shift = shift
+        }
+        .Key { input, is_right_to_left } => {
+            let .Key { key, .. } = input.kind else { return change }
+            let start = if g.active is .None { g.end_of(true, is_disabled) } else { g.active }
+            let .Some(from) = start else { return change }
+            change.to = g.key_target(from, key, input.mods, is_right_to_left, is_disabled)
+            change.reason = .ListNavigation
+            change.source = .Keyboard
+            change.shift = input.mods.shift
+        }
+    }
+    change
+}
+
+/// Carries out what [[GridFocus.propose]] returned.
+pub fn GridFocus.apply<Msg>(mut g: GridFocus, change: GridFocus.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.to is .Some(cell) { g.focus(cell, mut cmds) }
+}
+
+/// [[GridFocus.propose]] and [[GridFocus.apply]] in one.
+pub fn GridFocus.on<Msg>(mut g: GridFocus, event: GridFocus.Event, mut cmds: ui.Cmds<Msg>, is_disabled: GridCell -> bool) -> GridFocus.Change needs { Places } {
+    let change = g.propose(event, is_disabled)
+    g.apply(change, mut cmds)
+    change
+}
+
+/// Makes a cell active and moves focus to it, once it is drawn.
+pub fn GridFocus.focus<Msg>(mut g: GridFocus, cell: GridCell, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    g.active = .Some(cell)
+    focus_member(ui.key(g.name), cell_key(cell), mut cmds)
+}
+
+priv fn cell_key(cell: GridCell) -> str {
+    "${cell.row}:${cell.col}"
+}
+
+priv fn grid_takes(key: ui.KeyIn, mods: ui.Mods) -> bool {
+    if mods.opt { return false }
+    match key {
+        .Up | .Down | .Left | .Right => !(mods.ctrl || mods.cmd)
+        .Home | .End | .PageUp | .PageDown => true
+        _ => false
+    }
+}
+
+priv fn GridFocus.key_target(g: GridFocus, from: GridCell, key: ui.KeyIn, mods: ui.Mods, is_right_to_left: bool, is_disabled: GridCell -> bool) -> Option<GridCell> {
+    if !grid_takes(key, mods) { return .None }
+    let (row, col) = (from.row.to_i64(), from.col.to_i64())
+    let (last_row, page) = (g.rows.to_i64() - 1, g.page_size.to_i64())
+    let forward: i64 = if is_right_to_left { -1 } else { 1 }
+    let is_whole = mods.ctrl || mods.cmd
+    match key {
+        .Up => g.step(row, col, -1, 0, is_disabled)
+        .Down => g.step(row, col, 1, 0, is_disabled)
+        .Left => g.step(row, col, 0, -forward, is_disabled)
+        .Right => g.step(row, col, 0, forward, is_disabled)
+        .Home => if is_whole { g.end_of(true, is_disabled) } else { g.step(row, -1, 0, 1, is_disabled) }
+        .End => if is_whole { g.end_of(false, is_disabled) } else { g.step(row, g.cols.to_i64(), 0, -1, is_disabled) }
+        .PageUp => g.step(std.num.max(0, row - page) + 1, col, -1, 0, is_disabled)
+        _ => g.step(std.num.min(last_row, row + page) - 1, col, 1, 0, is_disabled)
+    }
+}
+
+priv fn GridFocus.step(g: GridFocus, row: i64, col: i64, down: i64, right: i64, is_disabled: GridCell -> bool) -> Option<GridCell> {
+    let (r, c) = (row + down, col + right)
+    while r >= 0 && c >= 0 && r < g.rows.to_i64() && c < g.cols.to_i64() {
+        let cell = GridCell { row: r.to_u64(), col: c.to_u64() }
+        if !is_disabled(cell) { return .Some(cell) }
+        r += down
+        c += right
+    }
+    .None
+}
+
+priv fn GridFocus.end_of(g: GridFocus, is_first: bool, is_disabled: GridCell -> bool) -> Option<GridCell> {
+    for i in 0..g.rows {
+        let row = if is_first { i } else { g.rows - 1 - i }
+        let found = if is_first { g.step(row.to_i64(), -1, 0, 1, is_disabled) } else { g.step(row.to_i64(), g.cols.to_i64(), 0, -1, is_disabled) }
+        if found is .Some(_) { return found }
+    }
+    .None
+}

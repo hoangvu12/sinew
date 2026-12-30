@@ -62,7 +62,7 @@ priv fn DialogPage.draw(p: DialogPage, mut v: ui.View<DialogMsg>) needs { Places
                 place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
                 place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v, "no") { move event => .Outer(event) } }
                 place(mut v, "save", "Save", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v =>
-                    if p.is_slow { p.save.part(mut v) { event => .Save(event) } } else { p.outer.close(mut v, "yes") { move event => .Outer(event) } }
+                    if p.is_slow { p.save.part(mut v) { move event => .Save(event) } } else { p.outer.close(mut v, "yes") { move event => .Outer(event) } }
                 }
             }
         }
@@ -78,7 +78,7 @@ priv fn DialogPage.on(mut p: DialogPage, move msg: DialogMsg, mut cmds: ui.Cmds<
         .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
         .Save(event) => if p.save.on(event) is .Some(_) {
             p.outer.pending = true
-            p.save.start(mut cmds) { event => .Save(event) }
+            p.save.start(mut cmds) { move event => .Save(event) }
         }
         .Saved => {
             p.save.finish()

@@ -1,0 +1,28 @@
+case a press and space change it, enter doesn't
+do 138 press control
+is control | true | true press mouse
+do 207 key Space
+is control | false | false press keyboard
+do 256 key Enter
+is control | false | -
+do 306 key Tab
+is after | false | -
+case one that can only be read
+set readOnly true
+do 153 key Tab
+is before | false read-only | -
+do 205 key Tab
+is control | false read-only | -
+do 259 key Space
+is control | false read-only | -
+do 304 press control
+is control | false read-only | -
+case a disabled one
+set checked true
+set disabled true
+do 152 key Tab
+is before | true | -
+do 204 key Tab
+is after | true | -
+do 253 press control
+is - | true | -

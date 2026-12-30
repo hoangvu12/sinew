@@ -1,0 +1,111 @@
+namespace sinew
+
+priv enum GridMsg {
+    Seat(GridFocus.Event)
+    Nothing
+}
+
+priv struct GridPage {
+    seats: GridFocus
+    shown: u64
+    top: u64 = 0
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn GridPage.open(settings: Settings) -> GridPage {
+    let given = settings.numbers("rows")
+    let rows: u64 = if given.is_empty() { 4 } else { given[0].to_u64() }
+    let seats = GridFocus { name: "seats", rows, cols: 6 }
+    if rows > 4 { seats.page_size = number(settings.text("page")).to_u64() }
+    GridPage {
+        seats, shown: if rows > 4 { number(settings.text("shown")).to_u64() } else { rows }
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+priv fn is_taken(cell: GridCell) -> bool {
+    let taken: Vec<str> = ["0:0", "0:2", "0:3", "3:5"]
+    taken.contains(cell_key(cell))
+}
+
+impl TestPage<GridMsg> for GridPage {
+    fn part(_p: GridPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => page.child("line").child("grid").child(name.split(":")[1]).child(after(name, "seat:"))
+        }
+    }
+
+    fn step(_p: GridPage, _word: str, _rest: str) -> Option<GridMsg> { .None }
+}
+
+priv fn GridPage.draw(p: GridPage, mut v: ui.View<GridMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 80.0 })
+            v.row("line", ui.Box {}) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                v.col("grid", ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+                    for row in p.top..p.top + p.shown { p.draw_row(mut v, row) }
+                }
+            }
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
+        }
+    }
+}
+
+priv fn GridPage.draw_row(p: GridPage, mut v: ui.View<GridMsg>, row: u64) needs { Places } {
+    v.row("$row", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+        for col in 0..p.seats.cols {
+            let cell = GridCell { row, col }
+            v.row(cell_key(cell), ui.Box.fixed(40.0, 32.0)) { mut v => v.space() }
+            if !is_taken(cell) { p.seats.cell(mut v, cell) { move event => .Seat(event) } }
+        }
+    }
+}
+
+priv fn GridPage.on(mut p: GridPage, move msg: GridMsg, mut cmds: ui.Cmds<GridMsg>) needs { Places } {
+    let .Seat(event) = move msg else { return }
+    let change = p.seats.on(event, mut cmds) { cell => is_taken(cell) }
+    let .Some(cell) = change.to else { return }
+    if cell.row < p.top { p.top = cell.row }
+    if cell.row >= p.top + p.shown { p.top = cell.row - p.shown + 1 }
+    if change.from != change.to { p.log.push("to ${cell_key(cell)} ${reason_word(change.reason)}${if change.shift { " shift" } else { "" }}") }
+}
+
+priv fn GridPage.snapshot(mut p: GridPage, scene: ui.Scene<GridMsg>) -> str needs { Places } {
+    let focused = focused_part(scene)
+    let focus = "-"
+    for name in ["before", "after"] { if focused == p.part(name) { focus = name.clone() } }
+    for row in p.top..p.top + p.shown {
+        for col in 0..p.seats.cols {
+            let name = "seat:${cell_key(GridCell { row, col })}"
+            if focused == p.part(name) { focus = name }
+        }
+    }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$focus | $events"
+}
+
+test "a grid moves focus like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("grid")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, GridPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
