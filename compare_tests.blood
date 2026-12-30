@@ -1,0 +1,358 @@
+namespace sinew
+
+priv trait TestPage<Msg> {
+    fn part(p: Self, name: str) -> ui.Id
+    fn step(p: Self, word: str, rest: str) -> Option<Msg>
+}
+
+priv struct TestWindow<P, Msg> {
+    page: P
+    scene: ui.Scene<Msg>
+    shell: ui.FakeShell = ui.FakeShell {}
+    now_ns: u64 = 1_000_000_000
+    held: ui.Mods = ui.Mods {}
+    is_active: bool = true
+}
+
+priv enum Act<Msg> {
+    Input(ui.Input)
+    Tell(Msg)
+    Settle
+    Pass { ms: u64 }
+}
+
+priv struct RecordedStep {
+    at_ms: u64
+    step: str
+    wanted: str = ""
+}
+
+pub struct Settings { given: Map<str, str> = Map.new() }
+
+pub fn Settings.text(s: Settings, name: str) -> str {
+    s.given.lookup(name) ?? ""
+}
+
+pub fn Settings.is_on(s: Settings, name: str) -> bool {
+    s.text(name) == "true"
+}
+
+pub fn Settings.words(s: Settings, name: str) -> Vec<str> {
+    if s.text(name).is_empty() { [] } else { s.text(name).split(",") }
+}
+
+pub fn Settings.numbers(s: Settings, name: str) -> Vec<f32> {
+    [number(word) for word in s.words(name)]
+}
+
+priv struct RecordedCase {
+    name: str
+    settings: Settings = Settings {}
+    steps: Vec<RecordedStep> = []
+}
+
+@inline
+priv fn first_difference<P: TestPage<Msg>, Msg: std.Clone + std.Storable>(
+    one: RecordedCase,
+    move page: P,
+    draw: |P, mut ui.View<Msg>| -> () from { draw },
+    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
+    snapshot: |mut TestWindow<P, Msg>| -> str from {},
+) -> str needs { Places } {
+    let window = test_window<P, Msg>(move page)
+    let is_animated = one.settings.is_on("animated")
+    run_acts(mut window, [.Settle], draw, on)
+    for recorded in one.steps {
+        let late = std.num.max(window.now_ns, 1_000_000_000 + recorded.at_ms * 1_000_000) - window.now_ns
+        run_acts(mut window, [.Pass { ms: late / 1_000_000 }], draw, on)
+        let .Some(acts) = acts_of(mut window, recorded.step) else { return "${one.name}: no such step, ${recorded.step}\n" }
+        run_acts(mut window, move acts, draw, on)
+        let seen = snapshot(mut window)
+        if is_animated && !recorded.step.starts_with("wait") { continue }
+        if seen != recorded.wanted {
+            return "${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
+        }
+    }
+    ""
+}
+
+priv fn table_differences(name: str, answer: (str, [str]) -> str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let found = ""
+    for line in std.sys.Fs.read_text("compare/$name.txt")?.lines() {
+        let sides = line.split(" => ")
+        let asked = sides[0].split(" | ")
+        let seen = answer(asked[0], asked.view_of()[1..asked.len()])
+        if seen != sides[1] { found.push("${sides[0]}\n  UI SDK ${sides[1]}\n  Sinew  $seen\n") }
+    }
+    found
+}
+
+priv fn recorded_cases(name: str) -> Vec<RecordedCase> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let cases: Vec<RecordedCase> = []
+    for line in std.sys.Fs.read_text("compare/$name.txt")?.lines() {
+        let (word, rest) = first_word(line)
+        if word == "case" {
+            cases.push(RecordedCase { name: rest })
+            continue
+        }
+        let last = cases.len() - 1
+        let (key, value) = first_word(rest)
+        match word {
+            "set" => cases[last].settings.given.insert(key, value)
+            "do" => cases[last].steps.push(RecordedStep { at_ms: number(key).to_u64(), step: value })
+            _ => {
+                let step = cases[last].steps.len() - 1
+                cases[last].steps[step].wanted = rest
+            }
+        }
+    }
+    cases
+}
+
+priv fn test_window<P, Msg: std.Clone + std.Storable>(move page: P) -> TestWindow<P, Msg> {
+    TestWindow { page: move page, scene: ui.Scene.open<Msg>(256, 640.0, 480.0) }
+}
+
+@inline
+priv fn run_acts<P, Msg: std.Clone + std.Storable>(
+    mut w: TestWindow<P, Msg>,
+    move acts: Vec<Act<Msg>>,
+    draw: |P, mut ui.View<Msg>| -> () from { draw },
+    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
+) needs { Places } {
+    for act in move acts {
+        match move act {
+            .Input(input) => route(mut w, input, draw, on)
+            .Settle => settle(mut w, draw, on)
+            .Tell(msg) => {
+                pump_all(mut w, ui.engine.InputDriver.for_dispatch(0), .On { msg: move msg }, draw, on)
+                settle(mut w, draw, on)
+            }
+            .Pass { ms } => {
+                w.now_ns += ms * 1_000_000
+                route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
+                settle(mut w, draw, on)
+            }
+        }
+    }
+}
+
+@inline
+priv fn settle<P, Msg: std.Clone + std.Storable>(
+    mut w: TestWindow<P, Msg>,
+    draw: |P, mut ui.View<Msg>| -> () from { draw },
+    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
+) needs { Places } {
+    for _ in 0..12u64 {
+        let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
+        let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
+        if is_due || w.scene.wants_frame_now() {
+            w.now_ns += 100_000
+            route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
+        }
+        let looked = look_at(mut w.scene, w.is_active)
+        for input in looked.inputs { route(mut w, input, draw, on) }
+        if looked.has_changed { w.scene.invalidate() } else if looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
+    }
+}
+
+@inline
+priv fn route<P, Msg: std.Clone + std.Storable>(
+    mut w: TestWindow<P, Msg>,
+    input: ui.Input,
+    draw: |P, mut ui.View<Msg>| -> () from { draw },
+    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
+) {
+    let mods = if input is .Key { mods, .. } { mods } else { w.held }
+    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { mods, time_ns: w.now_ns })
+    pump_all(mut w, driver, move pump, draw, on)
+}
+
+@inline
+priv fn pump_all<P, Msg: std.Clone + std.Storable>(
+    mut w: TestWindow<P, Msg>,
+    fresh: ui.engine.InputDriver,
+    move first: ui.engine.Pump<Msg>,
+    draw: |P, mut ui.View<Msg>| -> () from { draw },
+    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
+) {
+    let (driver, pump) = (fresh.clone(), move first)
+    loop {
+        match move pump {
+            .Done => break
+            .Draw => {
+                draw(w.page, mut w.scene.draft)
+                pump = driver.after_draw(mut w.scene)
+            }
+            .On { msg } => {
+                let cmds = ui.dispatch_prepare(mut w.scene)
+                on(mut w.page, move msg, mut cmds)
+                ui.dispatch_enqueue(mut w.scene, move cmds)
+                pump = driver.after_on(mut w.scene)
+            }
+        }
+    }
+}
+
+priv fn point_of<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, target: str) -> (f32, f32) {
+    let parts = target.split(",")
+    if parts.len() == 2 { return (number(parts[0]), number(parts[1])) }
+    let rect = w.scene.rect_of(w.page.part(target)) ?? ui.Rect.zero()
+    (rect.x + std.num.min(10.0, rect.w / 2.0), rect.y + rect.h / 2.0)
+}
+
+priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, step: str) -> Option<Vec<Act<Msg>>> {
+    let (word, rest) = first_word(step)
+    let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
+    let acts: Vec<Act<Msg>> = []
+    match word {
+        "key" => {
+            let names = rest.split("+")
+            let mods = w.held
+            for name in names { hold_key(mut mods, name, true) }
+            acts.push(.Input(.Key { key: key_named(names[names.len() - 1]), mods }))
+        }
+        "hold" => hold_key(mut w.held, rest, true)
+        "release" => hold_key(mut w.held, rest, false)
+        "type" => for letter in letters_of(rest) {
+            acts.push(.Input(if letter == " " { .Key { key: .Space, mods: w.held } } else { .Commit { text: letter.clone() } }))
+            acts.push(.Settle)
+        }
+        "wait" => for _ in 0..number(rest).to_u64() / 16 { acts.push(.Pass { ms: 16 }) }
+        "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
+        "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
+        "move" | "press" | "double" => {
+            let (x, y) = point_of(w, rest)
+            let hops: u64 = if word == "move" { 4 } else { 1 }
+            for hop in 1..=hops {
+                let part = hop.to_f32() / hops.to_f32()
+                acts.push(.Input(.Move { x: whole(from_x + (x - from_x) * part).to_f32(), y: whole(from_y + (y - from_y) * part).to_f32() }))
+                acts.push(.Settle)
+            }
+            let presses: u64 = match word {
+                "move" => 0
+                "press" => 1
+                _ => 2
+            }
+            for _ in 0..presses {
+                acts.push(.Input(.Down { x, y }))
+                acts.push(.Settle)
+                acts.push(.Input(.Up { x, y }))
+                acts.push(.Settle)
+            }
+        }
+        "activate" => acts.push(.Input(.Activate { id: w.page.part(rest) }))
+        "window" => {
+            w.is_active = rest == "active"
+            if !w.is_active { acts.push(.Input(.Cancel)) }
+        }
+        "back" => {
+            let (x, y) = point_of(w, after(rest, "at "))
+            w.is_active = true
+            acts.push(.Input(.Move { x, y }))
+            acts.push(.Input(.Down { x, y }))
+            acts.push(.Input(.Up { x, y }))
+        }
+        "resize" => {
+            let size = rest.split("x")
+            acts.push(.Input(.Resize { width: number(size[0]), height: number(size[1]) }))
+        }
+        "wheel" => {
+            for turn in rest.split(" ") {
+                acts.push(.Input(.Wheel { x: from_x, y: from_y, dy: number(turn), notch: true }))
+                acts.push(.Settle)
+                acts.push(.Pass { ms: 8 })
+            }
+            for _ in 0..60u64 { acts.push(.Pass { ms: 8 }) }
+        }
+        _ => {
+            let .Some(msg) = w.page.step(word, rest) else { return .None }
+            acts.push(.Tell(move msg))
+        }
+    }
+    acts.push(.Settle)
+    .Some(acts)
+}
+
+priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) {
+    match name {
+        "Shift" => mods.shift = is_held
+        "Alt" => mods.opt = is_held
+        "Control" => mods.ctrl = is_held
+        _ => ()
+    }
+}
+
+priv fn key_named(name: str) -> ui.KeyIn {
+    match name {
+        "Tab" => .Tab
+        "Enter" => .Enter
+        "Space" => .Space
+        "Escape" => .Escape
+        "Backspace" => .Backspace
+        "Delete" => .Delete
+        "ArrowDown" => .Down
+        "ArrowUp" => .Up
+        "ArrowLeft" => .Left
+        "ArrowRight" => .Right
+        "Home" => .Home
+        "End" => .End
+        "PageDown" => .PageDown
+        "PageUp" => .PageUp
+        "F2" => .F { n: 2 }
+        _ => .Char { ch: std.text.decode_char(name, 0).c }
+    }
+}
+
+priv fn focused_part<Msg>(scene: ui.Scene<Msg>) -> ui.Id needs { Places } {
+    if Places.kept_focus() is .Some(kept) { kept.id } else { scene.focused() }
+}
+
+priv fn part_says<Msg>(scene: ui.Scene<Msg>, id: ui.Id, flag: u8) -> bool {
+    scene.a11y.node(id) is .Some(part) && (part.flags & flag) != 0
+}
+
+priv fn first_word(text: str) -> (str, str) {
+    let words = text.split(" ")
+    (words[0].clone(), after(text, "${words[0]} "))
+}
+
+priv fn letters_of(text: str) -> Vec<str> {
+    let letters: Vec<str> = []
+    for letter in text.chars() {
+        let one = ""
+        std.text.push_char(mut one, letter)
+        letters.push(one)
+    }
+    letters
+}
+
+priv fn after(text: str, start: str) -> str {
+    if text.starts_with(start) { text[start.len()..text.len()].clone() } else { "" }
+}
+
+priv fn number(text: str) -> f32 {
+    std.num.parse_f32(text) ?? 0.0
+}
+
+priv fn whole(value: f32) -> i64 {
+    std.f32.floor(value + 0.5).to_i64()
+}
+
+priv fn joined(words: [str], between: str) -> str {
+    if words.is_empty() { "-" } else { std.text.join(words.to_vec(), between) }
+}
+
+priv fn rect_text(rect: ui.Rect) -> str {
+    "${whole(rect.x)},${whole(rect.y)},${whole(rect.w)},${whole(rect.h)}"
+}
+
+priv fn reason_word(reason: Reason) -> str {
+    let word = ""
+    for letter in letters_of(after("$reason", "Reason.")) {
+        let small = std.text.ascii_lower_str(letter)
+        if small != letter && !word.is_empty() { word.push("-") }
+        word.push(small)
+    }
+    word
+}

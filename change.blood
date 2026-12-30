@@ -3,37 +3,155 @@ namespace sinew
 /// Why something changed, in the words UI SDK uses.
 @derive(Copy, Eq, Hash, Show)
 pub enum Reason {
-    /// A press or a key on the part that opens and closes.
+    /// A press, Enter or Space on the part that opens, closes or toggles, or an arrow key that opens it.
     TriggerPress
-    /// The pointer came to rest on the trigger, or left.
+    /// The pointer rested on a trigger that opens on hover, or left it.
     TriggerHover
-    /// Focus came to the trigger.
+    /// Keyboard focus reached a trigger that opens on focus, like a tooltip's.
     TriggerFocus
-    /// A press on a part that closes.
-    ClosePress
-    /// The popup this one was opened from closed.
-    ParentClose
-    /// An item was chosen.
+    /// One of several was chosen: an item, a tab, a radio button.
     ItemPress
-    /// Typing on the trigger changed the value.
+    /// The part that closes was pressed.
+    ClosePress
+    /// A control of one part was pressed: a checkbox, a switch, a toggle.
+    Press
+    /// Arrow keys, Home or End moved the selection, typing picked an item, or Ctrl+A selected them all.
     ListNavigation
+    /// A link was pressed, which closes the navigation menu it is in.
+    LinkPress
+    /// The pointer moved onto an item, which highlighted it.
+    ItemHover
     /// A press beside the popup.
     OutsidePress
+    /// Escape, or the key that closes a submenu.
     EscapeKey
-    /// Focus went somewhere else.
+    /// Focus went somewhere else, or Tab moved it out.
     FocusOut
+    /// Keyboard focus moved in, which stops a carousel or brings a canvas item into view.
+    FocusIn
     /// Another window came to the front.
     WindowBlur
+    /// Another submenu, or another menu of the same menu bar, took over.
+    SubmenuSwitch
+    /// The popup it belongs to closed.
+    ParentClose
+    /// The part it sits beside is no longer drawn.
+    AnchorHidden
+    /// A press held on the trigger was let go outside the popup.
+    TriggerRelease
+    /// The selected item is gone, and another was picked.
+    ItemRemoved
+    /// The form went back to its first values.
+    Reset
+    /// A saved value was read back.
+    Restore
+    /// Another window or another copy of the app saved a new value.
+    StorageSync
+    /// A finger, mouse or pen dragged it away.
+    Swipe
+    /// A wheel, a touchpad or a scrollbar moved a carousel.
+    Scroll
+    /// A drawer's handle was pressed, which moved it to its next stop.
+    HandlePress
+    /// A key on a drawer's handle moved it between its stops.
+    HandleKey
+    /// The content or the window changed size, so it moved to the nearest stop or page that is left.
+    ContentResize
+    /// Going back, like Backspace in an empty command field.
+    Back
     /// Nothing the person did: the app asked for it, or nothing changes.
     Imperative
+    /// A keyboard shortcut.
+    Shortcut
+    /// Its time ran out, like a toast's.
+    Timeout
+    /// The work a closing part had started is finished.
+    Action
+    /// The part stopped being drawn while it was open.
+    Unmount
+    /// The part that clears the value was pressed.
+    ClearPress
+    /// Typing, pasting or dropping changed the text, or Enter kept it as the value.
+    InputChange
+    /// Up or Down brought back an earlier text.
+    HistoryKey
+    /// The remove part of a chip was pressed, or Backspace or Delete removed it.
+    RemovePress
+    /// Enter, or leaving the field, took over what was typed.
+    InputCommit
+    /// Arrow keys, Page Up, Page Down, Home or End changed a number.
+    StepKey
+    /// A press on a slider's track moved the nearest thumb there.
+    TrackPress
+    /// A thumb, a handle or an item was dragged.
+    Drag
+    /// The keyboard dropped an item in a new place, or an arrow key moved or resized a span.
+    MoveKey
+    /// Enter or a double press on a handle folded the panel beside it, or brought it back.
+    Collapse
+    /// A double press on a handle put it back where it started.
+    HandleReset
+    /// The group changed size, and its panels moved to stay within their limits.
+    Resize
+    /// The part that raises a number was pressed or held.
+    IncrementPress
+    /// The part that lowers a number was pressed or held.
+    DecrementPress
+    /// The mouse wheel changed a focused number.
+    Wheel
+    /// A drag beside a number changed it.
+    Scrub
+    /// A screen reader raised or lowered the value.
+    AccessibilityAdjust
+    /// Files, text or chips were dropped on it.
+    Drop
+    /// Files, text or chips were pasted.
+    Paste
+    /// Files were chosen in the system's file window.
+    Picker
+    /// The caret left the text a menu was opened for.
+    CaretMove
+    /// What was selected was cut.
+    Cut
+    Undo
+    Redo
+    ImageLoad
+    /// An image failed to load, or there is none.
+    ImageError
+    /// An image was replaced, so it loads from the start.
+    SrcChange
+    /// The part that shows a password, or starts and stops a carousel, was pressed.
+    TogglePress
+    /// The form was sent, which hides a shown password.
+    FormSubmit
+    PreviousPress
+    NextPress
+    FirstPress
+    LastPress
 }
 
 /// What the person used to cause a change.
 @derive(Copy, Eq, Hash, Show)
 pub enum Source {
     Mouse
+    Touch
+    Pen
     Keyboard
+    /// A screen reader or another assistive tool pressed the part.
+    Virtual
+    /// The app's own code.
     Programmatic
+    /// An AI agent acted for the person.
+    Agent
+}
+
+/// The value an interaction ended with, like where a slider was let go after many changes on the
+/// way. It is there to save or to record in an [[UndoStack]], and can't be refused.
+@derive(Eq)
+pub struct Commit<Value> {
+    pub value: Value
+    pub reason: Reason
+    pub source: Source
 }
 
 /// One entry of a list. `value` identifies it, `label` is what typing searches.

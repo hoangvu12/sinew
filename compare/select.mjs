@@ -1,26 +1,3 @@
-const fruits = [
-  { value: "apple", label: "Apple" },
-  { value: "banana", label: "Banana" },
-  { value: "blueberry", label: "Blueberry" },
-  { value: "cherry", label: "Cherry" },
-  { value: "grape", label: "Grape", disabled: true },
-  { value: "lemon", label: "Old lemon" },
-  { value: "mango", label: "Mango" },
-  { value: "orange", label: "Orange" },
-]
-
-const letters = "abcdefghijklmnopqrstuvwxyz"
-const towns = Array.from({ length: 60 }, (_, at) => ({
-  value: `town${at}`, label: `${letters[(at * 7) % 26]}town ${at}`, disabled: at % 13 === 5,
-}))
-const lists = { fruits, towns, uneven: towns }
-
-const defaults = {
-  items: "fruits", scrollPadding: 0,
-  values: [], multiple: false, readOnly: false, disabled: false, loop: true,
-  side: "bottom", align: "start", trigger: [40, 100, 160, 32], refuse: "", rtl: false, animated: false,
-}
-
 const cases = [
   ["each key opens it, and closing gives focus back", { values: ["cherry"] }, ["key Tab", "key Tab", "key Enter", "key Escape", "key Space", "key Escape", "key ArrowDown", "key Escape", "key ArrowUp", "key Escape", "key Home", "key Escape", "key End"]],
   ["arrows skip a disabled item and go around", {}, ["key Tab", "key Tab", "key Enter", "key ArrowUp", "key ArrowDown", "key ArrowDown", "key ArrowDown", "key ArrowDown", "key ArrowDown"]],
@@ -98,12 +75,10 @@ function longWalk(seed) {
   return [`walk ${seed}`, options, ["press trigger", ...Array.from({ length: 24 }, () => pick(longMoves, next))]]
 }
 
-const whole = ([name, given, steps]) => {
-  const options = { ...defaults, ...given }
-  return { name, options, steps, items: lists[options.items] }
-}
+const style = `
+  [data-part=trigger] { position: absolute; padding: 0; border: 0; }
+  [role=listbox] { margin: 0; padding: 4px; border: 0; width: max(120px, var(--anchor-width)); max-height: var(--available-height); overflow-y: auto; white-space: nowrap; outline: 0; }
+  [role=option] { width: 100%; overflow: hidden; }
+`
 
-export default {
-  cases: cases.map(whole),
-  walk: (seed) => whole(seed % 2 ? shortWalk(seed) : longWalk(seed)),
-}
+export default { cases, style, walk: (seed) => (seed % 2 ? shortWalk(seed) : longWalk(seed)) }

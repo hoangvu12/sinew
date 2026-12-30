@@ -241,7 +241,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             .Key { key: .Enter | .Space, .. } => change.press(id, payload, .Keyboard)
             _ => if !p.is_open() { change.next.trigger = .Some(id) }
         }
-        .Activated { id, payload } => change.press(id, payload, .Programmatic)
+        .Activated { id, payload } => change.press(id, payload, .Virtual)
         .Content { input } => match input.kind {
             .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
             .Key { key: .Tab, .. } => change.move_on(if input.mods.shift { .Back } else { .Forward })
