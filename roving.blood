@@ -1,0 +1,260 @@
+namespace sinew
+
+/// Which arrow keys move through a group.
+@derive(Copy, Eq, Hash, Show)
+pub enum Orientation {
+    Horizontal
+    Vertical
+    /// Down and the end of the line go forward.
+    Both
+    /// Each arrow goes to the nearest item on screen in its direction, for a board of cards placed
+    /// anywhere, a ring of actions or rows of different widths.
+    Spatial
+}
+
+/// One part of a group that arrow keys move through.
+@derive(Eq)
+pub struct RovingItem {
+    pub key: str
+    /// Whether it can't be used. Tab goes to an enabled item first.
+    pub disabled: bool = false
+    /// Whether it can take focus. Arrow keys skip one that can't.
+    pub focusable: bool = true
+    /// Whether Tab goes here before focus has been in the group, like a selected tab.
+    pub preferred: bool = false
+}
+
+/// A key pressed on an item. Hand it to [[RovingFocus.propose]].
+@derive(Eq)
+pub struct RovingFocus.Event {
+    pub key: str
+    pub input: ui.InputEvent
+    pub is_right_to_left: bool = false
+}
+
+/// Where a key moves focus. Set `to` to another item, or to `.None` to refuse the move.
+@derive(Eq)
+pub struct RovingFocus.Change {
+    pub from: str
+    pub to: Option<str>
+    /// Whether Shift was held, so a list can extend a range.
+    pub shift: bool
+}
+
+/// One Tab stop for a group of parts, and arrow keys between them. `name` tells it from the
+/// window's other groups.
+@derive(Eq)
+pub struct RovingFocus {
+    pub name: str
+    pub orientation: Orientation = .Vertical
+    /// Whether an arrow key goes around the ends.
+    pub wrap: bool = false
+    /// Whether Tab comes back to the item focused last, and not to the preferred one.
+    pub remember: bool = true
+}
+
+/// Makes the part drawn last an item of the group. A part that listens to input itself calls
+/// [[RovingFocus.join]] and hands its keys to [[RovingFocus.propose]].
+pub fn RovingFocus.item<Msg>(r: RovingFocus, mut v: ui.View<Msg>, item: RovingItem, wrap: (move RovingFocus.Event) -> Msg) needs { Places } {
+    r.join(mut v, item)
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if roving_step(key, input.mods, r.orientation, is_right_to_left) is .Some(_) {
+                .Send(wrap(RovingFocus.Event { key: item.key.clone(), input, is_right_to_left }))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Adds the part drawn last to the group, without listening to its keys.
+pub fn RovingFocus.join<Msg>(r: RovingFocus, mut v: ui.View<Msg>, item: RovingItem) needs { Places } {
+    if r.orientation is .Spatial { watch(last_part(v)) }
+    Places.join(Member {
+        id: last_part(v), group: ui.key(r.name), key: item.key.clone(), disabled: item.disabled
+        focusable: item.focusable, preferred: item.preferred, remember: r.remember
+    })
+}
+
+/// Where `event` would move focus, without moving it.
+pub fn RovingFocus.propose(r: RovingFocus, event: RovingFocus.Event) -> RovingFocus.Change needs { Places } {
+    let change = RovingFocus.Change { from: event.key.clone(), to: .None, shift: event.input.mods.shift }
+    let .Key { key, .. } = event.input.kind else { return change }
+    let .Some(step) = roving_step(key, event.input.mods, r.orientation, event.is_right_to_left) else { return change }
+    if r.orientation is .Spatial && step is .By(_) {
+        change.to = r.nearest(event.key, arrow_direction(key))
+        return change
+    }
+    let keys: Vec<str> = []
+    for member in Places.members(ui.key(r.name)) { if member.focusable { keys.push(member.key.clone()) } }
+    let found = keys.find_index { held => held == event.key }
+    let .Some(at) = found else { return change }
+    change.to = .Some(keys[moved_index(at, step, keys.len(), r.wrap)].clone())
+    change
+}
+
+/// Carries out what [[RovingFocus.propose]] returned.
+pub fn RovingFocus.apply<Msg>(r: RovingFocus, change: RovingFocus.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.to is .Some(key) && key != change.from { r.focus(key, mut cmds) }
+}
+
+/// [[RovingFocus.propose]] and [[RovingFocus.apply]] in one.
+pub fn RovingFocus.on<Msg>(r: RovingFocus, event: RovingFocus.Event, mut cmds: ui.Cmds<Msg>) -> RovingFocus.Change needs { Places } {
+    let change = r.propose(event)
+    r.apply(change, mut cmds)
+    change
+}
+
+/// Moves focus to an item. One that isn't drawn yet gets it once it is, unless the person goes
+/// elsewhere first.
+pub fn RovingFocus.focus<Msg>(r: RovingFocus, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    focus_member(ui.key(r.name), key, mut cmds)
+}
+
+/// The key of the box nearest `from` in a direction, or `.None` when none lies that way. Boxes
+/// inside a 45° cone come first, and distance to the side counts double.
+pub fn nearest_in_direction(from: ui.Rect, candidates: [(str, ui.Rect)], direction: Direction) -> Option<str> {
+    let best: Option<(str, f32, bool)> = .None
+    for (key, rect) in candidates {
+        let x = rect.x + rect.w / 2.0 - from.x - from.w / 2.0
+        let y = rect.y + rect.h / 2.0 - from.y - from.h / 2.0
+        let (ahead, aside) = match direction {
+            .Left => (-x, y)
+            .Right => (x, y)
+            .Up => (-y, x)
+            .Down => (y, x)
+            .Still => return .None
+        }
+        if ahead <= 0.0 { continue }
+        let side = std.f32.abs(aside)
+        let (score, is_in_cone) = (ahead + side * 2.0, side <= ahead)
+        let is_better = !(best is .Some(held)) || (is_in_cone && !held.2) || (is_in_cone == held.2 && score < held.1)
+        if is_better { best = .Some((key.clone(), score, is_in_cone)) }
+    }
+    if best is .Some(found) { .Some(found.0) } else { .None }
+}
+
+priv fn RovingFocus.nearest(r: RovingFocus, key: str, direction: Direction) -> Option<str> needs { Places } {
+    let from: Option<ui.Rect> = .None
+    let candidates: Vec<(str, ui.Rect)> = []
+    for member in Places.members(ui.key(r.name)) {
+        let .Some(rect) = Places.of(member.id) else { continue }
+        if member.key == key { from = .Some(rect) } else if member.focusable { candidates.push((member.key.clone(), rect)) }
+    }
+    nearest_in_direction(from?, candidates, direction)
+}
+
+priv fn arrow_direction(key: ui.KeyIn) -> Direction {
+    match key {
+        .Left => .Left
+        .Right => .Right
+        .Up => .Up
+        .Down => .Down
+        _ => .Still
+    }
+}
+
+/// Moves focus to the item that Tab goes to.
+pub fn RovingFocus.focus_stop<Msg>(r: RovingFocus, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    let group = ui.key(r.name)
+    if tab_stop(Places.members(group), group) is .Some(stop) { r.focus(stop.key, mut cmds) }
+}
+
+priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    Places.await_member(.Some(Awaited { group, key: key.clone() }))
+    for member in Places.members(group) { if member.key == key && member.focusable { cmds.focus(member.id) } }
+}
+
+priv fn leave_group<Msg>(input: ui.InputEvent) -> ui.Reply<Msg> needs { Places } {
+    Places.leave_group(if input.mods.shift { .Back } else { .Forward })
+    .Pass
+}
+
+priv fn roving_step(key: ui.KeyIn, mods: ui.Mods, orientation: Orientation, is_right_to_left: bool) -> Option<Step> {
+    if mods.opt || mods.ctrl || mods.cmd { return .None }
+    let forward: i64 = if is_right_to_left { -1 } else { 1 }
+    match key {
+        .Home => .Some(.First)
+        .End => .Some(.Last)
+        .Down if !(orientation is .Horizontal) => .Some(.By(1))
+        .Up if !(orientation is .Horizontal) => .Some(.By(-1))
+        .Right if !(orientation is .Vertical) => .Some(.By(forward))
+        .Left if !(orientation is .Vertical) => .Some(.By(-forward))
+        _ => .None
+    }
+}
+
+priv fn moved_index(at: u64, step: Step, count: u64, wrap: bool) -> u64 {
+    let last = count.to_i64() - 1
+    match step {
+        .First => 0
+        .Last => count - 1
+        .By(by) => {
+            let to = at.to_i64() + by
+            if wrap { ((to % count.to_i64() + count.to_i64()) % count.to_i64()).to_u64() } else { std.num.clamp(to, 0, last).to_u64() }
+        }
+    }
+}
+
+priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    let members = drawn_members(scene)
+    Places.arrange(members)
+    let before = scene.focused()
+    let leave = Places.take_leave()
+    if leave is .Some(way) && Places.focused_group() is .Some(group) {
+        for _ in 0..members.len() {
+            if !(member_at(members, scene.focused()) is .Some(on)) || on.group != group { break }
+            let _ = scene.eph.focus_to(ui.tab_focus(scene, way is .Back))
+        }
+    }
+    if Places.awaited() is .Some(awaited) {
+        let ready = members.find_index { member => member.group == awaited.group && member.key == awaited.key && member.focusable }
+        if ready is .Some(at) {
+            if scene.focused() != members[at].id { let _ = scene.eph.focus_to(members[at].id) }
+            Places.note_focus(.Some(members[at].clone()))
+            Places.await_member(.None)
+        } else {
+            let is_elsewhere = awaited.from is .Some(from) && from != scene.focused() && !scene.focused().is_none()
+            Places.await_member(if is_elsewhere { .None } else { .Some(Awaited { from: .Some(awaited.from ?? scene.focused()), ..awaited }) })
+        }
+    }
+    let on = member_at(members, scene.focused())
+    if on is .Some(member) && !scene.eph.pointer_focus && Places.focused_group() != .Some(member.group) {
+        if tab_stop(members, member.group) is .Some(stop) && stop.id != member.id {
+            let _ = scene.eph.focus_to(stop.id)
+            on = .Some(stop)
+        }
+    }
+    Places.note_focus(on)
+    scene.focused() != before
+}
+
+priv fn drawn_members<Msg>(scene: ui.Scene<Msg>) -> Vec<Member> needs { Places } {
+    let found: Vec<(u32, Member)> = []
+    for member in Places.joined() {
+        if scene.slab.v.decl.find(member.id) is .Some(node) { found.push((node, member.clone())) }
+    }
+    found.sort_by { (a: (u32, Member), b: (u32, Member)) -> Ordering => a.0.cmp(b.0) }
+    [member.1.clone() for member in found]
+}
+
+priv fn member_at(members: [Member], id: ui.Id) -> Option<Member> {
+    for member in members { if member.id == id { return .Some(member.clone()) } }
+    .None
+}
+
+priv fn tab_stop(members: [Member], group: ui.Id) -> Option<Member> needs { Places } {
+    let last = Places.last_member(group)
+    let (preferred, enabled, focusable): (Option<Member>, Option<Member>, Option<Member>) = (.None, .None, .None)
+    for member in members {
+        if member.group != group || !member.focusable { continue }
+        if member.remember && last == .Some(member.key.clone()) { return .Some(member.clone()) }
+        if focusable is .None { focusable = .Some(member.clone()) }
+        if member.disabled { continue }
+        if enabled is .None { enabled = .Some(member.clone()) }
+        if preferred is .None && member.preferred { preferred = .Some(member.clone()) }
+    }
+    if preferred is .Some(_) { preferred } else if enabled is .Some(_) { enabled } else { focusable }
+}
