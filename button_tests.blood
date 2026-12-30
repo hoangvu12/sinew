@@ -31,7 +31,7 @@ priv fn button_draw(p: ButtonPage, mut v: ui.View<ButtonMsg>) {
     v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
         plain_button(mut v, "before", .Beside)
         v.row("button", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
-        p.button.part(mut v) { event => .Button(event) }
+        p.button.part(mut v) { move event => .Button(event) }
         plain_button(mut v, "after", .Beside)
     }
 }
@@ -40,7 +40,7 @@ priv fn button_on(mut p: ButtonPage, move msg: ButtonMsg, mut cmds: ui.Cmds<Butt
     match move msg {
         .Button(event) => if p.button.on(event) is .Some(source) {
             p.presses.push(source_word(source))
-            if p.is_slow { p.button.start(mut cmds) { event => .Button(event) } }
+            if p.is_slow { p.button.start(mut cmds) { move event => .Button(event) } }
         }
         .Finish { error } => p.button.finish(error)
         .Beside => ()

@@ -1,0 +1,43 @@
+namespace sinew
+
+priv fn gauge_format(name: str) -> NumberFormat {
+    match name {
+        "tenths" => NumberFormat { style: .Percent, max_decimals: .Some(1) }
+        "gigabytes" => NumberFormat { style: .Unit { name: "GB" } }
+        _ => NumberFormat { style: .Percent }
+    }
+}
+
+priv fn given(text: str) -> Option<str> {
+    if text == "-" { .None } else { .Some(text.clone()) }
+}
+
+priv fn spoken_value(draw: (mut ui.View<u8>) -> ()) -> str {
+    let scene = ui.Scene.open<u8>(16, 100.0, 100.0)
+    let shell = ui.FakeShell {}
+    let _ = scene.step_with(0u8, mut shell, ui.OutlineText {}) { _, mut v =>
+        v.row("bar", ui.Box.fixed(60.0, 8.0)) { mut v => v.space() }
+        draw(mut v)
+    }
+    after(scene.a11y.speak(ui.key("bar")), "group, ")
+}
+
+priv fn gauge_answer(question: str, row: [str]) -> str {
+    let (min, max, format, value_label) = (parsed(row[1]), parsed(row[2]), gauge_format(row[3]), given(row[4]))
+    if question == "meter" {
+        let meter = Meter { value: parsed(row[0]), min, max, format, value_label }
+        return "${exact(meter.percent())}, ${meter.text()}, says ${spoken_value { mut v => meter.part(mut v) }}"
+    }
+    let progress = Progress { value: if row[0] == "-" { .None } else { .Some(parsed(row[0])) }, min, max, format, value_label }
+    let status = std.text.ascii_lower_str(after("${progress.status()}", "ProgressStatus."))
+    let text = progress.text()
+    let said = spoken_value { mut v => progress.part(mut v) }
+    "$status, ${exact_or_none(progress.percent())}, ${if text.is_empty() { "-" } else { text }}, says ${if said.is_empty() { "-" } else { said }}"
+}
+
+test "meters and progress bars read as UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = table_differences("gauge", gauge_answer)?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

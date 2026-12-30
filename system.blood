@@ -1,0 +1,46 @@
+namespace sinew
+
+/// A scheme as the system is set to, or `.Unknown` where nothing answers [[System]].
+@derive(Copy, Eq, Hash, Show)
+pub enum SystemColorScheme {
+    Light
+    Dark
+    Unknown
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum PointerPrecision {
+    /// A mouse, a touchpad or a pen.
+    Fine
+    /// A finger.
+    Coarse
+    None
+    Unknown
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum PointerHover {
+    Hover
+    None
+    Unknown
+}
+
+/// What the person points with, for behavior such as opening on a press where nothing hovers.
+@derive(Copy, Eq, Show)
+pub struct PointerKind {
+    /// The main pointer's precision: `.Coarse` on a tablet.
+    pub pointer: PointerPrecision = .Unknown
+    /// Whether the main pointer can hover.
+    pub hover: PointerHover = .Unknown
+    /// The most precise of all pointers: `.Fine` for a tablet with a touchpad.
+    pub any_pointer: PointerPrecision = .Unknown
+    /// Whether any of the pointers can hover.
+    pub any_hover: PointerHover = .Unknown
+}
+
+/// How the computer is set up now. The package `sinew.windows` answers it on Windows. Ask while you
+/// draw: [[run]] and [[look]] draw again when an answer changes.
+pub service System {
+    fn color_scheme() -> SystemColorScheme
+    fn pointer_kind() -> PointerKind
+}

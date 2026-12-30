@@ -1,0 +1,45 @@
+namespace sinew.windows
+
+priv const APPS_USE_LIGHT: u32 = 1
+priv const MOUSE_PRESENT: i32 = 19
+priv const DIGITIZER: i32 = 94
+priv const INTEGRATED_OR_EXTERNAL_TOUCH: i32 = 3
+priv const CONVERTIBLE_SLATE_MODE: i32 = 0x2003
+priv const SYSTEM_DOCKED: i32 = 0x2004
+priv const NO_SENSOR_NOT_SUPPORTED_OR_LAPTOP: u32 = 0xb0
+
+/// The functions of Windows that [[Live]] calls.
+pub extern service Api {
+    @target(os = "windows")
+    fn appearance(@ptr mut words: [u32], cap: u32) -> u32 = "blood_win_system_appearance"
+    @target(os = "windows")
+    fn metric(index: i32) -> i32 = "GetSystemMetrics"
+    @target(os = "windows")
+    fn rotation(mut state: u32) -> i32 = "GetAutoRotationState"
+}
+
+/// Answers [[sinew.System]] from the settings of Windows. Provide [[Api]] and this inside
+/// [[sinew.Places.Live]]. On other systems the answers are unknown.
+pub layer Live: sinew.System needs { Api } {
+    fn color_scheme() -> sinew.SystemColorScheme {
+        if !(std.os.target() is .Windows) { return .Unknown }
+        let words: [u32; 1] = [0]
+        let _ = Api.appearance(mut words, 1)
+        if words[0] & APPS_USE_LIGHT == 0 { .Dark } else { .Light }
+    }
+    fn pointer_kind() -> sinew.PointerKind {
+        if !(std.os.target() is .Windows) { return sinew.PointerKind {} }
+        let has_mouse = Api.metric(MOUSE_PRESENT) != 0
+        let has_touch = Api.metric(DIGITIZER) & INTEGRATED_OR_EXTERNAL_TOUCH != 0
+        let rotation: u32 = 0
+        let _ = Api.rotation(mut rotation)
+        let is_tablet = has_touch && rotation & NO_SENSOR_NOT_SUPPORTED_OR_LAPTOP == 0
+            && Api.metric(CONVERTIBLE_SLATE_MODE) == 0 && Api.metric(SYSTEM_DOCKED) == 0
+        let any_pointer: sinew.PointerPrecision = if has_mouse { .Fine } else if has_touch { .Coarse } else { .None }
+        let any_hover: sinew.PointerHover = if has_mouse { .Hover } else { .None }
+        sinew.PointerKind {
+            pointer: if is_tablet { .Coarse } else { any_pointer }, hover: if is_tablet { .None } else { any_hover }
+            any_pointer, any_hover
+        }
+    }
+}

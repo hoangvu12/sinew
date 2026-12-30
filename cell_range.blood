@@ -196,9 +196,9 @@ pub fn text_to_cells(text: str) -> Vec<Vec<str>> {
     let is_quoted = false
     let at: u64 = 0
     while at < text.len() {
-        let letter = letter_at(text, at)
+        let letter = letter_from(text, at)
         at += letter.len()
-        let next = letter_at(text, at)
+        let next = letter_from(text, at)
         if is_quoted {
             if letter != "\"" { cell.push(letter) } else if next == "\"" {
                 cell.push(letter)
@@ -219,7 +219,7 @@ pub fn text_to_cells(text: str) -> Vec<Vec<str>> {
     rows
 }
 
-priv fn letter_at(text: str, at: u64) -> str {
+priv fn letter_from(text: str, at: u64) -> str {
     if at < text.len() { text[at..at + std.text.decode_char(text, at).len].clone() } else { "" }
 }
 

@@ -1,0 +1,73 @@
+namespace sinew
+
+/// Checkboxes that share a list of checked values, with a parent that checks them all if there is
+/// one.
+@derive(Eq)
+pub struct CheckboxGroup {
+    /// The checked values, in the order of the items.
+    pub values: Vec<str> = []
+    pub disabled: bool = false
+    /// Whether the checkboxes can have focus but not change.
+    pub read_only: bool = false
+}
+
+/// A press on one of the checkboxes, or on the parent when `value` is `.None`.
+@derive(Eq)
+pub struct CheckboxGroup.Event {
+    pub value: Option<str>
+    pub source: Source
+}
+
+/// What a press does. Set `values` to `.None` to refuse it.
+@derive(Eq)
+pub struct CheckboxGroup.Change {
+    pub values: Option<Vec<str>>
+    pub reason: Reason
+    pub source: Source
+}
+
+pub fn CheckboxGroup.is_checked(g: CheckboxGroup, value: str) -> bool {
+    g.values.contains(value)
+}
+
+/// Checked when all `items` are, and indeterminate when some are.
+pub fn CheckboxGroup.parent_state(g: CheckboxGroup, items: [Item]) -> CheckedState {
+    let count: u64 = 0
+    for item in items { if g.is_checked(item.value) { count += 1 } }
+    if count == 0 { .Unchecked } else if count == items.len() { .Checked } else { .Indeterminate }
+}
+
+/// What `event` would change, without changing it. The parent checks every enabled item, or
+/// unchecks them once they all are.
+pub fn CheckboxGroup.propose(g: CheckboxGroup, event: CheckboxGroup.Event, items: [Item]) -> CheckboxGroup.Change {
+    let change = CheckboxGroup.Change { values: .None, reason: .ItemPress, source: event.source }
+    if g.read_only { return change }
+    let next = Selection { values: g.values.clone(), multiple: true }
+    if event.value is .Some(value) { next.toggle(value) } else { next.toggle_all(items) }
+    let values = in_order(next.values, items)
+    if values != g.values { change.values = .Some(values) }
+    change
+}
+
+/// Carries out what [[CheckboxGroup.propose]] returned.
+pub fn CheckboxGroup.apply(mut g: CheckboxGroup, change: CheckboxGroup.Change) {
+    if change.values is .Some(values) { g.values = values.clone() }
+}
+
+/// [[CheckboxGroup.propose]] and [[CheckboxGroup.apply]] in one, for an app that refuses nothing.
+pub fn CheckboxGroup.on(mut g: CheckboxGroup, event: CheckboxGroup.Event, items: [Item]) -> CheckboxGroup.Change {
+    let change = g.propose(event, items)
+    g.apply(change)
+    change
+}
+
+/// Makes the part drawn last the checkbox of an item.
+pub fn CheckboxGroup.item<Msg>(g: CheckboxGroup, mut v: ui.View<Msg>, item: Item, wrap: (move CheckboxGroup.Event) -> Msg) {
+    let checked = if g.is_checked(item.value) { CheckedState.Checked } else { CheckedState.Unchecked }
+    check_part(mut v, checked, g.disabled || item.disabled, g.read_only, { source => CheckboxGroup.Event { value: .Some(item.value.clone()), source } }, wrap)
+}
+
+/// Makes the part drawn last the parent, which checks or unchecks every item.
+pub fn CheckboxGroup.parent<Msg>(g: CheckboxGroup, mut v: ui.View<Msg>, items: [Item], wrap: (move CheckboxGroup.Event) -> Msg) {
+    check_part(mut v, g.parent_state(items), g.disabled, g.read_only, { source => CheckboxGroup.Event { value: .None, source } }, wrap)
+}

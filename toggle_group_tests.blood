@@ -1,0 +1,65 @@
+namespace sinew
+
+@derive(Eq)
+priv enum AlignMsg {
+    Group(ToggleGroup.Event)
+    Beside
+}
+
+priv struct AlignPage {
+    group: ToggleGroup
+    items: Vec<Item>
+    events: Vec<str> = []
+}
+
+impl TestPage<AlignMsg> for AlignPage {
+    fn part(_p: AlignPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: AlignPage, _word: str, _rest: str) -> Option<AlignMsg> {
+        .None
+    }
+}
+
+priv fn align_draw(p: AlignPage, mut v: ui.View<AlignMsg>) needs { Places } {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        plain_button(mut v, "before", .Beside)
+        for item in p.items {
+            v.row(item.value, ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.group.item(mut v, item) { move event => .Group(event) }
+        }
+        plain_button(mut v, "after", .Beside)
+    }
+}
+
+priv fn align_on(mut p: AlignPage, move msg: AlignMsg, mut cmds: ui.Cmds<AlignMsg>) needs { Places } {
+    let .Group(event) = move msg else { return }
+    let change = p.group.on(event, p.items, mut cmds)
+    if change.values is .Some(_) { p.events.push("${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn align_snapshot(mut w: TestWindow<AlignPage, AlignMsg>) -> str needs { Places } {
+    let events = joined(w.page.events, "; ")
+    w.page.events = []
+    "${name_of_focused(w, ["before", "left", "center", "right", "after"])} | ${joined(w.page.group.values, "+")} | $events"
+}
+
+test "a group of toggles does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("toggle_group")? {
+            let group = ToggleGroup.new("align")
+            group.values = one.settings.words("values")
+            group.multiple = one.settings.is_on("multiple")
+            group.deselectable = one.settings.text("deselectable") != "false"
+            group.disabled = one.settings.is_on("disabled")
+            let disabled = one.settings.text("disable")
+            let items = [Item { value: name.clone(), label: name.clone(), disabled: name == disabled } for name in ["left", "center", "right"]]
+            provide { Places.Live } {
+                found.push(first_difference(one, AlignPage { group, items }, { p, mut v => align_draw(p, mut v) }, { mut p, move msg, mut cmds => align_on(mut p, move msg, mut cmds) }) { mut w => align_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

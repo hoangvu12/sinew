@@ -1,0 +1,59 @@
+namespace sinew
+
+@derive(Copy, Eq)
+priv enum ToggleMsg {
+    Button(Toggle.Event)
+    Beside
+}
+
+priv struct TogglePage {
+    toggle: Toggle
+    events: Vec<str> = []
+}
+
+impl TestPage<ToggleMsg> for TogglePage {
+    fn part(_p: TogglePage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: TogglePage, _word: str, _rest: str) -> Option<ToggleMsg> {
+        .None
+    }
+}
+
+priv fn toggle_draw(p: TogglePage, mut v: ui.View<ToggleMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        plain_button(mut v, "before", .Beside)
+        v.row("button", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.toggle.part(mut v) { move event => .Button(event) }
+        plain_button(mut v, "after", .Beside)
+    }
+}
+
+priv fn toggle_on(mut p: TogglePage, msg: ToggleMsg) {
+    let .Button(event) = msg else { return }
+    let change = p.toggle.on(event)
+    if change.pressed is .Some(_) { p.events.push("${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn toggle_snapshot(mut w: TestWindow<TogglePage, ToggleMsg>) -> str needs { Places } {
+    let events = joined(w.page.events, "; ")
+    w.page.events = []
+    "${name_of_focused(w, ["before", "button", "after"])} | ${checked_word(w, "button")} | $events"
+}
+
+test "a toggle does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("toggle")? {
+            let toggle = Toggle {
+                pressed: if one.settings.text("pressed") == "mixed" { .Mixed } else { .Unpressed }
+                disabled: one.settings.is_on("disabled"), focusable_when_disabled: one.settings.is_on("focusable")
+            }
+            provide { Places.Live } {
+                found.push(first_difference(one, TogglePage { toggle }, { p, mut v => toggle_draw(p, mut v) }, { mut p, move msg, mut _cmds => toggle_on(mut p, msg) }) { mut w => toggle_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

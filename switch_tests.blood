@@ -1,0 +1,56 @@
+namespace sinew
+
+@derive(Copy, Eq)
+priv enum SwitchMsg {
+    Control(Switch.Event)
+    Beside
+}
+
+priv struct SwitchPage {
+    switch: Switch
+    events: Vec<str> = []
+}
+
+impl TestPage<SwitchMsg> for SwitchPage {
+    fn part(_p: SwitchPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: SwitchPage, _word: str, _rest: str) -> Option<SwitchMsg> {
+        .None
+    }
+}
+
+priv fn switch_draw(p: SwitchPage, mut v: ui.View<SwitchMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        plain_button(mut v, "before", .Beside)
+        v.row("control", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.switch.part(mut v) { move event => .Control(event) }
+        plain_button(mut v, "after", .Beside)
+    }
+}
+
+priv fn switch_on(mut p: SwitchPage, msg: SwitchMsg) {
+    let .Control(event) = msg else { return }
+    let change = p.switch.on(event)
+    if change.checked is .Some(next) { p.events.push("$next ${reason_word(change.reason)} ${source_word(change.source)}") }
+}
+
+priv fn switch_snapshot(mut w: TestWindow<SwitchPage, SwitchMsg>) -> str needs { Places } {
+    let events = joined(w.page.events, "; ")
+    w.page.events = []
+    "${name_of_focused(w, ["before", "control", "after"])} | ${checked_word(w, "control")} | $events"
+}
+
+test "a switch does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("switch")? {
+            let page = SwitchPage { switch: Switch { checked: one.settings.is_on("checked"), disabled: one.settings.is_on("disabled"), read_only: one.settings.is_on("readOnly") } }
+            provide { Places.Live } {
+                found.push(first_difference(one, move page, { p, mut v => switch_draw(p, mut v) }, { mut p, move msg, mut _cmds => switch_on(mut p, msg) }) { mut w => switch_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

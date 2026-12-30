@@ -419,3 +419,9 @@ priv fn name_of_focused<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, names: [st
     for name in names { if w.page.part(name) == focused { return name.clone() } }
     "-"
 }
+
+priv fn checked_word<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, name: str) -> str {
+    let heard = w.scene.a11y.speak(w.page.part(name)).split(", ")
+    let checked = if heard.contains("checked") { "true" } else if heard.contains("mixed") { "mixed" } else { "false" }
+    if heard.contains("read-only") { "$checked read-only" } else { checked }
+}
