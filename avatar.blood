@@ -37,7 +37,11 @@ pub struct Avatar.Change {
     pub reason: Reason
 }
 
-/// Starts to count [[Avatar.fallback_delay]]. Call it once, when the avatar comes on screen.
+pub fn Avatar.new() -> Avatar {
+    Avatar {}
+}
+
+/// Starts to count [[Avatar.fallback_delay]]. Call it when you start to load the first image.
 pub fn Avatar.start<Msg>(a: Avatar, mut cmds: ui.Cmds<Msg>, wrap: (move Avatar.Event) -> Msg) {
     cmds.after(a.fallback_delay, wrap(.Waited))
 }

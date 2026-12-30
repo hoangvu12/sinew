@@ -1,0 +1,78 @@
+namespace sinew
+
+/// Where a value is kept under an id, apart from every other id.
+@derive(Eq)
+pub enum ValueStorage {
+    /// Until it is removed, in a file in the app's own folder.
+    Local { id: str }
+    /// While the app runs.
+    Session { id: str }
+}
+
+/// Keeps values. Give your app [[Storage.Live]].
+pub service Storage {
+    /// Whether a value can be kept there now. A later [[Storage.set]] can still fail.
+    fn is_available(at: ValueStorage) -> bool
+    /// The value kept there, or `.None` when there is none or it can't be read.
+    fn get(at: ValueStorage) -> Option<str>
+    /// Returns whether the value was kept, which fails on a full disk.
+    fn set(at: ValueStorage, value: str) -> bool
+    /// Returns whether the value is gone.
+    fn remove(at: ValueStorage) -> bool
+}
+
+/// Keeps `.Local` values in the folder `app` of the person's settings folder, which is
+/// `%APPDATA%\app` on Windows.
+pub layer Storage.Live(move app: str): Storage needs { std.sys.Fs, std.sys.Env } {
+    let session: std.sync.Mutex<Map<str, str>> = std.sync.Mutex.new<Map<str, str>>(Map.new())
+    fn is_available(at: ValueStorage) -> bool {
+        at is .Session || folder_for(app) is .Some
+    }
+    fn get(at: ValueStorage) -> Option<str> {
+        match at {
+            .Session { id } => session.with { mut held => held.lookup(id) }
+            .Local { id } => {
+                let folder = folder_for(app)?
+                try { .Some(std.sys.Fs.read_text(file_in(folder, id))?) } catch { _ => .None }
+            }
+        }
+    }
+    fn set(at: ValueStorage, value: str) -> bool {
+        match at {
+            .Session { id } => {
+                session.with { mut held => held.insert(id.clone(), value.clone()) }
+                true
+            }
+            .Local { id } => {
+                let .Some(folder) = folder_for(app) else { return false }
+                try { std.sys.write_text(file_in(folder, id), value)?; true } catch { _ => false }
+            }
+        }
+    }
+    fn remove(at: ValueStorage) -> bool {
+        match at {
+            .Session { id } => {
+                session.with { mut held => held.remove(id) }
+                true
+            }
+            .Local { id } => {
+                let .Some(folder) = folder_for(app) else { return false }
+                let file = file_in(folder, id)
+                try {
+                    if std.sys.Fs.exists(file)? { std.sys.Fs.remove(file)? }
+                    true
+                } catch { _ => false }
+            }
+        }
+    }
+}
+
+priv fn folder_for(app: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let settings = std.sys.config_dir()?
+    let folder = std.path.join(settings, app)
+    try { std.sys.Fs.make_dir_all(folder)?; .Some(folder) } catch { _ => .None }
+}
+
+priv fn file_in(folder: str, id: str) -> str {
+    std.path.join(folder, "storage-${std.text.to_hex(std.bytes.Bytes.into_vec(std.text.into_bytes(id.clone())))}")
+}

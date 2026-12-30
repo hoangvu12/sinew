@@ -16,14 +16,14 @@ pub struct Button {
     priv turn: u64 = 0
 }
 
-pub fn Button.new() -> Button {
-    Button {}
-}
-
 @derive(Copy, Eq)
 pub enum Button.Event {
     Pressed { source: Source }
     Waited { turn: u64 }
+}
+
+pub fn Button.new() -> Button {
+    Button {}
 }
 
 /// Follows an event. Returns how the button was pressed when its action has to run.

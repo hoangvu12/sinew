@@ -1,0 +1,28 @@
+case a choice is saved, and back when the app opens again
+do 93 set compact
+is compact | compact
+do 144 set huge
+is compact | compact
+do 194 again
+is compact | compact
+do 246 set cozy
+is cozy | cozy
+do 294 again
+is cozy | cozy
+case another copy of the app saves a choice, or removes it
+do 92 elsewhere roomy
+is roomy | roomy
+do 143 elsewhere huge
+is cozy | huge
+do 192 elsewhere compact
+is compact | compact
+do 243 elsewhere 
+is cozy | -
+case a choice that can't be saved stays until the app closes
+set blocked true
+do 73 set compact
+is compact | -
+do 125 elsewhere 
+is compact | -
+do 174 again
+is cozy | -

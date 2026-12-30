@@ -6,7 +6,8 @@ priv const WARM_NS: u64 = 400_000_000
 
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
-/// `direction` is the way the app's language is read.
+/// `direction` is the way the app's language is read. The id of a part in it starts with
+/// `ui.key("layers")`, as in `ui.key("layers").child("page").child("name")`.
 pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let is_page_free = for popup in Places.popups() { if popup.is_open() && !keeps_press(popup) { break true } } else { false }
     v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v =>
