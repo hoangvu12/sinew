@@ -10,6 +10,7 @@ enum Msg {
     Select { step: str }
     Focus { step: str }
     Line(sinew.Connect.Event)
+    NewStep { input: ui.InputEvent }
 }
 
 struct State {
@@ -23,6 +24,9 @@ struct State {
     selected: str = ""
     line: sinew.Connect
     lines: Vec<sinew.Connect.Pair>
+    steps: Vec<(str, ui.Rect)>
+    new_step: sinew.Drag
+    preview: Option<sinew.DragPreview> = .None
     said: str = ""
 }
 
@@ -53,28 +57,26 @@ fn start() -> State {
         canvas: sinew.Viewport.new("canvas")
         line: sinew.Connect.new("ports")
         lines: [sinew.Connect.Pair { from: "New order out", to: "Send receipt in" }]
+        steps: [
+            ("New order", ui.Rect.new(40.0, 104.0, 150.0, 56.0))
+            ("Send receipt", ui.Rect.new(340.0, 32.0, 150.0, 56.0))
+            ("Update stock", ui.Rect.new(340.0, 176.0, 150.0, 56.0))
+            ("Ask for review", ui.Rect.new(1040.0, 330.0, 150.0, 56.0))
+        ]
+        new_step: sinew.Drag.new()
     }
 }
 
-fn steps() -> Vec<(str, ui.Rect)> {
-    [
-        ("New order", ui.Rect.new(40.0, 104.0, 150.0, 56.0))
-        ("Send receipt", ui.Rect.new(340.0, 32.0, 150.0, 56.0))
-        ("Update stock", ui.Rect.new(340.0, 176.0, 150.0, 56.0))
-        ("Ask for review", ui.Rect.new(1040.0, 330.0, 150.0, 56.0))
-    ]
-}
-
-fn ports() -> Vec<sinew.Item> {
+fn ports(s: State) -> Vec<sinew.Item> {
     let all: Vec<sinew.Item> = []
-    for (step, _) in steps() {
+    for (step, _) in s.steps {
         for side in ["in", "out"] { all.push(sinew.Item { value: "$step $side", label: step.clone() }) }
     }
     all
 }
 
-fn port_at(port: str) -> (f32, f32) {
-    for (step, rect) in steps() {
+fn port_at(s: State, port: str) -> (f32, f32) {
+    for (step, rect) in s.steps {
         if port == "$step in" { return (rect.x, rect.y + rect.h / 2.0) }
         if port == "$step out" { return (rect.x + rect.w, rect.y + rect.h / 2.0) }
     }
@@ -102,6 +104,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.queue.floating(mut v, s.songs) { mut v => if s.queue.draft is .Some(draft) { card(mut v, "card", draft.key, .Lifted, 44.0) } }
         s.outline.floating(mut v, s.pages) { mut v => if s.outline.draft is .Some(draft) { card(mut v, "card", draft.key, .Lifted, 32.0) } }
         s.board.floating(mut v, s.lists) { mut v => if s.board.draft is .Some(draft) { card(mut v, "card", draft.key, .Lifted, 40.0) } }
+        if s.preview is .Some(preview) { preview.draw(mut v, "new step") { mut v => chip(mut v, "New step") } }
     }
 }
 
@@ -150,6 +153,9 @@ fn outline(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 fn flow(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     v.row("flow title", ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
         title(mut v, "When an order comes in")
+        chip(mut v, "New step")
+        sinew.Places.pass_over(v.scope_id().child("New step"), .Always)
+        v.on_input { move input => if s.new_step.wants(input) { .Send(.NewStep { input }) } else { .Pass } }
         v.space()
         button(mut v, "Zoom out", .Canvas(.ZoomBy { factor: 0.8, around: .None }))
         button(mut v, "Zoom in", .Canvas(.ZoomBy { factor: 1.25, around: .None }))
@@ -158,7 +164,7 @@ fn flow(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     let edge = v.style(ui.Style { bg: color(0x151517), border: color(if s.canvas.is_panning() { ACCENT } else { LINE }), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child("canvas") })
     s.canvas.frame(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 280.0 }, style: edge }, { move event => .Canvas(event) }) { mut v =>
         lines(mut v, s)
-        for (step, rect) in steps() {
+        for (step, rect) in s.steps {
             s.canvas.place(mut v, step, rect) { mut v =>
                 card(mut v, "card", step, if s.selected == step { .Lifted } else { .Still }, rect.h, v.scope_id().child("card"))
                 v.on_click(.Select { step: step.clone() })
@@ -172,8 +178,8 @@ fn flow(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
                 }
             }
         }
-        for port in ports() {
-            let (x, y) = port_at(port.value)
+        for port in ports(s) {
+            let (x, y) = port_at(s, port.value)
             s.canvas.place(mut v, port.value, ui.Rect.new(x - 8.0, y - 8.0, 16.0, 16.0)) { mut v =>
                 let ink = match s.line.role(port.value, { from, to => takes(s, from, to) }) { .Some(.Source) | .Some(.Target) => ACCENT, .Some(.Candidate) => TEXT, .None => LINE }
                 v.rect("port", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(PANEL), border: color(ink), border_w: 2.0, radius: 8.0, animate: true, focus_for: v.scope_id().child("port") }) })
@@ -185,8 +191,8 @@ fn flow(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 
 fn lines(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     let (at, seen) = (s.canvas.at, s.canvas.visible())
-    let all: Vec<((f32, f32), (f32, f32), u32)> = [(port_at(line.from), port_at(line.to), MUTED) for line in s.lines]
-    if s.line.draft is .Some(draft) { all.push((port_at(draft.from), s.canvas.to_canvas(draft.x, draft.y), ACCENT)) }
+    let all: Vec<((f32, f32), (f32, f32), u32)> = [(port_at(s, line.from), port_at(s, line.to), MUTED) for line in s.lines]
+    if s.line.draft is .Some(draft) { all.push((port_at(s, draft.from), s.canvas.to_canvas(draft.x, draft.y), ACCENT)) }
     v.canvas("lines", ui.Size { w: seen.w * at.zoom, h: seen.h * at.zoom }) { mut c, _time =>
         for (from, to, rgb) in all {
             let (start, end) = (ui.canvas.Pt.new(at.x + from.0 * at.zoom, at.y + from.1 * at.zoom), ui.canvas.Pt.new(at.x + to.0 * at.zoom, at.y + to.1 * at.zoom))
@@ -194,6 +200,11 @@ fn lines(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
             c.cubic_bezier(start, start.translate(reach, 0.0), end.translate(-reach, 0.0), end, ui.canvas.StrokeStyle { width: 2.0, ink: ui.Color.from_rgb(rgb, 1.0) })
         }
     }
+}
+
+fn chip(mut v: ui.View<Msg>, label: str) {
+    let face = v.style(ui.Style { bg: color(PANEL), border: color(ACCENT), border_w: 1.0, radius: 6.0, pad: ui.Insets { left: 10.0, top: 4.0, right: 10.0, bottom: 4.0 } })
+    v.row(label, ui.Box { w: .Hug, h: .Hug, style: face }) { mut v => v.text("label", label, v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 12.0 } })) }
 }
 
 fn button(mut v: ui.View<Msg>, label: str, move msg: Msg) {
@@ -205,7 +216,7 @@ fn button(mut v: ui.View<Msg>, label: str, move msg: Msg) {
 @derive(Copy, Eq)
 enum Look { Still, Lifted, Slot }
 
-fn look(is_dragging: bool, is_moving: bool) -> Look {
+priv fn look(is_dragging: bool, is_moving: bool) -> Look {
     if is_dragging { .Slot } else if is_moving { .Lifted } else { .Still }
 }
 
@@ -242,16 +253,30 @@ fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { sinew.Places
             if change.message() is .Some(zoom) { s.say(sinew.zoom_message(zoom)) }
         }
         .Line(event) => {
-            let change = s.line.propose(event, ports()) { from, to => takes(s, from, to) }
+            let change = s.line.propose(event, ports(s)) { from, to => takes(s, from, to) }
             if change.made is .Some(pair) { s.lines.push(pair.clone()) }
             if change.message() is .Some(message) { s.say(sinew.connect_message(message)) }
             s.line.apply(change)
+        }
+        .NewStep { input } => match s.new_step.follow(input) {
+            .Moved(moved) => {
+                let preview = s.preview ?? sinew.DragPreview { start: input.rect }
+                s.preview = .Some(sinew.DragPreview { dx: preview.dx + moved.movement_x, dy: preview.dy + moved.movement_y, ..preview })
+            }
+            .Ended { canceled, .. } => {
+                let at = s.canvas.to_canvas(input.rect.x + input.x, input.rect.y + input.y)
+                if !canceled && s.canvas.visible().contains(at.0, at.1) {
+                    s.steps.push(("Step ${s.steps.len() + 1}", ui.Rect.new(at.0 - 75.0, at.1 - 28.0, 150.0, 56.0)))
+                }
+                s.preview = .None
+            }
+            _ => ()
         }
         .Fit => {
             let _ = s.canvas.on(.Fit { rect: ui.Rect.new(40.0, 32.0, 1150.0, 354.0), padding: ui.Insets.all(24.0), max_zoom: 1.0 })
         }
         .Select { step } => s.selected = step
-        .Focus { step } => for (name, rect) in steps() {
+        .Focus { step } => for (name, rect) in s.steps {
             if name == step { let _ = s.canvas.on(.Reveal { rect, padding: ui.Insets.all(24.0) }) }
         }
         .Board(event) => {

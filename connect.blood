@@ -131,9 +131,9 @@ pub fn Connect.apply(mut c: Connect, move change: Connect.Change) needs { Places
     c = change.next
 }
 
-/// [[Connect.propose]] and [[Connect.apply]] in one.
-pub fn Connect.on(mut c: Connect, move event: Connect.Event, ports: [Item], takes: (str, str) -> bool) -> Connect.Change needs { Places } {
-    let change = c.propose(move event, ports, takes)
+/// [[Connect.propose]] and [[Connect.apply]] in one, for ports that take a line from any other.
+pub fn Connect.on(mut c: Connect, move event: Connect.Event, ports: [Item]) -> Connect.Change needs { Places } {
+    let change = c.propose(move event, ports) { _, _ => true }
     c.apply(change.clone())
     change
 }
