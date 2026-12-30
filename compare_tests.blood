@@ -11,6 +11,7 @@ priv struct TestWindow<P, Msg> {
     shell: ui.FakeShell = ui.FakeShell {}
     now_ns: u64 = 1_000_000_000
     held: ui.Mods = ui.Mods {}
+    button: ui.Button = .Left
     is_active: bool = true
     said: Vec<str> = []
 }
@@ -177,7 +178,7 @@ priv fn route<P, Msg: std.Clone + std.Storable>(
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
 ) {
     let mods = if input is .Key { mods, .. } { mods } else { w.held }
-    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { mods, time_ns: w.now_ns })
+    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { button: w.button, mods, time_ns: w.now_ns })
     pump_all(mut w, driver, move pump, draw, on)
 }
 
@@ -224,6 +225,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []
+    w.button = if rest == "middle" { .Middle } else { .Left }
     match word {
         "key" => {
             let names = rest.split("+")
@@ -231,8 +233,8 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             for name in names { hold_key(mut mods, name, true) }
             acts.push(.Input(.Key { key: key_named(names[names.len() - 1]), mods }))
         }
-        "hold" => hold_key(mut w.held, rest, true)
-        "release" => hold_key(mut w.held, rest, false)
+        "hold" => if rest == "Space" { acts.push(.Input(.Key { key: .Space, mods: w.held })) } else { hold_key(mut w.held, rest, true) }
+        "release" => if w.page.step(word, rest) is .Some(msg) { acts.push(.Tell(msg)) } else { hold_key(mut w.held, rest, false) }
         "type" => for letter in letters_of(rest) {
             acts.push(.Input(if letter == " " { .Key { key: .Space, mods: w.held } } else { .Commit { text: letter.clone() } }))
             acts.push(.Settle)
@@ -279,7 +281,9 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         }
         "wheel" => {
             for turn in rest.split(" ") {
-                acts.push(.Input(.Wheel { x: from_x, y: from_y, dy: number(turn), notch: true }))
+                let sides = turn.split(",")
+                let dx = if sides.len() == 2 { number(sides[0]) } else { 0.0 }
+                acts.push(.Input(.Wheel { x: from_x, y: from_y, dx, dy: number(sides[sides.len() - 1]), notch: true }))
                 acts.push(.Settle)
                 acts.push(.Pass { ms: 8 })
             }

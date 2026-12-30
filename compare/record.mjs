@@ -38,8 +38,8 @@ const words = {
   hold: (page, name) => page.keyboard.down(name),
   release: (page, name) => page.keyboard.up(name),
   wait: (page, ms) => page.waitForTimeout(Number(ms)),
-  down: (page) => page.mouse.down(),
-  up: (page) => page.mouse.up(),
+  down: (page, button) => page.mouse.down({ button: button || "left" }),
+  up: (page, button) => page.mouse.up({ button: button || "left" }),
   window: (page, state) => page.evaluate(switchWindow, state === "active"),
   activate: (page, target) => page.locator(`[data-part="${target}"]`).evaluate((part) => part.click()),
   async back(page, point) {
@@ -51,7 +51,10 @@ const words = {
     return page.setViewportSize({ width, height })
   },
   async wheel(page, turns) {
-    for (const turn of turns.split(" ")) await page.mouse.wheel(0, Number(turn))
+    for (const turn of turns.split(" ")) {
+      const [dy, dx = 0] = turn.split(",").map(Number).reverse()
+      await page.mouse.wheel(dx, dy)
+    }
     await page.waitForTimeout(500)
   },
   async move(page, target) {
