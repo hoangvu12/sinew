@@ -79,7 +79,7 @@ priv fn NumberInputPage.on(mut p: NumberInputPage, move msg: NumberInputMsg, mut
 
 priv fn NumberInputPage.snapshot(mut p: NumberInputPage, scene: ui.Scene<NumberInputMsg>) -> str needs { Places } {
     let focus = focused_name(p, scene, ["field", "before", "after", "down", "up"])
-    let caret = if focus == "field" { caret_text(scene, p.input.field) } else { "-" }
+    let caret = if focus == "field" { caret_text(p.input.field) } else { "-" }
     let events = joined(p.log, "; ")
     p.log.clear()
     let text = if p.input.field.value.is_empty() { "-" } else { p.input.field.value.clone() }

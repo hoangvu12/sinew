@@ -73,7 +73,7 @@ priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<Inp
 
 priv fn InputPage.snapshot(mut p: InputPage, scene: ui.Scene<InputMsg>) -> str needs { Places } {
     let focus = focused_name(p, scene, ["field", "before", "after", "clear"])
-    let caret = if focus == "field" { caret_text(scene, p.input.field) } else { "-" }
+    let caret = if focus == "field" { caret_text(p.input.field) } else { "-" }
     let events = joined(p.log, "; ")
     p.log.clear()
     let value = if p.input.is_filled() { p.input.field.value.clone() } else { "-" }

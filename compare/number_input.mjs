@@ -14,6 +14,7 @@ export default {
   cases: [
     ["typing in a price", { value: 1234.5, format: "dollars", min: 0 }, ["press 170,116", "key Backspace", "type a", "type -", "type 75", "key Enter", "press before"]],
     ["typing past the bounds and off the steps", { value: 10, min: 0, max: 20, step: 5 }, ["key Tab", "key Tab", "type 99", "key Enter", "key Backspace", "key Backspace", "type 7", "key Tab", "key Shift+Tab", "key Delete", "press before", "press 170,116", "type 99", "key ArrowDown"]],
+    ["a press before the first digit", { value: 1234567 }, ["press 73,116", "type 9"]],
     ["keys", { value: 5, min: 0, max: 20 }, ["key Tab", "key Tab", "key ArrowUp", "key Alt+ArrowUp", "key Shift+ArrowUp", "hold ArrowDown", "hold ArrowDown", "release ArrowDown", "key PageDown", "key End", "key ArrowUp", "key Home", "key ArrowLeft", "type 1", "key ArrowUp"]],
     ["home and end move the caret without bounds", { value: 25 }, ["press 170,116", "key Home", "type -", "key End", "type 0", "key Enter", "key Backspace", "type 0", "key Enter"]],
     ["a held button", { value: 5, max: 9 }, ["press 170,116", "move up", "down", "wait 700", "up", "press down", "activate down"]],

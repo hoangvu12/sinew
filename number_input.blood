@@ -96,8 +96,9 @@ pub fn NumberInput.propose(n: NumberInput, move event: NumberInput.Event) -> Num
             change.next.is_leaving = false
             change.next.is_focused = false
             change.finish_text()
-        } else if Places.is_focus_from_keyboard() {
-            change.next.field.select_all()
+        } else {
+            change.next.join_groups(Places.caret())
+            if Places.is_focus_from_keyboard() { change.next.field.select_all() }
         }
         .Due { turn } => if turn == n.turn { change.on_due() }
         .Set { value } => {
@@ -182,6 +183,16 @@ priv fn NumberInput.show(mut n: NumberInput) {
     if n.is_focused { format.grouping = false }
     let text = if n.value is .Some(value) { format_number(value, format) } else { "" }
     if text != n.field.value { n.field.set(text) }
+}
+
+priv fn NumberInput.join_groups(mut n: NumberInput, caret: Option<Caret>) {
+    if n.is_focused { return }
+    n.is_focused = true
+    let grouped = n.field.value.clone()
+    n.show()
+    let .Some(at) = caret else { return }
+    let (before, through) = (grouped[0..at.start].clone(), grouped[0..at.end].clone())
+    n.field.select(before.replace(n.format.group, "").len(), through.replace(n.format.group, "").len())
 }
 
 priv fn NumberInput.typed(n: NumberInput) -> Option<f64> {
@@ -279,9 +290,7 @@ priv fn NumberInput.Change.finish_text(mut c: NumberInput.Change) {
 priv fn NumberInput.Change.on_input(mut c: NumberInput.Change, input: ui.InputEvent) {
     match input.kind {
         .Focus => {
-            c.next.is_focused = true
             c.next.is_leaving = false
-            if !c.next.is_edited { c.next.show() }
             c.later = .Some(.Settle)
         }
         .Blur => {

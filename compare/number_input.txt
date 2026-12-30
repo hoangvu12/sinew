@@ -2,218 +2,224 @@ case typing in a price
 set value 1234.5
 set format dollars
 set min 0
-do 317 press 170,116
+do 382 press 170,116
 is $1234.50 | 8,8 | field | down up | - | -
-do 371 key Backspace
+do 440 key Backspace
 is $1234.5 | 7,7 | field | down up | - | -
-do 432 type a
+do 488 type a
 is $1234.5 | 7,7 | field | down up | - | -
-do 469 type -
+do 538 type -
 is $1234.5 | 7,7 | field | down up | - | -
-do 521 type 75
+do 585 type 75
 is $1234.575 | 9,9 | field | down up | - | value 1234.57 input-change; value 1234.575 input-change
-do 567 key Enter
+do 634 key Enter
 is $1235.00 | 8,8 | field | down up | - | value 1235 input-commit; commit 1235 input-commit
-do 618 press before
+do 684 press before
 is $1,235.00 | - | before | down up | - | -
 case typing past the bounds and off the steps
 set value 10
 set min 0
 set max 20
 set step 5
-do 345 key Tab
+do 428 key Tab
 is 10 | - | before | down up | - | -
-do 396 key Tab
+do 480 key Tab
 is 10 | 0,2 | field | down up | - | -
-do 448 type 99
+do 533 type 99
 is 99 | 2,2 | field | down up | - | value 9 input-change
-do 496 key Enter
+do 579 key Enter
 is 20 | 2,2 | field | down | - | value 20 input-commit; commit 20 input-commit
-do 547 key Backspace
+do 628 key Backspace
 is 2 | 1,1 | field | down up | - | value 2 input-change
-do 596 key Backspace
+do 679 key Backspace
 is - | 0,0 | field | down up | - | value null input-change
-do 647 type 7
+do 731 type 7
 is 7 | 1,1 | field | down up | - | value 7 input-change
-do 696 key Tab
+do 778 key Tab
 is 5 | - | after | down up | - | value 5 input-commit; commit 5 input-commit
-do 746 key Shift+Tab
+do 828 key Shift+Tab
 is 5 | 0,1 | field | down up | - | -
-do 795 key Delete
+do 878 key Delete
 is - | 0,0 | field | down up | - | value null input-change
-do 845 press before
+do 928 press before
 is - | - | before | down up | - | commit null input-change
-do 912 press 170,116
+do 994 press 170,116
 is - | 0,0 | field | down up | - | -
-do 962 type 99
+do 1046 type 99
 is 99 | 2,2 | field | down up | - | value 9 input-change
-do 1012 key ArrowDown
+do 1095 key ArrowDown
 is 20 | 2,2 | field | down | - | value 20 step-key; commit 20 step-key
+case a press before the first digit
+set value 1234567
+do 345 press 73,116
+is 1234567 | 0,0 | field | down up | - | -
+do 402 type 9
+is 91234567 | 1,1 | field | down up | - | value 91234567 input-change
 case keys
 set value 5
 set min 0
 set max 20
-do 362 key Tab
+do 304 key Tab
 is 5 | - | before | down up | - | -
-do 419 key Tab
+do 360 key Tab
 is 5 | 0,1 | field | down up | - | -
-do 478 key ArrowUp
+do 405 key ArrowUp
 is 6 | 1,1 | field | down up | - | value 6 step-key; commit 6 step-key
-do 529 key Alt+ArrowUp
+do 455 key Alt+ArrowUp
 is 6.1 | 3,3 | field | down up | - | value 6.1 step-key; commit 6.1 step-key
-do 579 key Shift+ArrowUp
+do 504 key Shift+ArrowUp
 is 16 | 2,2 | field | down up | - | value 16 step-key; commit 16 step-key
-do 629 hold ArrowDown
+do 554 hold ArrowDown
 is 15 | 2,2 | field | down up | - | value 15 step-key
-do 678 hold ArrowDown
+do 605 hold ArrowDown
 is 14 | 2,2 | field | down up | - | value 14 step-key
-do 728 release ArrowDown
+do 654 release ArrowDown
 is 14 | 2,2 | field | down up | - | commit 14 step-key
-do 777 key PageDown
+do 703 key PageDown
 is 4 | 1,1 | field | down up | - | value 4 step-key; commit 4 step-key
-do 828 key End
+do 754 key End
 is 20 | 2,2 | field | down | - | value 20 step-key; commit 20 step-key
-do 877 key ArrowUp
+do 804 key ArrowUp
 is 20 | 2,2 | field | down | - | -
-do 927 key Home
+do 854 key Home
 is 0 | 1,1 | field | up | - | value 0 step-key; commit 0 step-key
-do 977 key ArrowLeft
+do 904 key ArrowLeft
 is 0 | 0,0 | field | up | - | -
-do 1029 type 1
+do 954 type 1
 is 10 | 1,1 | field | down up | - | value 10 input-change
-do 1078 key ArrowUp
+do 1003 key ArrowUp
 is 11 | 2,2 | field | down up | - | value 11 step-key; commit 11 step-key
 case home and end move the caret without bounds
 set value 25
-do 343 press 170,116
+do 319 press 170,116
 is 25 | 2,2 | field | down up | - | -
-do 393 key Home
+do 373 key Home
 is 25 | 0,0 | field | down up | - | -
-do 446 type -
+do 422 type -
 is -25 | 1,1 | field | down up | - | value -25 input-change
-do 492 key End
+do 469 key End
 is -25 | 3,3 | field | down up | - | -
-do 547 type 0
+do 522 type 0
 is -250 | 4,4 | field | down up | - | value -250 input-change
-do 592 key Enter
+do 569 key Enter
 is -250 | 4,4 | field | down up | - | commit -250 input-change
-do 642 key Backspace
+do 619 key Backspace
 is -25 | 3,3 | field | down up | - | value -25 input-change
-do 693 type 0
+do 671 type 0
 is -250 | 4,4 | field | down up | - | value -250 input-change
-do 742 key Enter
+do 719 key Enter
 is -250 | 4,4 | field | down up | - | -
 case a held button
 set value 5
 set max 9
-do 293 press 170,116
+do 333 press 170,116
 is 5 | 1,1 | field | down up | - | -
-do 348 move up
+do 385 move up
 is 5 | 1,1 | field | down up | - | -
-do 458 down
+do 501 down
 is 6 | 1,1 | field | down up | - | value 6 increment-press
-do 507 wait 700
+do 552 wait 700
 is 9 | 1,1 | field | down | - | value 7 increment-press; value 8 increment-press; value 9 increment-press
-do 1240 up
+do 1285 up
 is 9 | 1,1 | field | down | - | commit 9 increment-press
-do 1291 press down
+do 1335 press down
 is 8 | 1,1 | field | down up | - | value 8 decrement-press; commit 8 decrement-press
-do 1340 activate down
+do 1384 activate down
 is 7 | 1,1 | field | down up | - | value 7 decrement-press; commit 7 decrement-press
 case a held button that the mouse leaves
 set value 1234
-do 339 move down
+do 316 move down
 is 1,234 | - | - | down up | - | -
-do 456 down
+do 433 down
 is 1233 | 4,4 | field | down up | - | value 1233 decrement-press
-do 506 move after
+do 483 move after
 is 1233 | 4,4 | field | down up | - | -
-do 623 wait 700
+do 599 wait 700
 is 1233 | 4,4 | field | down up | - | -
-do 1355 up
+do 1333 up
 is 1233 | 4,4 | field | down up | - | commit 1233 decrement-press
 case the wheel
 set value 5
 set wheel true
-do 304 move field
+do 330 move field
 is 5 | - | - | down up | - | -
-do 422 wheel -100
+do 448 wheel -100
 is 5 | - | - | down up | - | -
-do 987 press 170,116
+do 1014 press 170,116
 is 5 | 1,1 | field | down up | - | -
-do 1036 wheel -100 -100 100
+do 1064 wheel -100 -100 100
 is 6 | 1,1 | field | down up | - | value 6 wheel; value 7 wheel; value 6 wheel; commit 6 wheel
-do 1671 type 0
+do 1699 type 0
 is 60 | 2,2 | field | down up | - | value 60 input-change
-do 1720 wheel 100
+do 1747 wheel 100
 is 59 | 2,2 | field | down up | - | value 59 wheel; commit 59 wheel
 case a drag beside it
 set value 0.5
 set format percent
 set step 0.01
 set max 0.6
-do 287 press 170,116
+do 346 press 170,116
 is 50% | 3,3 | field | down up | - | -
-do 343 move scrub
+do 397 move scrub
 is 50% | 3,3 | field | down up | - | -
-do 453 down
+do 513 down
 is 50% | 3,3 | field | down up | scrubbing | -
-do 502 move 70,116
+do 562 move 70,116
 is 60% | 3,3 | field | down | scrubbing | value 0.52 scrub; value 0.55 scrub; value 0.57 scrub; value 0.6 scrub
-do 619 move 200,116
+do 679 move 200,116
 is 60% | 3,3 | field | down | scrubbing | -
-do 735 move 100,116
+do 796 move 100,116
 is 10% | 3,3 | field | down up | scrubbing | value 0.48 scrub; value 0.35 scrub; value 0.23 scrub; value 0.1 scrub
-do 852 up
+do 912 up
 is 10% | 3,3 | field | down up | - | commit 0.1 scrub
-do 902 press scrub
+do 963 press scrub
 is 10% | 0,3 | field | down up | - | -
-do 953 type 9
+do 1013 type 9
 is 9 | 1,1 | field | down up | - | value 0.09 input-change
 case a drag upward
 set points 10
 set vertical true
-do 333 move scrub
+do 343 move scrub
 is - | - | - | down up | - | -
-do 451 down
+do 460 down
 is - | - | - | down up | scrubbing | -
-do 500 move 50,81
+do 512 move 50,81
 is 3 | - | - | down up | scrubbing | value 1 scrub; value 2 scrub; value 3 scrub
-do 616 up
+do 626 up
 is 3 | - | - | down up | - | commit 3 scrub
 case read-only
 set value 5
 set readOnly true
 set min 0
-do 297 press field
+do 358 press field
 is 5 | - | field | - | - | -
-do 365 key ArrowUp
+do 425 key ArrowUp
 is 5 | - | field | - | - | -
-do 415 activate up
+do 475 activate up
 is 5 | - | field | - | - | -
-do 464 press scrub
+do 524 press scrub
 is 5 | - | - | - | - | -
 case disabled
 set value 1500
 set disabled true
-do 296 press field
+do 339 press field
 is 1,500 | - | - | - | - | -
-do 364 activate up
+do 407 activate up
 is 1,500 | - | - | - | - | -
-do 414 press scrub
+do 456 press scrub
 is 1,500 | - | - | - | - | -
 case a refused value
 set value 55
 set refuse 56
-do 329 press 170,116
+do 337 press 170,116
 is 55 | 2,2 | field | down up | - | -
-do 379 key ArrowUp
+do 388 key ArrowUp
 is 55 | 2,2 | field | down up | - | value 56 step-key
-do 430 key Backspace
+do 440 key Backspace
 is 5 | 1,1 | field | down up | - | value 5 input-change
-do 478 key Enter
+do 487 key Enter
 is 5 | 1,1 | field | down up | - | commit 5 input-change
-do 533 type 6
+do 539 type 6
 is 56 | 2,2 | field | down up | - | value 56 input-change
-do 578 key Enter
+do 588 key Enter
 is 5 | 1,1 | field | down up | - | value 56 input-commit

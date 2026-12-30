@@ -18,16 +18,8 @@ priv fn test_page<Msg: std.Clone>(mut v: ui.View<Msg>, move pressed: Msg, body: 
     }
 }
 
-priv fn caret_text<Msg>(scene: ui.Scene<Msg>, field: ui.TextField) -> str {
+priv fn caret_text(field: ui.TextField) -> str needs { Places } {
     if field.read_only { return "-" }
-    let (start, end) = (field.selection.start(), field.selection.end())
-    if scene.eph.caret is .Some(caret) {
-        start = caret.at.to_u64()
-        end = start
-    }
-    if scene.eph.selection is .Some(range) {
-        start = std.num.min(range.anchor, range.head).to_u64()
-        end = std.num.max(range.anchor, range.head).to_u64()
-    }
-    "${field.value[0..start].char_count()},${field.value[0..end].char_count()}"
+    let caret = Places.caret() ?? Caret { start: field.selection.start(), end: field.selection.end() }
+    "${field.value[0..caret.start].char_count()},${field.value[0..caret.end].char_count()}"
 }
