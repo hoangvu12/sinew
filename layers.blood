@@ -130,6 +130,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     next.focus = scene.focused()
     next.tabs = [stop.id for stop in tab_stops(scene, stack)]
     next.focus_is_in = stack.around(path_to(scene, next.focus))
+    if !next.focus.is_none() && next.focus == Places.moving_to() { scene.eph.pointer_focus = next.is_held || Places.is_moved_by_pointer() }
     next.is_from_pointer = scene.eph.pointer_focus
     if !told.is_empty() { next.restores_pointer_focus = .Some(next.is_from_pointer) }
     let has_changed = next.focus_is_in != seen.focus_is_in || next.open != seen.open
@@ -347,6 +348,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if stack.is_cover(part) {
             focus_part(mut scene, seen.focus)
+            scene.eph.pointer_focus = seen.is_from_pointer
         }
         for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
         let beside = stack.beside(press, seen.open)

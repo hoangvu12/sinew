@@ -291,7 +291,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
         }
         .Close { value } => {
             change.value = value
-            change.ask(false, .ClosePress, if Places.seen().is_from_pointer { .Mouse } else { .Keyboard })
+            change.ask(false, .ClosePress, if Places.seen().is_held { .Mouse } else { .Keyboard })
         }
         .Escape => change.dismiss(.EscapeKey, .Keyboard)
         .Shortcut { id, payload } => if p.is_open() { change.ask(false, .Shortcut, .Keyboard) } else { change.open_by(.Code, id, payload, .Shortcut, .Keyboard) }
@@ -329,6 +329,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     if change.tab is .Some(way) && (open == .Some(false) || !(tab_mode(p) is .Close)) { Places.pass_tab(way) }
     if open == .Some(false) && change.reason is .WindowBlur && takes_focus(p) { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     if change.waits is .Some(time) { cmds.after(time, wrap(.Waited { wait: change.next.wait })) }
+    if open is .Some(_) { Places.note_mover(change.source is .Mouse || (!(change.source is .Keyboard) && Places.seen().is_from_pointer)) }
     let payload = change.payload.clone()
     p = change.next
     if payload is .Some(chosen) { p.payload = chosen.clone() }

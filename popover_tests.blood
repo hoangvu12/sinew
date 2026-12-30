@@ -18,6 +18,7 @@ priv struct PopoverPage {
     is_empty: bool
     is_grouped: bool
     is_untitled: bool
+    shows_ring: bool
     is_gone: bool = false
     log: Vec<str> = []
 }
@@ -32,7 +33,7 @@ priv fn PopoverPage.open(settings: Settings) -> PopoverPage {
     if settings.text("align") == "end" { outer.position.align = .End }
     outer.dismissible = settings.text("dismissible") != "false"
     if settings.text("initialFocus") == "none" { outer.initial_focus = .None }
-    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_grouped: settings.is_on("grouped"), is_untitled: settings.is_on("untitled") }
+    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_grouped: settings.is_on("grouped"), is_untitled: settings.is_on("untitled"), shows_ring: settings.is_on("ring") }
 }
 
 impl TestPage<PopoverMsg> for PopoverPage {
@@ -105,8 +106,9 @@ priv fn PopoverPage.snapshot(mut p: PopoverPage, scene: ui.Scene<PopoverMsg>) ->
     let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
     p.log.clear()
     let focus = name_among(p, scene, ["trigger", "other", "before", "after", "popup", "left", "right", "first", "nest", "close", "inner", "deep"])
+    let ring = if p.shows_ring && scene.focus_visible() { " ring" } else { "" }
     let says = if popup is .Some(_) { scene.a11y.speak(p.part("popup")) } else { "-" }
-    "${rect_or_dash(popup)} | $arrow | $says | ${rect_or_dash(shown_rect(p.inner, scene))} | $focus | ${p.outer.payload} | $events"
+    "${rect_or_dash(popup)} | $arrow | $says | ${rect_or_dash(shown_rect(p.inner, scene))} | $focus$ring | ${p.outer.payload} | $events"
 }
 
 priv fn is_beside(side: Side) -> bool {

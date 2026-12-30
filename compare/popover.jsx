@@ -6,10 +6,11 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name}${open ? "open" : "close"} ${reason}`)
 
-function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, grouped, untitled, dismissible, initialFocus }) {
+function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, grouped, untitled, dismissible, initialFocus, ring }) {
   const [payload, setPayload] = useState("one")
   const [isGone, setIsGone] = useState(false)
   window.steps = { gone: () => setIsGone(true) }
+  window.showsRing = ring
   return (
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
@@ -65,7 +66,7 @@ window.snapshot = () => {
     arrow: popup ? Math.round(parseFloat(document.querySelector("[data-part=arrow]").style.left || document.querySelector("[data-part=arrow]").style.top)) : "-",
     says: popup ? spoken(document.querySelector("[data-part=popup]")) : "-",
     inner: inner ? rounded([inner.x, inner.y, inner.width, inner.height]) : "-",
-    focus: partOf(document.activeElement),
+    focus: partOf(document.activeElement) + (window.showsRing && document.activeElement.matches(":focus-visible") ? " ring" : ""),
     payload: document.querySelector("[data-part=payload]").textContent,
     events: takeReports(),
   }
