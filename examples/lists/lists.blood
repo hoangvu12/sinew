@@ -24,11 +24,13 @@ fn group(name: str, labels: [str]) -> Vec<sinew.Item> {
 fn start() -> State {
     let food = sinew.Select.new("food")
     food.searches = true
+    food.selection.multiple = true
     food.popup.exit = std.time.millis(150)
     food.popup.max_height = .Some(300.0)
     food.scroll.padding = 5.0
-    let items = group("Fruit", ["Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange"])
-    items[4].disabled = true
+    let items: Vec<sinew.Item> = [sinew.Item { value: "all", label: "Everything", selects_all: true }]
+    items.append_move(group("Fruit", ["Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange"]))
+    items[5].disabled = true
     items.append_move(group("Vegetables", ["Broccoli", "Carrot", "Leek", "Onion", "Pepper", "Potato", "Spinach"]))
     State { food, items }
 }
@@ -36,7 +38,7 @@ fn start() -> State {
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
         let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
-        v.col("page", ui.Box { w: .Fill, h: .Fill, style: page }) { mut v => food_button(s, mut v) }
+        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v => food_button(s, mut v) }
         food_list(s, mut v)
     }
 }
@@ -49,6 +51,13 @@ fn food_button(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.text_box("value", if chosen.is_empty() { "Pick some food" } else { chosen }, .Fill, .Hug, ink)
     }
     s.food.trigger(mut v) { move event => .Food(event) }
+    let button = v.scope_id().child("button")
+    if !s.food.selection.values.is_empty() {
+        let quiet = v.style(ui.Style { hover_bg: color(0x222226), radius: 8.0, pad: sides(12.0) })
+        let ink = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 14.0 } })
+        v.row("clear", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center, style: quiet }) { mut v => v.text("label", "Clear", ink) }
+        s.food.clear(mut v, button) { move event => .Food(event) }
+    }
 }
 
 fn food_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -67,11 +76,32 @@ fn food_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     food.panel(mut v, frame, { move event => .Food(event) }) { mut v =>
         food.search(mut v, "Search", ui.FieldSpec { h: .Fixed { pt: 40.0 }, style: field }) { move event => .Food(event) }
         v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
-        if found.is_empty() { v.text_box("empty", "Nothing found", .Fill, .Hug, note) }
-        food.rows(mut v, found, ui.Box { pad: ui.Insets.all(if found.is_empty() { 0.0 } else { 5.0 }) }) { mut v =>
-            for item in found { row(food, found, item, mut v) }
+        arrow(food, .Up, mut v)
+        food.rows(mut v, found, ui.Box { pad: ui.Insets.all(5.0) }) { mut v =>
+            for i in 0..found.len() {
+                if sinew.starts_group(found, i) { heading(found[i].group, mut v) }
+                row(food, found, found[i], mut v)
+            }
+        }
+        arrow(food, .Down, mut v)
+        if sinew.result_count(found) == 0 {
+            v.text_box("empty", "Nothing found", .Fill, .Hug, note)
+            v.describe_live_polite()
         }
     }
+}
+
+fn arrow(food: sinew.Select, way: sinew.ScrollWay, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let ink = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 10.0 } })
+    food.scroll_arrow(mut v, way, ui.Box { h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }, { move event => .Food(event) }) { mut v =>
+        v.text("mark", if way is .Up { "▲" } else { "▼" }, ink)
+    }
+}
+
+fn heading(group: str, mut v: ui.View<Msg>) {
+    let ink = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 12.0 }, pad: ui.Insets { left: 10.0, top: 10.0, right: 10.0, bottom: 4.0 } })
+    v.text_box("group $group", group, .Fill, .Hug, ink)
+    v.describe_heading()
 }
 
 fn row(food: sinew.Select, found: [sinew.Item], item: sinew.Item, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -79,7 +109,12 @@ fn row(food: sinew.Select, found: [sinew.Item], item: sinew.Item, mut v: ui.View
     let ink = v.style(ui.Style { color: color(if item.disabled { 0x5a5a61 } else { TEXT }), font: ui.Font { size_pt: 14.0 } })
     food.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, style: face }, { move event => .Food(event) }) { mut v =>
         v.text_box("label", item.label, .Fill, .Hug, ink)
-        if food.selection.contains(item.value) { v.text("check", "✓", ink) }
+        let held = if item.selects_all { food.selection.checked(found) } else if food.selection.contains(item.value) { sinew.Checked.Checked } else { sinew.Checked.Unchecked }
+        match held {
+            .Checked => v.text("check", "✓", ink)
+            .Indeterminate => v.text("some", "–", ink)
+            .Unchecked => ()
+        }
     }
 }
 
