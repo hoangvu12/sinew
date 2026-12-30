@@ -3,6 +3,7 @@ namespace sinew
 @derive(Eq)
 priv enum PreviewMsg {
     Preview(Preview.Event)
+    Escape
     Nothing
 }
 
@@ -31,6 +32,7 @@ impl TestPage<PreviewMsg> for PreviewPage {
 
 priv fn PreviewPage.draw(p: PreviewPage, mut v: ui.View<PreviewMsg>) needs { Places } {
     v.col("page", ui.Box.fill()) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Escape)
         v.rect("before", ui.Box.fixed(60.0, 30.0))
         v.on_click(.Nothing)
         v.row("fonts", ui.Box {}) { mut v =>
@@ -45,6 +47,7 @@ priv fn PreviewPage.draw(p: PreviewPage, mut v: ui.View<PreviewMsg>) needs { Pla
 }
 
 priv fn PreviewPage.on(mut p: PreviewPage, move msg: PreviewMsg, mut cmds: ui.Cmds<PreviewMsg>) needs { Places } {
+    if msg is .Escape { p.log.push("escape") }
     let .Preview(event) = move msg else { return }
     let before = p.preview.shown.clone()
     let change = p.preview.on(event, mut cmds)
@@ -65,7 +68,7 @@ test "options are tried before they are chosen like UI SDK's" {
         let found = ""
         for one in recorded_cases("preview")? {
             provide { Places.Live } {
-                found.push(first_difference(one, PreviewPage { preview: Preview.new("fonts", "sans"), has_keys: one.settings.is_on("keys") }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                found.push(first_difference(one, PreviewPage { preview: Preview.new("fonts", if one.settings.is_given("value") { one.settings.text("value") } else { "sans" }), has_keys: one.settings.is_on("keys") }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
                     let said = take_said(mut w)
                     w.page.snapshot(w.scene, said)
                 })

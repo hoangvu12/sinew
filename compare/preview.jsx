@@ -3,14 +3,15 @@ import { createParts } from "@ui-sdk/react/primitive"
 import { partOf, report, show, takeReports, takeSaid } from "./page.jsx"
 
 let preview
+let chosen
 const isDisabled = (key) => key === "wide"
 
 const fonts = definePrimitive({
   name: "fonts",
-  state: () => ({ value: "sans", preview: null, focused: null }),
+  state: () => ({ value: chosen, preview: null, focused: null }),
   api: (context) => {
     const change = createChange(context)
-    const roving = createRovingFocus(context, { slot: "font", key: "focused", orientation: () => "horizontal", focusable: ({ key }) => !isDisabled(key) })
+    const roving = createRovingFocus(context, { slot: "font", key: "focused", orientation: () => "horizontal", focusable: ({ key }) => !isDisabled(key), preferred: ({ key }) => key === context.store.get().value })
     preview = createPreview(context, {
       key: "preview",
       slot: "font",
@@ -49,7 +50,8 @@ const fonts = definePrimitive({
 })
 const parts = createParts(fonts, { root: "div", font: "button" })
 
-function Page({ keys }) {
+function Page({ keys, value = "sans" }) {
+  chosen ??= value
   window.hasKeys = keys
   window.steps = { show: (value) => preview.show(value), clear: () => preview.clear() }
   return (
@@ -67,6 +69,8 @@ function Page({ keys }) {
     </>
   )
 }
+
+document.addEventListener("keydown", (event) => event.key === "Escape" && !event.defaultPrevented && report("escape"))
 
 window.snapshot = () => ({
   shown: document.querySelector("output").textContent,

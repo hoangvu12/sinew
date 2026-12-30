@@ -6,7 +6,7 @@ pub enum Preview.Event {
     Mouse { value: str, input: ui.InputEvent }
     Key(RovingFocus.Event)
     /// Focus left the option it was on.
-    Left { value: str }
+    Left
     Show { value: str }
     Clear
 }
@@ -52,7 +52,6 @@ pub fn Preview.current(p: Preview) -> str {
 /// Makes the part drawn last an option.
 pub fn Preview.option<Msg>(p: Preview, mut v: ui.View<Msg>, item: Item, wrap: (move Preview.Event) -> Msg) needs { Places } {
     let is_right_to_left = v.rtl()
-    watch(last_part(v))
     p.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: item.disabled, focusable: !item.disabled, preferred: item.value == p.value })
     v.describe_label(item.label)
     v.describe_radio(item.value == p.value)
@@ -64,7 +63,7 @@ pub fn Preview.option<Msg>(p: Preview, mut v: ui.View<Msg>, item: Item, wrap: (m
             .Key { key, .. } => if is_plain_press(input) || (key is .Escape && p.shown is .Some(_)) || roving_step(key, input.mods, p.roving.orientation, is_right_to_left) is .Some(_) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
             } else { .Pass }
-            .Blur => if p.shown == .Some(item.value.clone()) { .Send(wrap(.Left { value: item.value.clone() })) } else { .Pass }
+            .Blur => if p.shown == .Some(item.value.clone()) { .Send(wrap(.Left)) } else { .Pass }
             _ => .Pass
         }
     }
@@ -85,7 +84,6 @@ pub fn Preview.propose(p: Preview, move event: Preview.Event) -> Preview.Change 
         }
         .Key(pressed) => {
             if pressed.input.kind is .Key { key: .Escape, .. } {
-                change.drag.stop()
                 change.show(p, .None, .EscapeKey, .Keyboard)
                 return change
             }
@@ -97,7 +95,7 @@ pub fn Preview.propose(p: Preview, move event: Preview.Event) -> Preview.Change 
             if moved.to is .Some(to) { change.show(p, .Some(to.clone()), .ListNavigation, .Keyboard) }
             change.focus = .Some(moved)
         }
-        .Left { value } => if p.shown == .Some(value) { change.show(p, .None, .FocusOut, .Programmatic) }
+        .Left => change.show(p, .None, .FocusOut, .Programmatic)
         .Show { value } => change.show(p, .Some(value), .Imperative, .Programmatic)
         .Clear => change.show(p, .None, .Imperative, .Programmatic)
     }
