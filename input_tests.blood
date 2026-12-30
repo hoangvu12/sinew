@@ -1,0 +1,93 @@
+namespace sinew
+
+priv enum InputMsg {
+    Field(Input.Event)
+    Pressed
+    PassedOn
+}
+
+priv struct InputPage {
+    input: Input
+    is_bare: bool
+    refuse: str
+    log: Vec<str> = []
+}
+
+priv fn InputPage.open(settings: Settings) -> InputPage {
+    let input = Input.new(settings.text("value"))
+    input.disabled = settings.is_on("disabled")
+    input.field.read_only = settings.is_on("readOnly")
+    input.escape_clears = !settings.is_on("bare")
+    InputPage { input, is_bare: settings.is_on("bare"), refuse: settings.text("refuse") }
+}
+
+impl TestPage<InputMsg> for InputPage {
+    fn part(p: InputPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            "group" => page.child("line").child("group")
+            _ => if p.is_bare { page.child("line").child(name) } else { page.child("line").child("group").child(name) }
+        }
+    }
+
+    fn step(_p: InputPage, _word: str, _rest: str) -> Option<InputMsg> { .None }
+}
+
+priv fn InputPage.draw(p: InputPage, mut v: ui.View<InputMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        test_page(mut v, .Pressed) { mut v =>
+            if p.is_bare {
+                p.input.text_field(mut v, "field", "Search", ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Field(e) }
+                return
+            }
+            v.row("group", ui.Box.fixed(200.0, 32.0)) { mut v =>
+                v.rect("icon", ui.Box.fixed(32.0, 32.0))
+                p.input.text_field(mut v, "field", "Search", ui.FieldSpec { w: .Fixed { pt: 136.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Field(e) }
+                if p.input.can_clear() {
+                    v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                    p.input.clear(mut v) { move e => .Field(e) }
+                }
+            }
+            p.input.group(mut v) { move e => .Field(e) }
+        }
+        v.key(.Escape, ui.Mods {}, .PassedOn)
+    }
+}
+
+priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<InputMsg>) {
+    match move msg {
+        .Field(event) => {
+            let change = p.input.propose(move event)
+            if change.value.clone() is .Some(value) {
+                p.log.push("value ${if value.is_empty() { "-" } else { value.clone() }} ${reason_word(change.reason)}")
+                if !p.refuse.is_empty() && (value.contains(p.refuse) || value.is_empty()) { change.value = .None }
+            }
+            p.input.apply(move change, mut cmds)
+        }
+        .Pressed => ()
+        .PassedOn => p.log.push("Escape passed on")
+    }
+}
+
+priv fn InputPage.snapshot(mut p: InputPage, scene: ui.Scene<InputMsg>) -> str needs { Places } {
+    let focus = focused_name(p, scene, ["field", "before", "after", "clear"])
+    let caret = if focus == "field" { caret_text(p.input.field) } else { "-" }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let value = if p.input.is_filled() { p.input.field.value.clone() } else { "-" }
+    "$value | $caret | $focus | ${if p.input.can_clear() { "can clear" } else { "-" }} | $events"
+}
+
+test "an input does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("input")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, InputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

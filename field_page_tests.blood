@@ -1,0 +1,30 @@
+namespace sinew
+
+priv fn test_page<Msg: std.Clone>(mut v: ui.View<Msg>, move pressed: Msg, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+        v.on_click(pressed.clone())
+        v.spacer("above", .Fill, .Fixed { pt: 80.0 })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+            body(mut v)
+        }
+        v.space()
+        v.row("corner", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(pressed.clone())
+        }
+    }
+}
+
+priv fn focused_name<P: TestPage<Msg>, Msg>(page: P, scene: ui.Scene<Msg>, names: [str]) -> str needs { Places } {
+    let focused = focused_part(scene)
+    for name in names { if focused == page.part(name) { return name.clone() } }
+    "-"
+}
+
+priv fn caret_text(field: ui.TextField) -> str {
+    let place = field.selection
+    "${field.value[0..place.start()].char_count()},${field.value[0..place.end()].char_count()}"
+}
