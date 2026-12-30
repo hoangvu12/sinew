@@ -3,12 +3,15 @@ namespace sinew
 priv enum PickerMsg {
     Picker(ScrollPicker.Event)
     Set { value: str }
+    Flick
     Pressed
 }
 
 priv struct PickerPage {
     picker: ScrollPicker
     hours: Vec<Item>
+    refuses: bool
+    passing: u64 = 0
     log: Vec<str> = []
 }
 
@@ -16,7 +19,7 @@ priv fn PickerPage.open(settings: Settings) -> PickerPage {
     let off = settings.words("disabledItems")
     let hours: Vec<Item> = []
     for at in 0..24u64 { hours.push(Item { value: "h$at", label: "h$at", disabled: off.contains("h$at") }) }
-    PickerPage { picker: ScrollPicker.new("hours", if settings.is_given("value") { settings.text("value") } else { "h9" }), hours }
+    PickerPage { picker: ScrollPicker.new("hours", if settings.is_given("value") { settings.text("value") } else { "h9" }), hours, refuses: settings.is_on("refuses") }
 }
 
 impl TestPage<PickerMsg> for PickerPage {
@@ -26,7 +29,11 @@ impl TestPage<PickerMsg> for PickerPage {
     }
 
     fn step(_p: PickerPage, word: str, rest: str) -> Option<PickerMsg> {
-        if word == "set" { .Some(.Set { value: rest.clone() }) } else { .None }
+        match word {
+            "set" => .Some(.Set { value: rest.clone() })
+            "flick" => .Some(.Flick)
+            _ => .None
+        }
     }
 }
 
@@ -48,12 +55,30 @@ priv fn PickerPage.draw(p: PickerPage, mut v: ui.View<PickerMsg>) needs { Places
 priv fn PickerPage.on(mut p: PickerPage, move msg: PickerMsg, mut cmds: ui.Cmds<PickerMsg>) needs { Places } {
     match move msg {
         .Picker(event) => {
-            let change = p.picker.on(move event, p.hours, mut cmds) { move event => .Picker(event) }
-            if change.value is .Some(value) && change.reason != .Scroll { p.log.push("$value ${reason_word(change.reason)}") }
+            let change = p.picker.propose(move event, p.hours)
+            if change.value.clone() is .Some(value) {
+                p.passing = if change.reason is .Scroll { p.passing + 1 } else { 0 }
+                if p.passing == 2 { p.log.push("on the way") }
+                if change.reason != .Scroll { p.log.push("$value ${reason_word(change.reason)}") }
+                if p.refuses { change.value = .None }
+            }
+            p.picker.apply(move change, mut cmds) { move event => .Picker(event) }
+        }
+        .Flick => {
+            p.point(.Down { button: .Left, clicks: 1 }, 150.0, 0, mut cmds)
+            p.point(.Move, 130.0, 16, mut cmds)
+            p.point(.Move, 100.0, 32, mut cmds)
+            p.point(.Move, 70.0, 48, mut cmds)
+            p.point(.Up { button: .Left }, 70.0, 48, mut cmds)
         }
         .Set { value } => p.picker.pick(value, mut cmds) { move event => .Picker(event) }
         .Pressed => ()
     }
+}
+
+priv fn PickerPage.point(mut p: PickerPage, move kind: ui.InputKind, y: f32, ms: u64, mut cmds: ui.Cmds<PickerMsg>) needs { Places } {
+    let input = ui.InputEvent { kind, x: 60.0, y, rect: ui.Rect.zero(), mods: ui.Mods {}, time_ns: ms * 1_000_000 }
+    p.on(.Picker(.Pointer { list: ui.key("layers").child("page").child("hours"), value: .Some("h9"), input }), mut cmds)
 }
 
 priv fn PickerPage.snapshot(mut w: TestWindow<PickerPage, PickerMsg>) -> str needs { Places } {

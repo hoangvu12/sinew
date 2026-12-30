@@ -130,7 +130,7 @@ priv fn InlineEdit.begin(mut e: InlineEdit, id: str, text: str, typed: Option<st
     e.origin = Places.focused_before()
     e.id = .Some(id.clone())
     e.before = text.clone()
-    e.field = ui.TextField { rev: e.field.rev + 1 }
+    e.field = ui.TextField {}
     e.field.set(typed ?? text)
     let end = e.field.value.len()
     e.field.select(if typed is .Some(_) { end } else { 0 }, end)
