@@ -219,7 +219,7 @@ pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event
 }
 
 /// Opens it from code, beside the trigger drawn at `trigger`.
-pub fn Popup.open<Msg>(mut p: Popup, trigger: ui.Id, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+pub fn Popup.open<Msg>(mut p: Popup, trigger: ui.Id, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     p.trigger = .Some(trigger)
     p.show(mut cmds, wrap)
 }
@@ -228,19 +228,20 @@ priv fn popup_content_id(p: Popup) -> ui.Id {
     ui.key(LAYERS).child(p.name).child(LINE).child(CONTENT)
 }
 
-priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id, wrap: (move Popup.Event) -> Msg) {
+priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id, wrap: (move Popup.Event) -> Msg) needs { Places } {
+    Places.move_focus(id)
     cmds.focus(id)
     cmds.after(std.time.millis(0), wrap(.Woke))
 }
 
-priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+priv fn Popup.show<Msg>(mut p: Popup, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     p.phase = .Open
     p.turn += 1
     p.has_focus = false
     popup_focus(mut cmds, popup_content_id(p), wrap)
 }
 
-priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) {
+priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     p.has_focus = false
     if p.exit > std.time.millis(0) {
         p.phase = .Closing
@@ -248,7 +249,10 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
     } else {
         p.phase = .Closed
     }
-    if returns_focus && p.trigger is .Some(id) { cmds.focus(id) }
+    if returns_focus && p.trigger is .Some(id) {
+        Places.move_focus(id)
+        cmds.focus(id)
+    }
 }
 
 priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {

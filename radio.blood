@@ -45,7 +45,7 @@ pub fn RadioGroup.propose(r: RadioGroup, move event: RadioGroup.Event) -> RadioG
     match move event {
         .Pressed { value } => r.checking(value, .ItemPress, .Mouse)
         .Key(pressed) => {
-            if is_press(pressed.input) { return r.checking(pressed.key, .ItemPress, .Keyboard) }
+            if is_plain_press(pressed.input) { return r.checking(pressed.key, .ItemPress, .Keyboard) }
             let moved = r.roving.propose(pressed)
             let change = unchanged_radio()
             if moved.to is .Some(to) { change = r.checking(to, .ListNavigation, .Keyboard) }

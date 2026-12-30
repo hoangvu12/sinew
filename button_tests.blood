@@ -1,0 +1,71 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ButtonMsg {
+    Button(Button.Event)
+    Finish { error: Option<str> }
+    Beside
+}
+
+priv struct ButtonPage {
+    button: Button
+    is_slow: bool
+    presses: Vec<str> = []
+}
+
+impl TestPage<ButtonMsg> for ButtonPage {
+    fn part(_p: ButtonPage, name: str) -> ui.Id {
+        ui.key("page").child(name)
+    }
+
+    fn step(_p: ButtonPage, word: str, rest: str) -> Option<ButtonMsg> {
+        match word {
+            "finish" => .Some(.Finish { error: .None })
+            "fail" => .Some(.Finish { error: .Some(rest.clone()) })
+            _ => .None
+        }
+    }
+}
+
+priv fn button_draw(p: ButtonPage, mut v: ui.View<ButtonMsg>) {
+    v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
+        plain_button(mut v, "before", .Beside)
+        v.row("button", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+        p.button.part(mut v) { event => .Button(event) }
+        plain_button(mut v, "after", .Beside)
+    }
+}
+
+priv fn button_on(mut p: ButtonPage, move msg: ButtonMsg, mut cmds: ui.Cmds<ButtonMsg>) needs { Places } {
+    match move msg {
+        .Button(event) => if p.button.on(event) is .Some(source) {
+            p.presses.push(source_word(source))
+            if p.is_slow { p.button.start(mut cmds) { event => .Button(event) } }
+        }
+        .Finish { error } => p.button.finish(error)
+        .Beside => ()
+    }
+}
+
+priv fn button_snapshot(mut w: TestWindow<ButtonPage, ButtonMsg>) -> str needs { Places } {
+    let button = w.page.button
+    let state = if button.disabled { "disabled" } else if button.pending { "pending" } else { "-" }
+    let presses = joined(w.page.presses, "; ")
+    w.page.presses = []
+    "${name_of_focused(w, ["before", "button", "after"])} | $state | ${button.error ?? "-"} | $presses | ${take_said(mut w)}"
+}
+
+test "a button does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("button")? {
+            let button = Button { disabled: one.settings.is_on("disabled"), focusable_when_disabled: one.settings.is_on("focusable") }
+            if one.settings.is_given("says") { button.pending_announcement = one.settings.text("says") }
+            let page = ButtonPage { button, is_slow: one.settings.is_on("slow") }
+            provide { Places.Live } {
+                found.push(first_difference(one, move page, { p, mut v => button_draw(p, mut v) }, { mut p, move msg, mut cmds => button_on(mut p, move msg, mut cmds) }) { mut w => button_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
