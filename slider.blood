@@ -100,7 +100,7 @@ pub fn Slider.control<Msg>(s: Slider, mut v: ui.View<Msg>, box: ui.Box, wrap: (m
     let is_rtl = v.rtl()
     v.col(s.name, box) { mut v => body(mut v) }
     if s.disabled && s.grab is .None { v.describe(ui.DISABLED, "") }
-    Places.pass_over(last_part(v))
+    Places.pass_over(last_part(v), .Always)
     v.on_input { move input => if s.drag.wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
 }
 

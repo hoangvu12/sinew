@@ -26,8 +26,11 @@ pub service Places {
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
     /// Has Tab go past this part to the next one, for a part that takes the mouse and has no keys.
-    fn pass_over(id: ui.Id)
-    fn is_passed_over(id: ui.Id) -> bool
+    fn pass_over(id: ui.Id, when: PassOver)
+    fn passing_of(id: ui.Id) -> PassOver
+    /// Whether focus is on this part or on one inside it.
+    fn holds_focus(id: ui.Id) -> bool
+    fn note_focus_path(path: Vec<ui.Id>)
     /// Has the mouse look like `cursor` over this part, and while it drags from there.
     fn show_cursor(id: ui.Id, cursor: ui.PointerCursor)
     fn cursor_of(id: ui.Id) -> ui.PointerCursor
@@ -110,6 +113,15 @@ pub struct Awaited {
     pub from: Option<ui.Id> = .None
 }
 
+/// When Tab goes past a part.
+@derive(Copy, Eq)
+pub enum PassOver {
+    Never
+    Always
+    /// When it holds another part that Tab can stop at.
+    WhenFull
+}
+
 @derive(Copy, Eq)
 pub enum TabWay {
     Forward
@@ -138,7 +150,7 @@ priv struct Place {
     content: Option<Content> = .None
     is_asked: bool = true
     name: Option<ui.Id> = .None
-    is_passed_over: bool = false
+    pass_over: PassOver = .Never
     cursor: ui.PointerCursor = .Default
 }
 
@@ -154,6 +166,7 @@ priv struct Known {
     polite: str = ""
     assertive: str = ""
     focused: ui.Id = ui.Id.none()
+    focus_path: Vec<ui.Id> = []
     moving_to: ui.Id = ui.Id.none()
     is_focus_from_keyboard: bool = false
     members: Vec<Member> = []
@@ -250,14 +263,24 @@ pub layer Places.Live: Places, System {
             tab
         }
     }
-    fn pass_over(id: ui.Id) {
+    fn pass_over(id: ui.Id, when: PassOver) {
         known.with { mut k =>
             let place = k.places.lookup(id) ?? Place {}
-            k.places.insert(id, Place { is_asked: true, is_passed_over: true, ..place })
+            k.places.insert(id, Place { is_asked: true, pass_over: when, ..place })
         }
     }
-    fn is_passed_over(id: ui.Id) -> bool {
-        known.with { mut k => k.places.lookup(id) is .Some(place) && place.is_passed_over }
+    fn passing_of(id: ui.Id) -> PassOver {
+        known.with { mut k => (k.places.lookup(id) ?? Place {}).pass_over }
+    }
+    fn holds_focus(id: ui.Id) -> bool {
+        known.with { mut k => k.focus_path.contains(id) }
+    }
+    fn note_focus_path(path: Vec<ui.Id>) {
+        known.with { mut k =>
+            if k.focus_path == path { return }
+            k.focus_path = path.clone()
+            k.has_changed = true
+        }
     }
     fn show_cursor(id: ui.Id, cursor: ui.PointerCursor) {
         known.with { mut k =>
@@ -396,6 +419,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    Places.note_focus_path(path_to(scene, scene.focused()))
     Places.take_changed() || has_switched || has_recovered || has_moved || has_passed || is_held
 }
 
@@ -404,14 +428,48 @@ priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places
 }
 
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    if scene.eph.pointer_focus || !Places.is_passed_over(scene.focused()) { return false }
+    if scene.eph.pointer_focus || !is_past(mut scene) { return false }
     let before = Places.followed_focus()
     let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
     for _ in 0..scene.node_count() {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
-        if !Places.is_passed_over(scene.focused()) { return true }
+        if !is_past(mut scene) { return true }
     }
     scene.eph.focus_to(ui.Id.none())
+}
+
+priv fn is_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    match Places.passing_of(scene.focused()) {
+        .Never => false
+        .Always => true
+        .WhenFull => is_full(mut scene, scene.focused())
+    }
+}
+
+priv fn is_full<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places } {
+    let next = id
+    loop {
+        let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
+        next = scene.focused()
+        if Places.passing_of(next) is .Always && path_to(scene, next).contains(id) { continue }
+        let _ = scene.eph.focus_to(id)
+        return next != id && path_to(scene, next).contains(id)
+    }
+}
+
+priv fn path_to<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Vec<ui.Id> {
+    let path: Vec<ui.Id> = []
+    let node = scene.slab.v.decl.find(id) ?? ui.NO_NODE
+    while node != ui.NO_NODE {
+        path.push(scene.slab.v.decl.id[node.to_u64()])
+        node = scene.slab.v.decl.parent[node.to_u64()]
+    }
+    path
+}
+
+priv fn focus_before_press() -> ui.Id needs { Places } {
+    let focused = Places.followed_focus()
+    if Places.passing_of(focused) is .Always { ui.Id.none() } else { focused }
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {

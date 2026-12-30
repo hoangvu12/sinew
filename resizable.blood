@@ -154,7 +154,7 @@ pub fn Resizable.group<Msg>(r: Resizable, mut v: ui.View<Msg>, box: ui.Box, wrap
             if !r.can_move(index - 1) && r.grab is .None { continue }
             placed(mut v, "near$index", r.near_handle(index - 1, place, is_rtl)) { mut v =>
                 v.rect("handle", ui.Box.fill())
-                Places.pass_over(last_part(v))
+                Places.pass_over(last_part(v), .Always)
                 Places.show_cursor(last_part(v), if r.orientation is .Vertical { .ResizeNS } else { .ResizeEW })
                 v.on_input { move input =>
                     if r.drag.wants(input) || input.kind is .Move | .Leave { .Send(wrap(.Mouse { input, is_rtl })) } else { .Pass }
@@ -319,11 +319,7 @@ priv fn Resizable.Change.on_mouse(mut c: Resizable.Change, input: ui.InputEvent,
         return
     }
     match c.next.drag.follow(input) {
-        .Pressed { x, y } => {
-            let focused = Places.followed_focus()
-            let focus = if Places.is_passed_over(focused) { ui.Id.none() } else { focused }
-            c.next.grab = .Some(ResizableGrab { handle: near ?? 0, x, y, from: c.next.sizes(), is_second: input.kind is .Down { clicks: 2, .. }, focus })
-        }
+        .Pressed { x, y } => c.next.grab = .Some(ResizableGrab { handle: near ?? 0, x, y, from: c.next.sizes(), is_second: input.kind is .Down { clicks: 2, .. }, focus: focus_before_press() })
         .Moved(moved) => {
             let .Some(grab) = c.next.grab.clone() else { return }
             let by = if c.next.orientation is .Vertical { moved.y - grab.y } else if is_rtl { grab.x - moved.x } else { moved.x - grab.x }
