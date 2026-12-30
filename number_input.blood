@@ -219,7 +219,7 @@ priv fn NumberInput.wants(n: NumberInput, input: ui.InputEvent) -> bool {
         .Key { key: .Enter, .. } => n.is_edited || n.pending is .Some(_)
         .Key { key, .. } => n.move_of(key, input.mods) is .Some(_)
         .KeyUp { .. } => n.pending is .Some((.StepKey, _))
-        .Wheel { dx, dy, .. } => n.wheel && n.is_focused && !input.mods.ctrl && dy != 0.0 && std.f32.abs(dx) <= std.f32.abs(dy)
+        .Wheel { dx, dy, .. } => n.wheel && n.is_focused && !(input.mods.ctrl || input.mods.cmd) && dy != 0.0 && std.f32.abs(dx) <= std.f32.abs(dy)
         _ => false
     }
 }

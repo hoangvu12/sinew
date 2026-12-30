@@ -313,7 +313,8 @@ priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) -> bool {
     match name {
         "Shift" => mods.shift = is_held
         "Alt" => mods.opt = is_held
-        "Control" => mods.ctrl = is_held
+        "Control" => mods.cmd = is_held
+        "Meta" => mods.ctrl = is_held
         _ => return false
     }
     true
