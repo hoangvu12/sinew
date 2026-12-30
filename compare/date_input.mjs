@@ -10,13 +10,13 @@ const style = `
 export default {
   style,
   cases: [
-    ["typing a date", {}, ["press root", "type 12", "type /", "type 3", "type /", "key Backspace", "type 9", "type 202", "press before"]],
+    ["typing a date", {}, ["press root", "type /", "type 12", "type /", "type 3", "type /", "key Backspace", "type 9", "type 202", "press before"]],
     ["a day its month doesn't have", { value: "2024-01-31" }, ["press month", "type 2", "key ArrowRight", "type 9", "key ArrowRight", "type 2023"]],
     ["the arrows", { value: "2026-12-31" }, ["press month", "key ArrowUp", "key ArrowDown", "key PageDown", "key Tab", "key Home", "key ArrowDown", "key PageUp", "key ArrowRight", "key PageUp", "key ArrowLeft", "key End"]],
-    ["the arrows in an empty one", { granularity: "minute" }, ["press month", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key ArrowRight", "key ArrowDown", "key ArrowRight", "key ArrowDown", "key PageUp"]],
+    ["the arrows in an empty one", { granularity: "minute" }, ["press month", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key ArrowRight", "key ArrowUp", "key PageUp", "key ArrowRight", "key ArrowDown", "key PageDown", "key ArrowRight", "key ArrowDown", "key PageUp"]],
     ["deleting", { value: "2026-10-16" }, ["press year", "type 19", "key Backspace", "key Backspace", "key Backspace", "key Delete", "type 1", "key Enter"]],
     ["pasting", {}, ["press day", "paste 16 Oct 2026", "paste hello", "paste 2025-01-02T10:30"]],
-    ["day first, a day clock", { uk: true, value: "2026-10-16T21:05", granularity: "second" }, ["press day", "type 5", "press hour", "type 7", "type :", "type 61"]],
+    ["day first, a day clock", { uk: true, value: "2026-10-16T21:05", granularity: "second" }, ["press day", "type 35", "press hour", "type 7", "type :", "type 61"]],
     ["a time", { time: true }, ["press hour", "type 1", "type :", "type 5", "type  ", "type p", "press hour", "type a", "paste 7:05 pm", "paste 13:05 am"]],
     ["outside its bounds", { value: "2026-10-16", min: "2026-10-10", max: "2026-10-20", taken: "2026-10-18" }, ["press day", "type 09", "press day", "type 18", "press day", "type 21", "press day", "type 20"]],
     ["read-only", { value: "2026-10-16", readOnly: true }, ["press day", "type 1", "key ArrowUp", "key ArrowRight"]],

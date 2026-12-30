@@ -186,7 +186,7 @@ pub fn DateInput.segment<Msg>(d: DateInput, mut v: ui.View<Msg>, segment: DateSe
 /// Attaches to the container drawn last, so a press beside the parts goes to the nearest one.
 pub fn DateInput.root<Msg>(d: DateInput, mut v: ui.View<Msg>, wrap: (move DateInput.Event) -> Msg) needs { Places } {
     v.on_input { move input =>
-        if input.kind is .Down { button: .Left, .. } && !d.disabled { .Send(wrap(.Near { x: input.rect.x + input.x })) } else { .Pass }
+        if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Near { x: input.rect.x + input.x })) } else { .Pass }
     }
     Places.pass_over(last_part(v))
 }
@@ -441,7 +441,7 @@ priv fn DateInput.Change.remove(mut c: DateInput.Change, unit: DateUnit, is_back
 priv fn DateInput.with_digit(d: DateInput, fields: [Option<i64>; 7], unit: DateUnit, typed: str, digit: str) -> ([Option<i64>; 7], str, bool) {
     let (min, max) = d.bounds(unit, fields)
     let text = "$typed$digit"
-    if text.len() > digits_of(unit) || parsed(text).to_i64() > max { text = digit.clone() }
+    if parsed(text).to_i64() > max { text = digit.clone() }
     let number = parsed(text).to_i64()
     let is_done = text.len() >= digits_of(unit) || number * 10 > max
     let next = fields
