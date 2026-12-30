@@ -1,66 +1,67 @@
 case one at a time
-do 344 press one
+do 202 press one
 is one | one | one trigger-press mouse
-do 428 key Tab
+do 287 key Tab
 is two | one | -
-do 477 key Enter
+do 336 key Enter
 is two | one | -
-do 530 key Tab
+do 386 key Tab
 is three | one | -
-do 581 key Space
+do 437 key Space
 is three | three | three trigger-press keyboard
-do 628 key ArrowUp
+do 486 key ArrowUp
 is three | three | -
-do 682 key Space
+do 539 key Space
 is three | - | - trigger-press keyboard
-do 729 press two
+do 586 press two
+is two | - | -
+do 636 all open
 is two | - | -
 case one stays open
 set collapsible false
 set defaultValue one
-do 324 press one
+do 201 press one
 is one | one | -
-do 409 press three
+do 268 press three
 is three | three | three trigger-press mouse
-do 459 all close
+do 318 all close
 is three | three | -
 case several at once
 set multiple true
-set defaultValue two
-do 220 press three
-is three | two, three | two+three trigger-press mouse
-do 304 press one
-is one | one, two, three | two+three+one trigger-press mouse
-do 354 press three
-is three | one, two | two+one trigger-press mouse
-do 406 all open
-is three | one, two, three | two+one+three imperative programmatic
-do 456 all close
-is three | two | two imperative programmatic
-do 503 one one
-is three | one, two | two+one imperative programmatic
+do 215 press three
+is three | three | three trigger-press mouse
+do 284 press one
+is one | one, three | three+one trigger-press mouse
+do 333 press three
+is three | one | one trigger-press mouse
+do 384 all open
+is three | one, three | -
+do 434 one two
+is three | one, two, three | -
+do 483 all close
+is three | two | -
 case disabled
 set disabled true
-do 218 key Tab
+do 198 key Tab
 is before | - | -
-do 286 key Tab
+do 248 key Tab
 is one | - | -
-do 336 key Enter
+do 298 key Enter
 is one | - | -
-do 385 press three
+do 348 press three
 is three | - | -
 case a collapsible
 set alone true
-do 217 press alone
+do 197 press alone
 is alone | alone | true trigger-press mouse
-do 302 key Space
+do 284 key Space
 is alone | - | false trigger-press keyboard
-do 350 key Enter
+do 332 key Enter
 is alone | alone | true trigger-press keyboard
 case a disabled collapsible
 set alone true
 set stuck true
-do 215 press alone
+do 211 press alone
 is alone | - | -
-do 283 key Enter
+do 279 key Enter
 is alone | - | -

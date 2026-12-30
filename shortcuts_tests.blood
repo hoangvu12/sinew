@@ -67,7 +67,7 @@ test "shortcuts run what UI SDK's do" {
 priv fn pressed_input(keys: str) -> ui.InputEvent {
     let names = keys.split("+")
     let mods = ui.Mods {}
-    for name in names { hold_key(mut mods, name, true) }
+    for name in names { let _ = hold_key(mut mods, name, true) }
     ui.InputEvent { kind: .Key { key: key_named(names[names.len() - 1]), repeat: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods, time_ns: 0 }
 }
 

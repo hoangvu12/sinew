@@ -11,12 +11,15 @@ priv struct TestWindow<P, Msg> {
     shell: ui.FakeShell = ui.FakeShell {}
     now_ns: u64 = 1_000_000_000
     held: ui.Mods = ui.Mods {}
+    kept_key: str = ""
+    is_repeating: bool = false
     is_active: bool = true
     said: Vec<str> = []
 }
 
 priv enum Act<Msg> {
     Input(ui.Input)
+    KeyUp { name: str }
     Tell(Msg)
     Settle
     Pass { ms: u64 }
@@ -128,6 +131,10 @@ priv fn run_acts<P, Msg: std.Clone + std.Storable>(
     for act in move acts {
         match move act {
             .Input(input) => route(mut w, input, draw, on)
+            .KeyUp { name } => {
+                let (driver, pump) = ui.engine.InputDriver.begin_key_up(mut w.scene, key_named(name), w.held, w.now_ns)
+                pump_all(mut w, driver, move pump, draw, on)
+            }
             .Settle => settle(mut w, draw, on)
             .Tell(msg) => {
                 pump_all(mut w, ui.engine.InputDriver.for_dispatch(0), .On { msg: move msg }, draw, on)
@@ -176,7 +183,7 @@ priv fn route<P, Msg: std.Clone + std.Storable>(
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
 ) {
     let mods = if input is .Key { mods, .. } { mods } else { w.held }
-    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { mods, time_ns: w.now_ns })
+    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { mods, time_ns: w.now_ns, repeat: w.is_repeating })
     pump_all(mut w, driver, move pump, draw, on)
 }
 
@@ -223,15 +230,25 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []
+    w.is_repeating = false
     match word {
         "key" => {
             let names = rest.split("+")
             let mods = w.held
-            for name in names { hold_key(mut mods, name, true) }
+            for name in names { let _ = hold_key(mut mods, name, true) }
             acts.push(.Input(.Key { key: key_named(names[names.len() - 1]), mods }))
+            acts.push(.Settle)
+            acts.push(.KeyUp { name: names[names.len() - 1].clone() })
         }
-        "hold" => hold_key(mut w.held, rest, true)
-        "release" => hold_key(mut w.held, rest, false)
+        "hold" => if !hold_key(mut w.held, rest, true) {
+            w.is_repeating = w.kept_key == rest
+            w.kept_key = rest.clone()
+            acts.push(.Input(.Key { key: key_named(rest), mods: w.held }))
+        }
+        "release" => if !hold_key(mut w.held, rest, false) {
+            w.kept_key = ""
+            acts.push(.KeyUp { name: rest.clone() })
+        }
         "type" => for letter in letters_of(rest) {
             acts.push(.Input(if letter == " " { .Key { key: .Space, mods: w.held } } else { .Commit { text: letter.clone() } }))
             acts.push(.Settle)
@@ -292,14 +309,15 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     .Some(acts)
 }
 
-priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) {
+priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) -> bool {
     match name {
         "Shift" => mods.shift = is_held
         "Alt" => mods.opt = is_held
         "Control" => mods.cmd = is_held
         "Meta" => mods.ctrl = is_held
-        _ => ()
+        _ => return false
     }
+    true
 }
 
 priv fn key_named(name: str) -> ui.KeyIn {

@@ -1,0 +1,240 @@
+namespace sinew
+
+/// How a filter compares a text with what was typed.
+@derive(Copy, Eq, Hash, Show)
+pub enum MatchMode {
+    /// The query is anywhere in the text.
+    Contains
+    /// The text starts with the query.
+    StartsWith
+    /// The query's letters are in the text in order, so "gp" finds "Git push".
+    Fuzzy
+}
+
+/// A matched part of a text, in bytes from `start` up to `end`, as in `text[start..end]`.
+@derive(Copy, Eq, Show)
+pub struct MatchRange {
+    pub start: u64
+    pub end: u64
+}
+
+/// A piece of a text, and whether it matched what was typed.
+@derive(Eq, Show)
+pub struct MatchSegment {
+    pub text: str
+    pub is_match: bool
+}
+
+/// How well `text` matches `query`, from 0 (no match) to 1 (the same text), ignoring case and the
+/// accents that don't count in the language of `locale`.
+pub fn fuzzy_score(text: str, query: str, locale: str = "en") -> f64 {
+    let needle = fold_text(query, locale).trim()
+    if needle.is_empty() { return 1.0 }
+    let haystack = fold_text(text, locale).trim()
+    if haystack == needle { return 1.0 }
+    let Option.Some(first) = find_from(haystack, needle, 0) else { return letters_score(haystack, needle) }
+    let coverage = 0.09 * needle.char_count().to_f64() / haystack.char_count().to_f64()
+    if first == 0 { return 0.9 + coverage }
+    (if word_start(haystack, needle, first) is .Some(_) { 0.75 } else { 0.6 }) + coverage
+}
+
+/// The parts of `text` that `query` matched. Empty when nothing did.
+pub fn match_ranges(text: str, query: str, mode: MatchMode, locale: str = "en") -> Vec<MatchRange> {
+    let needle = fold_text(query.trim(), locale)
+    if needle.is_empty() { return [] }
+    let haystack = fold_text(text, locale)
+    let found: Vec<MatchRange> = if mode is .StartsWith {
+        let start = leading_spaces(haystack)
+        if haystack[start..haystack.len()].starts_with(needle) { [MatchRange { start, end: start + needle.len() }] } else { [] }
+    } else if find_from(haystack, needle, 0) is .Some(first) {
+        let start = if mode is .Fuzzy { word_start(haystack, needle, first) ?? first } else { first }
+        [MatchRange { start, end: start + needle.len() }]
+    } else if mode is .Fuzzy {
+        letter_ranges(haystack, needle)
+    } else {
+        []
+    }
+    [MatchRange { start: unfolded(text, haystack, range.start), end: unfolded(text, haystack, range.end) } for range in found]
+}
+
+/// `text` cut into the parts that matched and the parts that didn't, in order, for highlighting.
+pub fn match_segments(text: str, ranges: [MatchRange]) -> Vec<MatchSegment> {
+    let segments: Vec<MatchSegment> = []
+    let at: u64 = 0
+    for range in ranges {
+        if range.start > at { segments.push(MatchSegment { text: text[at..range.start].clone(), is_match: false }) }
+        segments.push(MatchSegment { text: text[range.start..range.end].clone(), is_match: true })
+        at = range.end
+    }
+    if at < text.len() || ranges.is_empty() { segments.push(MatchSegment { text: text[at..text.len()].clone(), is_match: false }) }
+    segments
+}
+
+priv fn find_from(text: str, part: str, from: u64) -> Option<u64> {
+    if from > text.len() { return .None }
+    try { .Some(text.find_from(part, from)?) } catch { NotFound => .None }
+}
+
+priv fn starts_word(text: str, at: u64) -> bool {
+    at == 0 || " -_/.:,()[]@#".contains(text[text.prev_grapheme(at)..at])
+}
+
+priv fn word_start(haystack: str, needle: str, first: u64) -> Option<u64> {
+    let at: Option<u64> = .Some(first)
+    while at is .Some(here) {
+        if starts_word(haystack, here) { return at }
+        at = find_from(haystack, needle, here + haystack.decode_char(here).len)
+    }
+    .None
+}
+
+priv fn letter_ranges(haystack: str, needle: str) -> Vec<MatchRange> {
+    let ranges: Vec<MatchRange> = []
+    let at: u64 = 0
+    for letter in needle.chars() {
+        if letter == ' ' { continue }
+        let one = std.text.from_scalar(letter)
+        let Option.Some(start) = find_from(haystack, one, at) else { return [] }
+        let end = start + one.len()
+        if !ranges.is_empty() && start == at {
+            let last = ranges.len() - 1
+            ranges[last].end = end
+        } else {
+            ranges.push(MatchRange { start, end })
+        }
+        at = end
+    }
+    ranges
+}
+
+priv fn letters_score(haystack: str, needle: str) -> f64 {
+    let ranges = letter_ranges(haystack, needle)
+    if ranges.is_empty() { return 0.0 }
+    let letters: f64 = 0.0
+    let bonus: f64 = 0.0
+    for range in ranges {
+        let at = range.start
+        while at < range.end {
+            letters += 1.0
+            if at > range.start { bonus += 1.0 }
+            if starts_word(haystack, at) { bonus += 1.0 }
+            at += haystack.decode_char(at).len
+        }
+    }
+    0.1 + 0.4 * bonus / (2.0 * letters)
+}
+
+priv fn leading_spaces(text: str) -> u64 {
+    let at: u64 = 0
+    while at < text.len() && text.byte(at) <= 32 { at += 1 }
+    at
+}
+
+priv fn unfolded(text: str, folded: str, at: u64) -> u64 {
+    let end: u64 = 0
+    for _ in 0..folded[0..at].char_count() { end += text.decode_char(end).len }
+    end
+}
+
+priv struct Alphabet {
+    language: str
+    own: str
+    sounds_like: str = ""
+}
+
+priv const DOTLESS_I: std.text.Char = 0x131
+priv const ALWAYS_OWN: str = "йآأؤإئ"
+priv const SAME_LETTER: str = "øođdðdħhłlŀl"
+
+priv const ALPHABETS: [Alphabet; 14] = [
+    Alphabet { language: "az", own: "çöüğş" }
+    Alphabet { language: "bs", own: "ćčđšž" }
+    Alphabet { language: "da", own: "äåöøő", sounds_like: "üyűy" }
+    Alphabet { language: "de", own: "äöü" }
+    Alphabet { language: "es", own: "ñ" }
+    Alphabet { language: "fi", own: "äåöø", sounds_like: "üyŋnŧtʒzǥg" }
+    Alphabet { language: "gl", own: "ñ" }
+    Alphabet { language: "hr", own: "ćčđšž" }
+    Alphabet { language: "is", own: "áäåéíðóöøúý" }
+    Alphabet { language: "nb", own: "äåöøőę", sounds_like: "üyűy" }
+    Alphabet { language: "nn", own: "äåöøőę", sounds_like: "üyűy" }
+    Alphabet { language: "sk", own: "áäéíóôúýčďěĺľňŕřšťůž" }
+    Alphabet { language: "sv", own: "äåöøőęô", sounds_like: "üyűy" }
+    Alphabet { language: "tr", own: "çöüğş" }
+]
+
+priv fn alphabet_of(locale: str) -> Alphabet {
+    let language = locale.split("-")[0].clone()
+    for alphabet in ALPHABETS {
+        if alphabet.language == language { return alphabet.clone() }
+    }
+    Alphabet { language, own: "" }
+}
+
+/// `text` with case and the accents that don't count in the language of `locale` taken away. Every
+/// character stays one character.
+priv fn fold_text(text: str, locale: str) -> str {
+    if std.text.is_ascii(text) && !locale.starts_with("tr") && !locale.starts_with("az") { return std.text.ascii_lower_str(text) }
+    let alphabet = alphabet_of(locale)
+    let folded = ""
+    for letter in text.chars() { folded.push_char(fold_letter(letter, alphabet)) }
+    folded
+}
+
+priv fn fold_letter(letter: std.text.Char, alphabet: Alphabet) -> std.text.Char {
+    let is_turkic = alphabet.language == "tr" || alphabet.language == "az"
+    let lowered = if is_turkic && letter == 'I' { DOTLESS_I } else { std.text.lower_char(letter) }
+    let bare = lowered
+    while true {
+        let one = std.text.from_scalar(bare)
+        if alphabet.own.contains(one) || ALWAYS_OWN.contains(one) { return lowered }
+        if other_letter(alphabet.sounds_like, bare) is .Some(other) { return other }
+        if other_letter(SAME_LETTER, bare) is .Some(other) { return other }
+        let .Some(std.text.Decomposition.Pair(base, mark)) = std.text.decompose(bare) else { return bare }
+        if !(std.text.mark_kind(mark) is .Some(.Nonspacing)) { return bare }
+        bare = base
+    }
+    bare
+}
+
+priv fn other_letter(pairs: str, letter: std.text.Char) -> Option<std.text.Char> {
+    let is_key = true
+    let is_next = false
+    for one in pairs.chars() {
+        if is_next { return .Some(one) }
+        is_next = is_key && one == letter
+        is_key = !is_key
+    }
+    .None
+}
+
+/// A language tag in its usual form, from one like `en_US`, `EN-us` or `de_DE.UTF-8@euro`, or
+/// `.None` when it isn't one.
+pub fn to_locale(tag: str) -> Option<str> {
+    let end = tag.len()
+    for mark in [".", "@"] {
+        if find_from(tag, mark, 0) is .Some(at) { end = std.num.min(end, at) }
+    }
+    let parts = tag[0..end].clone().replace("_", "-").split("-")
+    for i in 0..parts.len() {
+        let part = std.text.ascii_lower_str(parts[i])
+        let is_word = is_all(part, std.text.is_ascii_lower)
+        if !is_all(part, std.text.is_ascii_alnum) || part.len() > 8 { return .None }
+        if i == 0 && !(is_word && (part.len() == 2 || part.len() == 3 || part.len() >= 5)) { return .None }
+        parts[i] = if i > 0 && is_word && part.len() == 4 && i == 1 {
+            "${std.text.ascii_upper_str(part[0..1].clone())}${part[1..4]}"
+        } else if i > 0 && i <= 2 && is_word && part.len() == 2 {
+            std.text.ascii_upper_str(part)
+        } else {
+            part
+        }
+    }
+    .Some(std.text.join(parts, "-"))
+}
+
+priv fn is_all(text: str, is_fine: u8 -> bool) -> bool {
+    for i in 0..text.len() {
+        if !is_fine(text.byte(i)) { return false }
+    }
+    !text.is_empty()
+}

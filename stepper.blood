@@ -1,0 +1,178 @@
+namespace sinew
+
+/// A step of a [[Stepper]].
+@derive(Eq)
+pub struct StepperItem {
+    pub value: str
+    /// Whether it can't be chosen. Next and previous skip it.
+    pub disabled: bool = false
+    /// Marks a step after the current one as done, so people can jump past it.
+    pub completed: bool = false
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum StepperStatus {
+    Complete
+    Current
+    Upcoming
+}
+
+/// What happened to a stepper. Hand it to [[Stepper.on]] or [[Stepper.propose]].
+@derive(Eq)
+pub enum Stepper.Event {
+    Key(RovingFocus.Event)
+    Pressed { value: str, source: Source }
+    Next { source: Source }
+    Previous { source: Source }
+}
+
+/// What a stepper wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct Stepper.Change {
+    pub value: Option<str>
+    pub reason: Reason
+    pub source: Source
+    priv focus: Option<RovingFocus.Change> = .None
+}
+
+/// Steps a person goes through in order, like a checkout. Arrow keys move between them, and Enter
+/// or Space goes to one.
+@derive(Eq)
+pub struct Stepper {
+    pub roving: RovingFocus
+    /// The current step. The first one while it is `.None`.
+    pub value: Option<str> = .None
+    /// Whether steps are taken in order: back to any, and forward only to the next one or past
+    /// completed ones.
+    pub linear: bool = true
+}
+
+/// `name` tells it from the window's other groups.
+pub fn Stepper.new(name: str) -> Stepper {
+    Stepper { roving: RovingFocus { name: name.clone(), orientation: .Horizontal, wrap: true, remember: false } }
+}
+
+/// Which step is current, counted from 0.
+pub fn Stepper.current(s: Stepper, items: [StepperItem]) -> u64 {
+    let .Some(value) = s.value else { return 0 }
+    step_index(items, value) ?? 0
+}
+
+pub fn Stepper.status(s: Stepper, items: [StepperItem], at: u64) -> StepperStatus {
+    let now = s.current(items)
+    if at == now { .Current } else if at < now || items[at].completed { .Complete } else { .Upcoming }
+}
+
+/// Whether a person can go to this step now.
+pub fn Stepper.is_reachable(s: Stepper, items: [StepperItem], at: u64) -> bool {
+    if items[at].disabled { return false }
+    if !s.linear { return true }
+    for between in s.current(items) + 1..at { if !items[between].disabled && !items[between].completed { return false } }
+    true
+}
+
+/// The step that next goes to, or `.None` at the end.
+pub fn Stepper.next(s: Stepper, items: [StepperItem]) -> Option<str> {
+    for at in s.current(items) + 1..items.len() { if !items[at].disabled { return .Some(items[at].value.clone()) } }
+    .None
+}
+
+/// The step that previous goes to, or `.None` at the start.
+pub fn Stepper.previous(s: Stepper, items: [StepperItem]) -> Option<str> {
+    let found: Option<str> = .None
+    for at in 0..s.current(items) { if !items[at].disabled { found = .Some(items[at].value.clone()) } }
+    found
+}
+
+/// What `event` would change, without changing it.
+pub fn Stepper.propose(s: Stepper, event: Stepper.Event, items: [StepperItem]) -> Stepper.Change needs { Places } {
+    match event {
+        .Pressed { value, source } => s.going(items, .Some(value.clone()), .ItemPress, source)
+        .Next { source } => s.going(items, s.next(items), .NextPress, source)
+        .Previous { source } => s.going(items, s.previous(items), .PreviousPress, source)
+        .Key(pressed) => Stepper.Change { focus: .Some(s.roving.propose(pressed)), ..s.going(items, .None, .ListNavigation, .Keyboard) }
+    }
+}
+
+/// Carries out what [[Stepper.propose]] returned. A field that goes away with its step hands focus
+/// to the new step.
+pub fn Stepper.apply<Msg>(mut s: Stepper, change: Stepper.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(value) { s.take(value) }
+    if change.focus is .Some(moved) { s.roving.apply(moved, mut cmds) }
+}
+
+/// [[Stepper.propose]] and [[Stepper.apply]] in one, for an app that refuses nothing.
+pub fn Stepper.on<Msg>(mut s: Stepper, event: Stepper.Event, items: [StepperItem], mut cmds: ui.Cmds<Msg>) -> Stepper.Change needs { Places } {
+    let change = s.propose(event, items)
+    s.apply(change, mut cmds)
+    change
+}
+
+/// Goes to the step before the current one when that is no longer in `items`. Call it after taking
+/// a step away, with the steps there were `before`.
+pub fn Stepper.check(mut s: Stepper, before: [StepperItem], items: [StepperItem]) -> Stepper.Change needs { Places } {
+    let change = s.going(items, .None, .ItemRemoved, .Programmatic)
+    let .Some(value) = s.value else { return change }
+    if step_index(items, value) is .Some(_) { return change }
+    for item in before[0..s.current(before)] {
+        if step_index(items, item.value) is .Some(at) && !items[at].disabled { change.value = .Some(item.value.clone()) }
+    }
+    if change.value is .None { change.value = first_step(items) }
+    if change.value is .Some(next) { s.take(next) }
+    change
+}
+
+/// Makes the part drawn last the button of step `at`. One out of reach can still have focus.
+pub fn Stepper.trigger<Msg>(s: Stepper, mut v: ui.View<Msg>, items: [StepperItem], at: u64, wrap: (move Stepper.Event) -> Msg) needs { Places } {
+    let key = items[at].value.clone()
+    let is_current = s.current(items) == at
+    s.roving.join(mut v, RovingItem { key: key.clone(), disabled: !s.is_reachable(items, at), preferred: is_current })
+    v.describe(if is_current { ui.SELECTED } else { 0u8 }, "")
+    v.on_click(wrap(.Pressed { value: key.clone(), source: .Mouse }))
+    let (is_right_to_left, orientation) = (v.rtl(), s.roving.orientation)
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key: .Enter | .Space, .. } => .Send(wrap(.Pressed { value: key.clone(), source: .Keyboard }))
+            .Key { key: pressed, .. } => if roving_step(pressed, input.mods, orientation, is_right_to_left) is .Some(_) {
+                .Send(wrap(.Key(RovingFocus.Event { key: key.clone(), input, is_right_to_left })))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Makes the part drawn last the button that goes on. It does nothing while [[Stepper.next]] is `.None`.
+pub fn Stepper.next_button<Msg>(_s: Stepper, mut v: ui.View<Msg>, wrap: (move Stepper.Event) -> Msg) {
+    press_button(mut v, Stepper.Event.Next { source: .Mouse }, Stepper.Event.Next { source: .Keyboard }, wrap)
+}
+
+/// Makes the part drawn last the button that goes back. It does nothing while [[Stepper.previous]]
+/// is `.None`.
+pub fn Stepper.previous_button<Msg>(_s: Stepper, mut v: ui.View<Msg>, wrap: (move Stepper.Event) -> Msg) {
+    press_button(mut v, Stepper.Event.Previous { source: .Mouse }, Stepper.Event.Previous { source: .Keyboard }, wrap)
+}
+
+priv fn Stepper.take(mut s: Stepper, value: str) needs { Places } {
+    for member in Places.members(ui.key(s.roving.name)) { if member.key == value { Places.pass_focus(member.id) } }
+    s.value = .Some(value.clone())
+}
+
+priv fn Stepper.going(s: Stepper, items: [StepperItem], to: Option<str>, reason: Reason, source: Source) -> Stepper.Change {
+    let value = to.clone()
+    if to is .Some(name) {
+        let is_allowed = to != s.value && step_index(items, name) is .Some(at) && s.is_reachable(items, at)
+        if !is_allowed { value = .None }
+    }
+    Stepper.Change { value, reason, source }
+}
+
+priv fn step_index(items: [StepperItem], value: str) -> Option<u64> {
+    for at in 0..items.len() { if items[at].value == value { return .Some(at) } }
+    .None
+}
+
+priv fn first_step(items: [StepperItem]) -> Option<str> {
+    for item in items { if !item.disabled { return .Some(item.value.clone()) } }
+    .None
+}

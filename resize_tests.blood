@@ -1,0 +1,148 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ResizeMsg {
+    Resize(Resize.Event)
+    Left { key: str }
+}
+
+priv struct ResizePage {
+    resize: Resize
+    items: Vec<ResizeItem>
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn size_or(sides: [f32], fallback: ui.Size) -> ui.Size {
+    if sides.is_empty() { fallback } else { ui.Size { w: sides[0], h: sides[1] } }
+}
+
+priv fn ResizePage.open(settings: Settings) -> ResizePage {
+    let resize = Resize {}
+    if !settings.text("step").is_empty() { resize.step = number(settings.text("step")) }
+    if !settings.text("scale").is_empty() { resize.scale = number(settings.text("scale")) }
+    if !settings.text("largeStep").is_empty() { resize.large_step = .Some(number(settings.text("largeStep"))) }
+    let frame = ResizeItem { key: "frame", label: "Frame", box: ResizeBox { x: 100.0, y: 60.0, width: 120.0, height: 80.0 }, disabled: settings.is_on("disabled") }
+    frame.min = size_or(settings.numbers("min"), frame.min)
+    frame.max = size_or(settings.numbers("max"), frame.max)
+    let area = ResizeItem { key: "new", label: "Area", box: ResizeBox { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }, min: ui.Size { w: 0.0, h: 0.0 } }
+    ResizePage { resize, items: [frame, area] }
+}
+
+priv const SIDES: [str; 8] = ["n", "e", "s", "w", "ne", "nw", "se", "sw"]
+
+priv fn handle_named(name: str) -> ResizeHandle {
+    match name {
+        "n" => .N
+        "e" => .E
+        "s" => .S
+        "w" => .W
+        "ne" => .Ne
+        "nw" => .Nw
+        "se" => .Se
+        "sw" => .Sw
+        _ => .Move
+    }
+}
+
+impl TestPage<ResizeMsg> for ResizePage {
+    fn part(_p: ResizePage, name: str) -> ui.Id {
+        let board = ui.key("page").child("board")
+        if name == "frame" || name == "new" { return placed_part(board, name) }
+        placed_part(placed_part(board, "frame"), name)
+    }
+
+    fn step(_p: ResizePage, word: str, rest: str) -> Option<ResizeMsg> {
+        let words = rest.split(",")
+        match word {
+            "by" => .Some(.Resize(.By { key: "frame", handle: handle_named(words[0]), dx: number(words[1]), dy: number(words[2]) }))
+            "to" => .Some(.Resize(.To { key: "frame", box: ResizeBox { x: number(words[0]), y: number(words[1]), width: number(words[2]), height: number(words[3]) } }))
+            _ => .None
+        }
+    }
+}
+
+priv fn ResizePage.draw(p: ResizePage, mut v: ui.View<ResizeMsg>) {
+    let scale = p.resize.scale
+    v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(40.0) }) { mut v =>
+        v.stack("board", ui.Box.fixed(300.0 * scale, 200.0 * scale)) { mut v =>
+            for item in p.items {
+                let box = p.resize.shown(item)
+                placed(mut v, item.key, ui.Rect.new(box.x * scale, box.y * scale, box.width * scale, box.height * scale)) { mut v =>
+                    v.stack("part", ui.Box.fill()) { mut v =>
+                        if item.key == "frame" { for side in SIDES { p.draw_handle(mut v, item, side) } }
+                    }
+                    p.resize.handle(mut v, item, .Move) { move e => .Resize(e) }
+                }
+            }
+        }
+        p.resize.surface(mut v, p.items[1]) { move e => .Resize(e) }
+    }
+}
+
+priv fn ResizePage.draw_handle(p: ResizePage, mut v: ui.View<ResizeMsg>, item: ResizeItem, side: str) {
+    let (box, scale) = (p.resize.shown(item), p.resize.scale)
+    let x = if side.contains("w") { 0.0 } else if side.contains("e") { box.width - 12.0 } else { 40.0 }
+    let y = if side.contains("n") { 0.0 } else if side.contains("s") { box.height - 12.0 } else { 30.0 }
+    placed(mut v, side, ui.Rect.new(x * scale, y * scale, 12.0 * scale, 12.0 * scale)) { mut v =>
+        v.rect("part", ui.Box.fill())
+        let (key, handle) = (item.key.clone(), handle_named(side))
+        v.on_input { move input =>
+            if p.resize.wants(item, handle, input) { return .Send(.Resize(.Handle { key: key.clone(), handle, input })) }
+            if input.kind is .Key { key: pressed, .. } && left_key(pressed) is .Some(name) { .Send(.Left { key: name }) } else { .Pass }
+        }
+    }
+}
+
+priv fn left_key(key: ui.KeyIn) -> Option<str> {
+    match key {
+        .Down => .Some("ArrowDown")
+        .Right => .Some("ArrowRight")
+        _ => .None
+    }
+}
+
+priv fn ResizePage.on(mut p: ResizePage, move msg: ResizeMsg, mut _cmds: ui.Cmds<ResizeMsg>) {
+    match move msg {
+        .Resize(event) => {
+            let handle = if event is .Handle { handle, .. } && handle != .Move { side_name(handle) } else { "frame" }
+            let change = p.resize.on(event, mut p.items)
+            if change.clicked is .Some(_) { p.log.push("click $handle") }
+            if change.resized is .Some(_) { p.log.push("resized ${reason_word(change.reason)}") }
+            if change.message() is .Some(message) { p.said = resize_message(message) }
+        }
+        .Left { key } => p.log.push("left $key")
+    }
+}
+
+priv fn side_name(handle: ResizeHandle) -> str {
+    for side in SIDES { if handle_named(side) == handle { return side.clone() } }
+    "move"
+}
+
+priv fn ResizePage.snapshot(mut p: ResizePage, scene: ui.Scene<ResizeMsg>) -> str needs { Places } {
+    let boxes: Vec<str> = []
+    let dragging: Vec<str> = []
+    for item in p.items {
+        boxes.push(rect_text(scene.rect_of(p.part(item.key)) ?? ui.Rect.zero()))
+        dragging.push(if p.resize.dragging(item.key) is .Some(handle) { side_name(handle) } else { "-" })
+    }
+    let names: Vec<str> = ["frame", "new"]
+    for side in SIDES { names.push(side.clone()) }
+    let seen = "${std.text.join(boxes, " ")} | ${std.text.join(dragging, " ")} | ${focused_name(p, scene, names)} | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "boxes are resized like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("resize")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ResizePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

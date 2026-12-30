@@ -52,6 +52,6 @@ priv fn scan(labels: [str], prefix: str, start: u64) -> Option<u64> {
 }
 
 priv fn fold(text: str) -> str {
-    let folded = std.text.lower(text).trim()
+    let folded = fold_text(text, "en").trim()
     if folded.is_empty() { text.clone() } else { folded }
 }

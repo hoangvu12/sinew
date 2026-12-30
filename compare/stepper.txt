@@ -1,0 +1,114 @@
+case in order
+do 316 key Tab
+is previous | current upcoming upcoming* upcoming* upcoming* | previous | -
+do 368 key Tab
+is cart | current upcoming upcoming* upcoming* upcoming* | previous | -
+do 416 key Enter
+is cart | current upcoming upcoming* upcoming* upcoming* | previous | cart item-press keyboard
+do 466 key ArrowRight
+is ship | current upcoming upcoming* upcoming* upcoming* | previous | -
+do 517 key Enter
+is ship | complete current upcoming* upcoming upcoming* | - | ship item-press keyboard
+do 567 key ArrowRight
+is gift | complete current upcoming* upcoming upcoming* | - | -
+do 616 key Enter
+is gift | complete current upcoming* upcoming upcoming* | - | -
+do 667 key ArrowRight
+is pay | complete current upcoming* upcoming upcoming* | - | -
+do 718 key Space
+is pay | complete complete complete* current upcoming | - | pay item-press keyboard
+do 766 key ArrowRight
+is done | complete complete complete* current upcoming | - | -
+do 816 key ArrowRight
+is cart | complete complete complete* current upcoming | - | -
+do 866 key Home
+is cart | complete complete complete* current upcoming | - | -
+do 918 key ArrowLeft
+is done | complete complete complete* current upcoming | - | -
+do 966 key Tab
+is pay:field | complete complete complete* current upcoming | - | -
+do 1016 key Tab
+is next | complete complete complete* current upcoming | - | -
+do 1066 key Enter
+is next | complete complete complete* complete current | next | done next-press keyboard
+do 1116 key Shift+Tab
+is done:field | complete complete complete* complete current | next | -
+do 1166 key Shift+Tab
+is done | complete complete complete* complete current | next | -
+do 1216 key Shift+Tab
+is previous | complete complete complete* complete current | next | -
+do 1420 key Space
+is previous | complete complete complete* current upcoming | - | pay previous-press keyboard
+case next and previous
+do 314 press previous
+is previous | current upcoming upcoming* upcoming* upcoming* | previous | -
+do 381 press next
+is next | complete current upcoming* upcoming upcoming* | - | ship next-press mouse
+do 430 press next
+is next | complete complete complete* current upcoming | - | pay next-press mouse
+do 481 press next
+is next | complete complete complete* complete current | next | done next-press mouse
+do 530 press next
+is next | complete complete complete* complete current | next | -
+do 580 press previous
+is previous | complete complete complete* current upcoming | - | pay previous-press mouse
+do 630 press previous
+is previous | complete current upcoming* upcoming upcoming* | - | ship previous-press mouse
+do 680 press cart
+is cart | current upcoming upcoming* upcoming* upcoming* | previous | cart item-press mouse
+do 730 press cart
+is cart | current upcoming upcoming* upcoming* upcoming* | previous | -
+do 780 press pay
+is pay | current upcoming upcoming* upcoming* upcoming* | previous | -
+case past a completed step
+set completed ship
+do 313 press pay
+is pay | complete complete complete* current upcoming | - | pay item-press mouse
+do 379 press cart
+is cart | current complete upcoming* upcoming upcoming* | previous | cart item-press mouse
+do 429 press done
+is done | current complete upcoming* upcoming upcoming* | previous | -
+case in any order, from top to bottom
+set linear false
+set loop false
+set orientation vertical
+set defaultValue ship
+do 218 key Tab
+is previous | complete current upcoming* upcoming upcoming | - | -
+do 270 key Tab
+is ship | complete current upcoming* upcoming upcoming | - | -
+do 318 key ArrowRight
+is ship | complete current upcoming* upcoming upcoming | - | -
+do 368 key ArrowDown
+is gift | complete current upcoming* upcoming upcoming | - | -
+do 418 key End
+is done | complete current upcoming* upcoming upcoming | - | -
+do 469 key ArrowDown
+is done | complete current upcoming* upcoming upcoming | - | -
+do 518 key Shift+Tab
+is previous | complete current upcoming* upcoming upcoming | - | -
+do 568 key Tab
+is ship | complete current upcoming* upcoming upcoming | - | -
+do 618 key End
+is done | complete current upcoming* upcoming upcoming | - | -
+do 669 key Space
+is done | complete complete complete* complete current | next | done item-press keyboard
+do 718 press gift
+is gift | complete complete complete* complete current | next | -
+case a step goes away
+set linear false
+set defaultValue pay
+do 231 remove cart
+is - | complete complete* current upcoming | - | -
+do 283 press pay:field
+is pay:field | complete complete* current upcoming | - | -
+do 349 remove pay
+is ship | current upcoming* upcoming | previous | ship item-removed programmatic
+do 399 press ship:field
+is ship:field | current upcoming* upcoming | previous | -
+do 450 remove done
+is ship:field | current upcoming* | previous next | -
+case the first step goes away
+set defaultValue cart
+do 214 remove cart
+is - | current upcoming* upcoming upcoming* | previous | ship item-removed programmatic
