@@ -1,10 +1,11 @@
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx"
 
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name} ${open ? "open" : "close"} ${reason}`)
 
-function Page({ closeOnPress, toggleable, disabled }) {
+function Page({ closeOnPress, toggleable, disabled, both }) {
   return (
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
@@ -16,6 +17,15 @@ function Page({ closeOnPress, toggleable, disabled }) {
         <TooltipTrigger data-part="copy" style={at([400, 160, 100, 32])}>Copy</TooltipTrigger>
         <TooltipContent data-part="copy tip">Copies it</TooltipContent>
       </Tooltip>
+      {both && (
+        <Popover onOpenChange={said("menu")}>
+          <Tooltip onOpenChange={said("more")}>
+            <TooltipTrigger render={<PopoverTrigger />} data-part="more" style={at([400, 300, 100, 32])}>More</TooltipTrigger>
+            <TooltipContent data-part="more tip">Opens it</TooltipContent>
+          </Tooltip>
+          <PopoverContent data-part="menu"><button data-part="inside" style={at([10, 10, 60, 24])} /></PopoverContent>
+        </Popover>
+      )}
     </>
   )
 }
@@ -34,7 +44,7 @@ window.snapshot = () => {
     focus: partOf(document.activeElement),
     names: ["save", "copy"].map((name) => spoken(document.querySelector(`[data-part=${name}]`))).join("; "),
     said: takeSaid(),
-    events: takeReports(),
+    events: takeReports().split("; ").sort().join("; "),
   }
 }
 

@@ -1,5 +1,6 @@
 const style = `
   [data-part] { position: absolute; padding: 0; margin: 0; border: 0; }
+  [data-part=menu] { width: 100px; height: 60px; }
   [data-part$=tip] { width: 80px; height: 24px; }
 `
 
@@ -12,6 +13,7 @@ const cases = [
   ["a press opens it", { toggleable: true }, ["press save", "press save", "move save", "wait 800", "press save", "move 40,300", "wait 100", "press 40,300"]],
   ["disabled", { disabled: true }, ["move save", "wait 800", "key Tab", "key Tab"]],
   ["the pointer leaves one the keyboard opened", {}, ["key Tab", "key Tab", "move save", "wait 50", "move 40,300", "wait 100"]],
+  ["on a button that opens a popover", { both: true }, ["move more", "wait 800", "press more", "wait 800", "move save", "wait 800", "press save"]],
   ["another window comes to the front", {}, ["key Tab", "key Tab", "window inactive", "window active", "move save", "wait 800", "window inactive"]],
 ]
 
