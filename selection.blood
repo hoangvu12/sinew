@@ -16,6 +16,11 @@ pub struct Selection {
     priv made: Vec<str> = []
 }
 
+/// Nothing selected yet.
+pub fn Selection.new(multiple: bool = false) -> Selection {
+    Selection { multiple }
+}
+
 pub fn Selection.contains(s: Selection, value: str) -> bool {
     s.values.contains(value)
 }

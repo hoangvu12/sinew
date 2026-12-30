@@ -4,8 +4,9 @@ import { rounded, show, takeSaid } from "./page.jsx"
 
 const reports = []
 function report(text) {
-  if (text.startsWith("open ") && reports.at(-1)?.startsWith("open ")) reports.pop()
-  reports.push(text)
+  const last = reports.at(-1)?.split(" ")
+  if (text.startsWith("open ") && last?.[0] === "open") reports.push([...text.split(" ").slice(0, 2), ...reports.pop().split(" ").slice(2)].join(" "))
+  else reports.push(text)
 }
 
 const leaf = (value, disabled) => ({ value, label: value, disabled })
@@ -52,6 +53,7 @@ function Page({ long, values: first = [], open = [], checks = [], parts, refuses
     all: (way) => (way === "open" ? controller.expandAll() : controller.collapseAll()),
     show: (value) => controller.reveal(value),
     current: setCurrent,
+    set: (value) => setValues([value]),
     expand: (value) => controller.expand(value),
     collapse: (value) => controller.collapse(value),
   }
@@ -64,7 +66,7 @@ function Page({ long, values: first = [], open = [], checks = [], parts, refuses
     report(`loads ${value}`)
     signal.addEventListener("abort", () => report(`stops ${value}`))
     return new Promise((done, fail) => {
-      window.steps.loaded = () => (setItems((now) => withChildren(now, value, late[value])), done())
+      window.steps.loaded = (what) => (setItems((now) => withChildren(now, value, what === "empty" ? [] : late[value])), done())
       window.steps.failed = fail
     })
   }
@@ -97,9 +99,9 @@ window.snapshot = () => {
     open: list(named("[aria-expanded=true]")),
     selected: list(named("[aria-selected=true]")),
     checked: list([...tree.querySelectorAll("[aria-checked=true], [aria-checked=mixed]")].map((item) => item.dataset.item + (item.ariaChecked === "mixed" ? "~" : ""))),
-    busy: list(named("[aria-busy=true]")),
+    busy: list(named("[aria-busy=true]").concat(named("[role=treeitem][data-failed]").map((name) => `${name} failed`))),
     scroll: rounded([tree.scrollTop]),
-    events: reports.splice(0).join("; ") || "-",
+    events: reports.splice(0).sort().join("; ") || "-",
     said: takeSaid(),
   }
 }

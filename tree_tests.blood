@@ -7,7 +7,8 @@ priv enum TreeMsg {
     Show { value: str }
     Current { value: str }
     Open { value: str, is_open: bool }
-    Loaded { is_loaded: bool }
+    Loaded { is_loaded: bool, is_empty: bool }
+    Set { value: str }
     Finish
     Nothing
 }
@@ -53,6 +54,7 @@ priv fn TreePage.open(settings: Settings) -> TreePage {
     tree.disabled = settings.is_on("disabled")
     tree.focusable_when_disabled = settings.text("focusableWhenDisabled") != "false"
     tree.loads_children = settings.is_on("loads")
+    if settings.is_on("animated") { tree.token = .Some(motion.SWIFT) }
     if settings.is_given("current") { tree.current = .Some(settings.text("current")) }
     let items: Vec<TreeItem> = if settings.is_on("long") { [folder("top", [leaf("town$at") for at in 0..40])] } else { test_tree() }
     TreePage { tree, items, settings: settings.clone() }
@@ -76,7 +78,8 @@ impl TestPage<TreeMsg> for TreePage {
             "show" => .Some(.Show { value: rest.clone() })
             "current" => .Some(.Current { value: rest.clone() })
             "expand" | "collapse" => .Some(.Open { value: rest.clone(), is_open: word == "expand" })
-            "loaded" | "failed" => .Some(.Loaded { is_loaded: word == "loaded" })
+            "loaded" | "failed" => .Some(.Loaded { is_loaded: word == "loaded", is_empty: rest == "empty" })
+            "set" => .Some(.Set { value: rest.clone() })
             "finish" => .Some(.Finish)
             _ => .None
         }
@@ -114,7 +117,9 @@ priv fn TreePage.draw_items(p: TreePage, mut v: ui.View<TreeMsg>, items: [TreeIt
         }
         if item.children is .Some(children) {
             let trigger = v.scope_id().child(item.value)
-            p.tree.group(item.value).content(mut v, "${item.value}:group", ui.Box {}, ui.Box {}, trigger) { mut v => p.draw_items(mut v, children) }
+            let (panel, key) = (p.tree.group(item.value), "${item.value}:group")
+            let outer = ui.Box { h: panel.height(mut v, key) }
+            panel.content(mut v, key, outer, ui.Box {}, trigger) { mut v => p.draw_items(mut v, children) }
         }
     }
 }
@@ -153,8 +158,9 @@ priv fn TreePage.on(mut p: TreePage, move msg: TreeMsg, mut cmds: ui.Cmds<TreeMs
             p.report_open(before)
         }
         .Open { value, is_open } => p.report(p.tree.set_open(value, is_open, p.items, mut cmds) { move event => .Tree(event) })
-        .Loaded { is_loaded } => {
-            if is_loaded { for item in mut p.items { if item.value == p.asked { item.children = .Some([folder("photos", [leaf("cat")]), leaf("song")]) } } }
+        .Set { value } => p.tree.selection.values = [value]
+        .Loaded { is_loaded, is_empty } => {
+            if is_loaded && !is_empty { for item in mut p.items { if item.value == p.asked { item.children = .Some([folder("photos", [leaf("cat")]), leaf("song")]) } } }
             p.report(p.tree.finish_loading(p.asked, is_loaded, p.items, mut cmds) { move event => .Tree(event) })
         }
         .Finish => p.tree.finish_action(p.asked)
@@ -199,13 +205,16 @@ priv fn TreePage.snapshot(mut w: TestWindow<TreePage, TreeMsg>) -> str needs { P
     let checked: Vec<str> = if tree.checkable { ["$key${if states.of(key) is .Indeterminate { "~" } else { "" }}" for key in shown if !(states.of(key) is .Unchecked)] } else { [] }
     let list = w.page.part("files")
     let scroll = if w.scene.rect_of(list) is .Some(rect) && w.scene.rect_of(list.child(LIST_TOP)) is .Some(top) { whole(rect.y - top.y) } else { 0i64 }
+    w.page.log.sort()
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
+    let busy = shown.filter { key => tree.is_loading(key) || tree.is_pending(key) }
+    for key in shown { if tree.has_failed(key) { busy.push("$key failed") } }
     let lists = [
         shown.filter { key => tree.is_expanded(key) }
         shown.filter { key => tree.selection.contains(key) }
         checked
-        shown.filter { key => tree.is_loading(key) || tree.is_pending(key) }
+        busy
     ]
     "${name_of_focused(w, names)} | ${joined([joined(list, "+") for list in lists], " | ")} | $scroll | $events | ${take_said(mut w)}"
 }

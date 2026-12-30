@@ -29,7 +29,7 @@ pub struct Tree.Change {
     /// The branch whose children the app has to load. Call [[Tree.finish_loading]] once they are in
     /// the items, or when they didn't come.
     pub loads: Option<str> = .None
-    /// The branch whose load can stop, because it was pressed again or closed.
+    /// The branch whose load can stop, because it was pressed again.
     pub cancels_load: Option<str> = .None
     pub reason: Reason = .Imperative
     pub source: Source = .Programmatic
@@ -227,7 +227,7 @@ pub fn Tree.set_current<Msg>(mut t: Tree, value: str, items: [TreeItem], mut cmd
     let shape = t.shape(items)
     let change = t.unchanged(shape)
     change.next.current = .Some(value.clone())
-    change.expand(with_all(t.expanded, shape.tree.ancestors(value)), .Imperative, .Programmatic)
+    change.expand(t.opened(shape, shape.tree.ancestors(value)), .Imperative, .Programmatic)
     t.apply(change, mut cmds, wrap)
 }
 
@@ -235,7 +235,7 @@ pub fn Tree.set_current<Msg>(mut t: Tree, value: str, items: [TreeItem], mut cmd
 pub fn Tree.reveal<Msg>(mut t: Tree, value: str, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
     let shape = t.shape(items)
     let change = t.unchanged(shape)
-    change.expand(with_all(t.expanded, shape.tree.ancestors(value)), .Imperative, .Programmatic)
+    change.expand(t.opened(shape, shape.tree.ancestors(value)), .Imperative, .Programmatic)
     change.move_to(value)
     t.apply(change, mut cmds, wrap)
 }
@@ -307,7 +307,7 @@ pub fn Tree.item<Msg>(t: Tree, mut v: ui.View<Msg>, item: TreeItem, row: ui.Box,
     let is_disabled = t.disabled || item.disabled
     let is_focusable = t.focusable_when_disabled || !is_disabled
     v.describe((if t.selects { ui.SELECTABLE } else { 0u8 }) | (if is_selected { ui.SELECTED } else { 0u8 }) | (if t.is_expanded(item.value) { ui.EXPANDED } else { 0u8 }) | (if is_focusable { 0u8 } else { ui.DISABLED }), "")
-    t.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: is_disabled, focusable: is_focusable, preferred: is_selected || t.current == .Some(item.value.clone()) })
+    t.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: is_disabled, preferred: is_selected || t.current == .Some(item.value.clone()) })
     v.on_click(wrap(.Activated { value: item.value.clone() }))
     let (is_right_to_left, is_multiple, list) = (v.rtl(), t.is_multiple(), t.part(""))
     v.on_input { move input =>
@@ -376,9 +376,15 @@ priv fn Tree.openable(t: Tree, shape: TreeShape, keys: [str]) -> Vec<str> {
     [key.clone() for key in keys if shape.tree.is_branch(key) && !t.needs_load(shape, key)]
 }
 
-priv fn Tree.is_deep(t: Tree, shape: TreeShape, value: str) -> bool {
-    if t.is_all_deep || t.deep.contains(value) { return true }
-    shape.tree.ancestors(value).find_index { key => t.deep.contains(key) } is .Some(_)
+priv fn Tree.opened(t: Tree, shape: TreeShape, values: [str]) -> Vec<str> {
+    let open = with_all(t.expanded, values)
+    for value in values {
+        let around = shape.tree.ancestors(value)
+        around.push(value.clone())
+        let is_deep = t.is_all_deep || around.find_index { key => t.deep.contains(key) } is .Some(_)
+        if is_deep { open = with_all(open, t.openable(shape, shape.tree.descendants(value))) }
+    }
+    open
 }
 
 priv fn Tree.show<Msg>(mut t: Tree, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) {
@@ -538,7 +544,7 @@ priv fn Tree.Change.step_into_loaded(mut c: Tree.Change, shape: TreeShape, value
 
 priv fn Tree.Change.open_siblings(mut c: Tree.Change, shape: TreeShape, value: str) {
     let siblings = shape.tree.children(shape.tree.parent(value)).filter { key => !shape.disabled.contains(key) }
-    c.expand(with_all(c.next.expanded, c.next.openable(shape, siblings)), .ListNavigation, .Keyboard)
+    c.expand(c.next.opened(shape, c.next.openable(shape, siblings)), .ListNavigation, .Keyboard)
 }
 
 priv fn Tree.Change.type_text(mut c: Tree.Change, shape: TreeShape, value: str, typed: str, now_ns: u64) {
@@ -626,26 +632,18 @@ priv fn Tree.Change.select(mut c: Tree.Change, move selection: Selection, reason
 }
 
 priv fn Tree.Change.set_open(mut c: Tree.Change, shape: TreeShape, value: str, is_open: bool, reason: Reason, source: Source) {
-    if !is_open {
-        c.next.deep = without(c.next.deep, value)
-        if c.next.is_loading(value) { c.cancel_load(value) }
-    }
+    if !is_open { c.next.deep = without(c.next.deep, value) }
     if c.next.is_expanded(value) == is_open || !shape.tree.is_branch(value) { return }
     if is_open && c.next.needs_load(shape, value) {
         c.load(value, reason, source)
         return
     }
-    let open = without(c.next.expanded, value)
-    if is_open {
-        open.push(value.clone())
-        if c.next.is_deep(shape, value) { open = with_all(open, c.next.openable(shape, shape.tree.descendants(value))) }
-    }
-    c.expand(open, reason, source)
+    c.expand(if is_open { c.next.opened(shape, [value.clone()]) } else { without(c.next.expanded, value) }, reason, source)
 }
 
 priv fn Tree.Change.expand_deep(mut c: Tree.Change, shape: TreeShape, value: str, reason: Reason, source: Source) {
     c.next.deep = with_all(c.next.deep, [value.clone()])
-    c.expand(with_all(with_all(c.next.expanded, c.next.openable(shape, [value.clone()])), c.next.openable(shape, shape.tree.descendants(value))), reason, source)
+    c.expand(c.next.opened(shape, c.next.openable(shape, [value.clone()])), reason, source)
     if c.next.needs_load(shape, value) { c.load(value, reason, source) }
 }
 
@@ -665,17 +663,12 @@ priv fn Tree.Change.expand(mut c: Tree.Change, move open: Vec<str>, reason: Reas
 
 priv fn Tree.Change.load(mut c: Tree.Change, value: str, reason: Reason, source: Source) {
     if c.next.is_loading(value) {
-        c.cancel_load(value)
+        c.next.loading = c.next.loading.filter { load => load.value != value }
+        c.cancels_load = .Some(value.clone())
         return
     }
     c.next.loading.push(LoadingBranch { value: value.clone(), reason, source })
     c.next.failed = without(c.next.failed, value)
     c.loads = .Some(value.clone())
     c.says = c.next.loading_text.clone()
-}
-
-priv fn Tree.Change.cancel_load(mut c: Tree.Change, value: str) {
-    c.next.loading = c.next.loading.filter { load => load.value != value }
-    if c.next.steps_into == .Some(value.clone()) { c.next.steps_into = .None }
-    c.cancels_load = .Some(value.clone())
 }

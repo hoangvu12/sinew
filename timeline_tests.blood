@@ -1,0 +1,68 @@
+namespace sinew
+
+priv enum TimelineMsg {
+    Moved(Timeline.Event)
+    Nothing
+}
+
+priv struct TimelinePage {
+    timeline: Timeline
+    settings: Settings
+}
+
+priv const TIMELINE_EVENTS: [str; 4] = ["ordered", "packed", "sent", "delivered"]
+
+priv fn TimelinePage.open(settings: Settings) -> TimelinePage {
+    let timeline = Timeline.new("events")
+    timeline.feed = settings.is_on("feed")
+    if settings.text("loop") == "false" { timeline.roving.wrap = false }
+    if settings.text("orientation") == "horizontal" { timeline.roving.orientation = .Horizontal }
+    TimelinePage { timeline, settings: settings.clone() }
+}
+
+impl TestPage<TimelineMsg> for TimelinePage {
+    fn part(_p: TimelinePage, name: str) -> ui.Id {
+        let id = ui.key("layers").child("page")
+        for word in name.split(">") { id = id.child(word) }
+        id
+    }
+
+    fn step(_p: TimelinePage, _word: str, _rest: str) -> Option<TimelineMsg> { .None }
+}
+
+priv fn TimelinePage.draw(p: TimelinePage, mut v: ui.View<TimelineMsg>) needs { Places } {
+    let statuses = p.settings.words("statuses")
+    layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            plain_button(mut v, "before", .Nothing)
+            for i in 0..TIMELINE_EVENTS.len() {
+                v.row(TIMELINE_EVENTS[i], ui.Box.fixed(200.0, 30.0)) { mut v =>
+                    v.spacer("title", .Fixed { pt: 60.0 }, .Fill)
+                    plain_button(mut v, "more", .Nothing)
+                }
+                let status: Option<TimelineStatus> = if statuses.is_empty() { .None } else if statuses[i] == "current" { .Some(.Current) } else { .Some(.Upcoming) }
+                p.timeline.item(mut v, TIMELINE_EVENTS[i], status) { move event => .Moved(event) }
+            }
+            plain_button(mut v, "after", .Nothing)
+        }
+    }
+}
+
+test "a timeline does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("timeline")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TimelinePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => if msg is .Moved(event) { p.timeline.on(event.clone(), mut cmds) } }) { mut w =>
+                    let names: Vec<str> = ["before", "after"]
+                    for name in TIMELINE_EVENTS {
+                        names.push(name.clone())
+                        names.push("$name>more")
+                    }
+                    name_of_focused(w, names)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
