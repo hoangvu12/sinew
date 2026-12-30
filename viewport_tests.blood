@@ -1,0 +1,113 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ViewportMsg {
+    Canvas(Viewport.Event)
+    Click { key: str }
+    Focus { key: str }
+    Points { x: f32, y: f32 }
+}
+
+priv struct ViewportPage {
+    canvas: Viewport
+    limit: f32
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn ViewportPage.open(settings: Settings) -> ViewportPage {
+    let canvas = Viewport.new("canvas")
+    if !settings.text("min").is_empty() { canvas.min_zoom = number(settings.text("min")) }
+    if !settings.text("max").is_empty() { canvas.max_zoom = number(settings.text("max")) }
+    ViewportPage { canvas, limit: if settings.text("limit").is_empty() { 1e9 } else { number(settings.text("limit")) } }
+}
+
+priv fn viewport_items() -> Vec<(str, ui.Rect)> {
+    [("ant", ui.Rect.new(24.0, 24.0, 104.0, 36.0)), ("bee", ui.Rect.new(200.0, 96.0, 104.0, 36.0)), ("cat", ui.Rect.new(440.0, 300.0, 104.0, 36.0)), ("dog", ui.Rect.new(400.0, 20.0, 600.0, 40.0))]
+}
+
+impl TestPage<ViewportMsg> for ViewportPage {
+    fn part(_p: ViewportPage, name: str) -> ui.Id {
+        let frame = ui.key("layers").child("page").child("line").child("canvas")
+        if name == "frame" { frame } else { frame.child("canvas").child(name).child("beyond").child("item").child("button") }
+    }
+
+    fn step(_p: ViewportPage, word: str, rest: str) -> Option<ViewportMsg> {
+        let numbers = [number(part) for part in rest.split(",")]
+        let event: Viewport.Event = match word {
+            "set" => .MoveTo(Viewport.Position { x: numbers[0], y: numbers[1], zoom: numbers[2] })
+            "shift" => .Frame { input: ui.InputEvent { kind: .Wheel { dx: 0.0, dy: numbers[0], precise: false }, x: 0.0, y: 0.0, rect: ui.Rect.zero(), mods: ui.Mods { shift: true }, time_ns: 0 } }
+            "pan" => .PanBy { dx: numbers[0], dy: numbers[1] }
+            "zoom" => .ZoomTo { zoom: numbers[0], around: .None }
+            "factor" => .ZoomBy { factor: numbers[0], around: .Some((numbers[1], numbers[2])) }
+            "fit" => .Fit { rect: ui.Rect.new(numbers[0], numbers[1], numbers[2], numbers[3]), padding: ui.Insets { left: numbers[4], top: numbers[4], right: numbers[4], bottom: numbers[5] }, max_zoom: 1.0 }
+            "fill" => .Fit { rect: ui.Rect.new(numbers[0], numbers[1], numbers[2], numbers[3]), padding: ui.Insets {}, max_zoom: 9.0 }
+            "points" => return .Some(.Points { x: numbers[0], y: numbers[1] })
+            _ => return .None
+        }
+        .Some(.Canvas(event))
+    }
+}
+
+priv fn ViewportPage.draw(p: ViewportPage, mut v: ui.View<ViewportMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 40.0, top: 60.0 } }) { mut v =>
+            v.row("line", ui.Box {}) { mut v =>
+                p.canvas.frame(mut v, ui.Box.fixed(480.0, 320.0), { move event => .Canvas(event) }) { mut v =>
+                    for (key, rect) in viewport_items() {
+                        p.canvas.place(mut v, key, rect) { mut v =>
+                            v.row("button", ui.Box.fill()) { mut v => v.space() }
+                            v.on_click(.Click { key: key.clone() })
+                            v.on_input_masked(ui.InputMask.of(.Focus)) { move _input => .Send(.Focus { key: key.clone() }) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn ViewportPage.on(mut p: ViewportPage, move msg: ViewportMsg) needs { Places } {
+    match move msg {
+        .Canvas(event) => {
+            let change = p.canvas.propose(event)
+            if change.to is .Some(_) { p.log.push(reason_word(change.reason)) }
+            if change.to is .Some(to) { change.to = .Some(Viewport.Position { x: std.num.min(p.limit, to.x), ..to }) }
+            if change.is_click { p.log.push("click canvas") }
+            if change.message() is .Some(zoom) { p.said = zoom_message(zoom) }
+            p.canvas.apply(change)
+        }
+        .Click { key } => p.log.push("click $key")
+        .Focus { key } => for (name, rect) in viewport_items() {
+            if name == key { p.on(.Canvas(.Reveal { rect, padding: ui.Insets.all(16.0) })) }
+        }
+        .Points { x, y } => {
+            let (here, there, seen) = (p.canvas.to_canvas(x, y), p.canvas.to_window(x, y), p.canvas.visible())
+            let all = [here.0, here.1, there.0, there.1, seen.x, seen.y, seen.x + seen.w, seen.y + seen.h]
+            p.log.push(std.text.join(["${whole(one)}" for one in all], ","))
+        }
+    }
+}
+
+priv fn ViewportPage.snapshot(mut p: ViewportPage, scene: ui.Scene<ViewportMsg>) -> str needs { Places } {
+    let focus = "-"
+    for (key, _) in viewport_items() { if focused_part(scene) == p.part(key) { focus = key.clone() } }
+    let at = p.canvas.at
+    let bee = rect_text(scene.rect_of(p.part("bee")) ?? ui.Rect.zero())
+    let seen = "${whole(at.x)},${whole(at.y)},${whole(at.zoom * 100.0)} | $bee | $focus | ${p.canvas.is_panning()} | ${p.said} | ${joined(p.log, "; ")}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "a canvas pans and zooms as UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("viewport")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ViewportPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

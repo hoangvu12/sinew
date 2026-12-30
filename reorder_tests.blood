@@ -1,0 +1,182 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ReorderMsg {
+    Sort(Reorder.Event)
+    Remove { value: str }
+    Typed { text: str }
+    Nothing
+}
+
+priv struct ReorderPage {
+    sort: Reorder
+    items: Vec<Item>
+    refuses: bool
+    is_scrolling: bool = false
+    is_gliding: bool = false
+    direction: ui.Direction
+    said: str = "-"
+    log: Vec<str> = []
+}
+
+priv fn ReorderPage.open(settings: Settings) -> ReorderPage {
+    let sort = Reorder.new("sort")
+    sort.group = settings.words("group")
+    sort.orientation = match settings.text("orientation") {
+        "horizontal" => .Horizontal
+        "grid" => .Grid
+        _ => .Vertical
+    }
+    ReorderPage { sort, items: animals(settings.words("order"), settings.words("fixed")), refuses: settings.is_on("refuse"), is_scrolling: settings.is_on("scroll"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+priv fn animals(values: Vec<str>, fixed: Vec<str>) -> Vec<Item> {
+    [Item { value: value.clone(), label: animal_name(value), disabled: fixed.contains(value) } for value in values]
+}
+
+priv fn animal_name(value: str) -> str {
+    let first = std.text.ascii_upper_str(value[0..1].clone())
+    let rest = value[1..value.len()].clone()
+    "$first$rest"
+}
+
+impl TestPage<ReorderMsg> for ReorderPage {
+    fn part(p: ReorderPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => page.child("line").child("list").child(name)
+        }
+    }
+
+    fn step(_p: ReorderPage, word: str, rest: str) -> Option<ReorderMsg> {
+        match word {
+            "remove" => .Some(.Remove { value: rest.clone() })
+            "lift" => .Some(.Sort(.Grab { value: rest.clone() }))
+            "to" => .Some(.Sort(.MoveTo { index: number(rest).to_u64() }))
+            "drop" => .Some(.Sort(.Drop))
+            "cancel" => .Some(.Sort(.PutBack))
+            "send" => {
+                let place = rest.split(",")
+                .Some(.Sort(.Move { value: place[0].clone(), index: number(place[1]).to_u64() }))
+            }
+            _ => .None
+        }
+    }
+}
+
+priv fn ReorderPage.draw(p: ReorderPage, mut v: ui.View<ReorderMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
+            v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 40.0 })
+            v.row("line", ui.Box {}) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                p.draw_items(mut v)
+            }
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
+        }
+        p.sort.floating(mut v, p.items) { mut v => v.rect("item", ui.Box.fill()) }
+    }
+}
+
+priv fn ReorderPage.draw_items(p: ReorderPage, mut v: ui.View<ReorderMsg>) needs { Places } {
+    let style = v.style(ui.Style { direction: p.direction })
+    match p.sort.orientation {
+        .Vertical => if p.is_scrolling {
+            v.scroll("list", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fixed { pt: 200.0 }, style }) { mut v => p.draw_each(mut v, 240.0, 40.0) }
+        } else {
+            v.col("list", ui.Box { w: .Fixed { pt: 240.0 }, style }) { mut v => p.draw_each(mut v, 240.0, 40.0) }
+        }
+        .Horizontal => v.row("list", ui.Box { w: .Fixed { pt: 420.0 }, style }) { mut v => p.draw_each(mut v, 80.0, 60.0) }
+        .Grid => {
+            let column = ui.GridTrack.Fixed { pt: 80.0 }
+            v.grid("list", ui.Box { w: .Fixed { pt: 240.0 }, style }, [column, column, column]) { mut v => p.draw_each(mut v, 80.0, 60.0) }
+        }
+    }
+}
+
+priv fn ReorderPage.draw_each(p: ReorderPage, mut v: ui.View<ReorderMsg>, width: f32, height: f32) needs { Places } {
+    let style = v.style(ui.Style { animate: p.is_gliding })
+    for item in p.sort.items(p.items) {
+        v.row(item.value, ui.Box { style, w: .Fixed { pt: width }, h: .Fixed { pt: height } }) { mut v => v.space() }
+        p.sort.mark(mut v, item)
+        let is_rtl = v.rtl()
+        v.on_input { move input =>
+            if p.sort.wants(item, input) {
+                .Send(.Sort(.Item { value: item.value.clone(), input, is_rtl }))
+            } else if input.kind is .Text { text } {
+                .Send(.Typed { text: text.clone() })
+            } else {
+                .Pass
+            }
+        }
+    }
+}
+
+priv fn ReorderPage.on(mut p: ReorderPage, move msg: ReorderMsg) needs { Places } {
+    match move msg {
+        .Sort(event) => {
+            let change = p.sort.propose(event, p.items)
+            if change.order is .Some(order) {
+                p.log.push("order ${std.text.join(order, "+")} ${reason_word(change.reason)}")
+                if p.refuses { change.order = .None }
+            }
+            if change.clicked is .Some(value) { p.log.push("click $value") }
+            if change.message() is .Some(message) { p.said = reorder_message(message) }
+            p.sort.apply(change, mut p.items)
+        }
+        .Remove { value } => p.items = p.items.filter { item => item.value != value }
+        .Typed { text } => p.log.push("typed $text")
+        .Nothing => ()
+    }
+}
+
+priv fn ReorderPage.snapshot(mut p: ReorderPage, scene: ui.Scene<ReorderMsg>) -> str needs { Places } {
+    let shown = p.sort.items(p.items)
+    let order = values_of(shown)
+    let moving = order.filter { value => p.sort.is_moving(value) }
+    let copy = if scene.rect_of(ui.key("layers").child("sort").child("reach").child("copy")) is .Some(rect) { "${whole(rect.x)},${whole(rect.y)}" } else { "-" }
+    let focus = "-"
+    for name in ["before", "after"] { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    for name in order { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let seen = "${joined(order, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}${scrolled_to(scene, ui.key("layers").child("page").child("line").child("list"))}"
+    p.said = "-"
+    p.log.clear()
+    seen
+}
+
+test "reordering does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("reorder")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ReorderPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+test "an item dragged slowly past a gliding one passes it once" {
+    provide { Places.Live } {
+        let items = [Item { value: value.clone(), label: value.clone() } for value in ["ant", "bee", "cat", "dog", "eel"]]
+        let page = ReorderPage { sort: Reorder.new("sort"), items, refuses: false, is_gliding: true, direction: .LeftToRight }
+        let window = test_window<ReorderPage, ReorderMsg>(move page)
+        run_acts(mut window, [.Settle, .Input(.Down { x: 50.0, y: 120.0 })], { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) })
+        let orders: Vec<str> = []
+        for step in 0..45u64 {
+            run_acts(mut window, [.Input(.Move { x: 50.0, y: 120.0 + step.to_f32() }), .Pass { ms: 4 }], { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) })
+            let order = std.text.join(values_of(window.page.sort.items(window.page.items)), "+")
+            if orders.is_empty() || orders[orders.len() - 1] != order { orders.push(order) }
+        }
+        assert std.text.join(orders, " ") == "ant+bee+cat+dog+eel ant+cat+bee+dog+eel"
+    }
+}

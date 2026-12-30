@@ -152,6 +152,24 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press on a radio button of a disabled group | Focus stays where it was | Nothing has focus | That is how Blood does it |
 | The size of a cell range or a lasso | Read out by itself | You call `Places.announce` with `Change.message()` or `lasso_message` | You pick the words |
 | Another copy of your app saves a preference | Heard at once | Heard when you call `Preference.read` | Nothing watches the file |
+| A press on a button inside an item, then a drag | Drags the item | Doesn't | The button takes the press |
+| The dragged item is deleted | Its copy stays under the mouse until you let go | Its copy goes at once | There is nothing left to draw it from |
+| Your code moves an item that is picked up but hasn't moved yet | It is followed to its new place | It stays where it was picked up | Not built. It is rare |
+| Tab after an item was carried to another list | Goes on from the item | Goes on from where the item was | Blood treats it as a new part |
+| A list fills up while an item is held over it | The item goes back at once | It goes back at the next input | Nothing watches your lists |
+| A press on an item that the keyboard has picked up | It stays picked up | Puts it back | Focus leaves the item first |
+| Your code moves an item that has focus to another list | Focus can get lost | Focus stays on the item | Losing your place helps nobody |
+| An item is held near the edge of a list | The list scrolls so much per frame | It scrolls so much per 16 ms | The same speed on every screen |
+| A press on empty canvas | Focus stays where it was | The canvas gets focus | That is how Blood does it |
+| `+`, `-`, `0` or Space with an item of the canvas focused | Zooms or pans | Only when the item hands the key on with `Viewport.wants` | Blood gives keys only to the focused part |
+| The middle button on an item that takes presses itself | Pans | Only when the item hands it on with `Viewport.wants` | Blood gives a press to one part |
+| An item is picked up, moved or dropped | Read out by itself | You call `Places.announce` with `Change.message()` | You pick the words |
+| A calendar's month turns under a mouse that rests, while a range is being picked | The day now under the mouse is previewed | It is previewed when the mouse next moves | Blood sends no mouse move when only the page changes |
+| Dates that can't be picked | Can be given as a function | You list them with `.On`, or use `.Between`, `.Weekdays`, `.Before` or `.After` | A calendar in your state has to be comparable, and Blood can't compare functions |
+| Names of months and weekdays | In the language of `locale` | In English | Blood's own library has only those |
+| Today in a calendar | Taken from the clock | You pass it to `Calendar.new` | Your app decides when a new day starts |
+| The lists of months and years above a calendar | The browser's own dropdowns | You draw them, for example with a `Select`, from `month_choices` and `year_choices` | Blood has no dropdown of its own |
+| A press on a day that has focus from the keyboard | The outline stays | The outline goes | That is how Blood does it |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
@@ -161,6 +179,11 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
 - A tab outside the visible part of a row isn't scrolled into view.
 - Selecting cells doesn't scroll the grid when the mouse comes near its edge.
+- A list drawn with `v.list` doesn't scroll while an item is held near its edge. One drawn with `v.scroll` does.
+- An item that lies wholly outside the canvas can't be reached with Tab.
+- The items of a `Transfer` have to sit directly in their list, with their value as key.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
+- A screen reader can't hear which date is today, nor that a date with focus can't be picked, and it reads the days one by one and not as a table.
+- On Linux, Space stays held on a canvas after it is let go: Blood says so only on Windows.
 - On Mac and Linux, `System` means whatever your app picks: `sinew.windows` answers only on Windows.
 - A mouse that is plugged in while the app does nothing shows only when the window is drawn again.

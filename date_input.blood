@@ -196,7 +196,7 @@ priv fn unit_name(unit: DateUnit) -> str {
     match unit { .Year => "year", .Month => "month", .Day => "day", .Hour => "hour", .Minute => "minute", .Second => "second", .Period => "AM/PM" }
 }
 
-priv fn place_of(unit: DateUnit) -> u64 {
+priv fn unit_index(unit: DateUnit) -> u64 {
     match unit { .Year => 0, .Month => 1, .Day => 2, .Hour => 3, .Minute => 4, .Second => 5, .Period => 6 }
 }
 
@@ -265,7 +265,7 @@ priv fn DateInput.typed_in(d: DateInput, unit: DateUnit) -> str {
 priv fn DateInput.text_in(d: DateInput, unit: DateUnit) -> str {
     let typed = d.typed_in(unit)
     if !typed.is_empty() { return typed }
-    let .Some(value) = d.shown_fields()[place_of(unit)] else { return "" }
+    let .Some(value) = d.shown_fields()[unit_index(unit)] else { return "" }
     match unit {
         .Period => if value == 0 { "AM" } else { "PM" }
         _ => padded(value, digits_of(unit))
@@ -339,7 +339,7 @@ priv fn DateInput.fields_of(d: DateInput, value: str) -> [Option<i64>; 7] {
 }
 
 priv fn DateInput.value_of(d: DateInput, fields: [Option<i64>; 7]) -> Option<str> {
-    for (unit, _) in d.layout() { if fields[place_of(unit)] is .None { return .None } }
+    for (unit, _) in d.layout() { if fields[unit_index(unit)] is .None { return .None } }
     let number = [field ?? 0 for field in fields]
     let date = "${padded(number[0], 4)}-${padded(number[1], 2)}-${padded(number[2], 2)}"
     if d.granularity is .Day { return .Some(date) }
@@ -415,9 +415,9 @@ priv fn DateInput.Change.step(mut c: DateInput.Change, unit: DateUnit, key: ui.K
     let next = match key {
         .Home => min
         .End => max
-        _ => if fields[place_of(unit)] is .Some(now) { min + std.i64.rem_floor(now - min + (if is_up { size } else { -size }), max - min + 1) } else { start }
+        _ => if fields[unit_index(unit)] is .Some(now) { min + std.i64.rem_floor(now - min + (if is_up { size } else { -size }), max - min + 1) } else { start }
     }
-    fields[place_of(unit)] = .Some(next)
+    fields[unit_index(unit)] = .Some(next)
     c.reason = .StepKey
     c.edit(with_real_day(fields), .None)
 }
@@ -429,8 +429,8 @@ priv fn DateInput.Change.remove(mut c: DateInput.Change, unit: DateUnit, is_back
         let left = typed[0..typed.len() - 1].clone()
         let (next, _, _) = c.next.with_digit(fields, unit, "", left)
         c.edit(next, .Some((unit, left)))
-    } else if fields[place_of(unit)] is .Some(_) || !typed.is_empty() {
-        fields[place_of(unit)] = .None
+    } else if fields[unit_index(unit)] is .Some(_) || !typed.is_empty() {
+        fields[unit_index(unit)] = .None
         c.edit(fields, .None)
     } else if is_backward {
         c.focus = c.next.beside(unit, false)
@@ -444,7 +444,7 @@ priv fn DateInput.with_digit(d: DateInput, fields: [Option<i64>; 7], unit: DateU
     let number = parsed(text).to_i64()
     let is_done = text.len() >= digits_of(unit) || number * 10 > max
     let next = fields
-    next[place_of(unit)] = if number >= min && number <= max { .Some(number) } else { .None }
+    next[unit_index(unit)] = if number >= min && number <= max { .Some(number) } else { .None }
     (if unit is .Year && !is_done { next } else { with_real_day(next) }, text, is_done)
 }
 
@@ -462,7 +462,7 @@ priv fn DateInput.Change.type_text(mut c: DateInput.Change, first: DateUnit, tex
             c.edit(next, if is_full { .None } else { .Some((unit, shown)) })
             is_done = is_full
         } else if " /.,:-–".contains(letter) {
-            if has_advanced || c.next.typed_in(unit).is_empty() && fields[place_of(unit)] is .None { continue }
+            if has_advanced || c.next.typed_in(unit).is_empty() && fields[unit_index(unit)] is .None { continue }
             c.finish()
             let .Some(after) = c.next.beside(unit, true) else { return }
             unit = after

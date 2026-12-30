@@ -47,6 +47,10 @@ pub struct DragMove {
     pub is_first: bool
 }
 
+pub fn Drag.new() -> Drag {
+    Drag {}
+}
+
 /// Whether a press is being followed, moved or not.
 pub fn Drag.is_pressed(d: Drag) -> bool {
     d.press is .Some(_)

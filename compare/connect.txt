@@ -1,0 +1,147 @@
+case the mouse draws a line that snaps to the nearest port that takes it
+do 240 move ant-out
+is - | ...... | - | - | -
+do 358 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 408 move 281,90
+is ant-out - 281,90 mouse | scccc. | ant-out | - | -
+do 524 move 285,117
+is ant-out - 285,117 mouse | scccc. | ant-out | - | -
+do 641 move 310,113
+is ant-out bee-in 310,90 mouse | stccc. | ant-out | - | -
+do 757 move 550,111
+is ant-out - 550,111 mouse | scccc. | ant-out | - | -
+do 874 move 510,111
+is ant-out eel-in 510,110 mouse | sccct. | ant-out | - | -
+do 990 up
+is - | ...... | ant-out | Connected Ant to Eel. | ant-out>eel-in drag
+do 1041 press ant-out
+is - | ...... | ant-out | - | -
+case a line let go in the open or called off
+do 237 key Tab
+is - | ...... | step | - | -
+do 288 move ant-out
+is - | ...... | step | - | -
+do 405 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 455 move 310,90
+is ant-out bee-in 310,90 mouse | stccc. | ant-out | - | -
+do 571 move 400,300
+is ant-out - 400,300 mouse | scccc. | ant-out | - | -
+do 688 up
+is - | ...... | ant-out | - | -
+do 738 move ant-out
+is - | ...... | ant-out | - | -
+do 854 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 905 move 310,90
+is ant-out bee-in 310,90 mouse | stccc. | ant-out | - | -
+do 1021 key Enter
+is - | ...... | ant-out | Connected Ant to Bee. | ant-out>bee-in connect-key
+do 1072 up
+is - | ...... | ant-out | - | -
+do 1121 move ant-out
+is - | ...... | ant-out | - | -
+do 1238 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 1288 move 310,90
+is ant-out bee-in 310,90 mouse | stccc. | ant-out | - | -
+do 1405 key Escape
+is - | ...... | ant-out | - | -
+do 1455 move 310,92
+is - | ...... | ant-out | - | -
+do 1571 up
+is - | ...... | ant-out | - | -
+do 1621 move ant-out
+is - | ...... | ant-out | - | -
+do 1738 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 1789 move 310,90
+is ant-out bee-in 310,90 mouse | stccc. | ant-out | - | -
+do 1905 window inactive
+is - | ...... | ant-out | - | -
+case the keyboard points the line at the nearest port that way
+do 184 key Tab
+is - | ...... | step | - | -
+do 236 key ArrowRight
+is - | ...... | step | - | -
+do 286 type c
+is ant-out - 110,110 keys | scccc. | step | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 336 key Enter
+is ant-out - 110,110 keys | scccc. | step | - | -
+do 386 key ArrowRight
+is ant-out bee-in 310,90 keys | stccc. | step | To Bee. | -
+do 435 key ArrowDown
+is ant-out cat-in 310,140 keys | sctcc. | step | To Cat. | -
+do 485 key ArrowRight
+is ant-out eel-in 510,110 keys | sccct. | step | To Eel. | -
+do 535 key ArrowRight
+is ant-out eel-in 510,110 keys | sccct. | step | - | -
+do 585 key ArrowLeft
+is ant-out bee-in 310,90 keys | stccc. | step | To Bee. | -
+do 635 key ArrowUp
+is ant-out bee-in 310,90 keys | stccc. | step | - | -
+do 687 type x
+is ant-out bee-in 310,90 keys | stccc. | step | - | -
+do 735 key Enter
+is - | ...... | step | Connected Ant to Bee. | ant-out>bee-in connect-key
+do 787 type c
+is ant-out - 110,110 keys | scccc. | step | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 835 key ArrowDown
+is ant-out dog-in 150,310 keys | scctc. | step | To Dog. | -
+do 885 key ArrowUp
+is ant-out cat-in 310,140 keys | sctcc. | step | To Cat. | -
+do 935 key ArrowDown
+is ant-out dog-in 150,310 keys | scctc. | step | To Dog. | -
+do 986 key Space
+is - | ...... | step | Connected Ant to Dog. | ant-out>dog-in connect-key
+do 1036 type c
+is ant-out - 110,110 keys | scccc. | step | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 1086 key Escape
+is - | ...... | step | Canceled. | -
+do 1135 type c
+is ant-out - 110,110 keys | scccc. | step | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 1185 key Tab
+is - | ...... | after | Canceled. | -
+case code starts, points, connects and calls off
+do 183 start bee-in
+is - | ...... | - | - | -
+do 234 aim bee-in
+is - | ...... | - | - | -
+do 284 start eel-out
+is eel-out - 550,110 keys | .ccc.s | - | Connecting from Eel. Arrows choose a port, Enter connects, Escape cancels. | -
+do 335 make
+is - | ...... | - | - | -
+do 384 start eel-out
+is eel-out - 550,110 keys | .ccc.s | - | Connecting from Eel. Arrows choose a port, Enter connects, Escape cancels. | -
+do 434 aim eel-in
+is eel-out - 550,110 keys | .ccc.s | - | - | -
+do 484 aim dog-in
+is eel-out dog-in 150,310 keys | .cct.s | - | To Dog. | -
+do 533 aim 
+is eel-out - 150,310 keys | .ccc.s | - | - | -
+do 584 aim cat-in
+is eel-out cat-in 310,140 keys | .ctc.s | - | To Cat. | -
+do 634 make
+is - | ...... | - | Connected Eel to Cat. | eel-out>cat-in connect-key
+do 684 start ant-out
+is ant-out - 110,110 keys | scccc. | - | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 734 cancel
+is - | ...... | - | Canceled. | -
+case a snap of its own size, and a refused connection
+set radius 60
+set refuse true
+do 182 move ant-out
+is - | ...... | - | - | -
+do 299 down
+is ant-out - 110,110 mouse | scccc. | ant-out | - | -
+do 349 move 200,290
+is ant-out dog-in 150,310 mouse | scctc. | ant-out | - | -
+do 466 up
+is - | ...... | ant-out | - | ant-out>dog-in drag
+do 516 start ant-out
+is ant-out - 110,110 keys | scccc. | ant-out | Connecting from Ant. Arrows choose a port, Enter connects, Escape cancels. | -
+do 566 aim cat-in
+is ant-out cat-in 310,140 keys | sctcc. | ant-out | To Cat. | -
+do 616 make
+is - | ...... | ant-out | - | ant-out>cat-in connect-key
