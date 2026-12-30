@@ -21,7 +21,7 @@ pub enum Hold.Report {
     /// It ended. `canceled` is an end without a release: the mouse moved past `tolerance` before it
     /// was held, Escape, or focus or the window went elsewhere. Only a short press that was let go
     /// on the part is a click.
-    Ended { was_held: bool, canceled: bool, is_click: bool }
+    Ended { source: Source, was_held: bool, canceled: bool, is_click: bool }
 }
 
 /// A press that does something once it is held: a button held to confirm, a key held to talk. It
@@ -57,9 +57,8 @@ pub fn Hold.is_held(h: Hold) -> bool {
     h.press is .Some(press) && press.count > 0
 }
 
-/// Attaches it to the part drawn last.
+/// Attaches it to the part drawn last. The app draws and describes that part, also as disabled.
 pub fn Hold.bind<Msg>(h: Hold, mut v: ui.View<Msg>, wrap: (move Hold.Event) -> Msg) {
-    if h.disabled { v.describe(ui.DISABLED, "") }
     v.on_click(wrap(.Activated))
     v.on_input { move input => if h.wants(input) { .Send(wrap(.Input(input))) } else { .Pass } }
 }
@@ -78,7 +77,7 @@ pub fn Hold.wants(h: Hold, input: ui.InputEvent) -> bool {
 pub fn Hold.on<Msg>(mut h: Hold, move event: Hold.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
     match move event {
         .Input(input) => h.follow(input, mut cmds, wrap)
-        .Activated => if h.disabled { .Nothing } else { .Ended { was_held: false, canceled: false, is_click: true } }
+        .Activated => if h.disabled { .Nothing } else { .Ended { source: .Virtual, was_held: false, canceled: false, is_click: true } }
         .Due { turn } => h.count(turn, mut cmds, wrap)
     }
 }
@@ -104,11 +103,11 @@ priv fn Hold.follow<Msg>(mut h: Hold, input: ui.InputEvent, mut cmds: ui.Cmds<Ms
     match input.kind {
         .Move => {
             let far = std.f32.hypot(input.x - press.x, input.y - press.y)
-            if press.key is .None && press.count == 0 && far > h.tolerance { h.end(true, false) } else { .Nothing }
+            if press.key is .None && press.count == 0 && far > h.tolerance { h.end(press, true, false) } else { .Nothing }
         }
-        .Up { .. } if press.key is .None => h.end(false, is_over(input))
-        .KeyUp { key } if press.key == .Some(key) => h.end(false, true)
-        .Cancel | .Blur | .Key { key: .Escape, .. } => h.end(true, false)
+        .Up { .. } if press.key is .None => h.end(press, false, is_over(input))
+        .KeyUp { key } if press.key == .Some(key) => h.end(press, false, true)
+        .Cancel | .Blur | .Key { key: .Escape, .. } => h.end(press, true, false)
         _ => .Nothing
     }
 }
@@ -118,7 +117,7 @@ priv fn Hold.start<Msg>(mut h: Hold, input: ui.InputEvent, key: Option<ui.KeyIn>
     h.press = .Some(HoldPress { key, x: input.x, y: input.y })
     h.turn += 1
     cmds.after(h.delay, wrap(.Due { turn: h.turn }))
-    .Pressed { source: if key is .None { .Mouse } else { .Keyboard } }
+    .Pressed { source: pressed_by(key) }
 }
 
 priv fn Hold.count<Msg>(mut h: Hold, turn: u64, mut cmds: ui.Cmds<Msg>, wrap: (move Hold.Event) -> Msg) -> Hold.Report {
@@ -130,10 +129,14 @@ priv fn Hold.count<Msg>(mut h: Hold, turn: u64, mut cmds: ui.Cmds<Msg>, wrap: (m
     .Held { count: press.count }
 }
 
-priv fn Hold.end(mut h: Hold, canceled: bool, is_inside: bool) -> Hold.Report {
-    let was_held = h.is_held()
+priv fn Hold.end(mut h: Hold, press: HoldPress, canceled: bool, is_inside: bool) -> Hold.Report {
     h.stop()
-    .Ended { was_held, canceled, is_click: is_inside && !was_held }
+    let was_held = press.count > 0
+    .Ended { source: pressed_by(press.key), was_held, canceled, is_click: is_inside && !was_held }
+}
+
+priv fn pressed_by(key: Option<ui.KeyIn>) -> Source {
+    if key is .None { .Mouse } else { .Keyboard }
 }
 
 priv fn is_over(input: ui.InputEvent) -> bool {
