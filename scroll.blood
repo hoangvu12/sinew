@@ -20,8 +20,7 @@ priv struct DrawnList {
     list: ui.Id
     first: f32
     pad: ui.Insets
-    /// How much an animation shrinks what is drawn.
-    drawn_scale: f32
+    animation_scale: f32
     width: f32
     height: f32
     view: f32
@@ -33,9 +32,9 @@ priv fn drawn_list(list: ui.Id, frame: ui.Id, count: u64, pad: ui.Insets, view: 
     let .Some(rect) = Places.of(list) else { return .None }
     let .Some(first) = Places.of(list.index(0)) else { return .None }
     let .Some(last) = Places.of(list.index(count - 1)) else { return .None }
-    let drawn_scale = if outer.h > 0.0 { rect.h / outer.h } else { 1.0 }
-    let height = (last.y + last.h - first.y) / drawn_scale + pad.top + pad.bottom
-    .Some(DrawnList { list, first: first.y, pad, drawn_scale, width: rect.w / drawn_scale, height, view })
+    let animation_scale = if outer.h > 0.0 { rect.h / outer.h } else { 1.0 }
+    let height = (last.y + last.h - first.y) / animation_scale + pad.top + pad.bottom
+    .Some(DrawnList { list, first: first.y, pad, animation_scale, width: rect.w / animation_scale, height, view })
 }
 
 priv fn DrawnList.clamp(s: DrawnList, offset: f32) -> f32 {
@@ -44,8 +43,8 @@ priv fn DrawnList.clamp(s: DrawnList, offset: f32) -> f32 {
 
 priv fn DrawnList.row(s: DrawnList, index: u64) -> Option<(f32, f32)> needs { Places } {
     let .Some(rect) = Places.of(s.list.index(index)) else { return .None }
-    let top = (rect.y - s.first) / s.drawn_scale + s.pad.top
-    .Some((top, top + rect.h / s.drawn_scale))
+    let top = (rect.y - s.first) / s.animation_scale + s.pad.top
+    .Some((top, top + rect.h / s.animation_scale))
 }
 
 priv fn scroll_offset(s: Scroll, drawn: DrawnList) -> f32 needs { Places } {

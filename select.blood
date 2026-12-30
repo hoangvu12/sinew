@@ -23,7 +23,7 @@ pub struct Select.Change {
     priv popup: Popup.Change
     priv start: Option<str> = .None
     priv focus: Option<u64> = .None
-    priv glides: u64 = 0
+    priv glide_steps: u64 = 0
 }
 
 @derive(Copy, Eq)
@@ -88,7 +88,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
 
 /// Carries out what [[Select.propose]] returned.
 pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) needs { Places } {
-    let (focus, glides) = (change.focus, change.glides)
+    let (focus, glide_steps) = (change.focus, change.glide_steps)
     let was_open = s.is_open()
     s = change.next
     if change.values is .Some(values) { s.selection.values = values }
@@ -106,7 +106,7 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
         s.awaits_focus = true
         popup_focus(mut cmds, select_item_id(s, index)) { move e => wrap(.Popup(e)) }
     }
-    for step in 1..=glides { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
+    for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
 }
 
 /// [[Select.propose]] and [[Select.apply]] in one, for an app that refuses nothing.
@@ -119,7 +119,7 @@ pub fn Select.on<Msg>(mut s: Select, move event: Select.Event, items: [Item], mu
 /// Attaches the trigger to the part drawn last.
 pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Event) -> Msg) needs { Places } {
     let id = last_part(v)
-    let _ = Places.of(id)
+    watch(id)
     let is_held = s.press is .Some(_)
     v.describe((if s.is_open() { ui.EXPANDED } else { 0u8 }) | (if s.disabled { ui.DISABLED } else { 0u8 }), "")
     v.on_click(wrap(.Popup(.Activated { id })))
@@ -149,7 +149,7 @@ pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surfac
 /// Draws item `index` of the list the app hands to [[Select.on]].
 pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, index: u64, item: Item, row: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     v.row_ix(index, row) { mut v => body(mut v) }
-    let _ = Places.of(select_item_id(s, index))
+    watch(select_item_id(s, index))
     let selected = if s.selection.contains(item.value) { ui.SELECTED } else { 0u8 }
     let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
     v.describe(ui.SELECTABLE | selected | disabled, "")
@@ -170,14 +170,14 @@ priv fn select_list_box<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surf
     let pad = if surface.pad.specified { surface.pad } else { style.pad }
     let content = popup_content_id(s.popup)
     let .Some(drawn) = drawn_list(content.child("items"), content, items.len(), pad, view) else { return (surface, 0.0) }
-    Places.set_content(content, Content { size: ui.Size { w: drawn.width, h: drawn.height }, pad, view })
+    Places.set_content(content, Content { full_size: ui.Size { w: drawn.width, h: drawn.height }, pad, visible_height: view })
     (ui.Box { h: .Fixed { pt: view }, ..surface }, scroll_offset(s.scroll, drawn))
 }
 
 priv fn select_drawn_list(s: Select, items: [Item]) -> Option<DrawnList> needs { Places } {
     let id = popup_content_id(s.popup)
     let .Some(content) = Places.content_of(id) else { return .None }
-    drawn_list(id.child("items"), id, items.len(), content.pad, content.view)
+    drawn_list(id.child("items"), id, items.len(), content.pad, content.visible_height)
 }
 
 priv fn select_item_id(s: Select, index: u64) -> ui.Id {
@@ -335,20 +335,24 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
                 let at = c.next.list.index(items)
                 if at is .Some(index) && !c.next.selection.multiple { c.choose(items, index, .Keyboard) } else { c.close(.ItemPress, .Keyboard) }
             }
-            _ => if list_step(key) is .Some(step) {
-                let whole = match step {
-                    .By(count) => if count > 1 { Step.Last } else if count < -1 { Step.First } else { step }
-                    _ => step
-                }
-                c.next.list.move_by(items, whole, c.next.wrap)
+            _ => if select_step(key) is .Some(step) {
+                c.next.list.move_by(items, step, c.next.wrap)
                 c.focus_highlighted(items)
             }
         }
         .Text { text } => if c.next.list.type_text(items, text, input.time_ns) { c.focus_highlighted(items) }
         .Wheel { dy, precise, .. } => if select_drawn_list(c.next, items) is .Some(drawn) {
-            c.glides = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
+            c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
         }
         _ => ()
+    }
+}
+
+priv fn select_step(key: ui.KeyIn) -> Option<Step> {
+    match key {
+        .PageDown => .Some(.Last)
+        .PageUp => .Some(.First)
+        _ => list_step(key)
     }
 }
 

@@ -99,7 +99,7 @@ priv fn Rig.settle(mut r: Rig) needs { Places } {
             r.now_ns += 100_000
             r.route(.Tick { now_ns: r.now_ns })
         }
-        if Places.take_tab() is .Some(is_back) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: is_back } }) }
+        if Places.take_tab() is .Some(way) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }) }
         let focused = r.scene.focused()
         let has_changed = look_at(mut r.scene, r.is_active)
         is_woken = r.scene.focused() != focused

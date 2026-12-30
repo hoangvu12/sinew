@@ -39,8 +39,8 @@ pub fn Selection.toggle(mut s: Selection, value: str) {
 }
 
 /// Selects every enabled item between the anchor and `to`. `from` is where a range starts when
-/// nothing was chosen yet. With `additive` the range adds to what was selected when it started.
-/// Without `multiple` it chooses `to`.
+/// nothing was chosen yet, or when the value chosen last has left the list. With `additive` the
+/// range adds to what was selected when it started. Without `multiple` it chooses `to`.
 pub fn Selection.extend(mut s: Selection, items: [Item], to: str, from: Option<str>, additive: bool) {
     if !s.multiple {
         s.choose(to)

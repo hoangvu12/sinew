@@ -1,6 +1,8 @@
 namespace sinew
 
 priv const LAYERS: str = "layers"
+priv const LINE: str = "line"
+priv const CONTENT: str = "content"
 
 priv const FAINTEST_FOCUSABLE: f32 = 0.001
 
@@ -42,7 +44,7 @@ pub struct Popup.Change {
     pub source: Source
     priv next: Popup
     priv returns_focus: bool = true
-    priv tabs_back: Option<bool> = .None
+    priv tab: Option<TabWay> = .None
 }
 
 /// A layer beside its trigger: it opens, stays in view, takes focus, and closes on Escape, on a
@@ -51,14 +53,14 @@ pub struct Popup.Change {
 pub struct Popup {
     pub name: str
     pub position: Position = Position {}
-    /// Whether Escape, an outside press and focus leaving may close it.
+    /// Whether anything but its trigger, an item and the app may close it.
     pub dismissible: bool = true
     /// Whether it closes when another window comes to the front.
     pub closes_with_window: bool = true
     /// How long it stays drawn after closing, for an animation of the app's own.
     pub exit: std.time.Duration = std.time.millis(0)
-    /// How tall it may get, for a popup whose content scrolls. It then never grows past the room
-    /// beside its trigger either. `.None` leaves its height alone.
+    /// For content that scrolls: the most height it takes. It is placed as if it had no more than
+    /// this and the room beside its trigger, and the content keeps to that, as [[Select.content]] does.
     pub max_height: Option<f32> = .None
     pub phase: Phase = .Closed
     priv trigger: Option<ui.Id> = .None
@@ -116,7 +118,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             .Blur => change.next.has_focus = false
             .Key { key: .Escape, .. } => change.dismiss(.EscapeKey, .Keyboard)
             .Key { key: .Tab, .. } => {
-                change.tabs_back = .Some(input.mods.shift)
+                change.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
                 change.dismiss(.FocusOut, .Keyboard)
             }
             _ => ()
@@ -145,7 +147,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
     let had_focus = p.has_focus
     let was_open = p.is_open()
     let (open, returns_focus) = (change.open, change.returns_focus)
-    if open == .Some(false) && change.tabs_back is .Some(is_back) { Places.pass_tab(is_back) }
+    if open == .Some(false) && change.tab is .Some(way) { Places.pass_tab(way) }
     if open == .Some(false) && change.reason is .WindowBlur { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
     p = change.next
     if had_focus && !p.has_focus && was_open { cmds.after(std.time.millis(0), wrap(.Left { turn: p.turn })) }
@@ -166,7 +168,7 @@ pub fn Popup.on<Msg>(mut p: Popup, move event: Popup.Event, mut cmds: ui.Cmds<Ms
 /// Attaches the trigger to the part drawn last.
 pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     let id = last_part(v)
-    let _ = Places.of(id)
+    watch(id)
     v.describe(if p.is_open() { ui.EXPANDED } else { 0u8 }, "")
     v.on_click(wrap(.Activated { id }))
     v.on_input { move input =>
@@ -193,9 +195,9 @@ pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event
     v.col(p.name, ui.Box { w: .Fill, h: .Fill, style: layer }) { mut v =>
         if is_above { v.space() } else { v.spacer("above", .Fill, .Fixed { pt: std.num.max(0.0, place.y) }) }
         let room = v.vp().w
-        v.row("line", ui.Box { w: .Fixed { pt: std.num.max(0.0, place.x) + room } }) { mut v =>
+        v.row(LINE, ui.Box { w: .Fixed { pt: std.num.max(0.0, place.x) + room } }) { mut v =>
             v.spacer("beside", .Fixed { pt: std.num.max(0.0, place.x) }, .Fixed { pt: 0.0 })
-            v.col("content", ui.Box { w: .Hug, h: .Hug, style: shown }) { mut v => body(mut v) }
+            v.col(CONTENT, ui.Box { w: .Hug, h: .Hug, style: shown }) { mut v => body(mut v) }
             if is_open {
                 v.on_input { move input =>
                     match input.kind {
@@ -225,7 +227,7 @@ pub fn Popup.open<Msg>(mut p: Popup, trigger: ui.Id, mut cmds: ui.Cmds<Msg>, wra
 }
 
 priv fn popup_content_id(p: Popup) -> ui.Id {
-    ui.key(LAYERS).child(p.name).child("line").child("content")
+    ui.key(LAYERS).child(p.name).child(LINE).child(CONTENT)
 }
 
 priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id, wrap: (move Popup.Event) -> Msg) {
@@ -262,7 +264,7 @@ priv fn popup_is_placed(p: Popup) -> bool needs { Places } {
 
 priv fn popup_whole_size(p: Popup) -> ui.Size needs { Places } {
     let id = popup_content_id(p)
-    if Places.content_of(id) is .Some(content) { return content.size }
+    if Places.content_of(id) is .Some(content) { return content.full_size }
     let rect = Places.of(id) ?? ui.Rect.zero()
     ui.Size { w: rect.w, h: rect.h }
 }

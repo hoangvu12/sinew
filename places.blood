@@ -9,35 +9,37 @@ pub service Places {
     fn of(id: ui.Id) -> Option<ui.Rect>
     fn content_of(id: ui.Id) -> Option<Content>
     fn set_content(id: ui.Id, content: Content)
-    fn asked() -> Vec<ui.Id>
+    fn tracked() -> Vec<ui.Id>
     fn put(id: ui.Id, rect: Option<ui.Rect>)
-    /// Whether something moved since the last call.
-    fn take_moved() -> bool
+    fn take_changed() -> bool
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
     fn keep_focus(kept: Option<KeptFocus>)
     /// Presses Tab once more after this frame, from where focus is then.
-    fn pass_tab(is_back: bool)
-    fn take_tab() -> Option<bool>
+    fn pass_tab(way: TabWay)
+    fn take_tab() -> Option<TabWay>
+}
+
+@derive(Copy, Eq)
+pub enum TabWay {
+    Forward
+    Back
 }
 
 /// Where focus was when another window came to the front.
 @derive(Copy, Eq)
 pub struct KeptFocus {
     pub id: ui.Id
-    /// It came from a press, so no focus ring is drawn.
     pub is_from_pointer: bool
 }
 
 /// What a scrolling part holds.
 @derive(Copy, Eq)
 pub struct Content {
-    /// With what is scrolled out of view.
-    pub size: ui.Size
+    pub full_size: ui.Size
     /// The padding around its rows.
     pub pad: ui.Insets
-    /// How much of its height can be seen at once.
-    pub view: f32
+    pub visible_height: f32
 }
 
 @derive(Copy, Eq)
@@ -49,14 +51,14 @@ priv struct Place {
 
 priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
-    has_moved: bool = false
+    has_changed: bool = false
     kept: Option<KeptFocus> = .None
-    tab: Option<bool> = .None
+    tab: Option<TabWay> = .None
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, place: Place) {
     let before = k.places.lookup(id) ?? Place {}
-    if before.rect != place.rect || before.content != place.content { k.has_moved = true }
+    if before.rect != place.rect || before.content != place.content { k.has_changed = true }
     k.places.insert(id, place)
 }
 
@@ -78,7 +80,7 @@ pub layer Places.Live: Places {
             k.change(id, Place { content: .Some(content), ..place })
         }
     }
-    fn asked() -> Vec<ui.Id> {
+    fn tracked() -> Vec<ui.Id> {
         known.with { mut k => k.places.keys() }
     }
     fn put(id: ui.Id, rect: Option<ui.Rect>) {
@@ -91,11 +93,11 @@ pub layer Places.Live: Places {
             k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false })
         }
     }
-    fn take_moved() -> bool {
+    fn take_changed() -> bool {
         known.with { mut k =>
-            let has_moved = k.has_moved
-            k.has_moved = false
-            has_moved
+            let has_changed = k.has_changed
+            k.has_changed = false
+            has_changed
         }
     }
     fn kept_focus() -> Option<KeptFocus> {
@@ -104,10 +106,10 @@ pub layer Places.Live: Places {
     fn keep_focus(kept: Option<KeptFocus>) {
         known.with { mut k => k.kept = kept }
     }
-    fn pass_tab(is_back: bool) {
-        known.with { mut k => k.tab = .Some(is_back) }
+    fn pass_tab(way: TabWay) {
+        known.with { mut k => k.tab = .Some(way) }
     }
-    fn take_tab() -> Option<bool> {
+    fn take_tab() -> Option<TabWay> {
         known.with { mut k =>
             let tab = k.tab
             k.tab = .None
@@ -116,14 +118,10 @@ pub layer Places.Live: Places {
     }
 }
 
-/// Notes where a scene's parts were just drawn, and takes focus from them while another window is
-/// in front. When it returns true something changed, so invalidate the scene and draw it once more.
-/// When focus changed, also send the scene an [[ui.Input.Tick]]: its parts hear of it then. And
-/// when [[Places.take_tab]] returns something, send it that Tab.
-pub fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
-    for id in Places.asked() { Places.put(id, scene.rect_of(id)) }
+priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
+    for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
-    Places.take_moved() || has_switched
+    Places.take_changed() || has_switched
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -140,7 +138,9 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
     scene.eph.focus_to(ui.Id.none())
 }
 
-/// [[look_at]] for a runner's only window. Call it after every [[ui.app.Runner.next]].
+/// Notes where the parts of a runner's only window were just drawn, and draws it once more when
+/// something moved. Takes focus from them while another window is in front. Call it after every
+/// [[ui.app.Runner.next]].
 pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places } {
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
@@ -149,12 +149,16 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         let has_changed = look_at(mut window.session.scene, is_active)
         if has_changed { window.session.scene.invalidate() }
         if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
-        if Places.take_tab() is .Some(is_back) {
-            let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: is_back }), ui.engine.HOST_KEY_TAB, 0)
+        if Places.take_tab() is .Some(way) {
+            let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
         }
         runner.restore_slot(0, move window)
         if has_changed { runner.wake_now() }
     }
+}
+
+priv fn watch(id: ui.Id) needs { Places } {
+    let _ = Places.of(id)
 }
 
 priv fn last_part<Msg>(v: ui.View<Msg>) -> ui.Id {

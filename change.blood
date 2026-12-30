@@ -3,11 +3,11 @@ namespace sinew
 /// Why something changed, in the words UI SDK uses.
 @derive(Copy, Eq, Hash, Show)
 pub enum Reason {
-    /// A press, Enter or Space on the part that opens and closes.
+    /// A press or a key on the part that opens and closes.
     TriggerPress
     /// An item was chosen.
     ItemPress
-    /// Arrow keys or typing moved the selection.
+    /// Typing on the trigger changed the value.
     ListNavigation
     /// A press beside the popup.
     OutsidePress
@@ -16,7 +16,7 @@ pub enum Reason {
     FocusOut
     /// Another window came to the front.
     WindowBlur
-    /// The app asked for it.
+    /// Nothing the person did: the app asked for it, or nothing changes.
     Imperative
 }
 
