@@ -155,7 +155,10 @@ pub fn ScrollPicker.apply<Msg>(mut p: ScrollPicker, move change: ScrollPicker.Ch
     } else if picked is .Some(value) {
         p.refused = ""
         p.list.selection.values = [value.clone()]
-        if before.list.highlighted is .Some(_) { p.list.roving.focus(value, mut cmds) }
+        if before.list.highlighted is .Some(_) {
+            p.list.list.highlighted = .Some(value.clone())
+            p.list.roving.focus(value, mut cmds)
+        }
     } else { p.list.selection = before.selection }
     if focuses_stop { p.list.roving.focus_stop(mut cmds) }
     let turn = p.list.scroll.turn

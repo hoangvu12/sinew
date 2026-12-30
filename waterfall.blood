@@ -1,0 +1,401 @@
+namespace sinew
+
+/// One span of a trace: a request, a call or any step, and the spans it started. Times are in
+/// milliseconds, on the same clock for every span.
+@derive(Eq, Show)
+pub struct WaterfallItem {
+    pub value: str
+    /// What its row shows, and what typing searches.
+    pub label: str
+    pub start: f64
+    pub duration: f64
+    /// The spans it started, or `.None`.
+    pub children: Option<Vec<WaterfallItem>> = .None
+}
+
+/// One row that shows.
+@derive(Eq, Show)
+pub struct WaterfallRow {
+    /// The span without what it started: one with children has an empty list.
+    pub item: WaterfallItem
+    pub parent: Option<str>
+    /// How deep it is, 1 at the top.
+    pub level: u64
+    /// Its place among the rows that show, from 0.
+    pub index: u64
+}
+
+/// The rows that show when the spans in `expanded` are open, in order.
+pub fn visible_waterfall_rows(items: [WaterfallItem], expanded: [str]) -> Vec<WaterfallRow> {
+    let rows: Vec<WaterfallRow> = []
+    add_spans(items, .None, 1, set_of(expanded), mut rows)
+    rows
+}
+
+/// What happened on a waterfall's parts. Hand it to [[Waterfall.on]] or [[Waterfall.propose]].
+@derive(Eq)
+pub enum Waterfall.Event {
+    Row { value: str, cell: Option<str>, input: ui.InputEvent, is_right_to_left: bool }
+    /// A screen reader pressed a row.
+    Activated { value: str }
+    Wheel { dy: f32, is_precise: bool }
+    Glide { turn: u64 }
+}
+
+/// What a waterfall wants to change. Set `value` or `expanded` to `.None` to refuse that part of it.
+@derive(Eq)
+pub struct Waterfall.Change {
+    /// The span that is selected after it.
+    pub value: Option<str> = .None
+    /// The open spans after it.
+    pub expanded: Option<Vec<str>> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    priv next: Waterfall
+    priv focus: Option<str> = .None
+    priv around: Vec<str> = []
+    priv leaves: Option<TabWay> = .None
+    priv glide_steps: u64 = 0
+}
+
+/// The spans of a trace as rows on one time axis. Up and Down move between rows, Right opens a span
+/// and goes into its cells, Left goes back and closes it. A row or a cell holds the one Tab stop.
+@derive(Eq)
+pub struct Waterfall {
+    pub roving: RovingFocus
+    /// The selected span.
+    pub value: Option<str> = .None
+    /// The open spans.
+    pub expanded: Vec<str> = []
+    /// The stretch of time the axis shows, to zoom or pan. Without it, from the first start to the
+    /// last end.
+    pub range: Option<(f64, f64)> = .None
+    /// How times read. Without it, in milliseconds, seconds or minutes, whichever reads best.
+    pub format: Option<NumberFormat> = .None
+    pub scroll: Scroll = Scroll {}
+    priv typeahead: Typeahead = Typeahead {}
+    priv reveals: Option<str> = .None
+}
+
+/// A waterfall with every span closed. `name` tells it from the window's other groups.
+pub fn Waterfall.new(name: str) -> Waterfall {
+    Waterfall { roving: RovingFocus { name: name.clone() } }
+}
+
+pub fn Waterfall.is_expanded(w: Waterfall, value: str) -> bool {
+    w.expanded.contains(value)
+}
+
+/// The stretch of time the axis shows.
+pub fn Waterfall.axis(w: Waterfall, items: [WaterfallItem]) -> (f64, f64) {
+    if w.range is .Some(range) { return range }
+    let ends: Option<(f64, f64)> = .None
+    widen(items, mut ends)
+    ends ?? (0.0, 0.0)
+}
+
+/// Where a span's bar goes on the axis.
+pub fn Waterfall.placement(w: Waterfall, items: [WaterfallItem], item: WaterfallItem) -> SpanPlacement {
+    span_placement(item.start, item.duration, w.axis(items))
+}
+
+/// The ticks of the axis: round times, at most `most` of them.
+pub fn Waterfall.ticks(w: Waterfall, items: [WaterfallItem], most: u64 = 6) -> Vec<WaterfallTick> {
+    waterfall_ticks(w.axis(items), most, w.format)
+}
+
+/// One moment across every row, like the end of a page's load.
+pub fn Waterfall.mark(w: Waterfall, items: [WaterfallItem], time: f64) -> WaterfallTick {
+    let range = w.axis(items)
+    WaterfallTick { time, label: format_time(time, w.format, axis_scale(range)), position: percent_at(time, range), outside: time < range.0 || time > range.1 }
+}
+
+/// What a screen reader says for a span's bar.
+pub fn Waterfall.bar_label(w: Waterfall, item: WaterfallItem) -> str {
+    "Starts at ${format_time(item.start, w.format, item.start)}, lasts ${format_time(item.duration, w.format, item.duration)}"
+}
+
+/// What `event` would change, without changing it.
+pub fn Waterfall.propose(w: Waterfall, move event: Waterfall.Event, items: [WaterfallItem]) -> Waterfall.Change needs { Places } {
+    let tree = span_tree(items)
+    let change = w.unchanged(tree)
+    let drawn = w.drawn()
+    if drawn is .Some(rows) {
+        change.next.scroll = w.scroll_to_revealed()
+        change.next.reveals = .None
+        scroll_settle(mut change.next.scroll, rows)
+    }
+    match move event {
+        .Row { value, cell, input, is_right_to_left } => {
+            if input.kind is .Focus && drawn is .Some(rows) && w.part(value) is .Some(row) { scroll_center_hidden(mut change.next.scroll, rows, row) }
+            change.on_row(tree, items, value, cell, input, is_right_to_left)
+        }
+        .Activated { value } => {
+            change.focus = .Some(value.clone())
+            change.select(value, .Virtual)
+        }
+        .Wheel { dy, is_precise } => if drawn is .Some(rows) { change.glide_steps = scroll_wheel(mut change.next.scroll, rows, dy, is_precise) }
+        .Glide { turn } => if drawn is .Some(rows) { change.glide_steps = scroll_glide(mut change.next.scroll, rows, turn) }
+    }
+    change
+}
+
+/// Carries out what [[Waterfall.propose]] returned.
+pub fn Waterfall.apply<Msg>(mut w: Waterfall, move change: Waterfall.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    let (focus, around, leaves, glide_steps) = (change.focus.clone(), change.around.clone(), change.leaves, change.glide_steps)
+    w = change.next
+    if change.value is .Some(value) { w.value = .Some(value) }
+    if change.expanded is .Some(expanded) { w.expanded = expanded }
+    let closed = around.find_index { value => !w.is_expanded(value) }
+    if focus is .Some(key) { w.roving.focus(key, mut cmds) } else if closed is .Some(at) { w.roving.focus(around[at], mut cmds) }
+    if leaves is .Some(way) && w.part("") is .Some(list) {
+        cmds.focus(list)
+        Places.pass_tab(way)
+    }
+    for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: w.scroll.turn })) }
+}
+
+/// [[Waterfall.propose]] and [[Waterfall.apply]] in one, for an app that refuses nothing.
+pub fn Waterfall.on<Msg>(mut w: Waterfall, move event: Waterfall.Event, items: [WaterfallItem], mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) -> Waterfall.Change needs { Places } {
+    let change = w.propose(move event, items)
+    w.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Opens or closes spans from code: exactly the ones in `expanded` are open after it. Focus in a row
+/// that goes away moves to the span that closed.
+pub fn Waterfall.set_expanded<Msg>(mut w: Waterfall, move expanded: Vec<str>, items: [WaterfallItem], mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    let change = w.unchanged(span_tree(items))
+    change.expanded = .Some(expanded)
+    w.apply(move change, mut cmds, wrap)
+}
+
+/// Opens every span that started others.
+pub fn Waterfall.expand_all<Msg>(mut w: Waterfall, items: [WaterfallItem], mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    let tree = span_tree(items)
+    w.set_expanded([key.clone() for key in tree.keys() if tree.is_branch(key)], items, mut cmds, wrap)
+}
+
+/// Opens the spans around one, scrolls to it and gives it focus.
+pub fn Waterfall.reveal<Msg>(mut w: Waterfall, value: str, items: [WaterfallItem], mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    let tree = span_tree(items)
+    let change = w.unchanged(tree)
+    change.expanded = .Some(with_all(w.expanded, tree.ancestors(value)))
+    change.move_to(value)
+    w.apply(move change, mut cmds, wrap)
+}
+
+/// Draws the rows. Draw every one of [[visible_waterfall_rows]] in `body` with [[Waterfall.row]]. It
+/// scrolls when `frame` is lower than what is in it. The axis and column headers go above it.
+pub fn Waterfall.rows<Msg>(w: Waterfall, mut v: ui.View<Msg>, items: [WaterfallItem], frame: ui.Box, wrap: (move Waterfall.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(w.roving.name)
+    scrolling_rows(mut v, w.roving.name, frame, w.scroll_to_revealed(), span_tree(items).visible(w.expanded).len(), body)
+    w.roving.join(mut v, RovingItem { key: "", focusable: false })
+    v.on_input_masked(ui.InputMask.of(.Wheel).with(.Key)) { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Wheel { dy, precise, .. } => if listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws the row of a span.
+pub fn Waterfall.row<Msg>(w: Waterfall, mut v: ui.View<Msg>, value: str, row: ui.Box, wrap: (move Waterfall.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(value, row) { mut v => body(mut v) }
+    watch(last_part(v))
+    let is_selected = w.value == .Some(value.clone())
+    v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }) | (if w.is_expanded(value) { ui.EXPANDED } else { 0u8 }), "")
+    w.roving.join(mut v, RovingItem { key: value.clone(), preferred: is_selected })
+    v.on_click(wrap(.Activated { value: value.clone() }))
+    w.listen(mut v, value, .None, wrap)
+}
+
+/// Makes the part drawn last a cell of a row, inside of it: its name, its bar or any other column.
+/// `name` tells it from the row's other cells.
+pub fn Waterfall.cell<Msg>(w: Waterfall, mut v: ui.View<Msg>, value: str, name: str, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    w.roving.join(mut v, RovingItem { key: cell_member(value, name) })
+    w.listen(mut v, value, .Some(name.clone()), wrap)
+}
+
+/// Makes the part drawn last the arrow of a row, inside of it. A press on it opens and closes the
+/// span and does nothing else.
+pub fn Waterfall.indicator<Msg>(w: Waterfall, v: ui.View<Msg>, value: str) needs { Places } {
+    Places.name_part(w.indicator_of(value), last_part(v))
+}
+
+priv fn Waterfall.listen<Msg>(w: Waterfall, mut v: ui.View<Msg>, value: str, cell: Option<str>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
+    let (is_right_to_left, list, row) = (v.rtl(), w.part(""), w.part(value))
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Down { button: .Left, .. } => return .Take
+            .Key { key: .Tab, .. } => if list is .Some(around) && row is .Some(id) && is_hidden(around, id) { true } else { return leave_group(input) }
+            .Up { .. } | .Focus | .Text { .. } => true
+            .Key { key, .. } => is_waterfall_key(key, input.mods)
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Row { value: value.clone(), cell: cell.clone(), input, is_right_to_left })) } else { .Pass }
+    }
+}
+
+priv fn is_waterfall_key(key: ui.KeyIn, mods: ui.Mods) -> bool {
+    if mods.opt { return false }
+    match key {
+        .Home | .End | .PageUp | .PageDown => true
+        .Up | .Down | .Left | .Right | .Enter | .Space => !has_modifier(mods)
+        _ => false
+    }
+}
+
+priv fn cell_member(value: str, name: str) -> str { "$value\n$name" }
+
+priv fn Waterfall.indicator_of(w: Waterfall, value: str) -> ui.Id {
+    ui.key(w.roving.name).child("indicator").child(value)
+}
+
+priv fn Waterfall.part(w: Waterfall, key: str) -> Option<ui.Id> needs { Places } {
+    for member in Places.members(ui.key(w.roving.name)) { if member.key == key { return .Some(member.id) } }
+    .None
+}
+
+priv fn Waterfall.cells(w: Waterfall, value: str) -> Vec<str> needs { Places } {
+    [member.key.clone() for member in Places.members(ui.key(w.roving.name)) if member.key.starts_with(cell_member(value, ""))]
+}
+
+priv fn Waterfall.drawn(w: Waterfall) -> Option<DrawnList> needs { Places } {
+    listbox_drawn(w.part("")?)
+}
+
+priv fn Waterfall.scroll_to_revealed(w: Waterfall) -> Scroll needs { Places } {
+    let scroll = w.scroll.clone()
+    if w.reveals is .Some(value) && w.part(value) is .Some(row) { scroll_reveal(mut scroll, row, true) }
+    scroll
+}
+
+priv fn Waterfall.unchanged(w: Waterfall, tree: TreeCollection) -> Waterfall.Change needs { Places } {
+    let change = Waterfall.Change { next: w.clone() }
+    let group = ui.key(w.roving.name)
+    if Places.focused_group() == .Some(group) && Places.last_member(group) is .Some(key) { change.around = tree.ancestors(key.split("\n")[0]) }
+    change
+}
+
+priv fn Waterfall.page(w: Waterfall, value: str) -> i64 needs { Places } {
+    let .Some(drawn) = w.drawn() else { return PAGE }
+    let .Some(id) = w.part(value) else { return PAGE }
+    let .Some((top, bottom)) = row_in(drawn, id) else { return PAGE }
+    if drawn.height <= drawn.view || drawn.view <= bottom - top { PAGE } else { (drawn.view / (bottom - top)).floor().to_i64() - 1 }
+}
+
+priv fn Waterfall.Change.on_row(mut c: Waterfall.Change, tree: TreeCollection, items: [WaterfallItem], value: str, cell: Option<str>, input: ui.InputEvent, is_right_to_left: bool) needs { Places } {
+    let cells = c.next.cells(value)
+    let column = if cell is .Some(name) { (cells.find_index { key => key == cell_member(value, name) } ?? 0) + 1 } else { 0 }
+    match input.kind {
+        .Up { .. } => {
+            if input.x < 0.0 || input.y < 0.0 || input.x >= input.rect.w || input.y >= input.rect.h { return }
+            if is_pressed_on(c.next.indicator_of(value), input) {
+                c.focus = .Some(value.clone())
+                c.set_open(value, tree, !c.next.is_expanded(value), .TriggerPress, .Mouse)
+            } else {
+                c.select(value, .Mouse)
+            }
+        }
+        .Text { text } => c.type_text(tree, items, value, text, input.time_ns)
+        .Key { key, .. } => match key {
+            .Tab => c.leaves = .Some(if input.mods.shift { .Back } else { .Forward })
+            .Enter => c.select(value, .Keyboard)
+            .Space => if c.next.typeahead.is_typing(input.time_ns) { c.type_text(tree, items, value, " ", input.time_ns) } else { c.select(value, .Keyboard) }
+            .Left | .Right => if (key is .Right) == is_right_to_left { c.step_out(tree, value, cells, column) } else { c.step_in(tree, value, cells, column) }
+            .Home if column > 0 && !has_modifier(input.mods) => c.focus = .Some(cells[0].clone())
+            .End if column > 0 && !has_modifier(input.mods) => c.focus = .Some(cells[cells.len() - 1].clone())
+            _ => c.navigate(tree, value, column, match key {
+                .Home => .First
+                .End => .Last
+                .Up => .By(-1)
+                .Down => .By(1)
+                .PageUp => .By(-c.next.page(value))
+                _ => .By(c.next.page(value))
+            })
+        }
+        _ => ()
+    }
+}
+
+priv fn Waterfall.Change.navigate(mut c: Waterfall.Change, tree: TreeCollection, from: str, column: u64, step: Step) needs { Places } {
+    let rows = tree.visible(c.next.expanded)
+    let at = rows.find_index { key => key == from } ?? 0
+    let to = rows[moved_index(at, step, rows.len(), false)]
+    c.move_to(to)
+    let cells = c.next.cells(to)
+    if column > 0 && !cells.is_empty() { c.focus = .Some(cells[std.num.min(column, cells.len()) - 1].clone()) }
+}
+
+priv fn Waterfall.Change.step_in(mut c: Waterfall.Change, tree: TreeCollection, value: str, cells: [str], column: u64) {
+    if column == 0 && tree.is_branch(value) && !c.next.is_expanded(value) {
+        c.set_open(value, tree, true, .ListNavigation, .Keyboard)
+    } else if column < cells.len { c.focus = .Some(cells[column].clone()) }
+}
+
+priv fn Waterfall.Change.step_out(mut c: Waterfall.Change, tree: TreeCollection, value: str, cells: [str], column: u64) {
+    if column > 0 {
+        c.focus = .Some(if column == 1 { value.clone() } else { cells[column - 2].clone() })
+    } else if c.next.is_expanded(value) {
+        c.set_open(value, tree, false, .ListNavigation, .Keyboard)
+    } else if tree.parent(value) is .Some(parent) { c.move_to(parent) }
+}
+
+priv fn Waterfall.Change.type_text(mut c: Waterfall.Change, tree: TreeCollection, items: [WaterfallItem], value: str, typed: str, now_ns: u64) {
+    let rows = visible_waterfall_rows(items, c.next.expanded)
+    let labels: Vec<str> = [row.item.label.clone() for row in rows]
+    let at = rows.find_index { row => row.item.value == value }
+    if c.next.typeahead.search(typed, labels, at, now_ns) is .Some(found) { c.move_to(rows[found].item.value) }
+}
+
+priv fn Waterfall.Change.move_to(mut c: Waterfall.Change, value: str) {
+    c.focus = .Some(value.clone())
+    c.next.reveals = .Some(value.clone())
+}
+
+priv fn Waterfall.Change.select(mut c: Waterfall.Change, value: str, source: Source) {
+    if c.next.value == .Some(value.clone()) { return }
+    c.value = .Some(value.clone())
+    c.reason = .ItemPress
+    c.source = source
+}
+
+priv fn Waterfall.Change.set_open(mut c: Waterfall.Change, value: str, tree: TreeCollection, is_open: bool, reason: Reason, source: Source) {
+    if !tree.is_branch(value) { return }
+    c.expanded = .Some(if is_open { with_all(c.next.expanded, [value.clone()]) } else { without(c.next.expanded, value) })
+    c.reason = reason
+    c.source = source
+}
+
+priv fn add_spans(items: [WaterfallItem], parent: Option<str>, level: u64, open: Set<str>, mut rows: Vec<WaterfallRow>) {
+    for item in items {
+        let children: Option<Vec<WaterfallItem>> = if item.children is .Some(_) { .Some([]) } else { .None }
+        let alone = WaterfallItem { value: item.value.clone(), label: item.label.clone(), start: item.start, duration: item.duration, children }
+        rows.push(WaterfallRow { item: alone, parent: parent.clone(), level, index: rows.len() })
+        if item.children is .Some(started) && open.contains(item.value) { add_spans(started, .Some(item.value.clone()), level + 1, open, mut rows) }
+    }
+}
+
+priv fn span_tree(items: [WaterfallItem]) -> TreeCollection {
+    let nodes: Vec<TreeNode> = []
+    add_span_nodes(items, .None, mut nodes)
+    TreeCollection.new(nodes)
+}
+
+priv fn add_span_nodes(items: [WaterfallItem], parent: Option<str>, mut nodes: Vec<TreeNode>) {
+    for item in items {
+        nodes.push(TreeNode { key: item.value.clone(), parent: parent.clone(), branch: item.children is .Some(_) })
+        if item.children is .Some(started) { add_span_nodes(started, .Some(item.value.clone()), mut nodes) }
+    }
+}
+
+priv fn widen(items: [WaterfallItem], mut ends: Option<(f64, f64)>) {
+    for item in items {
+        let end = item.start + std.num.max(0.0, item.duration)
+        let (first, last) = ends ?? (item.start, end)
+        ends = .Some((std.num.min(first, item.start), std.num.max(last, end)))
+        if item.children is .Some(started) { widen(started, mut ends) }
+    }
+}

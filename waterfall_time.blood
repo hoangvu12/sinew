@@ -1,0 +1,80 @@
+namespace sinew
+
+/// Where a span sits on the time axis, from 0 to 100. Its size is 0 when it is outside the range.
+@derive(Copy, Eq, Show)
+pub struct SpanPlacement {
+    pub start: f64
+    pub size: f64
+}
+
+/// One tick of the time axis.
+@derive(Eq, Show)
+pub struct WaterfallTick {
+    /// The moment it marks, in milliseconds.
+    pub time: f64
+    pub label: str
+    /// Where it sits between the ends of the range, from 0 to 100.
+    pub position: f64
+    /// Whether its time is outside the range.
+    pub outside: bool = false
+}
+
+priv const UNIT_SECOND: f64 = 1000.0
+priv const UNIT_MINUTE: f64 = 60000.0
+
+priv fn percent_at(time: f64, range: (f64, f64)) -> f64 {
+    let (start, end) = range
+    if end <= start { return 0.0 }
+    round_to((std.num.clamp(time, start, end) - start) / (end - start) * 100.0, 4)
+}
+
+priv fn span_placement(start: f64, duration: f64, range: (f64, f64)) -> SpanPlacement {
+    let from = percent_at(start, range)
+    let to = percent_at(start + std.num.max(0.0, duration), range)
+    SpanPlacement { start: from, size: round_to(to - from, 4) }
+}
+
+priv fn tick_step(span: f64, most: u64) -> f64 {
+    let rough = span / (most + 1).to_f64()
+    let power = std.f64.pow(10.0, std.f64.log10(rough).floor())
+    for factor in [1.0f64, 2.0, 5.0] { if factor * power >= rough { return factor * power } }
+    10.0 * power
+}
+
+priv fn tick_times(range: (f64, f64), most: u64) -> Vec<f64> {
+    let (start, end) = range
+    if end <= start || most == 0 { return [start] }
+    let step = tick_step(end - start, most)
+    let decimals = std.num.max(0.0, -std.f64.log10(step).floor()).to_u64()
+    let first = (start / step).ceil() * step
+    let times: Vec<f64> = []
+    let time = first
+    while time <= end - step + step * 1.0e-9 && times.len() < most {
+        times.push(round_to(time, decimals))
+        time += step
+    }
+    if times.is_empty() && first <= end { [first] } else { times }
+}
+
+priv fn step_decimals(step: f64) -> u64 {
+    std.num.clamp((-std.f64.log10(step) - 1.0e-9).ceil(), 0.0, 6.0).to_u64()
+}
+
+priv fn format_time(time: f64, format: Option<NumberFormat>, scale: f64, step: Option<f64> = .None) -> str {
+    if format is .Some(own) { return format_number(time, own) }
+    let size = std.f64.abs(scale)
+    let (name, unit, decimals): (str, f64, u64) = if size < UNIT_SECOND {
+        ("ms", 1.0, if std.f64.abs(time) < 10.0 { 1 } else { 0 })
+    } else if size < UNIT_MINUTE { ("sec", UNIT_SECOND, 2) } else { ("min", UNIT_MINUTE, 1) }
+    let needed = if step is .Some(by) { step_decimals(by / unit) } else { 0 }
+    format_number(time / unit, NumberFormat { style: .Unit { name }, max_decimals: .Some(std.num.max(decimals, needed)) })
+}
+
+priv fn axis_scale(range: (f64, f64)) -> f64 {
+    std.num.max(std.f64.abs(range.0), std.f64.abs(range.1))
+}
+
+priv fn waterfall_ticks(range: (f64, f64), most: u64, format: Option<NumberFormat>) -> Vec<WaterfallTick> {
+    let step = tick_step(range.1 - range.0, most)
+    [WaterfallTick { time, label: format_time(time, format, axis_scale(range), .Some(step)), position: percent_at(time, range) } for time in tick_times(range, most)]
+}

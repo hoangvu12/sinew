@@ -460,9 +460,9 @@ priv fn Tree.Change.on_item(mut c: Tree.Change, shape: TreeShape, value: str, in
     match input.kind {
         .Up { .. } => {
             if input.x < 0.0 || input.y < 0.0 || input.x >= input.rect.w || input.y >= input.rect.h { return }
-            if c.next.is_on(.Indicator, value, input) {
+            if is_pressed_on(c.next.name_of(.Indicator, value), input) {
                 c.press_indicator(shape, value, input.mods)
-            } else if c.next.is_on(.Checkbox, value, input) {
+            } else if is_pressed_on(c.next.name_of(.Checkbox, value), input) {
                 c.check(shape, value, .Mouse)
             } else {
                 c.press(shape, value, input.mods, .Mouse)
@@ -485,8 +485,8 @@ priv fn Tree.Change.on_item(mut c: Tree.Change, shape: TreeShape, value: str, in
     }
 }
 
-priv fn Tree.is_on(t: Tree, part: TreePart, value: str, input: ui.InputEvent) -> bool needs { Places } {
-    let .Some(id) = Places.part_named(t.name_of(part, value)) else { return false }
+priv fn is_pressed_on(name: ui.Id, input: ui.InputEvent) -> bool needs { Places } {
+    let .Some(id) = Places.part_named(name) else { return false }
     let .Some(rect) = Places.of(id) else { return false }
     let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
     x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h
