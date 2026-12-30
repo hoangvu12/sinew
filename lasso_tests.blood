@@ -3,7 +3,7 @@ namespace sinew
 priv struct BoardMsg { event: Lasso.Event }
 
 priv struct BoardPage {
-    lasso: Lasso = Lasso { name: "board" }
+    lasso: Lasso = Lasso.new("board")
     items: Vec<Item>
     selected: Vec<str> = ["d"]
     log: Vec<str> = []

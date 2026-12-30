@@ -13,7 +13,7 @@ priv struct SheetPage {
 
 priv fn SheetPage.open(settings: Settings) -> SheetPage {
     SheetPage {
-        cells: CellRangeSelection { grid: GridFocus { name: "sheet", rows: 4, cols: 4 } }
+        cells: CellRangeSelection.new(GridFocus { name: "sheet", rows: 4, cols: 4 })
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }

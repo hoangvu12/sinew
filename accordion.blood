@@ -19,7 +19,7 @@ pub struct Accordion.Change {
 }
 
 /// Headings that open and close the part under them. Tab stops at every heading.
-@derive(Eq, std.Default)
+@derive(Eq)
 pub struct Accordion {
     /// The items that are open.
     pub value: Vec<str> = []
@@ -31,6 +31,11 @@ pub struct Accordion {
     /// The springs the panels open and close on. Without them they do at once.
     pub token: Option<motion.Token> = .None
     priv panels: Map<str, Panel> = Map.new()
+}
+
+/// An accordion with every item closed.
+pub fn Accordion.new() -> Accordion {
+    Accordion {}
 }
 
 pub fn Accordion.is_open(a: Accordion, value: str) -> bool {

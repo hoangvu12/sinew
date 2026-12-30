@@ -60,6 +60,10 @@ pub struct CellRangeSelection {
     priv drag: Drag = Drag {}
 }
 
+pub fn CellRangeSelection.new(grid: GridFocus) -> CellRangeSelection {
+    CellRangeSelection { grid: grid.clone() }
+}
+
 pub fn CellRange.bounds(r: CellRange) -> CellBounds {
     CellBounds {
         top: std.num.min(r.anchor.row, r.end.row), left: std.num.min(r.anchor.col, r.end.col)
