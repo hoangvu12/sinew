@@ -15,6 +15,12 @@ pub service Places {
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
     fn keep_focus(kept: Option<KeptFocus>)
+    /// Gives focus to this part if nothing has it after the frame that is being drawn, as when the
+    /// focused part became disabled or is gone.
+    fn hold_focus(id: ui.Id)
+    fn take_holder() -> Option<ui.Id>
+    /// Whether focus moved since the last call.
+    fn see_focus(id: ui.Id) -> bool
     /// Presses Tab once more after this frame, from where focus is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
@@ -53,6 +59,8 @@ priv struct Known {
     places: Map<ui.Id, Place> = Map.new()
     has_changed: bool = false
     kept: Option<KeptFocus> = .None
+    focused: ui.Id = ui.Id.none()
+    holder: Option<ui.Id> = .None
     tab: Option<TabWay> = .None
 }
 
@@ -106,6 +114,23 @@ pub layer Places.Live: Places {
     fn keep_focus(kept: Option<KeptFocus>) {
         known.with { mut k => k.kept = kept }
     }
+    fn hold_focus(id: ui.Id) {
+        known.with { mut k => k.holder = .Some(id) }
+    }
+    fn take_holder() -> Option<ui.Id> {
+        known.with { mut k =>
+            let holder = k.holder
+            k.holder = .None
+            holder
+        }
+    }
+    fn see_focus(id: ui.Id) -> bool {
+        known.with { mut k =>
+            let has_moved = k.focused != id
+            k.focused = id
+            has_moved
+        }
+    }
     fn pass_tab(way: TabWay) {
         known.with { mut k => k.tab = .Some(way) }
     }
@@ -121,7 +146,9 @@ pub layer Places.Live: Places {
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
     let has_switched = switch_focus(mut scene, is_active)
-    Places.take_changed() || has_switched
+    let holder = Places.take_holder()
+    let is_held = is_active && scene.focused().is_none() && holder is .Some(id) && scene.eph.focus_to(id)
+    Places.take_changed() || has_switched || is_held
 }
 
 priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { Places } {
@@ -145,10 +172,9 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
     let is_active = runner.window(id) is .Some(info) && info.focused
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
-        let focused = window.session.scene.focused()
         let has_changed = look_at(mut window.session.scene, is_active)
         if has_changed { window.session.scene.invalidate() }
-        if window.session.scene.focused() != focused { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
+        if Places.see_focus(window.session.scene.focused()) { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
         if Places.take_tab() is .Some(way) {
             let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
         }

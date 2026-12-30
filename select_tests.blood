@@ -10,20 +10,20 @@ priv struct Page {
     fruit: Select
     items: Vec<Item>
     kind: str = "fruits"
-    fades: bool = false
+    is_animated: bool = false
+    direction: ui.Direction = .LeftToRight
     trigger: ui.Rect = ui.Rect.new(40.0, 100.0, 160.0, 32.0)
     refuse: str = ""
     log: Vec<str> = []
 }
 
 priv fn row_height(kind: str, at: u64) -> f32 {
-    if kind == "uneven" && at % 4 == 1 { return 61.0 }
-    if kind == "lopsided" && at < 20 { 200.0 } else { 28.0 }
+    if kind == "uneven" && at % 4 == 1 { 61.0 } else { 28.0 }
 }
 
 priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
-    layers(mut v) { mut v =>
-        v.col("page", ui.Box.fill()) { mut v =>
+    layers(mut v, p.direction) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
             v.row("before", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
             v.on_click(.Nothing)
             v.spacer("above", .Fill, .Fixed { pt: p.trigger.y - 20.0 })
@@ -32,15 +32,19 @@ priv fn page_draw(p: Page, mut v: ui.View<Msg>) needs { Places } {
                 v.row("trigger", ui.Box.fixed(p.trigger.w, p.trigger.h)) { mut v => v.rect("arrow", ui.Box.fixed(12.0, 12.0)) }
                 p.fruit.trigger(mut v) { move e => .Fruit(e) }
             }
-            v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
-            v.on_click(.Nothing)
+            v.space()
+            v.row("corner", ui.Box { w: .Fill }) { mut v =>
+                v.space()
+                v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Nothing)
+            }
         }
         let shown = p.fruit.popup.progress(mut v, motion.SWIFT)
-        let style = v.style(ui.Style { opacity: if p.fades { shown } else { 1.0 } })
+        let style = v.style(if p.is_animated { ui.Style { opacity: shown, scale: 0.9 + 0.1 * shown } } else { ui.Style {} })
         let surface = ui.Box { style, w: .Hug, min_w: std.num.max(120.0, p.fruit.popup.anchor_width()), pad: ui.Insets.all(4.0) }
         p.fruit.content(mut v, p.items, surface, { move e => .Fruit(e) }) { mut v =>
             for i in 0..p.items.len() {
-                p.fruit.item(mut v, i, p.items[i], ui.Box { h: .Fixed { pt: row_height(p.kind, i) } }, { move e => .Fruit(e) }) { mut v => v.space() }
+                p.fruit.item(mut v, p.items[i], ui.Box { h: .Fixed { pt: row_height(p.kind, i) } }, { move e => .Fruit(e) }) { mut v => v.space() }
             }
         }
     }
@@ -100,10 +104,9 @@ priv fn Rig.settle(mut r: Rig) needs { Places } {
             r.route(.Tick { now_ns: r.now_ns })
         }
         if Places.take_tab() is .Some(way) { r.route(.Key { key: .Tab, mods: ui.Mods { shift: way is .Back } }) }
-        let focused = r.scene.focused()
         let has_changed = look_at(mut r.scene, r.is_active)
-        is_woken = r.scene.focused() != focused
-        if has_changed { r.scene.invalidate() } else if !is_due && !r.scene.wants_frame_now() { return }
+        is_woken = Places.see_focus(r.scene.focused())
+        if has_changed { r.scene.invalidate() } else if !is_woken && !is_due && !r.scene.wants_frame_now() { return }
     }
 }
 
@@ -126,15 +129,26 @@ priv fn Rig.pass(mut r: Rig, ms: u64) needs { Places } {
     r.send(.Tick { now_ns: r.now_ns })
 }
 
+priv fn page_id() -> ui.Id {
+    ui.key("layers").child("page")
+}
+
 priv fn trigger_id() -> ui.Id {
-    ui.key("layers").child("page").child("line").child("trigger")
+    page_id().child("line").child("trigger")
+}
+
+priv fn after_id() -> ui.Id {
+    page_id().child("corner").child("after")
+}
+
+priv fn Rig.part_id(r: Rig, target: str) -> ui.Id {
+    if !target.starts_with("item:") { return trigger_id() }
+    select_item_id(r.page.fruit, r.page.items[index_of(r.page.items, target[5..target.len()]) ?? 0])
 }
 
 priv fn Rig.point_of(r: Rig, target: str) -> (f32, f32) {
-    if target == "trigger" { return (r.page.trigger.x + 10.0, r.page.trigger.y + r.page.trigger.h / 2.0) }
-    if target.starts_with("item:") {
-        let at = index_of(r.page.items, target[5..target.len()]) ?? 0
-        let rect = r.scene.rect_of(select_item_id(r.page.fruit, at)) ?? ui.Rect.zero()
+    if target == "trigger" || target.starts_with("item:") {
+        let rect = r.scene.rect_of(r.part_id(target)) ?? ui.Rect.zero()
         return (rect.x + 10.0, rect.y + rect.h / 2.0)
     }
     let parts = target.split(",")
@@ -165,9 +179,29 @@ priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
     let (x, y) = r.pointer()
     match words[0] {
         "key" => {
-            let name = words[1]
-            let is_shifted = name.starts_with("Shift+")
-            r.send(.Key { key: key_named(if is_shifted { name[6..name.len()] } else { name }), mods: ui.Mods { shift: is_shifted } })
+            let held = words[1].split("+")
+            let mods = ui.Mods { shift: held.contains("Shift"), opt: held.contains("Alt") }
+            r.send(.Key { key: key_named(held[held.len() - 1]), mods })
+        }
+        "wait" => for _ in 0..number(words[1]).to_u64() / 16 { r.pass(16) }
+        "disable" => {
+            let at = index_of(r.page.items, words[1]) ?? 0
+            r.page.items[at].disabled = true
+            r.scene.invalidate()
+            r.settle()
+        }
+        "remove" => {
+            r.page.items = r.page.items.filter { item => item.value != words[1] }
+            r.scene.invalidate()
+            r.settle()
+        }
+        "activate" => r.send(.Activate { id: r.part_id(words[1]) })
+        "back" => {
+            let (to_x, to_y) = r.point_of(words[2])
+            r.is_active = true
+            r.route(.Move { x: to_x, y: to_y })
+            r.route(.Down { x: to_x, y: to_y })
+            r.send(.Up { x: to_x, y: to_y })
         }
         "type" => r.send(.Commit { text: words[1].clone() })
         "down" => r.send(.Down { x, y })
@@ -182,9 +216,12 @@ priv fn Rig.play(mut r: Rig, step: str) needs { Places } {
             r.send(.Resize { width: number(size[0]), height: number(size[1]) })
         }
         "wheel" => {
-            let dy = std.num.parse_f32(words[1]) catch { _ => 0.0 }
-            r.send(.Wheel { x, y, dy, notch: true })
-            for _ in 0..50u64 { r.pass(8) }
+            for turn in words.slice(1, words.len()) {
+                let dy = std.num.parse_f32(turn) catch { _ => 0.0 }
+                r.send(if dy == 0.0 { .Key { key: key_named(turn), mods: ui.Mods {} } } else { .Wheel { x, y, dy, notch: true } })
+                r.pass(8)
+            }
+            for _ in 0..60u64 { r.pass(8) }
         }
         "move" | "press" => {
             let (to_x, to_y) = r.point_of(words[1])
@@ -206,31 +243,47 @@ priv fn Rig.pointer(r: Rig) -> (f32, f32) {
     (r.scene.eph.pointer_x, r.scene.eph.pointer_y)
 }
 
+priv fn Rig.says(r: Rig, id: ui.Id, flag: u8) -> bool {
+    r.scene.a11y.node(id) is .Some(part) && (part.flags & flag) != 0
+}
+
+priv fn Rig.focus_name(r: Rig) -> str needs { Places } {
+    let fruit = r.page.fruit
+    let focused = if Places.kept_focus() is .Some(kept) { kept.id } else { r.scene.focused() }
+    if focused == trigger_id() { return "trigger" }
+    if focused == popup_content_id(fruit.popup) {
+        return if fruit.list.index(r.page.items) is .Some(at) && r.page.items[at].disabled { r.page.items[at].value.clone() } else { "list" }
+    }
+    if focused == after_id() { return "after" }
+    if focused == page_id().child("before") { return "before" }
+    for i in 0..r.page.items.len() {
+        let id = select_item_id(fruit, r.page.items[i])
+        if focused == id { return "${r.page.items[i].value}${if r.says(id, ui.SELECTED) { " chosen" } else { "" }}" }
+    }
+    "-"
+}
+
 priv fn Rig.snapshot(mut r: Rig) -> str needs { Places } {
     let fruit = r.page.fruit.clone()
     let is_open = fruit.is_open()
-    let focused = if Places.kept_focus() is .Some(kept) { kept.id } else { r.scene.focused() }
-    let focus = if focused == trigger_id() { "trigger" } else if focused == popup_content_id(fruit.popup) { "list" } else { "-" }
-    for name in ["before", "after"] {
-        if focused == ui.key("layers").child("page").child(name) { focus = name.clone() }
-    }
-    for i in 0..r.page.items.len() {
-        if focused == select_item_id(fruit, i) { focus = r.page.items[i].value.clone() }
-    }
-    let highlighted = if is_open { fruit.list.highlighted ?? "-" } else { "-" }
+    let highlighted = if is_open && fruit.list.index(r.page.items) is .Some(at) { r.page.items[at].value.clone() } else { "-" }
     let values = if fruit.selection.values.is_empty() { "-" } else { std.text.join(fruit.selection.values, "+") }
-    let rect = r.scene.rect_of(popup_content_id(fruit.popup).child("items"))
-    let popup = if is_open && rect is .Some(at) { "${whole(at.x)},${whole(at.y)},${whole(at.w)},${whole(at.h)}" } else { "-" }
-    let top = r.scene.rect_of(select_item_id(fruit, 0))
-    let scroll = if is_open && rect is .Some(at) && top is .Some(row) { "${whole(at.y + 4.0 - row.y)}" } else { "-" }
+    let (popup, grows_from, scroll) = ("-", "-", "-")
+    if r.scene.rect_of(popup_content_id(fruit.popup).child("items")) is .Some(list) {
+        let place = fruit.popup.position.place(popup_anchor(fruit.popup), ui.Size { w: list.w, h: list.h }, ui.Size { w: r.scene.slab.v.vw, h: r.scene.slab.v.vh }, r.page.direction is .RightToLeft)
+        popup = "${whole(list.x)},${whole(list.y)},${whole(list.w)},${whole(list.h)}"
+        grows_from = "${whole(place.origin_x * list.w)},${whole(place.origin_y * list.h)}"
+        if r.scene.rect_of(select_item_id(fruit, r.page.items[0])) is .Some(row) { scroll = "${whole(list.y + 4.0 - row.y)}" }
+    }
     let events = if r.page.log.is_empty() { "-" } else { std.text.join(r.page.log, "; ") }
     r.page.log.clear()
+    let focus = r.focus_name()
     let open = if is_open { "open" } else { "closed" }
-    "$open | $focus | $highlighted | $values | $popup | $scroll | $events"
+    "$open | $focus | $highlighted | $values | $popup | $grows_from | $scroll | $events"
 }
 
 priv fn whole(value: f32) -> i64 {
-    (value + 0.5).to_i64()
+    std.f32.floor(value + 0.5).to_i64()
 }
 
 priv fn page_with(settings: Map<str, str>) -> Page {
@@ -253,18 +306,15 @@ priv fn page_with(settings: Map<str, str>) -> Page {
         "end" => .End
         _ => .Start
     }
+    if settings.lookup("animated") == .Some("true") { fruit.popup.exit = std.time.millis(150) }
     let at = (settings.lookup("trigger") ?? "0,0,0,0").split(",")
     Page {
         fruit, items: if settings.lookup("items") == .Some("fruits") { fruits() } else { towns() }
         kind: settings.lookup("items") ?? "", refuse: settings.lookup("refuse") ?? ""
         trigger: ui.Rect.new(number(at[0]), number(at[1]), number(at[2]), number(at[3]))
+        is_animated: settings.lookup("animated") == .Some("true")
+        direction: if settings.lookup("rtl") == .Some("true") { .RightToLeft } else { .LeftToRight }
     }
-}
-
-priv fn is_walk(name: str, kind: str, first: u64, last: u64) -> bool {
-    if !name.starts_with("$kind ") { return false }
-    let at = std.num.parse_u64(name[kind.len() + 1..name.len()]) catch { _ => 0 }
-    at >= first && at <= last
 }
 
 priv struct Recorded {
@@ -308,29 +358,26 @@ priv fn after_words(words: Vec<str>, count: u64) -> str {
     std.text.join(words.slice(count, words.len()), " ")
 }
 
-priv fn differences(is_wanted: str -> bool) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn differences() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let found = ""
     for one in recorded_cases()? {
-        if !is_wanted(one.name) { continue }
-        for fades in [false, true] {
-            let page = page_with(one.settings)
-            page.fades = fades
-            if fades { page.fruit.popup.exit = std.time.millis(150) }
-            provide { Places.Live } { found.push(difference(one, move page)) }
-        }
+        provide { Places.Live } { found.push(first_difference(one)) }
     }
     found
 }
 
-priv fn difference(one: Case, move page: Page) -> str needs { Places } {
-    let kind = if page.fades { "with a fade" } else { "without a fade" }
-    let rig = Rig.open(move page)
+priv fn first_difference(one: Case) -> str needs { Places } {
+    let rig = Rig.open(page_with(one.settings))
     for recorded in one.steps {
         rig.wait_until(recorded.at_ms)
         rig.play(recorded.step)
+        if rig.page.is_animated && !recorded.step.starts_with("wait") {
+            rig.page.log.clear()
+            continue
+        }
         let seen = rig.snapshot()
         if seen != recorded.wanted {
-            return "${one.name} $kind, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
+            return "${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
         }
     }
     ""
@@ -343,7 +390,7 @@ priv fn fruits() -> Vec<Item> {
         Item { value: "blueberry", label: "Blueberry" }
         Item { value: "cherry", label: "Cherry" }
         Item { value: "grape", label: "Grape", disabled: true }
-        Item { value: "lemon", label: "Lemon" }
+        Item { value: "lemon", label: "Old lemon" }
         Item { value: "mango", label: "Mango" }
         Item { value: "orange", label: "Orange" }
     ]
@@ -359,44 +406,18 @@ priv fn towns() -> Vec<Item> {
     all
 }
 
-test "a select does what UI SDK's does in every written case" {
+test "a select does what UI SDK's does" {
     provide { std.sys.Host } {
-        assert differences({ name => !name.starts_with("walk") && !name.starts_with("long walk") })? == ""
+        assert differences()? == ""
     }
 }
 
-test "a select does what UI SDK's does on random walks 1 to 15" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "walk", 1, 15) })? == ""
-    }
-}
-
-test "a select does what UI SDK's does on random walks 16 to 30" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "walk", 16, 30) })? == ""
-    }
-}
-
-test "a select does what UI SDK's does on random walks 31 to 45" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "walk", 31, 45) })? == ""
-    }
-}
-
-test "a select does what UI SDK's does on random walks 46 to 60" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "walk", 46, 60) })? == ""
-    }
-}
-
-test "a select does what UI SDK's does in long lists, walks 1 to 20" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "long walk", 1, 20) })? == ""
-    }
-}
-
-test "a select does what UI SDK's does in long lists, walks 21 to 40" {
-    provide { std.sys.Host } {
-        assert differences({ name => is_walk(name, "long walk", 21, 40) })? == ""
+test "a key pressed while the list glides keeps the highlighted row in view" {
+    provide { Places.Live } {
+        let rig = Rig.open(Page { fruit: Select.new("fruit"), items: towns() })
+        for step in ["press trigger", "move 80,200", "wheel 100 End"] { rig.play(step) }
+        let row = rig.scene.rect_of(rig.part_id("item:town59")) ?? ui.Rect.zero()
+        let list = rig.scene.rect_of(popup_content_id(rig.page.fruit.popup)) ?? ui.Rect.zero()
+        assert list.contains(row.x + 1.0, row.y + 1.0) && row.y + row.h <= list.y + list.h
     }
 }

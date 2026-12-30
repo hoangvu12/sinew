@@ -3,6 +3,7 @@ import { chromium } from "playwright"
 import { writeFile } from "node:fs/promises"
 
 const components = ["select"]
+const walks = Number(process.argv[2] ?? 0)
 const style = `
   * { box-sizing: border-box; }
   body { margin: 0; font: 13px sans-serif; }
@@ -11,10 +12,11 @@ const style = `
   [role=option] { width: 100%; overflow: hidden; }
 `
 
+const selectorOf = (target) => (target === "trigger" ? "#trigger" : `[data-item="${target.slice(5)}"]`)
+
 async function pointOf(page, target) {
   if (/^-?\d/.test(target)) return target.split(",").map(Number)
-  const selector = target === "trigger" ? "#trigger" : `[data-item="${target.slice(5)}"]`
-  const box = await page.locator(selector).first().boundingBox()
+  const box = await page.locator(selectorOf(target)).boundingBox()
   return box && [box.x + 10, box.y + box.height / 2]
 }
 
@@ -38,9 +40,16 @@ async function play(page, step) {
     return page.setViewportSize({ width, height })
   }
   if (verb === "window") return page.evaluate(switchWindow, rest === "active")
+  if (verb === "back") {
+    await page.evaluate(switchWindow, true)
+    return page.mouse.click(...rest.slice(3).split(",").map(Number))
+  }
+  if (verb === "disable") return page.evaluate((value) => window.disable(value), rest)
+  if (verb === "remove") return page.evaluate((value) => window.remove(value), rest)
+  if (verb === "activate") return page.locator(selectorOf(rest)).evaluate((part) => part.click())
   if (verb === "wheel") {
-    await page.mouse.wheel(0, Number(rest))
-    return page.waitForTimeout(400)
+    for (const turn of rest.split(" ")) await page.mouse.wheel(0, Number(turn))
+    return page.waitForTimeout(500)
   }
   if (verb === "down") return page.mouse.down()
   if (verb === "up") return page.mouse.up()
@@ -67,7 +76,7 @@ for (const name of components) {
   })
   const record = async (one) => {
     const page = await browser.newPage({ viewport: { width: 640, height: 480 }, reducedMotion: "reduce" })
-    await page.setContent(`<style>${style}</style><div id="app"></div>`)
+    await page.setContent(`<html dir="${one.options.rtl ? "rtl" : "ltr"}"><style>${style}</style><div id="app"></div>`)
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const { trigger, refuse, ...options } = one.options
     await page.evaluate((props) => window.start(props), { options, trigger, refuse, items: one.items })
@@ -92,12 +101,13 @@ for (const name of components) {
     return lines.join("\n")
   }
   const texts = []
-  const waiting = component.cases.map((one, at) => [one, at])
+  const cases = [...component.cases, ...Array.from({ length: walks }, (_, at) => component.walk(at + 1))]
+  const waiting = cases.map((one, at) => [one, at])
   const work = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) texts[next[1]] = await record(next[0])
   }
   await Promise.all(Array.from({ length: 32 }, work))
   await writeFile(`${name}.txt`, texts.join("\n") + "\n")
-  console.log(`${name}: ${component.cases.length} cases`)
+  console.log(`${name}: ${cases.length} cases`)
 }
 await browser.close()

@@ -15,7 +15,7 @@ Names keep UI SDK's words in Blood's spelling: `createRovingFocus` becomes `Rovi
 2. The components made from them.
 3. Watching changes, history, agents, the helper for testing your own app, and the skill that teaches coding agents to use Sinew.
 
-A group is finished when its cases are recorded in UI SDK, Sinew does the same in all of them, it was watched in a real window, and the tests passed on Windows.
+A group is finished when its cases are recorded in UI SDK, Sinew does the same in all of them, it was watched in a real window, and the tests passed on Windows. [What earns a case its place](design.md#checking-against-ui-sdk) is the same for every group.
 
 ## Behaviors
 

@@ -40,7 +40,7 @@ pub struct Placement {
     pub y: f32
     pub side: Side
     pub available: ui.Size
-    /// The point it grows from, as fractions of its size: where it touches its trigger.
+    /// The point it grows from, as fractions of its size: the trigger's edge, just outside it.
     pub origin_x: f32
     pub origin_y: f32
 }
@@ -65,11 +65,14 @@ pub fn Position.place(p: Position, anchor: ui.Rect, size: ui.Size, window: ui.Si
     let available = p.available(side, anchor, window)
     let bottom = window.h - size.h - pad
     let right = window.w - size.w - pad
+    let is_inside = false
     if p.overflow(side, x, y, size, window) > 0.0 {
         if is_vertical(side) && anchor.h >= size.h && size.h > 0.0 {
+            is_inside = true
             y = clamp(clamp(y, pad, bottom), anchor.y, anchor.y + anchor.h - size.h)
             available.h = std.num.max(0.0, window.h - pad * 2.0)
         } else if !is_vertical(side) && anchor.w >= size.w && size.w > 0.0 {
+            is_inside = true
             x = clamp(clamp(x, pad, right), anchor.x, anchor.x + anchor.w - size.w)
             available.w = std.num.max(0.0, window.w - pad * 2.0)
         }
@@ -81,23 +84,25 @@ pub fn Position.place(p: Position, anchor: ui.Rect, size: ui.Size, window: ui.Si
         let shifted = clamp(y, pad, bottom)
         if shifted != y { y = clamp(shifted, anchor.y - size.h, anchor.y + anchor.h) }
     }
-    let (origin_x, origin_y) = growth_point(anchor, ui.Rect.new(x, y, size.w, size.h), side, align)
+    let (origin_x, origin_y) = growth_point(anchor, ui.Rect.new(x, y, size.w, size.h), side, align, is_inside)
     Placement { x, y, side, available, origin_x, origin_y }
 }
 
-priv fn growth_point(anchor: ui.Rect, popup: ui.Rect, side: Side, align: Align) -> (f32, f32) {
+priv fn growth_point(anchor: ui.Rect, popup: ui.Rect, side: Side, align: Align, is_inside: bool) -> (f32, f32) {
     let along = match align {
         .Start => 0.0
         .Center => 0.5
         .End => 1.0
     }
-    let x = clamp((anchor.x + anchor.w * along - popup.x) / std.num.max(1.0, popup.w), 0.0, 1.0)
-    let y = clamp((anchor.y + anchor.h * along - popup.y) / std.num.max(1.0, popup.h), 0.0, 1.0)
+    let (w, h) = (std.num.max(1.0, popup.w), std.num.max(1.0, popup.h))
+    let (left, top) = ((anchor.x - popup.x) / w, (anchor.y - popup.y) / h)
+    let (right, bottom) = (left + anchor.w / w, top + anchor.h / h)
+    let (x, y) = (left + (right - left) * along, top + (bottom - top) * along)
     match side {
-        .Top => (x, 1.0)
-        .Bottom => (x, 0.0)
-        .Left | .Start => (1.0, y)
-        .Right | .End => (0.0, y)
+        .Top => (x, if is_inside { 1.0 } else { top })
+        .Bottom => (x, if is_inside { 0.0 } else { bottom })
+        .Left | .Start => (if is_inside { 1.0 } else { left }, y)
+        .Right | .End => (if is_inside { 0.0 } else { right }, y)
     }
 }
 

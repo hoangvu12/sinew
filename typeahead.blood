@@ -26,7 +26,6 @@ pub fn Typeahead.reset(mut t: Typeahead) {
 /// An empty label never matches, so pass one for an item that can't be reached.
 pub fn Typeahead.search(mut t: Typeahead, typed: str, labels: [str], current: Option<u64>, now_ns: u64) -> Option<u64> {
     if !t.is_typing(now_ns) { t.reset() }
-    if typed == " " && t.query.is_empty() { return .None }
     t.typed_ns = now_ns
     let letter = fold(typed)
     t.stepping = letter == t.last && (t.stepping || t.query == t.last)

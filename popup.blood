@@ -8,8 +8,9 @@ priv const FAINTEST_FOCUSABLE: f32 = 0.001
 
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
-pub fn layers<Msg>(mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () {
-    v.stack(LAYERS, ui.Box.fill()) { mut v => body(mut v) }
+/// `direction` is the way the app's language is read.
+pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v => body(mut v) }
 }
 
 /// Where a popup is between closed and open.
@@ -47,8 +48,8 @@ pub struct Popup.Change {
     priv tab: Option<TabWay> = .None
 }
 
-/// A layer beside its trigger: it opens, stays in view, takes focus, and closes on Escape, on a
-/// press outside and when focus leaves. `name` tells it from the window's other popups.
+/// A layer beside its trigger: it opens, stays in view, takes focus and keeps it, and closes on
+/// Escape, on Tab and on a press outside. `name` tells it from the window's other popups.
 @derive(Eq)
 pub struct Popup {
     pub name: str
@@ -125,13 +126,9 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
         }
         .Outside { is_trigger } => if is_trigger { change.ask(false, .TriggerPress, .Mouse) } else { change.dismiss(.OutsidePress, .Mouse) }
         .Woke => ()
-        .Left { turn } => if turn == p.turn && p.is_open() && !p.has_focus {
+        .Left { turn } => if turn == p.turn && p.is_open() && !p.has_focus && p.closes_with_window && Places.kept_focus() is .Some(_) {
             change.returns_focus = false
-            if Places.kept_focus() is .None {
-                change.dismiss(.FocusOut, .Programmatic)
-            } else if p.closes_with_window {
-                change.dismiss(.WindowBlur, .Programmatic)
-            }
+            change.dismiss(.WindowBlur, .Programmatic)
         }
         .Gone { turn } => if turn == p.turn && p.phase is .Closing { change.next.phase = .Closed }
     }
@@ -184,6 +181,7 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event
 pub fn Popup.content<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     if p.phase is .Closed { return }
     let is_open = p.is_open()
+    if is_open { Places.hold_focus(popup_content_id(p)) }
     let is_placed = popup_is_placed(p)
     let place = popup_place(p, mut v)
     let is_above = place.side is .Top

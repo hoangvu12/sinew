@@ -4,16 +4,19 @@ import { flushSync } from "react-dom"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
 
 const events = []
+const rounded = (numbers) => numbers.map(Math.round).join(",")
 let root
 
 function rowHeight(items, at) {
-  if (items === "uneven" && at % 4 === 1) return 61
-  return items === "lopsided" && at < 20 ? 200 : 28
+  return items === "uneven" && at % 4 === 1 ? 61 : 28
 }
 
 const bare = { position: "absolute", padding: 0, border: 0, width: 20, height: 20 }
 
-function Page({ options, trigger, items, refuse }) {
+function Page({ options, trigger, items: given, refuse }) {
+  const [items, setItems] = useState(given)
+  window.remove = (value) => setItems(items.filter((item) => item.value !== value))
+  window.disable = (value) => setItems(items.map((item) => (item.value === value ? { ...item, disabled: true } : item)))
   const [values, setValues] = useState(options.multiple ? options.values : (options.values[0] ?? null))
   window.values = [].concat(values ?? [])
   return (
@@ -62,12 +65,14 @@ window.snapshot = () => {
   const highlighted = isOpen && document.querySelector("[data-highlighted]")
   const active = pressed?.hasAttribute("data-disabled") ? highlighted : pressed
   const rect = isOpen && list ? list.getBoundingClientRect() : null
+  const name = active?.dataset?.item ?? (["trigger", "before", "after"].includes(active?.id) ? active.id : active === list ? "list" : "-")
   return {
     open: isOpen ? "open" : "closed",
-    focus: active?.dataset?.item ?? (["trigger", "before", "after"].includes(active?.id) ? active.id : active === list ? "list" : "-"),
+    focus: active?.getAttribute("aria-selected") === "true" ? `${name} chosen` : name,
     highlighted: highlighted?.dataset?.item || "-",
     values: window.values.join("+") || "-",
-    popup: rect ? [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(",") : "-",
+    popup: rect ? rounded([rect.x, rect.y, rect.width, rect.height]) : "-",
+    growsFrom: rect ? rounded(getComputedStyle(list).getPropertyValue("--transform-origin").split(" ").map(parseFloat)) : "-",
     scroll: rect ? Math.round(list.scrollTop) : "-",
     events: events.splice(0).join("; ") || "-",
   }

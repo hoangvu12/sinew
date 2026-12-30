@@ -14,8 +14,8 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             s.fruit.trigger(mut v) { move event => .Fruit(event) }
         }
         s.fruit.content(mut v, s.items, ui.Box {}, { move event => .Fruit(event) }) { mut v =>
-            for i in 0..s.items.len() {
-                s.fruit.item(mut v, i, s.items[i], ui.Box {}, { move event => .Fruit(event) }) { mut v => v.text("label", s.items[i].label, v.style(ui.Style {})) }
+            for item in s.items {
+                s.fruit.item(mut v, item, ui.Box {}, { move event => .Fruit(event) }) { mut v => v.text("label", item.label, v.style(ui.Style {})) }
             }
         }
     }
@@ -59,9 +59,9 @@ A part is known from the frame after the first time someone asked for it. So a p
 
 ## Popups
 
-`layers` is the window's root: the page first, then every popup as a direct child, so a popup covers the page and nothing clips it.
+`layers` is the window's root: the page first, then every popup as a direct child, so a popup covers the page and nothing clips it. Give it `.RightToLeft` for an app in a language read that way.
 
-A popup moves focus into itself, and back to its trigger when it closes. It closes on Escape, on a press outside, when focus leaves and when another window comes to the front, each with its own reason. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
+A popup moves focus into itself, and back to its trigger when it closes. It closes on Escape, on Tab, on a press outside and when another window comes to the front, each with its own reason. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
 
 Tab closes a list and goes on from the trigger: `look` presses Tab once more when focus is back there.
 
@@ -69,14 +69,16 @@ Blood leaves focus on a part when its window goes to the back. A browser takes i
 
 ## Checking against UI SDK
 
-`compare/` plays the same steps in both. A script opens UI SDK in Chrome, presses, types, drags and scrolls, and after every step writes down what is open, focused, highlighted and selected, where the popup is, how far the list is scrolled and which changes were reported. The tests play those steps in Sinew and must see the same. Some cases are written by hand, and the rest are random walks. Every case runs with and without an exit animation.
+`compare/` plays the same steps in both. A script opens UI SDK in Chrome, presses, types, drags and scrolls, and after every step writes down what is open, focused, highlighted and selected, where the popup is, how far the list is scrolled and which changes were reported. The test plays those steps in Sinew and must see the same.
 
-Animations are compared as numbers at fixed times, not as pictures.
+A case is there because a person would notice if it went wrong, and because no other case notices it. To check that, break the code on purpose, one line at a time: every break a person would notice has to fail a case, and a case that never fails alone can go. There are no tests of single functions.
 
 ```sh
 cd compare && npm install && npx playwright install chromium && npm run record && cd ..
 blood test
 ```
+
+`npm run record -- 100` adds 100 random walks to the recording, to search for differences nobody thought of. A walk that finds one becomes a written case, and the walks are not kept.
 
 UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 
@@ -85,7 +87,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | What happens | UI SDK | Sinew | Why |
 |---|---|---|---|
 | The window gets taller and then shorter again, with nothing pressed in between | The list forgets how far it was scrolled | The list returns to where it was | Losing your place helps nobody |
+| End pressed while the list still glides from the wheel | The list stops short, and the highlighted item is out of view | The highlighted item is in view | Chrome adds the rest of the wheel to where the key went |
 | Tab after a press on nothing | Goes on from where you pressed | Starts at the top of the window | That is how Blood does it |
+| A screen reader while a list is open | Can still read the page behind it | Reaches only the list | Blood hides what is behind a part that blocks presses |
 | A press on a disabled row | Focus moves to that row | Focus stays on the highlighted row | Blood gives a disabled part no input |
 
 ## Not solved yet
