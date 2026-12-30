@@ -28,6 +28,9 @@ pub service Places {
     /// Has Tab go past this part to the next one, for a part that takes the mouse and has no keys.
     fn pass_over(id: ui.Id)
     fn is_passed_over(id: ui.Id) -> bool
+    /// Has the mouse look like `cursor` over this part, and while it drags from there.
+    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor)
+    fn cursor_of(id: ui.Id) -> ui.PointerCursor
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
@@ -83,6 +86,7 @@ priv struct Place {
     is_asked: bool = true
     name: Option<ui.Id> = .None
     is_passed_over: bool = false
+    cursor: ui.PointerCursor = .Default
 }
 
 priv struct Known {
@@ -192,6 +196,15 @@ pub layer Places.Live: Places {
     fn is_passed_over(id: ui.Id) -> bool {
         known.with { mut k => k.places.lookup(id) is .Some(place) && place.is_passed_over }
     }
+    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor) {
+        known.with { mut k =>
+            let place = k.places.lookup(id) ?? Place {}
+            k.places.insert(id, Place { is_asked: true, cursor, ..place })
+        }
+    }
+    fn cursor_of(id: ui.Id) -> ui.PointerCursor {
+        known.with { mut k => (k.places.lookup(id) ?? Place {}).cursor }
+    }
     fn name_part(name: ui.Id, part: ui.Id) {
         known.with { mut k =>
             let place = k.places.lookup(part) ?? Place {}
@@ -248,6 +261,10 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool needs { 
     Places.take_changed() || has_switched || has_passed || is_held
 }
 
+priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
+    Places.cursor_of(scene.hovered())
+}
+
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     if scene.eph.pointer_focus || !Places.is_passed_over(scene.focused()) { return false }
     let before = Places.followed_focus()
@@ -287,6 +304,7 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         if Places.take_tab() is .Some(way) {
             let _ = window.sh.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(ui.Mods { shift: way is .Back }), ui.engine.HOST_KEY_TAB, 0)
         }
+        let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
