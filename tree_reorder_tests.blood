@@ -13,6 +13,7 @@ priv struct TreePage {
     fixed: Vec<str>
     closed: Vec<str>
     refuses: bool
+    is_scrolling: bool
     direction: ui.Direction
     said: str = "-"
     log: Vec<str> = []
@@ -25,6 +26,7 @@ priv fn TreePage.open(settings: Settings) -> TreePage {
     let fixed = settings.words("fixed")
     TreePage {
         tree, rows: rows_from(settings.words("rows"), fixed), fixed, closed: settings.words("closed"), refuses: settings.is_on("refuse")
+        is_scrolling: settings.is_on("scroll")
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }
@@ -70,7 +72,12 @@ priv fn TreePage.draw(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
             v.spacer("above", .Fill, .Fixed { pt: 40.0 })
             v.row("line", ui.Box {}) { mut v =>
                 v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
-                v.col("tree", ui.Box { w: .Fixed { pt: 240.0 }, style: v.style(ui.Style { direction: p.direction }) }) { mut v => p.draw_rows(mut v) }
+                let style = v.style(ui.Style { direction: p.direction })
+                if p.is_scrolling {
+                    v.scroll("tree", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fixed { pt: 200.0 }, style }) { mut v => p.draw_rows(mut v) }
+                } else {
+                    v.col("tree", ui.Box { w: .Fixed { pt: 240.0 }, style }) { mut v => p.draw_rows(mut v) }
+                }
             }
             v.space()
             v.row("corner", ui.Box { w: .Fill }) { mut v =>
@@ -121,7 +128,7 @@ priv fn TreePage.snapshot(mut p: TreePage, scene: ui.Scene<TreeMsg>) -> str need
     for row in drawn { parts.push(row.item.value.clone()) }
     for name in parts { if focused_part(scene) == p.part(name) { focus = name.clone() } }
     let words = ["${row.item.value}${row.depth}" for row in rows]
-    let seen = "${joined(words, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}"
+    let seen = "${joined(words, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}${scrolled_to(scene, ui.key("layers").child("page").child("line").child("tree"))}"
     p.said = "-"
     p.log.clear()
     seen

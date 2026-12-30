@@ -2,6 +2,7 @@ import { createChange, createTreeReorder, definePrimitive, subtreeEnd, treeReord
 import { createParts } from "@ui-sdk/react/primitive"
 import { useState } from "react"
 import { flushSync } from "react-dom"
+import { frames, holdFrames } from "./frames.jsx"
 import { partOf, report, show, takeReports } from "./page.jsx"
 
 const nameOf = (key) => key[0].toUpperCase() + key.slice(1)
@@ -12,13 +13,13 @@ let byCode
 
 const outline = definePrimitive({
   name: "outline",
-  options: { value: "value", onValueChange: "callback", fixed: "list", deepest: "number" },
+  options: { value: "value", onValueChange: "callback", scroll: "boolean", fixed: "list", deepest: "number" },
   state: (options) => ({ value: options.value, moving: null }),
   sync: (options) => ({ value: options.value }),
   api: (context) => {
     const change = createChange(context)
     const tree = createTreeReorder(context, {
-      key: "value", draft: "moving", preview: true, createAutoScroll: false,
+      key: "value", draft: "moving", preview: true, createAutoScroll: context.options().scroll ? undefined : false,
       set: (value, details) => change("value", value, details),
       indent: () => 20,
       maxDepth: () => context.options().deepest,
@@ -50,13 +51,15 @@ const outline = definePrimitive({
 const { Root, Row } = createParts(outline, { root: "div", row: "div" })
 let shown
 
-function Page({ rows: start, fixed, deepest, closed = [], refuse }) {
+function Page({ rows: start, fixed, deepest, closed = [], refuse, scroll }) {
+  if (scroll) holdFrames()
   const [value, setValue] = useState(() => rowsOf(start))
   const hidden = (rows) => new Set(closed.flatMap((key) => {
     const at = rows.findIndex((row) => row.key === key)
     return rows.slice(at + 1, subtreeEnd(rows, at)).map((row) => row.key)
   }))
   window.steps = {
+    frames,
     become: (words) => flushSync(() => setValue(rowsOf(words.split(",")))),
     lift: (key) => void byCode.grab(key),
     to: (place) => byCode.place(...place.split(",").map(Number)),
@@ -68,7 +71,7 @@ function Page({ rows: start, fixed, deepest, closed = [], refuse }) {
     <>
       <button data-part="before" />
       <Root
-        value={value} fixed={fixed} deepest={deepest}
+        value={value} fixed={fixed} deepest={deepest} scroll={scroll} data-scroll={scroll ? "" : undefined}
         onValueChange={(next, { reason, key, parent, index, cancel }) => {
           report(`${key} ${parent ?? "top"} ${index} ${reason}`)
           if (refuse) cancel()
@@ -100,6 +103,8 @@ window.snapshot = () => {
     events: takeReports(),
   }
   said = "-"
+  const list = document.querySelector("[data-scroll]")
+  if (list) seen.offset = Math.round(list.scrollTop)
   return seen
 }
 

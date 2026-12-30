@@ -12,6 +12,7 @@ priv struct ReorderPage {
     sort: Reorder
     items: Vec<Item>
     refuses: bool
+    is_scrolling: bool = false
     is_gliding: bool = false
     direction: ui.Direction
     said: str = "-"
@@ -26,7 +27,7 @@ priv fn ReorderPage.open(settings: Settings) -> ReorderPage {
         "grid" => .Grid
         _ => .Vertical
     }
-    ReorderPage { sort, items: animals(settings.words("order"), settings.words("fixed")), refuses: settings.is_on("refuse"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    ReorderPage { sort, items: animals(settings.words("order"), settings.words("fixed")), refuses: settings.is_on("refuse"), is_scrolling: settings.is_on("scroll"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 
 priv fn animals(values: Vec<str>, fixed: Vec<str>) -> Vec<Item> {
@@ -89,7 +90,11 @@ priv fn ReorderPage.draw(p: ReorderPage, mut v: ui.View<ReorderMsg>) needs { Pla
 priv fn ReorderPage.draw_items(p: ReorderPage, mut v: ui.View<ReorderMsg>) needs { Places } {
     let style = v.style(ui.Style { direction: p.direction })
     match p.sort.orientation {
-        .Vertical => v.col("list", ui.Box { w: .Fixed { pt: 240.0 }, style }) { mut v => p.draw_each(mut v, 240.0, 40.0) }
+        .Vertical => if p.is_scrolling {
+            v.scroll("list", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fixed { pt: 200.0 }, style }) { mut v => p.draw_each(mut v, 240.0, 40.0) }
+        } else {
+            v.col("list", ui.Box { w: .Fixed { pt: 240.0 }, style }) { mut v => p.draw_each(mut v, 240.0, 40.0) }
+        }
         .Horizontal => v.row("list", ui.Box { w: .Fixed { pt: 420.0 }, style }) { mut v => p.draw_each(mut v, 80.0, 60.0) }
         .Grid => {
             let column = ui.GridTrack.Fixed { pt: 80.0 }
@@ -142,7 +147,7 @@ priv fn ReorderPage.snapshot(mut p: ReorderPage, scene: ui.Scene<ReorderMsg>) ->
     let focus = "-"
     for name in ["before", "after"] { if focused_part(scene) == p.part(name) { focus = name.clone() } }
     for name in order { if focused_part(scene) == p.part(name) { focus = name.clone() } }
-    let seen = "${joined(order, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}"
+    let seen = "${joined(order, "+")} | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}${scrolled_to(scene, ui.key("layers").child("page").child("line").child("list"))}"
     p.said = "-"
     p.log.clear()
     seen

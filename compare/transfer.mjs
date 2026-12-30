@@ -7,6 +7,8 @@ const style = `
   [data-part=doing] { left: 200px; }
   [data-part=done] { left: 360px; }
   [role=option] { width: 120px; height: 40px; }
+  [data-scroll] { height: 200px; overflow-y: auto; overflow-anchor: none; user-select: none; }
+  [data-scroll]::-webkit-scrollbar { display: none; }
 `
 
 const three = { todo: ["ant", "bee", "cat"], doing: ["dog", "eel"], done: ["fox"] }
@@ -25,6 +27,7 @@ const cases = [
   ["a refused move", { ...three, refuse: true }, ["press ant", "key Space", "key ArrowRight", "key Space", "press 600,30"]],
   ["code lifts, moves, drops and sends", three, ["press before", "lift bee", "to done,0", "drop", "lift ant", "to doing,1", "cancel", "send ant,done,1"]],
   ["the lists change while an item is up", { ...three, limit: 3 }, ["press bee", "key Space", "key ArrowRight", "remove dog", "remove bee", "press before", "lift cat", "to doing,1", "add gnu,doing", "fill dog,doing", "add bee,doing", "lift dog", "to doing,2", "drop"]],
+  ["a long list scrolls while an item is held near its edge", { todo: ["ant", "bee", "cat", "dog", "eel", "fox", "hen", "ibe"], doing: ["gnu"], done: [], scroll: true }, ["move gnu", "down", "move 90,244", "frames 4", "frames 30", "up"]],
 ]
 
 export default { cases, style }

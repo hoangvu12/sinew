@@ -96,6 +96,7 @@ pub struct Transfer {
     pub name: str
     /// Items that move together when one of them is picked up, like the selected ones.
     pub group: Vec<str> = []
+    pub auto_scroll: AutoScroll = AutoScroll {}
     pub draft: Option<Transfer.Draft> = .None
     priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
     priv start: Option<DragStart> = .None
@@ -152,8 +153,9 @@ pub fn Transfer.wants(t: Transfer, item: Item, input: ui.InputEvent) -> bool {
 
 /// Draws the item in `draft` under the mouse, in the size it had. Call it as a direct child of
 /// [[layers]]. Nothing is drawn while no item is dragged.
-pub fn Transfer.floating<Msg>(t: Transfer, mut v: ui.View<Msg>, lists: [ItemList], body: (mut ui.View<Msg>) -> ()) -> () {
+pub fn Transfer.floating<Msg>(t: Transfer, mut v: ui.View<Msg>, lists: [ItemList], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     if t.current(lists) is .Some(draft) && draft.is_dragged && t.start is .Some(start) {
+        t.auto_scroll.run()
         start.preview.draw(mut v, t.name) { mut v => body(mut v) }
     }
 }

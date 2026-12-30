@@ -2,165 +2,165 @@ case the keyboard carries an item within its list and across
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
-do 375 key Tab
+do 278 key Tab
 is ant+bee+cat | dog+eel | fox | - | - | before | - | -
-do 425 key Tab
+do 333 key Tab
 is ant+bee+cat | dog+eel | fox | - | - | ant | - | -
-do 474 key Tab
+do 378 key Tab
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 526 key Space
+do 430 key Space
 is ant+bee+cat | dog+eel | fox | bee | - | bee | Picked up Bee, To do, position 2 of 3. | -
-do 575 key ArrowUp
+do 479 key ArrowUp
 is bee+ant+cat | dog+eel | fox | bee | - | bee | Bee, To do, position 1 of 3. | -
-do 626 key ArrowUp
+do 529 key ArrowUp
 is bee+ant+cat | dog+eel | fox | bee | - | bee | - | -
-do 673 key End
+do 579 key End
 is ant+cat+bee | dog+eel | fox | bee | - | bee | Bee, To do, position 3 of 3. | -
-do 725 key ArrowRight
+do 629 key ArrowRight
 is ant+cat | dog+eel+bee | fox | bee | - | bee | Bee, Doing, position 3 of 3. | -
-do 773 key Home
+do 678 key Home
 is ant+cat | bee+dog+eel | fox | bee | - | bee | Bee, Doing, position 1 of 3. | -
-do 823 key ArrowDown
+do 728 key ArrowDown
 is ant+cat | dog+bee+eel | fox | bee | - | bee | Bee, Doing, position 2 of 3. | -
-do 873 key ArrowRight
+do 778 key ArrowRight
 is ant+cat | dog+eel | fox+bee | bee | - | bee | Bee, Done, position 2 of 2. | -
-do 923 key ArrowRight
+do 828 key ArrowRight
 is ant+cat | dog+eel | fox+bee | bee | - | bee | - | -
-do 973 key Enter
+do 878 key Enter
 is ant+cat | dog+eel | fox+bee | - | - | bee | Dropped Bee in Done, position 2 of 2. | bee todo done 1 bee<todo move-key
-do 1023 key Tab
+do 928 key Tab
 is ant+cat | dog+eel | fox+bee | - | - | after | - | -
-do 1224 key Space
+do 1128 key Space
 is ant+cat | dog+eel | fox+bee | - | - | after | - | -
-do 1273 key ArrowLeft
+do 1178 key ArrowLeft
 is ant+cat | dog+eel | fox+bee | - | - | after | - | -
-do 1323 key Escape
+do 1228 key Escape
 is ant+cat | dog+eel | fox+bee | - | - | after | - | -
 case tab and a press elsewhere put a carried item back
 set todo ant
 set doing dog
 set done fox
-do 339 press ant
+do 284 press ant
 is ant | dog | fox | - | - | ant | - | click ant
-do 425 key Space
+do 365 key Space
 is ant | dog | fox | ant | - | ant | Picked up Ant, To do, position 1 of 1. | -
-do 472 key ArrowRight
+do 414 key ArrowRight
 is - | ant+dog | fox | ant | - | ant | Ant, Doing, position 1 of 2. | -
-do 519 key Tab
+do 461 key Tab
 is ant | dog | fox | - | - | dog | Moved Ant back to To do, position 1 of 1. | -
-do 572 key Space
+do 514 key Space
 is ant | dog | fox | dog | - | dog | Picked up Dog, Doing, position 1 of 1. | -
-do 619 key ArrowRight
+do 562 key ArrowRight
 is ant | - | dog+fox | dog | - | dog | Dog, Done, position 1 of 2. | -
-do 668 press after
+do 611 press after
 is ant | dog | fox | - | - | after | Moved Dog back to Doing, position 1 of 1. | -
 case right to left
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
 set rtl true
-do 384 press dog
+do 294 press dog
 is ant+bee+cat | dog+eel | fox | - | - | dog | - | click dog
-do 451 key Space
+do 364 key Space
 is ant+bee+cat | dog+eel | fox | dog | - | dog | Picked up Dog, Doing, position 1 of 2. | -
-do 500 key Control+ArrowLeft
+do 412 key Control+ArrowLeft
 is ant+bee+cat | dog+eel | fox | dog | - | dog | - | -
-do 550 key ArrowLeft
+do 459 key ArrowLeft
 is ant+bee+cat | eel | dog+fox | dog | - | dog | Dog, Done, position 1 of 2. | -
-do 602 key Space
+do 514 key Space
 is ant+bee+cat | eel | dog+fox | - | - | dog | Dropped Dog in Done, position 1 of 2. | dog doing done 0 dog<doing move-key
 case the mouse carries an item to the list it is over or nearest to
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
-do 367 press ant
+do 274 press ant
 is ant+bee+cat | dog+eel | fox | - | - | ant | - | click ant
-do 434 move bee
+do 360 move bee
 is ant+bee+cat | dog+eel | fox | - | - | ant | - | -
-do 549 down
+do 475 down
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 600 move 250,95
+do 525 move 250,95
 is ant+cat | dog+bee+eel | fox | bee | 240,75 | - | Bee, Doing, position 2 of 3. | -
-do 717 move 250,145
+do 641 move 250,145
 is ant+cat | dog+bee+eel | fox | bee | 240,125 | - | - | -
-do 832 move 610,30
+do 758 move 610,30
 is ant+cat | dog+eel | bee+fox | bee | 600,10 | - | Bee, Done, position 1 of 2. | -
-do 948 move 20,440
+do 874 move 20,440
 is ant+cat+bee | dog+eel | fox | bee | 10,420 | - | Bee, To do, position 3 of 3. | -
-do 1065 move 170,75
+do 991 move 170,75
 is bee+ant+cat | dog+eel | fox | bee | 160,55 | - | Bee, To do, position 1 of 3. | -
-do 1182 move 170,90
+do 1107 move 170,90
 is bee+ant+cat | dog+eel | fox | bee | 160,70 | - | - | -
-do 1298 up
+do 1225 up
 is bee+ant+cat | dog+eel | fox | - | - | bee | Dropped Bee in To do, position 1 of 3. | bee todo todo 0 bee<todo drag
-do 1349 key Space
+do 1277 key Space
 is bee+ant+cat | dog+eel | fox | bee | - | bee | Picked up Bee, To do, position 1 of 3. | -
 case a list draws only some of its items
 set todo ant,bee
 set doing gnu,dog,fox,eel
 set hidden gnu,fox
-do 324 move bee
+do 256 move bee
 is ant+bee | gnu+dog+fox+eel | - | - | - | - | - | -
-do 443 down
+do 411 down
 is ant+bee | gnu+dog+fox+eel | - | - | - | bee | - | -
-do 492 move 250,70
+do 457 move 250,70
 is ant | gnu+bee+dog+fox+eel | - | bee | 240,50 | - | Bee, Doing, position 2 of 5. | -
-do 607 move 250,125
+do 574 move 250,125
 is ant | gnu+dog+bee+fox+eel | - | bee | 240,105 | - | Bee, Doing, position 3 of 5. | -
-do 724 move 400,200
+do 690 move 400,200
 is ant | gnu+dog+fox+eel | bee | bee | 390,180 | - | Bee, Done, position 1 of 1. | -
-do 841 up
+do 807 up
 is ant | gnu+dog+fox+eel | bee | - | - | bee | Dropped Bee in Done, position 1 of 1. | bee todo done 0 bee<todo drag
 case escape and another window end a drag
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
-do 291 move bee
+do 279 move bee
 is ant+bee+cat | dog+eel | fox | - | - | - | - | -
-do 406 down
+do 422 down
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 457 move 250,95
+do 472 move 250,95
 is ant+cat | dog+bee+eel | fox | bee | 240,75 | - | Bee, Doing, position 2 of 3. | -
-do 574 key Escape
+do 588 key Escape
 is ant+bee+cat | dog+eel | fox | - | - | bee | Moved Bee back to To do, position 2 of 3. | -
-do 623 up
+do 637 up
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 673 move bee
+do 688 move bee
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 790 down
+do 804 down
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 840 move 250,95
+do 855 move 250,95
 is ant+cat | dog+bee+eel | fox | bee | 240,75 | - | Bee, Doing, position 2 of 3. | -
-do 955 window inactive
+do 971 window inactive
 is ant+bee+cat | dog+eel | fox | - | - | bee | Moved Bee back to To do, position 2 of 3. | -
 case lists that are full are passed over
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
 set limit 2
-do 290 press ant
+do 335 press ant
 is ant+bee+cat | dog+eel | fox | - | - | ant | - | click ant
-do 358 key Space
+do 408 key Space
 is ant+bee+cat | dog+eel | fox | ant | - | ant | Picked up Ant, To do, position 1 of 3. | -
-do 405 key ArrowRight
+do 453 key ArrowRight
 is bee+cat | dog+eel | ant+fox | ant | - | ant | Ant, Done, position 1 of 2. | -
-do 456 key ArrowLeft
+do 504 key ArrowLeft
 is ant+bee+cat | dog+eel | fox | ant | - | ant | Ant, To do, position 1 of 3. | -
-do 508 key Space
+do 557 key Space
 is ant+bee+cat | dog+eel | fox | - | - | ant | Dropped Ant in To do, position 1 of 3. | -
-do 555 press dog
+do 603 press dog
 is ant+bee+cat | dog+eel | fox | - | - | dog | - | click dog
-do 604 down
+do 653 down
 is ant+bee+cat | dog+eel | fox | - | - | dog | - | -
-do 655 move 100,95
+do 703 move 100,95
 is ant+dog+bee+cat | eel | fox | dog | 90,75 | - | Dog, To do, position 2 of 4. | -
-do 771 move 250,145
+do 819 move 250,145
 is ant+bee+cat | eel+dog | fox | dog | 240,125 | - | Dog, Doing, position 2 of 2. | -
-do 888 up
+do 935 up
 is ant+bee+cat | eel+dog | fox | - | - | dog | Dropped Dog in Doing, position 2 of 2. | dog doing doing 1 dog<doing drag
-do 938 send ant,doing,0
+do 985 send ant,doing,0
 is ant+bee+cat | eel+dog | fox | - | - | dog | - | -
-do 987 send dog,doing,0
+do 1035 send dog,doing,0
 is ant+bee+cat | dog+eel | fox | - | - | dog | Dropped Dog in Doing, position 1 of 2. | dog doing doing 0 dog<doing imperative
 case a list takes a group whole or not at all
 set todo ant,bee,cat
@@ -168,32 +168,32 @@ set doing dog,eel
 set done fox
 set limit 2
 set group dog,fox
-do 320 press fox
+do 333 press fox
 is ant+bee+cat | dog+eel | fox | - | - | fox | - | click fox
-do 392 key Space
+do 406 key Space
 is ant+bee+cat | eel | dog+fox | dog+fox | - | fox | Picked up 2 items, Done, position 2 of 2. | -
-do 437 key ArrowLeft
+do 451 key ArrowLeft
 is dog+fox+ant+bee+cat | eel | - | dog+fox | - | fox | 2 items, To do, position 2 of 5. | -
-do 487 key Escape
+do 502 key Escape
 is ant+bee+cat | dog+eel | fox | - | - | fox | Moved 2 items back to Done, position 1 of 1. | -
-do 538 press dog
+do 552 press dog
 is ant+bee+cat | dog+eel | fox | - | - | dog | - | click dog
-do 590 key Space
+do 605 key Space
 is ant+bee+cat | dog+eel | fox | dog | - | dog | Picked up Dog, Doing, position 1 of 2. | -
 case an item that can't be picked up
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
 set fixed bee
-do 317 press bee
+do 315 press bee
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | click bee
-do 390 key Space
+do 383 key Space
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 435 down
+do 432 down
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 484 move 250,95
+do 482 move 250,95
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
-do 600 up
+do 599 up
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
 do 651 send bee,done,0
 is ant+cat | dog+eel | bee+fox | - | - | bee | Dropped Bee in Done, position 1 of 2. | bee todo done 0 bee<todo imperative
@@ -203,87 +203,104 @@ set doing dog,eel
 set done fox
 set group ant,bee,eel,fox
 set fixed fox
-do 264 press bee
+do 330 press bee
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | click bee
-do 352 key Space
+do 403 key Space
 is ant+bee+eel+cat | dog | fox | ant+bee+eel | - | bee | Picked up 3 items, To do, position 2 of 4. | -
-do 399 key ArrowRight
+do 448 key ArrowRight
 is cat | ant+bee+eel+dog | fox | ant+bee+eel | - | bee | 3 items, Doing, position 2 of 4. | -
-do 450 key Space
+do 502 key Space
 is cat | ant+bee+eel+dog | fox | - | - | bee | Dropped 3 items in Doing, position 2 of 4. | bee todo doing 1 ant<todo+bee<todo+eel<doing move-key
-do 499 move ant
+do 549 move ant
 is cat | ant+bee+eel+dog | fox | - | - | bee | - | -
-do 614 down
+do 664 down
 is cat | ant+bee+eel+dog | fox | - | - | ant | - | -
-do 665 move 400,200
+do 714 move 400,200
 is cat | dog | fox+ant+bee+eel | ant+bee+eel | 390,180 | - | 3 items, Done, position 2 of 4. | -
-do 782 up
+do 830 up
 is cat | dog | fox+ant+bee+eel | - | - | ant | Dropped 3 items in Done, position 2 of 4. | ant doing done 1 ant<doing+bee<doing+eel<doing drag
 case a refused move
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
 set refuse true
-do 313 press ant
+do 327 press ant
 is ant+bee+cat | dog+eel | fox | - | - | ant | - | click ant
-do 385 key Space
+do 400 key Space
 is ant+bee+cat | dog+eel | fox | ant | - | ant | Picked up Ant, To do, position 1 of 3. | -
-do 430 key ArrowRight
+do 445 key ArrowRight
 is bee+cat | ant+dog+eel | fox | ant | - | ant | Ant, Doing, position 1 of 3. | -
-do 483 key Space
+do 498 key Space
 is ant+bee+cat | dog+eel | fox | - | - | ant | Moved Ant back to To do, position 1 of 3. | ant todo doing 0 ant<todo move-key
-do 531 press 600,30
+do 545 press 600,30
 is ant+bee+cat | dog+eel | fox | - | - | - | - | -
 case code lifts, moves, drops and sends
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
-do 327 press before
+do 289 press before
 is ant+bee+cat | dog+eel | fox | - | - | before | - | -
-do 393 lift bee
+do 356 lift bee
 is ant+bee+cat | dog+eel | fox | bee | - | before | Picked up Bee, To do, position 2 of 3. | -
-do 443 to done,0
+do 406 to done,0
 is ant+cat | dog+eel | bee+fox | bee | - | before | Bee, Done, position 1 of 2. | -
-do 494 drop
+do 456 drop
 is ant+cat | dog+eel | bee+fox | - | - | before | Dropped Bee in Done, position 1 of 2. | bee todo done 0 bee<todo move-key
-do 544 lift ant
+do 507 lift ant
 is ant+cat | dog+eel | bee+fox | ant | - | before | Picked up Ant, To do, position 1 of 2. | -
-do 593 to doing,1
+do 556 to doing,1
 is cat | dog+ant+eel | bee+fox | ant | - | before | Ant, Doing, position 2 of 3. | -
-do 642 cancel
+do 607 cancel
 is ant+cat | dog+eel | bee+fox | - | - | before | Moved Ant back to To do, position 1 of 2. | -
-do 693 send ant,done,1
+do 656 send ant,done,1
 is cat | dog+eel | bee+ant+fox | - | - | before | Dropped Ant in Done, position 2 of 3. | ant todo done 1 ant<todo imperative
 case the lists change while an item is up
 set todo ant,bee,cat
 set doing dog,eel
 set done fox
 set limit 3
-do 287 press bee
+do 271 press bee
 is ant+bee+cat | dog+eel | fox | - | - | bee | - | click bee
-do 354 key Space
+do 342 key Space
 is ant+bee+cat | dog+eel | fox | bee | - | bee | Picked up Bee, To do, position 2 of 3. | -
-do 402 key ArrowRight
+do 390 key ArrowRight
 is ant+cat | dog+bee+eel | fox | bee | - | bee | Bee, Doing, position 2 of 3. | -
-do 453 remove dog
+do 438 remove dog
 is ant+cat | bee+eel | fox | bee | - | bee | - | -
-do 504 remove bee
+do 489 remove bee
 is ant+cat | eel | fox | - | - | - | - | -
-do 553 press before
+do 538 press before
 is ant+cat | eel | fox | - | - | before | - | -
-do 603 lift cat
+do 587 lift cat
 is ant+cat | eel | fox | cat | - | before | Picked up Cat, To do, position 2 of 2. | -
-do 653 to doing,1
+do 639 to doing,1
 is ant | eel+cat | fox | cat | - | before | Cat, Doing, position 2 of 2. | -
-do 703 add gnu,doing
+do 687 add gnu,doing
 is ant | gnu+cat+eel | fox | cat | - | before | - | -
-do 753 fill dog,doing
+do 737 fill dog,doing
 is ant+cat | dog+gnu+eel | fox | - | - | before | - | -
-do 802 add bee,doing
+do 787 add bee,doing
 is ant+cat | bee+dog+gnu+eel | fox | - | - | before | - | -
-do 852 lift dog
+do 836 lift dog
 is ant+cat | bee+dog+gnu+eel | fox | dog | - | before | Picked up Dog, Doing, position 2 of 4. | -
-do 902 to doing,2
+do 886 to doing,2
 is ant+cat | bee+gnu+dog+eel | fox | dog | - | before | Dog, Doing, position 3 of 4. | -
-do 952 drop
+do 936 drop
 is ant+cat | bee+gnu+dog+eel | fox | - | - | before | Dropped Dog in Doing, position 3 of 4. | dog doing doing 2 dog<doing move-key
+case a long list scrolls while an item is held near its edge
+set todo ant,bee,cat,dog,eel,fox,hen,ibe
+set doing gnu
+set done 
+set scroll true
+do 0 move gnu
+is ant+bee+cat+dog+eel+fox+hen+ibe | gnu | - | - | - | - | - | - | 0
+do 0 down
+is ant+bee+cat+dog+eel+fox+hen+ibe | gnu | - | - | - | gnu | - | - | 0
+do 0 move 90,244
+is ant+bee+cat+dog+gnu+eel+fox+hen+ibe | - | - | gnu | 80,224 | - | Gnu, To do, position 5 of 9. | - | 0
+do 0 frames 4
+is ant+bee+cat+dog+eel+gnu+fox+hen+ibe | - | - | gnu | 80,224 | - | Gnu, To do, position 6 of 9. | - | 48
+do 0 frames 30
+is ant+bee+cat+dog+eel+fox+hen+ibe+gnu | - | - | gnu | 80,224 | - | Gnu, To do, position 9 of 9. | - | 160
+do 0 up
+is ant+bee+cat+dog+eel+fox+hen+ibe+gnu | - | - | - | - | gnu | Dropped Gnu in To do, position 9 of 9. | gnu doing todo 8 gnu<doing drag | 160

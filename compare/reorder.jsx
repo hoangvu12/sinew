@@ -2,6 +2,7 @@ import { createChange, createReorder, definePrimitive, reorderMessage } from "@u
 import { createParts } from "@ui-sdk/react/primitive"
 import { useState } from "react"
 import { flushSync } from "react-dom"
+import { frames, holdFrames } from "./frames.jsx"
 import { partOf, report, show, takeReports } from "./page.jsx"
 
 const names = { ant: "Ant", bee: "Bee", cat: "Cat", dog: "Dog", eel: "Eel", fox: "Fox", gnu: "Gnu" }
@@ -10,13 +11,13 @@ let byCode
 
 const sortable = definePrimitive({
   name: "sortable",
-  options: { value: "list", onValueChange: "callback", orientation: "string", group: "list", fixed: "list" },
+  options: { value: "list", onValueChange: "callback", scroll: "boolean", orientation: "string", group: "list", fixed: "list" },
   state: (options) => ({ value: options.value, moving: null }),
   sync: (options) => ({ value: options.value }),
   api: (context) => {
     const change = createChange(context)
     const reorder = createReorder(context, {
-      slot: "item", key: "value", draft: "moving", preview: true, createAutoScroll: false,
+      slot: "item", key: "value", draft: "moving", preview: true, createAutoScroll: context.options().scroll ? undefined : false,
       orientation: () => context.options().orientation,
       set: (value, details) => change("value", value, details),
       disabled: ({ key }) => (context.options().fixed ?? []).includes(key),
@@ -51,9 +52,11 @@ const sortable = definePrimitive({
 const { Root, Item } = createParts(sortable, { root: "div", item: "div" })
 let shown = []
 
-function Page({ order: start, orientation, group, fixed, refuse }) {
+function Page({ order: start, orientation, group, fixed, refuse, scroll }) {
+  if (scroll) holdFrames()
   const [value, setValue] = useState(start)
   window.steps = {
+    frames,
     remove: (key) => flushSync(() => setValue(value.filter((other) => other !== key))),
     lift: (key) => void byCode.grab(key),
     to: (index) => byCode.moveTo(Number(index)),
@@ -65,7 +68,7 @@ function Page({ order: start, orientation, group, fixed, refuse }) {
     <>
       <button data-part="before" />
       <Root
-        value={value} orientation={orientation} group={group} fixed={fixed} data-run={orientation}
+        value={value} orientation={orientation} group={group} fixed={fixed} data-run={orientation} scroll={scroll} data-scroll={scroll ? "" : undefined}
         onValueChange={(next, details) => {
           report(`order ${next.join("+")} ${details.reason}`)
           if (refuse) details.cancel()
@@ -96,6 +99,8 @@ window.snapshot = () => {
     events: takeReports(),
   }
   said = "-"
+  const list = document.querySelector("[data-scroll]")
+  if (list) seen.offset = Math.round(list.scrollTop)
   return seen
 }
 

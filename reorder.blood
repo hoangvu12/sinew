@@ -79,6 +79,7 @@ pub struct Reorder {
     pub orientation: Reorder.Orientation = .Vertical
     /// Items that move together when one of them is picked up, like the selected ones.
     pub group: Vec<str> = []
+    pub auto_scroll: AutoScroll = AutoScroll {}
     pub draft: Option<Reorder.Draft> = .None
     priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
     priv start: Option<DragStart> = .None
@@ -148,8 +149,9 @@ pub fn Reorder.wants(r: Reorder, item: Item, input: ui.InputEvent) -> bool {
 
 /// Draws the item in `draft` under the mouse, in the size it had. Call it as a direct child of
 /// [[layers]]. Nothing is drawn while no item is dragged.
-pub fn Reorder.floating<Msg>(r: Reorder, mut v: ui.View<Msg>, items: [Item], body: (mut ui.View<Msg>) -> ()) -> () {
+pub fn Reorder.floating<Msg>(r: Reorder, mut v: ui.View<Msg>, items: [Item], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     if r.current(items) is .Some(draft) && draft.is_dragged && r.start is .Some(start) {
+        r.auto_scroll.run()
         start.preview.draw(mut v, r.name) { mut v => body(mut v) }
     }
 }

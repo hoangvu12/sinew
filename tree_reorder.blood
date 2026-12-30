@@ -94,6 +94,7 @@ pub struct TreeReorder {
     pub indent: f32 = 24.0
     /// The deepest a row can go, from 0. The rows under it count too.
     pub max_depth: Option<u64> = .None
+    pub auto_scroll: AutoScroll = AutoScroll {}
     pub draft: Option<TreeReorder.Draft> = .None
     priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
     priv start: Option<DragStart> = .None
@@ -146,8 +147,9 @@ pub fn TreeReorder.wants(t: TreeReorder, item: Item, input: ui.InputEvent) -> bo
 
 /// Draws the row in `draft` under the mouse, in the size it had. Call it as a direct child of
 /// [[layers]]. Nothing is drawn while no row is dragged.
-pub fn TreeReorder.floating<Msg>(t: TreeReorder, mut v: ui.View<Msg>, rows: [TreeReorder.Row], body: (mut ui.View<Msg>) -> ()) -> () {
+pub fn TreeReorder.floating<Msg>(t: TreeReorder, mut v: ui.View<Msg>, rows: [TreeReorder.Row], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     if t.current(rows) is .Some(draft) && draft.is_dragged && t.start is .Some(start) {
+        t.auto_scroll.run()
         start.preview.draw(mut v, t.name) { mut v => body(mut v) }
     }
 }

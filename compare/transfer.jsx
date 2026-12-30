@@ -2,22 +2,23 @@ import { createChange, createTransfer, definePrimitive, transferMessage } from "
 import { createParts } from "@ui-sdk/react/primitive"
 import { useState } from "react"
 import { flushSync } from "react-dom"
+import { frames, holdFrames } from "./frames.jsx"
 import { partOf, report, show, takeReports } from "./page.jsx"
 
-const names = { ant: "Ant", bee: "Bee", cat: "Cat", dog: "Dog", eel: "Eel", fox: "Fox", gnu: "Gnu", todo: "To do", doing: "Doing", done: "Done" }
+const names = { ant: "Ant", bee: "Bee", cat: "Cat", dog: "Dog", eel: "Eel", fox: "Fox", gnu: "Gnu", hen: "Hen", ibe: "Ibe", todo: "To do", doing: "Doing", done: "Done" }
 const columns = ["todo", "doing", "done"]
 let said = "-"
 let byCode
 
 const board = definePrimitive({
   name: "board",
-  options: { value: "value", onValueChange: "callback", group: "list", fixed: "list", limit: "number" },
+  options: { value: "value", onValueChange: "callback", scroll: "boolean", group: "list", fixed: "list", limit: "number" },
   state: (options) => ({ value: options.value, moving: null }),
   sync: (options) => ({ value: options.value }),
   api: (context) => {
     const change = createChange(context)
     const transfer = createTransfer(context, {
-      key: "value", draft: "moving", createAutoScroll: false,
+      key: "value", draft: "moving", createAutoScroll: context.options().scroll ? undefined : false,
       set: (value, details) => change("value", value, details),
       order: () => columns,
       accepts: (key, list) => list !== "doing" || context.store.get().value.doing.filter((other) => other !== key).length < (context.options().limit ?? 9),
@@ -57,7 +58,8 @@ const { Root, Column, Card } = createParts(board, { root: "div", column: "div", 
 const row = (list) => list.join("+") || "-"
 let shown
 
-function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [] }) {
+function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [], scroll }) {
+  if (scroll) holdFrames()
   const [value, setValue] = useState({ todo, doing: doing ?? [], done: done ?? [] })
   const without = (key) => Object.fromEntries(columns.map((list) => [list, value[list].filter((other) => other !== key)]))
   const add = (place) => {
@@ -65,6 +67,7 @@ function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [] }) {
     flushSync(() => setValue({ ...value, [list]: [key, ...value[list]] }))
   }
   window.steps = {
+    frames,
     remove: (key) => flushSync(() => setValue(without(key))),
     add,
     fill: (place) => (add(place), byCode.drop()),
@@ -78,7 +81,7 @@ function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [] }) {
     <>
       <button data-part="before" />
       <Root
-        value={value} group={group} fixed={fixed} limit={limit}
+        value={value} group={group} fixed={fixed} limit={limit} scroll={scroll}
         onValueChange={(next, { reason, key, from, to, index, moved, cancel }) => {
           report(`${key} ${from} ${to} ${index} ${moved.map((one) => `${one.key}<${one.from}`).join("+")} ${reason}`)
           if (refuse) cancel()
@@ -88,7 +91,7 @@ function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [] }) {
         {({ lists }) => {
           shown = lists
           return columns.map((list) => (
-            <Column key={list} value={list} data-part={list}>
+            <Column key={list} value={list} data-part={list} data-scroll={scroll && list === "todo" ? "" : undefined}>
               {lists[list].filter((key) => !hidden.includes(key)).map((key) => (
                 <Card key={key} value={key} data-part={key} onClick={() => report(`click ${key}`)}>{names[key]}</Card>
               ))}
@@ -115,6 +118,8 @@ window.snapshot = () => {
     events: takeReports(),
   }
   said = "-"
+  const list = document.querySelector("[data-scroll]")
+  if (list) seen.offset = Math.round(list.scrollTop)
   return seen
 }
 

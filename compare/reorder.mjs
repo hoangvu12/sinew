@@ -7,6 +7,8 @@ const style = `
   [data-run=horizontal], [data-run=grid] { display: flex; flex-wrap: wrap; width: 240px; }
   [data-run=horizontal] { width: 420px; }
   [data-run=horizontal] [role=option], [data-run=grid] [role=option] { width: 80px; height: 60px; }
+  [data-scroll] { height: 200px; overflow-y: auto; overflow-anchor: none; user-select: none; }
+  [data-scroll]::-webkit-scrollbar { display: none; }
 `
 
 const five = { order: ["ant", "bee", "cat", "dog", "eel"], orientation: "vertical" }
@@ -29,6 +31,7 @@ const cases = [
   ["the dragged item goes away", five, ["move bee", "down", "move 50,200", "remove bee", "up", "press cat", "down", "remove cat", "move eel", "up"]],
   ["along a line, right to left", leftward, ["key Tab", "key Tab", "key Space", "key ArrowLeft", "key ArrowRight", "key Escape", "move ant", "down", "move 300,90", "move 250,90", "move 330,90", "up"]],
   ["a grid", grid, ["key Tab", "key Tab", "key Space", "key ArrowDown", "key ArrowRight", "key ArrowDown", "key ArrowUp", "key ArrowUp", "key ArrowUp", "key Space", "move eel", "down", "move 60,90", "move 210,90", "move 60,210", "up"]],
+  ["a long list scrolls while an item is held near its edge", { order: ["ant", "bee", "cat", "dog", "eel", "fox", "gnu", "hen", "ibe"], orientation: "vertical", scroll: true }, ["move bee", "down", "move 50,244", "frames 4", "frames 3", "frames 30", "move 50,84", "frames 5", "up"]],
 ]
 
 export default { cases, style }

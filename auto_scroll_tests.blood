@@ -88,6 +88,10 @@ priv fn AutoScrollPage.row_at(p: AutoScrollPage, x: f32, y: f32) -> str needs { 
     "-"
 }
 
+priv fn scrolled_to<Msg>(scene: ui.Scene<Msg>, list: ui.Id) -> str {
+    if scene.scroll_range_of(list) is .Some(_) { " | ${whole(scene.scroll_of(list))}" } else { "" }
+}
+
 test "scrolling while dragging does what UI SDK's does" {
     provide { std.sys.Host } {
         let found = ""

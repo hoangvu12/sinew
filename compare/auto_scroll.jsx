@@ -1,24 +1,17 @@
 import { bindDrag, createAutoScroll } from "@ui-sdk/core"
 import { useState } from "react"
 import { flushSync } from "react-dom"
+import { frames, holdFrames } from "./frames.jsx"
 import { show } from "./page.jsx"
 
-const drawn = window.requestAnimationFrame.bind(window)
-let waiting = []
-window.requestAnimationFrame = (run) => (/^tick/.test(run.name) ? waiting.push(run) : drawn(run))
-window.cancelAnimationFrame = () => (waiting = [])
-performance.now = () => 0
+holdFrames()
 
 const rows = (count, name) => Array.from({ length: count }, (_, at) => <div key={at} data-row={`${name}${at + 1}`} />)
 
 function Page({ edge, speed, covered }) {
   const [over, setOver] = useState("-")
   window.over = over
-  window.steps = {
-    frames: (count) => {
-      for (let frame = 0; frame < count; frame += 1) waiting.splice(0).forEach((run) => run())
-    },
-  }
+  window.steps = { frames }
   const press = (event) => {
     let at
     const find = () => flushSync(() => setOver(document.elementFromPoint(at.x, at.y)?.closest("[data-row]")?.dataset.row ?? "-"))
