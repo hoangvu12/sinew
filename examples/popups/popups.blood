@@ -1,0 +1,202 @@
+namespace popups
+
+@derive(Eq)
+enum Msg {
+    Popup { at: u64, event: sinew.Popup.Event }
+    Delete(sinew.Button.Event)
+    Deleted
+    Nothing
+}
+
+struct State {
+    popups: Vec<sinew.Popup>
+    delete: sinew.Button = sinew.Button {}
+    is_deleted: bool = false
+}
+
+const SHARE: u64 = 0
+const ACCESS: u64 = 1
+const EDIT: u64 = 2
+const DISCARD: u64 = 3
+const REMOVE: u64 = 4
+const SAVE: u64 = 5
+const COPY: u64 = 6
+const ADA: u64 = 7
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+const SURFACE: u32 = 0x1a1a1d
+const ARROW: f32 = 7.0
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn start() -> State {
+    let popups: Vec<sinew.Popup> = [
+        sinew.popover("share"), sinew.popover("access"), sinew.dialog("edit"), sinew.alert_dialog("discard")
+        sinew.alert_dialog("remove"), sinew.tooltip("save"), sinew.tooltip("copy"), sinew.hover_card("ada")
+    ]
+    for popup in mut popups { popup.exit = std.time.millis(150) }
+    popups[EDIT].dismissible = false
+    State { popups }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0, style: page }) { mut v =>
+            v.row("buttons", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+                button(mut v, "Share")
+                s.popups[SHARE].trigger(mut v) { move event => .Popup { at: SHARE, event } }
+                button(mut v, "Edit")
+                s.popups[EDIT].trigger(mut v) { move event => .Popup { at: EDIT, event } }
+                button(mut v, "Delete")
+                s.popups[REMOVE].trigger(mut v) { move event => .Popup { at: REMOVE, event } }
+            }
+            v.row("icons", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+                button(mut v, "S")
+                v.on_click(.Nothing)
+                s.popups[SAVE].trigger(mut v, "Save the file") { move event => .Popup { at: SAVE, event } }
+                button(mut v, "C")
+                v.on_click(.Nothing)
+                s.popups[COPY].trigger(mut v, "Copy the link") { move event => .Popup { at: COPY, event } }
+            }
+            text(mut v, "link", "@ada", 0x8ab4ff)
+            v.on_click(.Nothing)
+            s.popups[ADA].trigger(mut v) { move event => .Popup { at: ADA, event } }
+            text(mut v, "state", if s.is_deleted { "Deleted" } else { "Nothing deleted" }, MUTED)
+        }
+        beside(mut v, s.popups[SHARE], SHARE) { mut v =>
+            heading(mut v, s.popups[SHARE], "Share this file", "Anyone with the link can open it.")
+            v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                button(mut v, "Access")
+                s.popups[ACCESS].trigger(mut v) { move event => .Popup { at: ACCESS, event } }
+                button(mut v, "Done")
+                s.popups[SHARE].close(mut v) { move event => .Popup { at: SHARE, event } }
+            }
+        }
+        beside(mut v, s.popups[ACCESS], ACCESS) { mut v =>
+            heading(mut v, s.popups[ACCESS], "Access", "Can view, but not change it.")
+        }
+        over(mut v, s.popups[EDIT], EDIT) { mut v =>
+            heading(mut v, s.popups[EDIT], "Edit the name", "Escape asks before it throws your change away.")
+            v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                button(mut v, "Save")
+                s.popups[EDIT].close(mut v) { move event => .Popup { at: EDIT, event } }
+            }
+        }
+        over(mut v, s.popups[DISCARD], DISCARD) { mut v =>
+            heading(mut v, s.popups[DISCARD], "Discard the change?", "The name stays as it was.")
+            v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                button(mut v, "Keep editing")
+                s.popups[DISCARD].close(mut v) { move event => .Popup { at: DISCARD, event } }
+                button(mut v, "Discard")
+                s.popups[DISCARD].close(mut v, "discard") { move event => .Popup { at: DISCARD, event } }
+            }
+        }
+        over(mut v, s.popups[REMOVE], REMOVE) { mut v =>
+            heading(mut v, s.popups[REMOVE], "Delete this file?", "This takes a moment and can't be undone.")
+            v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                button(mut v, "Cancel")
+                s.popups[REMOVE].close(mut v) { move event => .Popup { at: REMOVE, event } }
+                button(mut v, if s.delete.pending { "Deleting" } else { "Delete it" })
+                s.delete.part(mut v) { event => .Delete(event) }
+            }
+        }
+        tip(mut v, s.popups[SAVE], SAVE, "Save the file")
+        tip(mut v, s.popups[COPY], COPY, "Copy the link")
+        beside(mut v, s.popups[ADA], ADA) { mut v =>
+            text(mut v, "name", "Ada Lovelace", TEXT)
+            text(mut v, "about", "Wrote the first program.", MUTED)
+        }
+    }
+}
+
+fn text(mut v: ui.View<Msg>, key: str, says: str, ink: u32) {
+    v.text(key, says, v.style(ui.Style { color: color(ink), font: ui.Font { size_pt: 14.0 } }))
+}
+
+fn button(mut v: ui.View<Msg>, label: str) {
+    let face = v.style(ui.Style {
+        bg: color(0x26262a), hover_bg: color(0x303035), pressed_bg: color(0x303035), border: color(LINE), border_w: 1.0
+        radius: 8.0, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }
+    })
+    v.row(label, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, style: face }) { mut v => text(mut v, "label", label, TEXT) }
+}
+
+fn heading(mut v: ui.View<Msg>, p: sinew.Popup, title: str, description: str) {
+    text(mut v, "title", title, TEXT)
+    p.title(mut v)
+    text(mut v, "description", description, MUTED)
+    p.description(mut v)
+}
+
+fn surface(mut v: ui.View<Msg>, p: sinew.Popup) -> ui.StyleId needs { sinew.Places } {
+    let shown = p.progress(mut v, motion.SWIFT)
+    let (anchor_x, anchor_y) = if p.anchor is .Trigger { p.origin(mut v) } else { (0.5, 0.5) }
+    v.style(ui.Style { opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y })
+}
+
+fn card(mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () {
+    let face = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4 })
+    v.col("card", ui.Box { w: .Hug, h: .Hug, gap: 10.0, pad: ui.Insets.all(14.0), style: face }) { mut v => body(mut v) }
+}
+
+fn beside(mut v: ui.View<Msg>, p: sinew.Popup, at: u64, body: (mut ui.View<Msg>) -> ()) -> () needs { sinew.Places } {
+    p.content(mut v, { move event => .Popup { at, event } }) { mut v =>
+        let style = surface(mut v, p)
+        v.stack("whole", ui.Box { w: .Hug, h: .Hug, style }) { mut v =>
+            v.row("room", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets.all(ARROW) }) { mut v => card(mut v) { mut v => body(mut v) } }
+            p.arrow(mut v, ui.Size { w: ARROW * 2.0, h: ARROW + 1.0 }) { mut v, pointer => arrow(mut v, pointer.side) }
+        }
+    }
+}
+
+fn arrow(mut v: ui.View<Msg>, side: sinew.Side) {
+    v.canvas("shape", ui.Size { w: ARROW * 2.0, h: ARROW + 1.0 }) { mut c, _ =>
+        let (tip, base): (f32, f32) = if side is .Bottom { (0.0, ARROW + 1.0) } else { (ARROW + 1.0, 0.0) }
+        c.tri_solid(ui.canvas.Pt.new(0.0, base), ui.canvas.Pt.new(ARROW * 2.0, base), ui.canvas.Pt.new(ARROW, tip), ui.Color.from_rgb(LINE, 1.0), 0)
+    }
+}
+
+fn over(mut v: ui.View<Msg>, p: sinew.Popup, at: u64, body: (mut ui.View<Msg>) -> ()) -> () needs { sinew.Places } {
+    let shown = p.progress(mut v, motion.SWIFT)
+    p.backdrop(mut v, ui.Style { bg: color(0x000000), opacity: 0.5 * shown })
+    p.content(mut v, { move event => .Popup { at, event } }) { mut v =>
+        let style = surface(mut v, p)
+        v.row("whole", ui.Box { w: .Hug, h: .Hug, style }) { mut v => card(mut v) { mut v => body(mut v) } }
+    }
+}
+
+fn tip(mut v: ui.View<Msg>, p: sinew.Popup, at: u64, says: str) needs { sinew.Places } {
+    p.content(mut v, { move event => .Popup { at, event } }) { mut v =>
+        let face = v.style(ui.Style { bg: color(0x2b2b30), radius: 6.0, opacity: p.progress(mut v, motion.SWIFT) })
+        v.row("face", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets.all(8.0), style: face }) { mut v => text(mut v, "says", says, TEXT) }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Popup { at, event } => {
+            let change = s.popups[at].on(event, mut cmds) { move event => .Popup { at, event } }
+            if at == EDIT && change.refused is .Some(_) { s.popups[DISCARD].open(.None, mut cmds) }
+            if at == DISCARD && change.value == "discard" { s.popups[EDIT].shut(mut cmds) { move event => .Popup { at: EDIT, event } } }
+        }
+        .Delete(event) => if s.delete.on(event) is .Some(_) {
+            s.popups[REMOVE].pending = true
+            s.delete.start(mut cmds) { event => .Delete(event) }
+            cmds.after(std.time.millis(1500), .Deleted)
+        }
+        .Deleted => {
+            s.delete.finish()
+            s.is_deleted = true
+            s.popups[REMOVE].shut(mut cmds, .Action) { move event => .Popup { at: REMOVE, event } }
+        }
+        .Nothing => ()
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew popups", 520.0, 420.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}
