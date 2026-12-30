@@ -18,7 +18,7 @@ export default {
       rows: [
         ["edit", "Éditer le fichier", "en"],
         ["ÉD", "éditer", "en"],
-        ["push", "Unpushed, push", "en"],
+        ["app", "Wrapped/app", "en"],
         ["sh", "Git push", "en"],
         ["gp", "Git push", "en"],
         ["git ps", "Git push", "en"],
@@ -28,7 +28,7 @@ export default {
         [" file ", "  File", "en"],
         ["lodz", "Miasto Łódź dziś", "en"],
         ["и", "й", "en"],
-        ["東", "東京 東", "en"],
+        ["東", "京東 東", "en"],
         ["a", "Ärger", "de"],
         ["ar", "Ärger", "fr"],
         ["y", "Über", "da"],

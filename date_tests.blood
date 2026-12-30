@@ -31,6 +31,7 @@ priv fn date_answer(question: str, words: [str]) -> str fails { std.Malformed } 
 
 test "dates read, write and fill a month as in UI SDK" {
     provide { std.sys.Host } {
-        assert table_differences("date") { question, words => date_answer(question, words) catch { _ => "not a date" } }? == ""
+        let found = table_differences("date") { question, words => date_answer(question, words) catch { _ => "not a date" } }?
+        std.test.assert_msg(found.is_empty(), found)
     }
 }

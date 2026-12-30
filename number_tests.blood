@@ -74,6 +74,7 @@ priv fn even_ease(closeness: f64) -> f64 { closeness }
 
 test "numbers step, read and write as in UI SDK" {
     provide { std.sys.Host } {
-        assert table_differences("number", number_answer)? == ""
+        let found = table_differences("number", number_answer)?
+        std.test.assert_msg(found.is_empty(), found)
     }
 }

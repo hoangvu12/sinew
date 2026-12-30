@@ -10,11 +10,12 @@ priv fn marked(text: str, query: str, mode: MatchMode, locale: str) -> str {
 
 test "texts match what was typed as in UI SDK" {
     provide { std.sys.Host } {
-        assert table_differences("text") { question, words =>
+        let found = table_differences("text") { question, words =>
             if question == "tag" { return to_locale(words[0]) ?? "-" }
             let (query, text, locale) = (words[0].clone(), words[1].clone(), words[2].clone())
             let score = std.text.fmt_f64_fixed(fuzzy_score(text, query, locale), 3)
             "${marked(text, query, .Contains, locale)} / ${marked(text, query, .StartsWith, locale)} / ${marked(text, query, .Fuzzy, locale)} / $score"
-        }? == ""
+        }?
+        std.test.assert_msg(found.is_empty(), found)
     }
 }
