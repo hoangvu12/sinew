@@ -445,8 +445,8 @@ priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places
 }
 
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    if scene.eph.pointer_focus || !is_past(mut scene) { return false }
     let before = Places.followed_focus()
+    if scene.eph.pointer_focus || scene.focused() == before || !is_past(mut scene) { return false }
     let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
     for _ in 0..scene.node_count() {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
