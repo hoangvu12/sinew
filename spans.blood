@@ -159,6 +159,7 @@ pub fn Spans.track<Msg>(s: Spans, mut v: ui.View<Msg>, track: str, box: ui.Box, 
         if s.grab is .Some(grab) && grab.span.track == track && s.draft is .Some(draft) && draft.span.track != track {
             placed(mut v, grab.span.id, ui.Rect.zero()) { mut v =>
                 v.rect("span", ui.Box.fill())
+                s.join(last_part(v), grab.span, false)
                 s.listen(mut v, grab.span, .None, wrap)
             }
         }
@@ -185,9 +186,8 @@ pub fn Spans.span<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, lane: SpanLane
     }
     placed(mut v, span.id, rect) { mut v =>
         v.stack("span", ui.Box.fill()) { mut v => body(mut v) }
-        let id = last_part(v)
-        Places.name_part(s.span_name(span.id), id)
-        Places.join(Member { id, group: s.span_name(span.id), key: span.id.clone(), disabled: span.disabled, focusable: !span.disabled, preferred: false, remember: false })
+        Places.name_part(s.span_name(span.id), last_part(v))
+        s.join(last_part(v), span, !span.disabled)
         if s.action(span.id) is .Some(.Resize) { Places.show_cursor(last_part(v), s.edge_cursor()) }
         s.listen(mut v, span, .None, wrap)
     }
@@ -333,6 +333,10 @@ priv fn Spans.span_name(s: Spans, id: str) -> ui.Id {
 
 priv fn Spans.edge_cursor(s: Spans) -> ui.PointerCursor {
     if s.axis is .Vertical { .ResizeNS } else { .ResizeEW }
+}
+
+priv fn Spans.join(s: Spans, id: ui.Id, span: Span, focusable: bool) needs { Places } {
+    Places.join(Member { id, group: s.span_name(span.id), key: span.id.clone(), disabled: span.disabled, focusable, preferred: false, remember: false })
 }
 
 priv fn Spans.listen<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, edge: Option<SpanEdge>, wrap: (move Spans.Event) -> Msg) {
