@@ -1,0 +1,126 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ScrollMsg {
+    Area(ScrollArea.Event)
+    Rows { count: u64 }
+    Nothing
+}
+
+priv struct ScrollPageTest {
+    area: ScrollArea
+    rows: u64
+    wide: f32
+    has_button: bool
+    direction: ui.Direction
+}
+
+priv fn ScrollPageTest.open(settings: Settings) -> ScrollPageTest {
+    let area = ScrollArea.new("area")
+    area.shows = match settings.text("type") {
+        "auto" => .Auto
+        "always" => .Always
+        "scroll" => .Scroll
+        _ => .Hover
+    }
+    area.sticks_to_end = settings.is_on("stickToEnd")
+    area.scrolls_sideways = settings.is_given("wide")
+    let wide = if area.scrolls_sideways { number(settings.text("wide")) } else { 0.0 }
+    ScrollPageTest { area, rows: number(settings.text("rows")).to_u64(), wide, has_button: settings.is_on("button"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<ScrollMsg> for ScrollPageTest {
+    fn part(_p: ScrollPageTest, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "before" { return page.child("before") }
+        if name == "after" { return page.child("last").child("after") }
+        let area = page.child("line").child("way").child("area")
+        let content = area.child("window").child("reach").child("space").child("content")
+        match name {
+            "view" => area
+            "content" => content
+            "inside" => content.child("inside")
+            _ => area.child(name).child("reach").child("room").child("bar")
+        }
+    }
+
+    fn step(_p: ScrollPageTest, word: str, rest: str) -> Option<ScrollMsg> {
+        match word {
+            "rows" => .Some(.Rows { count: number(rest).to_u64() })
+            "start" => .Some(.Area(.ToStart))
+            "end" => .Some(.Area(.ToEnd))
+            _ => .None
+        }
+    }
+}
+
+priv fn ScrollPageTest.draw(p: ScrollPageTest, mut v: ui.View<ScrollMsg>) needs { Places } {
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box { w: .Fill, h: .Fixed { pt: 124.0 }, pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("way", ui.Box { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 104.0 }, style: inner }) { mut v =>
+                p.area.area(mut v, ui.Box.fill(), { move e => .Area(e) }) { mut v =>
+                    p.area.content(mut v) { mut v => p.draw_rows(mut v) }
+                    p.area.bar(mut v, .Vertical, ui.StyleId.none(), { move e => .Area(e) }) { mut v => v.space() }
+                    if p.wide > 0.0 { p.area.bar(mut v, .Horizontal, ui.StyleId.none(), { move e => .Area(e) }) { mut v => v.space() } }
+                }
+            }
+        }
+        v.space()
+        v.row("last", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn ScrollPageTest.draw_rows(p: ScrollPageTest, mut v: ui.View<ScrollMsg>) {
+    for row in 0..p.rows {
+        if p.has_button && row == 3 {
+            v.rect("inside", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+        v.rect("row$row", ui.Box { w: if p.wide > 0.0 { .Fixed { pt: p.wide } } else { .Fill }, h: .Fixed { pt: 20.0 } })
+    }
+}
+
+priv fn ScrollPageTest.on(mut p: ScrollPageTest, move msg: ScrollMsg, mut cmds: ui.Cmds<ScrollMsg>) needs { Places } {
+    match move msg {
+        .Area(event) => p.area.on(event, mut cmds) { move e => .Area(e) }
+        .Rows { count } => p.rows = count
+        .Nothing => ()
+    }
+}
+
+priv fn ScrollPageTest.bar_text(p: ScrollPageTest, scene: ui.Scene<ScrollMsg>, axis: ScrollArea.Axis) -> str needs { Places } {
+    let id = p.part(if axis is .Vertical { "vertical" } else { "horizontal" })
+    let .Some(bar) = scene.rect_of(id) else { return "-" }
+    let thumb = if scene.rect_of(id.child("thumb").child("reach").child("room")) is .Some(rect) { rect_text(rect) } else { "-" }
+    "${rect_text(bar)} $thumb${if p.area.is_bar_shown(axis) { " visible" } else { "" }}${if p.area.is_dragging(axis) { " dragging" } else { "" }}"
+}
+
+priv fn ScrollPageTest.snapshot(p: ScrollPageTest, scene: ui.Scene<ScrollMsg>) -> str needs { Places } {
+    let content = scene.rect_of(p.part("content")) ?? ui.Rect.zero()
+    let states: Vec<str> = []
+    if p.area.is_at_start() { states.push("at-start") }
+    if p.area.is_at_end() { states.push("at-end") }
+    if p.area.is_scrolling() { states.push("scrolling") }
+    if p.area.is_sticking() { states.push("sticking") }
+    "${whole(content.x)},${whole(content.y)} | ${p.bar_text(scene, .Vertical)} | ${p.bar_text(scene, .Horizontal)} | ${joined(states, "+")} | ${focused_name(p, scene, ["before", "after", "view", "inside"])}"
+}
+
+test "a scroll area does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("scroll_area")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ScrollPageTest.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
