@@ -139,6 +139,18 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Your code moves focus after a mouse press | Not from the keyboard | Counts as from the keyboard, unless you call `Places.move_focus` first | Blood doesn't say who moved focus |
 | A form is sent or reset | The form does it | You call `Field.submit` and `Field.reset` | Blood has no forms |
 | An avatar's image | The avatar loads it | You load it and tell the avatar how it goes | In a native app images come from anywhere |
+| Tab reaches a group | Lands on the right item | Focus is corrected after the frame, so the outline may show on another item for one frame | Blood can't take a part out of the Tab order |
+| A screen reader focuses another item of a group | Focus stays there | Focus goes to the item Tab would reach | The same |
+| Space on a tab, a star or an accordion's trigger | Acts when Space is let go | Acts when it is pressed | That is how Blood does it |
+| The keys of a shortcut are held | It runs once | It runs again and again | Blood doesn't say that a key is held |
+| Enter or Space as a shortcut, with a button focused | The button is pressed | The shortcut runs | Blood asks shortcuts first |
+| A shortcut with a sign, like "/" | Found on any keyboard | Found where a US keyboard has it | Blood gives the key, not the sign |
+| The Windows key in `format_shortcut` | "Meta" | "Win" | That is its name on Windows |
+| The mouse in the gap between two stars of a rating | The preview stays | The preview goes away until the next star | Only the stars listen |
+| A selected tab or the current step is removed | Noticed by itself | You call `Tabs.check` or `Stepper.check` | Nothing watches your list |
+| The focused tab is removed, then Tab | Goes on from that place | Starts at the top of the window | Blood forgets the place |
+| A press on a radio button of a disabled group | Focus stays where it was | Nothing has focus | That is how Blood does it |
+| The size of a cell range or a lasso | Read out by itself | You call `Places.announce` with `Change.message()` or `lasso_message` | You pick the words |
 | Another copy of your app saves a preference | Heard at once | Heard when you call `Preference.read` | Nothing watches the file |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
@@ -147,5 +159,8 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Several windows: `Places` and `layers` know one window.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
+- A tab outside the visible part of a row isn't scrolled into view.
+- Selecting cells doesn't scroll the grid when the mouse comes near its edge.
+- A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
 - On Mac and Linux, `System` means whatever your app picks: `sinew.windows` answers only on Windows.
 - A mouse that is plugged in while the app does nothing shows only when the window is drawn again.

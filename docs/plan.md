@@ -31,8 +31,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createTypeahead` | Done |
-| `createRovingFocus`, `createGridFocus`, `spatialMove`, `nearestInDirection`, `createFocusRecovery` | Planned, 1 |
-| `registerShortcut`, `matchesShortcut`, `formatShortcut` | Planned, 1 |
+| `createRovingFocus`, `createGridFocus`, `spatialMove`, `nearestInDirection`, `createFocusRecovery` | Done. `spatialMove` is `RovingFocus` with `orientation: .Spatial` |
+| `registerShortcut`, `matchesShortcut`, `formatShortcut` | Done, without `repeat` and `allowInInput`: Blood doesn't say that a key is held, and gives a text field its keys first |
 | `byCell` | Left out. Blood draws from state, so there is no single cell to update |
 | `keepFocus` | Left out. Blood keeps focus by a part's name |
 | `inputHints` | Left out until phones. Windows picks its touch keyboard itself |
@@ -52,7 +52,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createSelection` | Done for one and several values. Ranges and "select all" are not compared yet, 1 |
-| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Planned, 1 |
+| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Done. Scrolling when a drag comes near the edge, 1 |
 | `byCellRange` | Left out, like `byCell` |
 
 ### Drag and drop
@@ -159,7 +159,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 1 |
 | `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Planned, 1 |
 | `listbox`, `tree`, `timeline`, `waterfall` | Planned, 1 |
-| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Planned, 1 |
+| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done. In a row of tabs that is too long, scrolling to the selected one, 1 |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
 | `separator` | Left out. Draw a line and call `v.decorative()`: Blood can't tell a screen reader that it is a separator |
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |
