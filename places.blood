@@ -18,6 +18,9 @@ pub service Places {
     /// Moves focus on like Tab after this frame, from where it is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Moves focus between the Tab stops inside this part after this frame, stopping at the ends.
+    fn step_inside(id: ui.Id, step: Step)
+    fn take_step() -> Option<InnerStep>
     fn popups() -> Vec<Popup>
     fn draw_popup(popup: Popup)
     fn forget_popup(id: ui.Id)
@@ -158,6 +161,13 @@ pub enum PassOver {
     WhenFull
 }
 
+/// A move of focus between the Tab stops inside a part.
+@derive(Copy, Eq)
+pub struct InnerStep {
+    pub id: ui.Id
+    pub step: Step
+}
+
 @derive(Copy, Eq)
 pub enum TabWay {
     Forward
@@ -219,6 +229,7 @@ priv struct Known {
     heir: Option<ui.Id> = .None
     was_focused: bool = false
     tab: Option<TabWay> = .None
+    step: Option<InnerStep> = .None
     popups: Vec<Popup> = []
     popup_parts: Vec<PopupPart> = []
     usable: Vec<ui.Id> = []
@@ -328,6 +339,16 @@ pub layer Places.Live: Places, System {
             let tab = k.tab
             k.tab = .None
             tab
+        }
+    }
+    fn step_inside(id: ui.Id, step: Step) {
+        known.with { mut k => k.step = .Some(InnerStep { id, step }) }
+    }
+    fn take_step() -> Option<InnerStep> {
+        known.with { mut k =>
+            let step = k.step
+            k.step = .None
+            step
         }
     }
     fn popups() -> Vec<Popup> {

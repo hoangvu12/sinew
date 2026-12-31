@@ -59,6 +59,8 @@ priv enum PartRole {
     Listener
     Area
     Close
+    List
+    Link
 }
 
 /// What the window looked like at the last [[look]].
@@ -102,6 +104,7 @@ priv struct Stack {
     parents: Vec<ui.Id>
     openers: Vec<PopupPart>
     closers: Vec<PopupPart>
+    lists: Vec<PopupPart>
     usable: Vec<ui.Id>
 }
 
@@ -129,6 +132,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
             let _ = Places.take_leave()
             focus_part(mut scene, next_stop(scene, stack, way))
         }
+        if Places.take_step() is .Some(asked) { step_inside(mut scene, stack, asked) }
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
@@ -146,7 +150,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
 }
 
 priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places } {
-    let stack = Stack { popups: [], ids: [], parents: [], openers: [], closers: [], usable: [] }
+    let stack = Stack { popups: [], ids: [], parents: [], openers: [], closers: [], lists: [], usable: [] }
     for popup in Places.popups() {
         let id = popup_content_id(popup)
         if scene.rect_of(id) is .None {
@@ -162,7 +166,9 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
             Places.forget_part(part)
         } else if part.role is .Close {
             stack.closers.push(part.clone())
-        } else if !(part.role is .Area) {
+        } else if part.role is .List {
+            stack.lists.push(part.clone())
+        } else if part.role is .Trigger | .Listener {
             stack.openers.push(part.clone())
         }
     }
@@ -214,6 +220,11 @@ priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
     false
 }
 
+priv fn Stack.is_in_list(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
+    for list in s.lists { if list.popup == s.ids[at] && path.contains(list.id) { return true } }
+    false
+}
+
 priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> needs { Places } {
     let beside: Vec<u64> = []
     for id in s.usable { if press.path.contains(id) { return beside } }
@@ -224,7 +235,7 @@ priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> needs {
         i -= 1
         let popup = s.popups[i]
         if !is_among(open, s.ids[i]) { continue }
-        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path) || (press.is_right && area_at(popup, press.x, press.y) is .Some(_))
+        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path) || s.is_in_list(i, press.path) || (press.is_right && area_at(popup, press.x, press.y) is .Some(_))
         if is_inside && is_preview(popup.kind) && !press.path.contains(s.ids[i]) { continue }
         if is_inside || (popup.kind is .Dialog && is_kept) { return beside }
         if keeps_press(popup) { is_kept = true }
@@ -255,7 +266,10 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
         let known = opened_before(seen, popup)
         if known is .Some(before) {
             next.open.push(before.clone())
-            if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None { tell(mut told, stack.ids[i], .TriggerGone) }
+            if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None {
+                let is_in_other_panel = stack.index(before.parent) is .Some(at) && stack.popups[at].kind is .NavigationMenu
+                tell(mut told, stack.ids[i], if is_in_other_panel { .ParentClosed } else { .TriggerGone })
+            }
             continue
         }
         next.open.push(Opened { popup: stack.ids[i], turn: popup.turn, parent: stack.parents[i], kind: popup.kind, focus_after: focus_after(stack, i, seen.tabs) })
@@ -425,8 +439,8 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         let was_inside = seen.focus_is_in.contains(stack.ids[i])
         let trigger = stack.popups[i].trigger ?? ui.Id.none()
         let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
-        let is_here = around.contains(stack.ids[i]) || path.contains(trigger)
-        if (was_inside || was_on_trigger) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
+        let is_here = around.contains(stack.ids[i]) || path.contains(trigger) || stack.is_in_list(i, path)
+        if (was_inside || was_on_trigger || stack.popups[i].kind is .NavigationMenu) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
     }
     for opener in stack.openers {
         if !(opener.role is .Listener) || path.contains(opener.id) == before.contains(opener.id) { continue }
@@ -474,6 +488,13 @@ priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id
         if order[i].takes_tab { return order[i].id }
     }
     focus
+}
+
+priv fn step_inside<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, asked: InnerStep) needs { Places } {
+    let inside = tab_stops(scene, stack).filter { stop => path_to(scene, stop.id).contains(asked.id) }
+    if inside.is_empty() { return }
+    let at = for i in 0..inside.len() { if inside[i].id == scene.focused() { break i } } else { 0 }
+    focus_part(mut scene, inside[moved_index(at, asked.step, inside.len(), false)].id)
 }
 
 priv fn add_stops(stack: Stack, stops: [Stop], owner: ui.Id, mut order: Vec<Stop>) {

@@ -682,7 +682,7 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
     } else {
         p.phase = .Closed
     }
-    if !returns_focus || !(holds_focus(p) || (takes_focus(p) && Places.seen().focus.is_none())) { return }
+    if !returns_focus || !(holds_focus(p) || ((takes_focus(p) || p.kind is .NavigationMenu) && Places.seen().focus.is_none())) { return }
     let target = match p.final_focus {
         .Trigger => if p.point is .Some(_) || (p.opened_by is .Code && !p.focused_before.is_none()) { p.focused_before } else { p.trigger ?? popup_first_trigger(p) }
         .Part { id } => id
