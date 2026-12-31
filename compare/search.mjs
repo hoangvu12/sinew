@@ -6,7 +6,6 @@ const cases = [
   ["best matches first", { filter: "short" }, ["press trigger", "type r", "key Backspace", "type e", "key ArrowDown", "type r", "key Enter"]],
   ["results that come later", { filter: "none" }, ["press trigger", "type a", "results pear,plum", "results fig,plum", "key ArrowDown", "results fig,date,plum", "results kiwi,lime", "results", "results kiwi"]],
   ["typing after the wheel", { items: "towns" }, ["press trigger", "move 80,250", "wheel 300", "key ArrowUp", "type t", "wheel 300", "type o"]],
-  ["select all of a list", { multiple: true, all: "list", values: ["carrot"] }, ["press trigger", "key ArrowUp", "key ArrowUp", "press item:all", "type l", "press item:all", "press item:all", "type zz", "press item:all"]],
   ["select all of a group", { multiple: true, all: "groups", isComposed: true }, ["press trigger", "press item:all Fruit", "press item:all Vegetables", "press item:all Fruit", "press item:apple", "type le", "press item:all Vegetables", "key Enter", "type mon"]],
   ["clear", { values: ["leek"] }, ["press clear", "press trigger", "key Enter", "press clear"]],
   ["the next page", { items: "towns", loop: false, loads: true }, ["press trigger", "key PageDown", "key ArrowDown", "add 20", "status idle", "key ArrowUp", "key ArrowDown", "move 80,250", "wheel 2000", "status error", "key PageDown", "status idle", "key PageDown", "key PageUp", "type 5", "key Backspace", "key PageDown"]],

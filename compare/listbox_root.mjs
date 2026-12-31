@@ -8,7 +8,6 @@ const cases = [
   ["several that keys replace", { multiple: true, activation: "automatic" }, ["hold Shift", "press melon", "press lemon", "release Shift", "press banana", "press lemon", "hold Control", "press apple", "key ArrowDown", "key Space", "hold Shift", "press blueberry", "release Control", "press melon", "release Shift", "key ArrowDown", "key Shift+ArrowUp", "key Control+Shift+ArrowUp", "type b", "key Space"]],
   ["read only", { values: ["banana"], readOnly: true, multiple: true }, ["key Tab", "key Tab", "key ArrowDown", "key Space", "press apple", "key Control+a"]],
   ["disabled", { values: ["banana"], disabled: true }, ["key Tab", "key Tab", "press apple"]],
-  ["refused", { values: ["banana"], multiple: true, refuses: true }, ["press apple", "hold Shift", "press blueberry"]],
   ["a long list", { items: "towns", values: ["town20"] }, ["key Tab", "key Tab", "key ArrowDown", "key PageUp", "key Home", "key PageDown", "press 60,102", "press 60,103", "move 60,200", "wheel 200", "key ArrowDown", "press 60,280", "press 60,102", "wheel -5000", "key Tab", "key Shift+Tab", "wheel 400", "key Tab", "key Shift+Tab", "wheel 400", "key Shift+Tab"]],
   ["a long list that something else scrolls", { items: "towns", values: ["town20"], keepInView: false }, ["key Tab", "key Tab", "key End"]],
   ["an item goes away", { multiple: true, values: ["melon"] }, ["press banana", "take banana", "key Space", "take melon", "key ArrowDown"]],

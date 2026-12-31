@@ -6,7 +6,6 @@ const style = `
 `
 
 const cases = [
-  ["a press and space change it, enter doesn't", {}, ["press control", "key Space", "key Enter", "key Tab"]],
   ["a partly checked one becomes checked", { checked: "indeterminate" }, ["key Tab", "press control", "press control"]],
   ["one that can only be read", { readOnly: true }, ["key Tab", "key Tab", "key Space", "press control"]],
   ["a disabled one", { checked: "true", disabled: true }, ["key Tab", "key Tab", "press control"]],

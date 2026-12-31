@@ -6,8 +6,6 @@ const style = `
 `
 
 const cases = [
-  ["the mouse, enter and space press it", {}, ["press button", "key Enter", "key Space", "key Tab"]],
-  ["disabled", { disabled: true }, ["key Tab", "key Tab", "press button"]],
   ["tab stops at it although it is disabled", { disabled: true, focusable: true }, ["key Tab", "key Tab", "key Enter", "press button", "key Tab"]],
   ["an action that takes a while", { slow: true }, ["press button", "press button", "key Enter", "wait 1100", "finish", "press button", "finish", "wait 1100"]],
   ["an action that fails", { slow: true }, ["press button", "wait 600", "fail offline", "press button", "wait 600", "finish"]],

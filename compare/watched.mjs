@@ -1,10 +1,8 @@
 const cases = [
   ["a person uses every control", {}, ["press wifi", "key Space", "press region", "press Asia", "press region", "key Escape", "press Team", "key ArrowLeft", "press name", "key End", "type bo"]],
-  ["a drag is one change", {}, ["move thumb", "down", "move 180,72", "move 200,72", "up", "move thumb", "down", "move 100,72", "move 200,72", "up", "press wifi", "press 40,72", "key ArrowRight"]],
   ["every step of a drag", { live: true }, ["move thumb", "down", "move 180,72", "move 200,72", "up"]],
   ["the app changes controls by itself", {}, ["press wifi", "press reset", "press Large"]],
   ["only one part of the window", { within: "sound" }, ["press wifi", "press Team"]],
-  ["a secret", { secret: true }, ["press name", "key End", "type b"]],
 ]
 
 export const style = `

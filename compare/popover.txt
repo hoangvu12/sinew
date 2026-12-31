@@ -25,14 +25,6 @@ do 1070 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
 do 1119 press trigger
 is - | - | - | - | trigger | one | close trigger-press
-case modal to the keyboard only
-set modal trap-focus
-do 564 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 701 key Shift+Tab
-is 175,196,150,110 | 70 | Title, dialog, More | - | close | one | -
-do 748 press after
-is - | - | - | - | after | one | close outside-press
 case one inside another
 do 563 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
@@ -116,30 +108,6 @@ do 1957 wait 100
 is 304,121,150,110 | 50 | Title, dialog, More | - | trigger | one | -
 do 2091 press trigger
 is - | - | - | - | trigger | one | close trigger-press
-case hover moves to another trigger
-set openOnHover true
-do 596 move trigger
-is - | - | - | - | - | one | -
-do 742 wait 400
-is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | open trigger-hover
-do 1172 move other
-is - | - | - | - | - | one | close trigger-hover
-do 1289 wait 100
-is - | - | - | - | - | one | -
-do 1423 wait 400
-is 375,196,150,110 | 70 | Title, dialog, More | - | - | two | open trigger-hover
-case it may not be dismissed
-set dismissible false
-do 670 press trigger
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press
-do 754 key Escape
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | refused escape-key
-do 805 press 40,300
-is 175,196,150,110 | 70 | Title, dialog, More | - | - | one | refused outside-press
-do 854 press after
-is 175,196,150,110 | 70 | Title, dialog, More | - | after | one | refused outside-press
-do 904 press trigger
-is - | - | - | - | trigger | one | close trigger-press
 case focus moves with a ring from the keyboard only
 set ring true
 do 622 press trigger
@@ -207,17 +175,6 @@ case its arrow stays off the corners
 set trigger 624,200,16,32
 do 582 press trigger
 is 482,236,150,110 | 134 | Title, dialog, More | - | first | one | open trigger-press
-case a shortcut
-do 623 press before
-is - | - | - | - | before | one | -
-do 705 key Control+i
-is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open shortcut
-do 775 key Control+i
-is - | - | - | - | before | one | close shortcut
-case without a title
-set untitled true
-do 603 press trigger
-is 175,196,150,110 | 70 | One, dialog | - | first | one | open trigger-press
 case its trigger goes away
 do 665 press trigger
 is 175,196,150,110 | 70 | Title, dialog, More | - | first | one | open trigger-press

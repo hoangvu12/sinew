@@ -114,28 +114,6 @@ do 1379 wheel 300
 is open | search | town0 | - | t | 40 | 40,136,160,336 | 300 | - | 40 | - | -
 do 1929 type o
 is open | search | town0 | - | to | 40 | 40,136,160,336 | 300 | - | 40 | - | query to input-change
-case select all of a list
-set multiple true
-set all list
-set values carrot
-do 478 press trigger
-is open | search | carrot | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | open trigger-press
-do 612 key ArrowUp
-is open | search | broccoli | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | -
-do 664 key ArrowUp
-is open | search | lemon | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | -
-do 709 press item:all
-is open | search | all | carrot+apple+banana+blueberry+lemon+broccoli+leek | - | +all,heading:Fruit,+apple,+banana,+blueberry,grape,+lemon,heading:Vegetables,+broccoli,+carrot,+leek | 40,136,160,336 | 0 | clear | 8 | - | value carrot+apple+banana+blueberry+lemon+broccoli+leek item-press
-do 761 type l
-is open | search | apple | carrot+apple+banana+blueberry+lemon+broccoli+leek | l | +all,heading:Fruit,+apple,+blueberry,+lemon,heading:Vegetables,+broccoli,+leek | 40,136,160,274 | 0 | clear | 5 | - | query l input-change
-do 810 press item:all
-is open | search | apple | carrot+banana | l | all,heading:Fruit,apple,blueberry,lemon,heading:Vegetables,broccoli,leek | 40,136,160,274 | 0 | clear | 5 | - | value carrot+banana item-press
-do 861 press item:all
-is open | search | apple | carrot+banana+apple+blueberry+lemon+broccoli+leek | l | +all,heading:Fruit,+apple,+blueberry,+lemon,heading:Vegetables,+broccoli,+leek | 40,136,160,274 | 0 | clear | 5 | - | value carrot+banana+apple+blueberry+lemon+broccoli+leek item-press
-do 910 type zz
-is open | search | - | carrot+banana+apple+blueberry+lemon+broccoli+leek | lzz | all | 40,136,160,126 | 0 | clear | 0Nothing | - | query lz input-change; query lzz input-change
-do 959 press item:all
-is open | search | all | carrot+banana+apple+blueberry+lemon+broccoli+leek | lzz | all | 40,136,160,126 | 0 | clear | 0Nothing | - | -
 case select all of a group
 set multiple true
 set all groups

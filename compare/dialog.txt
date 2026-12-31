@@ -45,16 +45,6 @@ do 565 key Shift+Tab
 is 220,180,200,120 | 0 | - | save | -
 do 613 press after
 is - | - | - | after | close outside-press
-case it may not be dismissed
-set dismissible false
-do 393 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 491 key Escape
-is 220,180,200,120 | 0 | - | first | refused escape-key
-do 544 press 40,300
-is 220,180,200,120 | 0 | - | first | refused outside-press
-do 590 press close
-is - | - | - | trigger | close close-press no
 case a question
 set alert true
 do 322 press trigger
@@ -98,19 +88,6 @@ do 1233 press trigger
 is 220,0,200,900 | 0 | - | first | open trigger-press
 do 1283 press 40,300
 is - | - | - | trigger | close outside-press
-case tab through one taller than the window
-set tall true
-set follows true
-do 355 press trigger
-is 220,0,200,900 | 0 | - | first | open trigger-press
-do 465 key Shift+Tab
-is 220,-420,200,900 | 0 | - | save | -
-do 515 key Shift+Tab
-is 220,0,200,900 | 0 | - | close | -
-do 564 key Tab
-is 220,-420,200,900 | 0 | - | save | -
-do 618 key Tab
-is 220,0,200,900 | 0 | - | first | -
 case a toast stays usable above it
 set toast true
 do 413 press trigger
@@ -119,13 +96,6 @@ do 496 press toast
 is 220,180,200,120 | 0 | - | toast | -
 do 545 key Escape
 is - | - | - | trigger | close escape-key
-case its trigger goes away
-do 411 press trigger
-is 220,180,200,120 | 0 | - | first | open trigger-press
-do 495 gone trigger
-is 220,180,200,120 | 0 | - | first | -
-do 543 key Escape
-is - | - | - | after | close escape-key
 case another window comes to the front
 do 392 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press

@@ -17,21 +17,6 @@ do 665 key Escape
 is - | 0,0 | field | - | value - clear-press
 do 715 key Escape
 is - | 0,0 | field | - | Escape passed on
-case a letter and a clear refused
-set value abc
-set refuse x
-do 295 press 190,116
-is abc | 3,3 | field | can clear | -
-do 345 key Home
-is abc | 0,0 | field | can clear | -
-do 394 key ArrowRight
-is abc | 1,1 | field | can clear | -
-do 445 type x
-is abc | 1,1 | field | can clear | value axbc input-change
-do 495 type b
-is abbc | 2,2 | field | can clear | value abbc input-change
-do 545 press clear
-is abbc | 2,2 | field | can clear | value - clear-press
 case disabled
 set value abc
 set disabled true

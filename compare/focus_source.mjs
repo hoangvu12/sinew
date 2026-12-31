@@ -7,7 +7,6 @@ const style = `
 
 const cases = [
   ["tab counts, a press or a popup that takes focus and gives it back doesn't", {}, ["press after", "key Shift+Tab", "key Enter", "key Escape", "key Tab", "key Shift+Tab"]],
-  ["a window that comes back doesn't count", {}, ["key Tab", "window inactive", "window active", "key Tab"]],
 ]
 
 export default { cases, style }

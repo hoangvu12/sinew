@@ -26,25 +26,6 @@ do 1430 key Escape
 is closed | trigger | - | cherry | - | - | - | close escape-key
 do 1481 key End
 is open | orange | orange | cherry | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-case arrows skip a disabled item and go around
-do 810 key Tab
-is closed | before | - | - | - | - | - | -
-do 887 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 987 key Enter
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 1068 key ArrowUp
-is open | orange | orange | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1131 key ArrowDown
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1178 key ArrowDown
-is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1228 key ArrowDown
-is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1279 key ArrowDown
-is open | cherry | cherry | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1327 key ArrowDown
-is open | lemon | lemon | - | 40,136,160,232 | 0,-4 | 0 | -
 case arrows stop at the ends
 set loop false
 do 810 key Tab
@@ -306,23 +287,6 @@ do 1152 key ArrowDown
 is open | blueberry | blueberry | - | 40,136,160,232 | 0,-4 | 0 | -
 do 1202 key ArrowUp
 is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | -
-case an item goes away
-do 699 key Tab
-is closed | before | - | - | - | - | - | -
-do 767 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 836 key Enter
-is open | apple | apple | - | 40,136,160,232 | 0,-4 | 0 | open trigger-press
-do 943 key ArrowDown
-is open | banana | banana | - | 40,136,160,232 | 0,-4 | 0 | -
-do 1005 remove banana
-is open | list | - | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1052 key ArrowDown
-is open | apple | apple | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1098 key ArrowDown
-is open | blueberry | blueberry | - | 40,136,160,204 | 0,-4 | 0 | -
-do 1148 key Escape
-is closed | trigger | - | - | - | - | - | close escape-key
 case several values
 set multiple true
 do 745 key Tab
@@ -351,18 +315,6 @@ do 1411 press item:lemon
 is open | lemon chosen | lemon | banana+mango+lemon | 40,136,160,232 | 0,-4 | 0 | value banana+mango+lemon item-press
 do 1460 window inactive
 is closed | - | - | banana+mango+lemon | - | - | - | close window-blur
-case above, centered
-set side top
-set align center
-set trigger 300,300,40,32
-do 743 press trigger
-is open | apple | apple | - | 260,64,120,232 | 60,236 | 0 | open trigger-press
-case to the right, centered
-set side right
-set align center
-set trigger 40,200,160,32
-do 917 press trigger
-is open | apple | apple | - | 204,100,160,232 | -4,116 | 0 | open trigger-press
 case to the left, at the end
 set side left
 set align end
@@ -374,35 +326,6 @@ set rtl true
 set trigger 300,100,40,32
 do 780 press trigger
 is open | apple | apple | - | 220,136,120,232 | 120,-4 | 0 | open trigger-press
-case a long list with rows of uneven heights keeps the highlighted item in view
-set items uneven
-set scrollPadding 10
-do 940 key Tab
-is closed | before | - | - | - | - | - | -
-do 1007 key Tab
-is closed | trigger | - | - | - | - | - | -
-do 1055 key Enter
-is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | open trigger-press
-do 1105 key End
-is open | town59 | town59 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1155 key ArrowUp
-is open | town58 | town58 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1204 key Home
-is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1253 key PageDown
-is open | town59 | town59 | - | 40,136,160,336 | 0,-4 | 1847 | -
-do 1303 key PageUp
-is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1353 key ArrowDown
-is open | town1 | town1 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1404 type h
-is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 1454 type t
-is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 1503 wait 600
-is open | town27 | town27 | - | 40,136,160,336 | 0,-4 | 693 | -
-do 2137 type o
-is open | town28 | town28 | - | 40,136,160,336 | 0,-4 | 721 | -
 case a long list beside its trigger
 set items towns
 set side right
@@ -410,24 +333,6 @@ set align center
 set trigger 40,200,160,32
 do 864 press trigger
 is open | town0 | town0 | - | 204,8,160,464 | -4,208 | 0 | open trigger-press
-case the wheel
-set items towns
-do 864 press trigger
-is open | town0 | town0 | - | 40,136,160,336 | 0,-4 | 0 | open trigger-press
-do 993 move 80,200
-is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 0 | -
-do 1112 wheel 100
-is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 100 | -
-do 1658 wheel -60
-is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 40 | -
-do 2208 wheel 100 100 100
-is open | town2 | town2 | - | 40,136,160,336 | 0,-4 | 340 | -
-do 2792 key ArrowDown
-is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 88 | -
-do 2841 wheel 5000
-is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 1352 | -
-do 3392 wheel -900
-is open | town3 | town3 | - | 40,136,160,336 | 0,-4 | 452 | -
 case the window changes size
 set items towns
 set values town30

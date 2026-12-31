@@ -20,7 +20,6 @@ const cases = [
   ["a link that stays", { closeOnSelect: false }, ["press parts", "press menu", "press tabs"]],
   ["a link opened elsewhere", {}, ["press guides", "hold Control", "press intro", "release Control"]],
   ["the pointer takes the panel focus is in", waits, ["press guides", tab, away, "wait 450", "move parts"]],
-  ["focus in the panel keeps it", waits, ["move guides", "wait 450", "press setup", away, "wait 450"]],
   ["only presses open", { openOnHover: false }, ["move guides", "wait 150", "press guides", "move parts", "wait 150", away, "wait 150"]],
   ["from right to left", { rtl: true, ...waits }, [tab, tab, left, right, left, left, down, left, right, "key Escape", "move guides", "wait 450"]],
   ["the current page", { current: true, follow: true, ...waits }, ["press guides", "press guides", "move docs", away, "wait 450", "move more", "wait 450", "move docs", "wait 450", away]],

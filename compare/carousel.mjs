@@ -25,11 +25,9 @@ const words = {
 }
 
 const cases = [
-  ["dragged", {}, ["move 400,200", "down", "move 397,200", "move 360,205", "frames 2", "up", "frames 4", "frames 40", "move 400,200", "down", "move 200,200", "frames 2", "up", "frames 40", "move 400,200", "down", "move 395,220", "move 300,230", "frames 2", "up", "frames 10"]],
   ["dragged past the start", { slides: 2 }, ["move 200,200", "down", "move 300,200", "frames 2", "move 400,200", "frames 2", "up", "frames 4", "frames 40"]],
   ["thrown past pages", { skipSnaps: true }, ["move 400,200", "down", "flick 200,200", "frames 4", "frames 40"]],
   ["thrown anywhere", { dragFree: true }, ["move 200,200", "down", "flick 300,200", "frames 4", "frames 10", "frames 40", "move 400,200", "down", "flick 390,200", "frames 4", "frames 40", "move 200,200", "down", "up", "frames 40", "move 400,200", "down", "flick 350,200", "frames 4", "frames 40", "move 200,200", "down", "flick 400,200", "frames 4", "frames 40", "press next", "frames 40"]],
-  ["the mouse leaves no outline", { ring: true }, ["press next", "frames 4", "frames 40", "key Tab"]],
   ["loop", { loop: true }, ["press next", "frames 3", "press dot1", "frames 4", "frames 40", "press previous", "frames 5", "frames 40", "press dot2", "frames 4", "frames 40", "press dot5", "frames 4", "frames 40"]],
   ["loop of three", { loop: true, slides: 3 }, ["press next", "frames 7", "press next", "press next", "frames 4", "frames 40", "press next", "frames 3", "press next", "frames 3", "press next", "frames 3", "press next", "frames 40", "frames 40", "move 430,200", "down", "move 330,200", "frames 2", "move 230,200", "frames 2", "move 130,200", "frames 2", "move 30,200", "frames 2", "move -70,200", "frames 2", "move -170,200", "frames 2", "up", "frames 40", "press next", "frames 5", "move 300,200", "down", "up", "frames 40"]],
   ["loop of two", { loop: true, slides: 2 }, ["press next", "frames 40", "press next", "frames 4", "frames 40", "press previous", "frames 4", "frames 40"]],

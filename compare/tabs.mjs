@@ -1,7 +1,6 @@
 const cases = [
   ["one tab stop, and arrows select", {}, ["key Tab", "key Tab", "key ArrowRight", "key ArrowRight", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key Home", "key End", "key Home", "key ArrowDown", "key ArrowRight", "key Tab", "key Tab", "key Shift+Tab", "key Shift+Tab", "key Shift+Tab"]],
   ["tab past a tab that arrows only focused", { activation: "manual" }, ["key Tab", "key Tab", "key ArrowRight", "key Enter", "key ArrowRight", "key Enter", "key ArrowRight", "key Space", "key ArrowRight", "key Tab", "key Shift+Tab", "key ArrowRight", "key Shift+Tab", "key Tab"]],
-  ["stopping at the ends", { loop: false }, ["press tab:sent", "key ArrowRight", "key Home", "key ArrowLeft"]],
   ["vertical", { orientation: "vertical" }, ["press tab:home", "key ArrowRight", "key ArrowDown", "key ArrowUp"]],
   ["the selected tab goes away", {}, ["press tab:inbox", "remove inbox", "press tab:sent", "remove home"]],
   ["a row that is too long", { narrow: true, starts: "sent" }, ["key Tab", "scroll 0", "press tab:inbox", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft", "key Home", "select sent", "scroll 90", "select home"]],

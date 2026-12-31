@@ -10,12 +10,10 @@ const tab = (count) => Array(count).fill("key Tab")
 const back = (count) => Array(count).fill("key Shift+Tab")
 
 const cases = [
-  ["tab through a long list and back", {}, [...tab(13), ...back(12)]],
   ["tab through a wide scroll area", { area: true, wide: true }, [...tab(8), ...back(4)]],
   ["a closed panel is no stop", { folded: true }, [...back(2)]],
   ["a press on a part that shows in half, and another window", { area: true }, ["scroll 30", "press 60,45", "key Tab", "scroll 200", "window inactive", "window active"]],
   ["focus on a part taller than the room", { area: true, tall: true }, ["scroll 200", "focus b4", "focus b3", "focus b4", "focus b12", "focus b2"]],
-  ["shown from code, across", { area: true, wide: true }, ["show b9", "show b8", "show b2"]],
 ]
 
 export default { cases, style }

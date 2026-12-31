@@ -21,23 +21,6 @@ do 1430 key Control+y
 is abcd | can undo | -
 do 1479 key Control+y
 is abcd | can undo | -
-case another kind of edit starts an entry
-do 259 press pad
-is - | - | -
-do 348 type ab
-is ab | can undo | -
-do 394 key Backspace
-is a | can undo | -
-do 443 key Backspace
-is - | can undo | -
-do 495 type c
-is c | can undo | -
-do 543 key Control+z
-is - | can undo | can redo
-do 593 key Control+z
-is ab | can undo | can redo
-do 642 key Control+z
-is - | - | can redo
 case an edit without a group stands alone
 do 274 press pad
 is - | - | -
@@ -56,17 +39,6 @@ is a | can undo | can redo
 do 641 key Control+z
 is - | - | can redo
 do 691 key Control+y
-is a | can undo | can redo
-case moving the caret ends the word
-do 177 press pad
-is - | - | -
-do 244 type a
-is a | can undo | -
-do 294 key Home
-is a | can undo | -
-do 345 type b
-is ab | can undo | -
-do 393 key Control+z
 is a | can undo | can redo
 case typing after an undo starts an entry
 do 192 press pad

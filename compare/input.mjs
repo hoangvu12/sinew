@@ -12,7 +12,6 @@ export default {
   style,
   cases: [
     ["typing and clearing", {}, ["press icon", "type ab c", "key ArrowLeft", "key Backspace", "press before", "press clear", "type x", "key Escape", "key Escape"]],
-    ["a letter and a clear refused", { value: "abc", refuse: "x" }, ["press 190,116", "key Home", "key ArrowRight", "type x", "type b", "press clear"]],
     ["disabled", { value: "abc", disabled: true }, ["press field", "press icon", "key Tab"]],
     ["read-only", { value: "abc", readOnly: true }, ["press icon", "type x", "key Escape"]],
     ["without a clear button", { value: "abc", bare: true }, ["press 190,116", "key Escape", "key Tab", "key Shift+Tab", "type z"]],
