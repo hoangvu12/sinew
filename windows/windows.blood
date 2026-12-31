@@ -18,6 +18,7 @@ priv const AM: u32 = 0x28
 priv const PM: u32 = 0x29
 priv const WEEKDAY: u32 = 0x2A
 priv const SHORT_WEEKDAY: u32 = 0x31
+priv const SHORTEST_WEEKDAY: u32 = 0x60
 priv const MONTH: u32 = 0x38
 priv const SHORT_MONTH: u32 = 0x44
 priv const BESIDE_DAY: u32 = 0x10000000
@@ -88,6 +89,7 @@ pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
     let sizes = told(name, GROUP_SIZES, "3")
     let months = names(name, MONTH, english.months)
     let short_months = names(name, SHORT_MONTH, english.short_months)
+    if short_months[0] == "1" { short_months = months.clone() }
     sinew.Locale {
         tag: text_of(name)
         numbers: sinew.NumberSigns {
@@ -99,11 +101,12 @@ pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
             currency: match told(name, CURRENCY_PLACE, "0") { "1" => .After, "2" => .BeforeWithSpace, "3" => .AfterWithSpace, _ => .Before }
         }
         months_beside_day: names(name, MONTH | BESIDE_DAY, months)
-        short_months_beside_day: names(name, SHORT_MONTH | BESIDE_DAY, short_months)
+        short_months_beside_day: if short_months == months { months.clone() } else { names(name, SHORT_MONTH | BESIDE_DAY, short_months) }
         months
         short_months
         weekdays: names(name, WEEKDAY, english.weekdays)
         short_weekdays: names(name, SHORT_WEEKDAY, english.short_weekdays)
+        shortest_weekdays: names(name, SHORTEST_WEEKDAY, english.short_weekdays)
         week_starts_on: match told(name, FIRST_DAY_OF_WEEK, "6") { "0" => .Mon, "1" => .Tue, "2" => .Wed, "3" => .Thu, "4" => .Fri, "5" => .Sat, _ => .Sun }
         numeric_date: told(name, SHORT_DATE, english.numeric_date)
         long_date

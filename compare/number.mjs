@@ -14,7 +14,7 @@ const formats = {
   yen: { style: "currency", currency: "JPY" },
   kilos: { style: "unit", unit: "kilogram" },
 }
-const formatOf = (name) => (name === "german" ? ["de"] : name === "french" ? ["fr"] : ["en", formats[name]])
+const formatOf = (name) => (name === "german" ? ["de"] : name === "french" ? ["fr"] : name === "indian" ? ["en-IN"] : name === "arabic" ? ["ar-EG"] : name === "euros" ? ["de", { style: "currency", currency: "EUR" }] : name === "prozent" ? ["de", { style: "percent" }] : ["en", formats[name]])
 const plain = (text) => text.replace(/[\u202f\u00a0]/g, " ")
 const shown = (value) => (value === null || value === undefined ? "-" : String(value))
 const rangeOf = (text) => {
@@ -30,7 +30,7 @@ export default {
       rows: [
         ["1234567.891", "plain"], ["999", "plain"], ["0.0004", "exact"], ["9.9996", "plain"],
         ["2.5", "whole"], ["1234", "loose"], ["0.256", "percent"], ["0.256", "tenths"], ["-1234.5", "dollars"], ["1234.5", "yen"], ["5", "kilos"],
-        ["1234.5", "german"],
+        ["1234.5", "german"], ["1234567.5", "indian"], ["1234.5", "arabic"], ["-1234.5", "euros"], ["0.45", "prozent"],
       ],
     },
     parts: {
@@ -39,14 +39,14 @@ export default {
     },
     range: {
       answer: (from, to, format) => plain(formatNumberRange(Number(from), Number(to), ...formatOf(format))),
-      rows: [["5", "10", "plain"], ["5", "10", "kilos"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
+      rows: [["5", "10", "plain"], ["5", "10", "kilos"], ["5", "10", "euros"], ["-5", "-2", "plain"], ["5", "5", "plain"]],
     },
     read: {
       answer: (text, format) => shown(parseNumber(text, ...formatOf(format))),
       rows: [
         ["1,234.5", "plain"], ["12,34", "plain"], ["1.2.3", "plain"], [".5", "plain"], ["-", "plain"], ["", "plain"], ["−7", "plain"], ["+7", "plain"],
         ["12a", "plain"], ["１２．５", "plain"], ["1 234", "plain"], ["$1,234.50", "dollars"], ["(1,234.50)", "dollars"], ["12.5%", "percent"], 
-        ["5 kg", "kilos"], ["1.234,5", "german"], ["1\u202f234,5", "french"],
+        ["5 kg", "kilos"], ["1.234,5", "german"], ["12,34,567", "indian"], ["١٬٢٣٤٫٥", "arabic"], ["-1.234,50 €", "euros"], ["1\u202f234,5", "french"],
       ],
     },
     typing: {

@@ -53,11 +53,13 @@ fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
 
 fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
     let visit = sinew.Calendar.new("visit", today)
+    visit.weekday_format = .TwoLetter
     visit.min = .Some(today)
     visit.max = .Some(std.time.add_months(today, 24))
     visit.unavailable = [.Weekdays { days: [.Sat, .Sun] }]
     visit.has_fixed_weeks = true
     let stay = sinew.Calendar.new("stay", today)
+    stay.weekday_format = .TwoLetter
     stay.mode = .Range
     stay.months = 2
     stay.min = .Some(today)
@@ -67,10 +69,12 @@ fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
     stay.has_fixed_weeks = true
     stay.shows_outside_days = false
     let day = sinew.DatePicker.new("day", today)
+    day.calendar.weekday_format = .TwoLetter
     day.popup.exit = std.time.millis(150)
     let trip = sinew.DatePicker.new("trip", today)
     trip.popup.exit = std.time.millis(150)
     trip.calendar.mode = .Range
+    trip.calendar.weekday_format = .TwoLetter
     trip.calendar.months = 2
     trip.calendar.min = .Some(today)
     trip.calendar.shows_outside_days = false

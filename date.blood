@@ -55,7 +55,7 @@ pub fn format_date(date: std.time.Date, style: DateStyle = .Long, locale: Locale
         .Long => pieces_of(locale.long_date)
         .Month => pieces_of(locale.year_and_month)
     }
-    write_pieces(date, pieces, locale)
+    write_pieces(date, pieces, has_day(pieces), locale)
 }
 
 /// Two dates as one range, like "Oct 16 – 20, 2026", with what they share written once.
@@ -64,7 +64,8 @@ pub fn format_date_range(start: std.time.Date, end: std.time.Date, locale: Local
 }
 
 priv fn range_in(start: std.time.Date, end: std.time.Date, pieces: [PicturePiece], locale: Locale) -> str {
-    let (first, last) = (write_pieces(start, pieces, locale), write_pieces(end, pieces, locale))
+    let is_beside_day = has_day(pieces)
+    let (first, last) = (write_pieces(start, pieces, is_beside_day, locale), write_pieces(end, pieces, is_beside_day, locale))
     if first == last { return first }
     if start.year != end.year { return "$first – $last" }
     let (from, to) = (pieces.len(), 0u64)
@@ -78,8 +79,8 @@ priv fn range_in(start: std.time.Date, end: std.time.Date, pieces: [PicturePiece
     let rest: Vec<PicturePiece> = if to < pieces.len() { [PicturePiece { text: pieces[to].text[tail.len()..pieces[to].text.len()].clone(), ..pieces[to].clone() }] } else { [] }
     rest.append_move([pieces[at].clone() for at in to + 1..pieces.len()])
     let dash = if from == 0 && to == 1 && pieces[0].letter == 'd' { "–" } else { " – " }
-    let (one, other) = (write_pieces(start, pieces[from..to], locale), write_pieces(end, pieces[from..to], locale))
-    "${write_pieces(start, pieces[0..from], locale)}$one$tail$dash$other$tail${write_pieces(end, rest, locale)}"
+    let (one, other) = (write_pieces(start, pieces[from..to], is_beside_day, locale), write_pieces(end, pieces[from..to], is_beside_day, locale))
+    "${write_pieces(start, pieces[0..from], is_beside_day, locale)}$one$tail$dash$other$tail${write_pieces(end, rest, is_beside_day, locale)}"
 }
 
 priv fn ending_in(text: str) -> str {
@@ -100,8 +101,8 @@ pub fn date_placeholder(locale: Locale = Locale {}) -> str {
             text.push(piece.text)
             continue
         } }
-        let first = first_letters(locale.units[unit], 1)
-        for _ in 0..piece.width { for letter in first.chars() { text.push(std.text.from_scalar(std.text.upper_char(letter))) } }
+        let first = first_letters(uppered(locale.units[unit]), 1)
+        for _ in 0..piece.width { text.push(if lowered(first) == first { "YMD"[unit..unit + 1].clone() } else { first.clone() }) }
     }
     text
 }
@@ -125,12 +126,13 @@ pub fn parse_date(text: str, today: std.time.Date, locale: Locale = Locale {}) -
 priv fn read_date(typed: str, today: std.time.Date, locale: Locale) -> Option<std.time.Date> {
     let names = month_names_in(locale)
     let known = words_around(locale)
+    for (name, _) in names { if name.contains(" ") { known.append_move(date_words(name)) } }
     let month: Option<u64> = .None
-    let rest = typed.clone()
+    let rest = " ${std.text.join(date_words(typed), " ")} "
     for (name, found) in names {
-        if month is .None && name.contains(" ") && rest.contains(name) {
+        if month is .None && name.contains(" ") && rest.contains(" $name ") {
             month = .Some(found)
-            rest = rest.replace(name, " ")
+            rest = rest.replace(" $name ", " ")
         }
     }
     let numbers: Vec<str> = []

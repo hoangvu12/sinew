@@ -105,6 +105,7 @@ fn facts(locale: sinew.Locale, today: std.time.Date) -> Vec<(str, str)> {
         ("Months", "${sinew.format_date(today, .Month, locale)}   ${sinew.format_date_range(today, later, locale)}")
         ("Week", "${std.text.join(locale.weekdays, " ")}")
         ("Short week", "${std.text.join(locale.short_weekdays, " ")}   ${std.text.join([head.label.clone() for head in calendar.weekdays()], " ")}")
+        ("Shortest week", std.text.join(locale.shortest_weekdays, " "))
         ("Names", std.text.join(locale.months, " "))
         ("Beside a day", std.text.join(locale.months_beside_day, " "))
         ("Short names", std.text.join(locale.short_months, " "))

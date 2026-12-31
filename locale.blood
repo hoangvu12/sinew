@@ -47,6 +47,8 @@ pub struct Locale {
     /// Monday first.
     pub weekdays: Vec<str> = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     pub short_weekdays: Vec<str> = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    /// The weekdays in a letter or two, for a language whose short names can't be cut, like Arabic.
+    pub shortest_weekdays: Vec<str> = []
     pub week_starts_on: std.time.Weekday = .Sun
     /// The order and separators of a date in numbers. Days and months always get two digits.
     pub numeric_date: str = "MM/dd/yyyy"
@@ -102,21 +104,24 @@ priv fn medium_pieces(locale: Locale) -> Vec<PicturePiece> {
     }
     for at in 0..pieces.len() {
         if pieces[at].letter != 'd' || pieces[at].width < 3 { continue }
-        let from = if at + 1 == pieces.len() && at > 0 { at - 1 } else { at }
-        let to = std.num.min(from + 2, pieces.len())
-        return [pieces[i].clone() for i in 0..pieces.len() if i < from || i >= to]
+        let is_last = at > 0 && at + 1 == pieces.len()
+        if is_last { pieces[at - 1].text = ending_in(pieces[at - 1].text) }
+        return [pieces[i].clone() for i in 0..pieces.len() if i != at && (is_last || i != at + 1)]
     }
     pieces
 }
 
-priv fn write_pieces(date: std.time.Date, pieces: [PicturePiece], locale: Locale) -> str {
-    let has_day = false
-    for piece in pieces { if piece.letter == 'd' && piece.width < 3 { has_day = true } }
+priv fn has_day(pieces: [PicturePiece]) -> bool {
+    for piece in pieces { if piece.letter == 'd' && piece.width < 3 { return true } }
+    false
+}
+
+priv fn write_pieces(date: std.time.Date, pieces: [PicturePiece], is_beside_day: bool, locale: Locale) -> str {
     let text = ""
     for piece in pieces {
         text.push(match piece.letter {
             'd' => if piece.width < 3 { written_digits_of(date.day.to_i64(), piece.width, locale) } else { weekday_named(std.time.weekday(date), if piece.width == 3 { .Short } else { .Long }, locale) }
-            'M' => if piece.width < 3 { written_digits_of(date.month.to_i64(), piece.width, locale) } else { month_in(date, piece.width, has_day, locale) }
+            'M' => if piece.width < 3 { written_digits_of(date.month.to_i64(), piece.width, locale) } else { month_in(date, piece.width, is_beside_day, locale) }
             'y' => if piece.width == 2 { written_digits_of(date.year.to_i64() % 100, 2, locale) } else { written_digits_of(date.year.to_i64(), 1, locale) }
             _ => piece.text.clone()
         })
@@ -165,8 +170,8 @@ priv fn name_at(at: u64, has_day: bool, alone: [str], beside_day: [str]) -> str 
 priv fn weekday_named(day: std.time.Weekday, format: WeekdayFormat, locale: Locale) -> str {
     let at = weekday_index(day)
     match format {
-        .Narrow => cut_name(locale.short_weekdays, at, 1, 4)
-        .TwoLetter => cut_name(locale.short_weekdays, at, 2, 7)
+        .Narrow => cut_name(if locale.shortest_weekdays.is_empty() { locale.short_weekdays.clone() } else { locale.shortest_weekdays.clone() }, at, 1, 4)
+        .TwoLetter => if locale.shortest_weekdays.is_empty() { cut_name(locale.short_weekdays, at, 2, 7) } else { locale.shortest_weekdays[at].clone() }
         .Short => locale.short_weekdays[at].clone()
         .Long => locale.weekdays[at].clone()
     }
@@ -192,7 +197,21 @@ priv fn first_letters(name: str, letters: u64) -> str {
 }
 
 priv fn lowered(text: str) -> str {
-    let low = ""
-    for letter in text.chars() { low.push(std.text.from_scalar(std.text.lower_char(letter))) }
-    low
+    let letters: Vec<std.text.Char> = []
+    for letter in text.chars() {
+        let low = std.text.lower_char(letter)
+        let last = letters.len()
+        if last > 0 && with_mark(letters[last - 1], low) is .Some(whole) { letters[last - 1] = whole } else { letters.push(low) }
+    }
+    std.text.join([std.text.from_scalar(letter) for letter in letters], "")
+}
+
+priv fn uppered(text: str) -> str {
+    std.text.join([std.text.from_scalar(std.text.upper_char(letter)) for letter in text.chars()], "")
+}
+
+priv fn with_mark(letter: std.text.Char, mark: std.text.Char) -> Option<std.text.Char> {
+    if std.text.compose(letter, mark) is .Some(whole) { return .Some(whole) }
+    let Option.Some(.Pair(plain, first_mark)) = std.text.decompose(letter) else { return .None }
+    std.text.compose(std.text.compose(plain, mark)?, first_mark)
 }

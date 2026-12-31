@@ -3,6 +3,53 @@ namespace sinew
 priv fn locale_of(place: str) -> Locale {
     match place {
         "uk" => Locale { numeric_date: "dd/MM/yyyy", long_date: "dddd, d MMMM yyyy" }
+        "de" => Locale {
+            months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+            short_months: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+            short_months_beside_day: ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."]
+            weekdays: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+            short_weekdays: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+            numeric_date: "dd.MM.yyyy"
+            long_date: "dddd, d. MMMM yyyy"
+            units: ["Jahr", "Monat", "Tag", "Stunde", "Minute", "Sekunde", "Tageshälfte"]
+        }
+        "ja" => Locale {
+            months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+            short_months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+            weekdays: ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
+            short_weekdays: ["月", "火", "水", "木", "金", "土", "日"]
+            numeric_date: "yyyy/MM/dd"
+            long_date: "yyyy'年'M'月'd'日'dddd"
+            year_and_month: "yyyy'年'M'月'"
+            units: ["年", "月", "日", "時", "分", "秒", "午前/午後"]
+        }
+        "ar" => Locale {
+            numbers: NumberSigns { digits: "٠١٢٣٤٥٦٧٨٩" }
+            months: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+            short_months: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+            weekdays: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+            short_weekdays: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+            shortest_weekdays: ["ن", "ث", "ر", "خ", "ج", "س", "ح"]
+            numeric_date: "dd/MM/yyyy"
+            long_date: "dddd، d MMMM yyyy"
+        }
+        "vi" => Locale {
+            months: ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"]
+            short_months: ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"]
+            months_beside_day: ["tháng 1", "tháng 2", "tháng 3", "tháng 4", "tháng 5", "tháng 6", "tháng 7", "tháng 8", "tháng 9", "tháng 10", "tháng 11", "tháng 12"]
+            short_months_beside_day: ["thg 1", "thg 2", "thg 3", "thg 4", "thg 5", "thg 6", "thg 7", "thg 8", "thg 9", "thg 10", "thg 11", "thg 12"]
+            weekdays: ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
+            short_weekdays: ["Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7", "CN"]
+            numeric_date: "dd/MM/yyyy"
+            long_date: "dddd, d MMMM, yyyy"
+            year_and_month: "'tháng' M 'năm' yyyy"
+        }
+        "windows" => Locale {
+            months: ["Tha\u{301}ng Giêng", "Tha\u{301}ng Hai", "Tha\u{301}ng Ba", "Tha\u{301}ng Tư", "Tha\u{301}ng Năm", "Tha\u{301}ng Sa\u{301}u", "Tha\u{301}ng Ba\u{309}y", "Tha\u{301}ng Ta\u{301}m", "Tha\u{301}ng Chi\u{301}n", "Tha\u{301}ng Mươ\u{300}i", "Tha\u{301}ng Mươ\u{300}i Mô\u{323}t", "Tha\u{301}ng Mươ\u{300}i Hai"]
+            short_months: ["Thg1", "Thg2", "Thg3", "Thg4", "Thg5", "Thg6", "Thg7", "Thg8", "Thg9", "Thg10", "Thg11", "Thg12"]
+            weekdays: ["Thư\u{301} Hai", "Thư\u{301} Ba", "Thư\u{301} Tư", "Thư\u{301} Năm", "Thư\u{301} Sa\u{301}u", "Thư\u{301} Ba\u{309}y", "Chu\u{309} Nhâ\u{323}t"]
+            long_date: "dd MMMM yyyy dddd"
+        }
         "ca" => Locale { numeric_date: "yyyy-MM-dd" }
         _ => Locale {}
     }
@@ -20,6 +67,25 @@ priv fn date_answer(question: str, words: [str]) -> str fails { std.Malformed } 
         }
         "range" => format_date_range(std.time.parse_date(words[0])?, std.time.parse_date(words[1])?, locale_of(words[2]))
         "hint" => date_placeholder(locale_of(words[0]))
+        "back" => {
+            let locale = locale_of(words[0])
+            let first = std.time.parse_date("2026-01-01")?
+            let days = [std.time.add_days(first, at) for at in 0i64..365]
+            let wrong = [std.time.format_date(day) for day in days if parse_date(format_date(day, .Long, locale), first, locale) != .Some(day) || parse_date(format_date(day, .Medium, locale), first, locale) != .Some(day)]
+            if wrong.is_empty() { "every day" } else { std.text.join(wrong, " ") }
+        }
+        "week" => {
+            let calendar = Calendar.new("week", std.time.parse_date("2026-10-16")?)
+            calendar.locale = Locale { week_starts_on: .Mon, ..locale_of(words[1]) }
+            calendar.weekday_format = if words[0] == "narrow" { .Narrow } else { .TwoLetter }
+            std.text.join([head.label.clone() for head in calendar.weekdays()], " ")
+        }
+        "year" => {
+            let calendar = Calendar.new("year", std.time.parse_date("2026-10-16")?)
+            calendar.locale = locale_of(words[1])
+            calendar.month_format = .Narrow
+            std.text.join([month.label.clone() for month in calendar.month_choices()], " ")
+        }
         "grid" => {
             let start: std.time.Weekday = match words[1] { "Mon" => .Mon, "Sat" => .Sat, _ => .Sun }
             let grid = month_grid(std.time.parse_date(words[0])?, start, words[2] == "six")

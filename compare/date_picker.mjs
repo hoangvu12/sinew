@@ -18,6 +18,7 @@ const cases = [
   ["a range's preset", { mode: "range" }, ["press trigger", "press day:26-10-22", "press preset", "press trigger", "press day:26-10-22", "press clear"]],
   ["a refused date", { values: ["2026-10-20"], refuse: ["value"] }, ["press 150,72", "type x", "select 2026-10-21", "press trigger", "press day:26-10-22", "press preset", "press before", "key Tab", "type 11/3/26", "key Enter"]],
   ["a month that may not turn", { refuse: ["month"] }, ["press field", "type 12/3/26", "key Enter", "press trigger", "press next"]],
+  ["a screen reader presses the button", {}, ["activate trigger"]],
   ["its field goes away", {}, ["press trigger", "gone field"]],
 ]
 
