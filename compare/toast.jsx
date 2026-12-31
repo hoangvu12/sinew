@@ -1,9 +1,10 @@
 import { createToaster, Toast, ToastAction, ToastClose, ToastDescription, ToastProgress, ToastRegion, ToastTitle } from "@ui-sdk/react/toast"
 import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx"
 
-const toaster = createToaster()
+let toaster
 let finish
 let kept = ""
+let hasBar = false
 
 const work = () => new Promise((resolve, reject) => (finish = { ok: resolve, failed: () => reject(new Error("offline")) }))
 const known = {
@@ -13,7 +14,6 @@ const known = {
   four: { title: "Four" },
   quick: { title: "Quick", duration: 700 },
   brief: { title: "Brief", duration: 400 },
-  now: { title: "Now", duration: 0 },
   undo: { title: "Gone", action: { label: "Undo", onAction: () => report("undo") } },
   copy: { title: "Link", action: { label: "Copy", dismiss: false, onAction: () => report("copy") } },
   slow: { title: "Gone", duration: 700, action: { label: "Undo", onAction: () => (report("undo"), work()) } },
@@ -27,20 +27,25 @@ const changes = {
   short: { duration: 400 },
 }
 
+const tell = (id, toast) => toaster({ id, ...toast, onDismiss: (details) => (id === kept ? details.cancel() : report(`${id} ${details.reason}`)) })
+
 window.steps = {
-  show: (names) => names.split(",").forEach((id) => toaster({ id, ...known[id], onDismiss: (details) => (id === kept ? details.cancel() : report(`${id} ${details.reason}`)) })),
+  show: (names) => names.split(",").forEach((id) => tell(id, known[id])),
+  again: (id) => tell(id, { description: "More" }),
   update: (rest) => report(String(toaster.update(rest.split(",")[0], changes[rest.split(",")[1]]))),
   dismiss: (id) => toaster.dismiss(id || undefined),
   finish: (how) => finish[how](),
   keep: (id) => (kept = id),
 }
 
-function Page({ side, align, maxVisible, expanded, shortcut, pauseOnHover, pauseOnWindowBlur }) {
+function Page({ side, align, duration, maxVisible, expanded, pauseOnHover, pauseOnWindowBlur, bar }) {
+  toaster ??= createToaster({ duration })
+  hasBar = bar
   return (
     <>
       <button data-part="before" />
       <button data-part="after" />
-      <ToastRegion data-part="region" {...{ toaster, side, align, maxVisible, expanded, shortcut: shortcut === "none" ? null : shortcut, pauseOnHover, pauseOnWindowBlur }}>
+      <ToastRegion data-part="region" {...{ toaster, side, align, maxVisible, expanded, pauseOnHover, pauseOnWindowBlur }}>
         {({ id }) => (
           <Toast data-part={id}>
             <ToastTitle />
@@ -64,11 +69,13 @@ const words = (part) => {
   ]
 }
 
+const quarters = () => Math.floor(document.querySelector("[data-slot=toast-progress]").getAnimations()[0].effect.getComputedTiming().progress * 4)
+
 window.snapshot = () => ({
   toasts: [...document.querySelectorAll("[data-slot=toast]")].map((part) => {
     const { x, y, height } = part.getBoundingClientRect()
     return [part.dataset.part, rounded([x, y, height]), ...words(part)].join(" ")
-  }).join("; ") || "-",
+  }).concat(hasBar ? `gone ${quarters()}` : []).join("; ") || "-",
   region: document.querySelector("[data-part=region]").hasAttribute("data-expanded") ? "expanded" : "-",
   focus: partOf(document.activeElement),
   said: takeSaid(),

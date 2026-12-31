@@ -250,7 +250,7 @@ priv fn toasts_focus(name: ui.Id) -> ui.Id needs { Places } {
 priv fn toasts_way_back(name: ui.Id, way: TabWay) -> Option<ui.Id> needs { Places } {
     let drawn = toasts_drawn(name)?
     let edge = if way is .Forward { drawn.last_stop } else { drawn.first_stop }
-    if drawn.is_by_shortcut && edge == Places.followed_focus() && Places.of(drawn.focus_before) is .Some(_) { .Some(drawn.focus_before) } else { .None }
+    if drawn.is_by_shortcut && edge == Places.followed_focus() && !drawn.focus_before.is_none() { .Some(drawn.focus_before) } else { .None }
 }
 
 priv fn newest_first<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>) -> Vec<Stop> needs { Places } {
@@ -282,6 +282,7 @@ priv fn look_at_toasts<Msg>(scene: ui.Scene<Msg>, is_active: bool) -> Vec<ui.Inp
         }
         look.is_hovered = is_here && (rect.contains(x, y) || !look.pointed.is_none())
         let has_focus = path.contains(drawn.stack)
+        if scene.rect_of(drawn.focus_before) is .None { next.focus_before = ui.Id.none() }
         if !has_focus && is_active {
             next.focus_before = scene.focused()
             next.is_by_shortcut = false

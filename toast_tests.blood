@@ -10,6 +10,7 @@ priv enum ToastMsg {
 priv struct ToastPage {
     toasts: Toasts
     is_rtl: bool
+    has_bar: bool
     kept: str = ""
     log: Vec<str> = []
 }
@@ -26,12 +27,14 @@ priv fn ToastPage.open(settings: Settings) -> ToastPage {
     }
     if settings.is_given("maxVisible") { toasts.max_visible = number(settings.text("maxVisible")).to_u64() }
     toasts.expanded = settings.is_on("expanded")
-    if settings.text("shortcut") == "none" { toasts.shortcut = "" }
+    if settings.is_given("duration") { toasts.duration = std.time.millis(number(settings.text("duration")).to_i64()) }
     toasts.pause_on_hover = settings.text("pauseOnHover") != "false"
     toasts.pause_on_window_blur = settings.text("pauseOnWindowBlur") != "false"
     toasts.token = .Some(motion.Token { enter: motion.Spring { duration: 0.0, bounce: 0.0 }, exit: motion.Spring { duration: 0.2, bounce: 0.0 } })
-    ToastPage { toasts, is_rtl: settings.is_on("rtl") }
+    ToastPage { toasts, is_rtl: settings.is_on("rtl"), has_bar: settings.is_on("bar") }
 }
+
+priv fn quarters(gone: f32) -> f32 { std.f32.floor(gone * 4.0) }
 
 priv fn known_toast(name: str) -> Toast {
     let toast = Toast { id: name.clone() }
@@ -51,10 +54,6 @@ priv fn known_toast(name: str) -> Toast {
         "brief" => {
             toast.title = "Brief"
             toast.duration = .Lasts { time: std.time.millis(400) }
-        }
-        "now" => {
-            toast.title = "Now"
-            toast.duration = .Lasts { time: std.time.millis(0) }
         }
         "undo" => {
             toast.title = "Gone"
@@ -97,7 +96,7 @@ impl TestPage<ToastMsg> for ToastPage {
 
     fn step(_p: ToastPage, word: str, rest: str) -> Option<ToastMsg> {
         match word {
-            "show" | "update" | "dismiss" | "finish" | "keep" => .Some(.Do { word: word.clone(), rest: rest.clone() })
+            "show" | "update" | "again" | "dismiss" | "finish" | "keep" => .Some(.Do { word: word.clone(), rest: rest.clone() })
             _ => .None
         }
     }
@@ -109,6 +108,7 @@ priv fn ToastPage.draw(p: ToastPage, mut v: ui.View<ToastMsg>) needs { Places } 
             placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 60.0, 40.0), .Nothing)
             placed_button(mut v, "after", ui.Rect.new(100.0, 0.0, 60.0, 40.0), .Nothing)
         }
+        if p.has_bar { v.spacer("bar", .Fixed { pt: quarters(p.toasts.progress(v, "one") ?? 0.0) }, .Fixed { pt: 1.0 }) }
         let toasts = Toasts { token: .None, ..p.toasts.clone() }
         let is_open = p.toasts.is_expanded()
         let gaps = std.num.max(p.toasts.count(), 1) - 1
@@ -155,6 +155,7 @@ priv fn ToastPage.play(mut p: ToastPage, word: str, rest: str) {
     let words = rest.split(",")
     match word {
         "show" => for name in words { let _ = p.toasts.show(known_toast(name)) }
+        "again" => { let _ = p.toasts.show(Toast { id: rest.clone(), description: "More" }) }
         "keep" => p.kept = rest.clone()
         "finish" => {
             if rest == "ok" { p.log.push("slow action") }
@@ -186,7 +187,7 @@ priv fn ToastPage.play(mut p: ToastPage, word: str, rest: str) {
 priv fn ToastPage.snapshot(mut p: ToastPage, scene: ui.Scene<ToastMsg>, said: str) -> str needs { Places } {
     let shown: Vec<str> = []
     let names: Vec<str> = ["before", "after"]
-    for name in ["one", "two", "three", "four", "quick", "brief", "now", "undo", "copy", "slow", "firm", "broken", "busy"] {
+    for name in ["one", "two", "three", "four", "quick", "brief", "undo", "copy", "slow", "firm", "broken", "busy"] {
             names.push(name.clone())
             for button in ["action", "close"] { names.push("$name-$button") }
         }
@@ -198,6 +199,7 @@ priv fn ToastPage.snapshot(mut p: ToastPage, scene: ui.Scene<ToastMsg>, said: st
         for (word, is_so) in [("front", entry.index == 0), ("paused", is_paused), ("swiping", p.toasts.is_swiping(id)), ("leaving", entry.is_leaving), ("pending", p.toasts.is_pending(id, .Action))] { if is_so { words.push(word.clone()) } }
         shown.push(std.text.join(words, " "))
     }
+    if p.has_bar { shown.push("gone ${whole((scene.rect_of(ui.key(LAYERS).child("bar")) ?? ui.Rect.zero()).w)}") }
     let events = joined(p.log, "; ")
     p.log.clear()
     "${joined(shown, "; ")} | ${if p.toasts.is_expanded() { "expanded" } else { "-" }} | ${name_among(p, scene, names)} | $said | $events"
