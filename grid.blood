@@ -45,7 +45,7 @@ pub fn GridFocus.is_active(g: GridFocus, cell: GridCell) -> bool {
     g.active is .Some(held) && held == cell
 }
 
-/// Makes the part drawn last a cell. Draw one that can't take focus without calling this. A press
+/// Makes the part drawn last a cell. One that can't take focus calls [[GridFocus.join]] instead. A press
 /// of the mouse comes only as [[GridFocus.Event]]'s `Pressed`. `v.on_click` on the same part hears
 /// Enter, Space, a screen reader and an agent.
 pub fn GridFocus.cell<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, wrap: (move GridFocus.Event) -> Msg) needs { Places } {
@@ -61,11 +61,12 @@ pub fn GridFocus.cell<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, wr
     }
 }
 
-/// Adds the part drawn last to the grid, without listening to its keys and presses.
-pub fn GridFocus.join<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell) needs { Places } {
+/// Adds the part drawn last to the grid, without listening to its keys and presses. A cell that
+/// can't take focus joins with `focusable: false`, so an agent finds it among the others.
+pub fn GridFocus.join<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, focusable: bool = true) needs { Places } {
     Places.join(Member {
-        id: last_part(v), group: ui.key(g.name), key: cell_key(cell), disabled: false
-        focusable: true, preferred: g.is_active(cell), remember: false
+        id: last_part(v), group: ui.key(g.name), key: cell_key(cell), disabled: !focusable
+        focusable, preferred: g.is_active(cell), remember: false
     })
 }
 

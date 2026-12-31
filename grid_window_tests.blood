@@ -1,0 +1,78 @@
+namespace sinew
+
+const SEATS: [str; 5] = ["One", "Two", "Three", "Four", "Five"]
+const TAKEN_SEAT: u64 = 1
+const MOST_SEATS: u64 = 2
+
+enum SeatMsg {
+    Moved(GridFocus.Event)
+    Toggled { col: u64 }
+}
+
+struct SeatPage {
+    grid: GridFocus = GridFocus { name: "seats", rows: 1, cols: 5 }
+    picked: Vec<u64> = []
+}
+
+priv fn SeatPage.draw(p: SeatPage, mut v: ui.View<SeatMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.row("seats", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+            for col in 0..SEATS.len() {
+                let cell = GridCell { row: 0, col }
+                v.row("$col", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+                v.describe_label(SEATS[col])
+                let is_taken = col == TAKEN_SEAT
+                v.describe(ui.SELECTABLE | (if p.picked.contains(col) { ui.SELECTED } else { 0u8 }) | (if is_taken { ui.DISABLED } else { 0u8 }), "")
+                if is_taken {
+                    p.grid.join(mut v, cell, false)
+                    continue
+                }
+                v.on_click(.Toggled { col })
+                p.grid.cell(mut v, cell) { move event => .Moved(event) }
+            }
+        }
+        v.describe_label("Seats")
+    }
+}
+
+priv fn SeatPage.on(mut p: SeatPage, move msg: SeatMsg, mut cmds: ui.Cmds<SeatMsg>) needs { Places } {
+    match move msg {
+        .Moved(event) => { let _ = p.grid.on(event, mut cmds) { cell => cell.col == TAKEN_SEAT } }
+        .Toggled { col } => if p.picked.contains(col) { p.picked.retain { held => held != col } } else if p.picked.len() < MOST_SEATS { p.picked.push(col) }
+    }
+}
+
+priv fn play_seats(mut window: TestWindow<SeatPage, SeatMsg>, move acts: Vec<TestAct<SeatMsg>>) needs { Places } fails { TestProblem } {
+    window.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
+}
+
+test "Tab stays on the active cell when a window has nothing else to go to" {
+    provide { Places.Live } {
+        let window = test_window<SeatPage, SeatMsg>(SeatPage {})
+        play_seats(mut window, [.Key { name: "Tab" }, .Key { name: "ArrowRight" }])?
+        assert window.speak(window.focused()).starts_with("Three")
+        play_seats(mut window, [.Key { name: "Tab" }])?
+        std.test.assert_msg(window.speak(window.focused()).starts_with("Three"), window.speak(window.focused()))
+        play_seats(mut window, [.Key { name: "Shift+Tab" }])?
+        std.test.assert_msg(window.speak(window.focused()).starts_with("Three"), window.speak(window.focused()))
+    }
+}
+
+test "an agent swaps an item of a choice that is full, and finds the taken one among the others" {
+    provide { Places.Live } {
+        observe()
+        let window = test_window<SeatPage, SeatMsg>(SeatPage { picked: [2, 3] })
+        play_seats(mut window, [])?
+        let seen = [std.text.join(control.items, " ") for control in agent_snapshot()]
+        assert seen == ["One Two Three Four Five"]
+        let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: ["One", "Four"] }])
+        play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
+        assert window.page.picked == [3, 0]
+        let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: ["Five"] }])
+        play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
+        assert window.page.picked == [4]
+        let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: [""] }])
+        play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
+        assert window.page.picked.is_empty()
+    }
+}

@@ -79,7 +79,8 @@ pub fn TestWindow.rect_of<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> Opt
 /// The part that has focus, or `ui.Id.none()`.
 pub fn TestWindow.focused<Page, Msg>(w: TestWindow<Page, Msg>) -> ui.Id needs { Places } { focused_part(w.scene) }
 
-/// What a screen reader says on reaching a part, like "Flag, button, checked".
+/// What a screen reader says on reaching a part, like "Flag, button, checked". Blood writes each
+/// byte of a letter outside ASCII as "?" here, and only here.
 pub fn TestWindow.speak<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> str { w.scene.a11y.speak(id) }
 
 priv fn TestWindow.steps_of<Page, Msg>(w: TestWindow<Page, Msg>, move act: TestAct<Msg>, at: u64) -> Vec<Act<Msg>> fails { TestProblem } {

@@ -373,11 +373,16 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
             let ends: Vec<ui.Input> = []
             for label in labels { ends.push(.Activate { id: control.parts[item_named(control, control.items, label)?] }) }
             if is_range(control) { return if k.is_begun { [] } else { ends } }
+            let (missing, extra): (Option<ui.Id>, Option<ui.Id>) = (.None, .None)
             for at in 0..control.items.len() {
                 let is_wanted = labels.any { label => is_same_text(label, control.items[at]) }
                 let is_chosen = control.chosen.contains(control.items[at])
-                if is_wanted != is_chosen && (is_wanted || labels.len() != 1 || control.chosen.len() > 1) { return [.Activate { id: control.parts[at] }] }
+                if is_wanted && !is_chosen && missing is .None { missing = .Some(control.parts[at]) }
+                if is_chosen && !is_wanted && extra is .None { extra = .Some(control.parts[at]) }
             }
+            if extra is .Some(id) && control.chosen.len() > 1 { return [.Activate { id }] }
+            if missing is .Some(id) { return [.Activate { id }] }
+            if extra is .Some(id) && labels.len() != 1 { return [.Activate { id }] }
             if control.open == .Some(true) { [.Key { key: .Escape }] } else { [] }
         }
         .Write(text) => {
