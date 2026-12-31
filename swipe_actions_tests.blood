@@ -16,6 +16,7 @@ priv struct SwipePage {
 priv fn SwipePage.open(settings: Settings) -> SwipePage {
     let swipe = SwipeActions.new("rows")
     if settings.is_on("full") { swipe.full_swipe = .Some(0.6) }
+    if settings.is_on("animated") { swipe.token = .Some(motion.SWIFT) }
     SwipePage { swipe, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 

@@ -1,100 +1,104 @@
 case a press shows one, sliding shows the others, and letting go chooses
-do 165 move 90,45
+do 242 press 90,45
+is serif | serif | - | - | show serif item-hover; value serif item-press; show - item-press
+do 293 press 30,45
+is sans | sans | - | - | show sans item-hover; value sans item-press; show - item-press
+do 343 move 90,45
 is sans | sans | - | - | -
-do 283 down
+do 460 down
 is serif | sans | - | - | show serif item-hover
-do 332 move 150,45
+do 509 move 150,45
 is sans | sans | - | - | show - item-hover
-do 449 move 210,45
+do 627 move 210,45
 is mono | sans | - | - | show mono item-hover
-do 565 up
+do 743 up
 is mono | mono | - | - | value mono item-press; show - item-press
-do 615 move 30,45
+do 793 move 30,45
 is mono | mono | - | - | -
-do 731 down
+do 910 down
 is sans | mono | - | - | show sans item-hover
-do 781 move 30,200
+do 959 move 30,200
 is mono | mono | - | - | show - item-hover
-do 898 up
+do 1077 up
 is mono | mono | - | - | -
-do 948 move 90,45
+do 1126 move 90,45
 is mono | mono | - | - | -
-do 1065 down
+do 1244 down
 is serif | mono | - | - | show serif item-hover
-do 1115 move 210,45
+do 1294 move 210,45
 is mono | mono | - | - | show - item-hover
-do 1231 up
+do 1411 up
 is mono | mono | - | - | -
-do 1282 move 90,45
+do 1461 move 90,45
 is mono | mono | - | - | -
-do 1398 down
+do 1577 down
 is serif | mono | - | - | show serif item-hover
-do 1449 move 150,45
+do 1626 move 150,45
 is mono | mono | - | - | show - item-hover
-do 1566 up
+do 1744 up
 is mono | mono | - | - | -
 case escape in a slide puts it back
-do 163 move 90,45
+do 256 move 90,45
 is sans | sans | - | - | -
-do 281 down
+do 374 down
 is serif | sans | - | - | show serif item-hover
-do 330 move 210,45
+do 423 move 210,45
 is mono | sans | - | - | show - item-hover; show mono item-hover
-do 447 key Escape
+do 541 key Escape
 is sans | sans | - | - | show - focus-out
-do 497 move 90,45
+do 590 move 90,45
 is sans | sans | - | - | -
-do 614 up
+do 707 up
 is sans | sans | - | - | -
-do 664 down
+do 757 down
 is serif | sans | - | - | show serif item-hover
-do 713 key Escape
+do 806 key Escape
 is sans | sans | - | - | show - focus-out
-do 764 move 210,45
+do 857 move 210,45
 is sans | sans | - | - | -
-do 880 up
+do 974 up
 is sans | sans | - | - | -
 case arrow keys show the next, and enter chooses it
 set value serif
 set keys true
-do 162 key Tab
+do 170 key Tab
 is serif | serif | before | - | -
-do 213 key Tab
+do 221 key Tab
 is serif | serif | serif | - | -
-do 263 key ArrowLeft
+do 271 key ArrowLeft
 is sans | serif | sans | Previewing SANS. Enter to keep it. | show sans list-navigation
-do 312 key ArrowRight
+do 320 key ArrowRight
 is serif | serif | serif | - | show - list-navigation
-do 363 key ArrowRight
+do 371 key ArrowRight
 is mono | serif | mono | Previewing MONO. Enter to keep it. | show mono list-navigation
-do 412 key ArrowRight
+do 420 key ArrowRight
 is mono | serif | mono | - | -
-do 462 key Escape
+do 471 key Escape
 is serif | serif | mono | - | show - escape-key
-do 513 key Escape
+do 521 key Escape
 is serif | serif | mono | - | escape
-do 563 key Space
+do 571 key Space
 is mono | mono | mono | - | value mono item-press
-do 613 key ArrowLeft
+do 620 key ArrowLeft
 is serif | mono | serif | Previewing SERIF. Enter to keep it. | show serif list-navigation
-do 663 key Tab
+do 671 key Tab
 is mono | mono | after | - | show - focus-out
-do 712 key Shift+Tab
+do 721 key Shift+Tab
 is mono | mono | serif | - | -
-do 762 key ArrowLeft
+do 770 key ArrowLeft
 is sans | mono | sans | Previewing SANS. Enter to keep it. | show sans list-navigation
-do 812 key Enter
+do 821 key Enter
 is sans | sans | sans | - | value sans item-press; show - item-press
-do 862 show serif
+do 870 show serif
 is serif | sans | sans | - | show serif imperative
-do 913 key Enter
+do 920 key Enter
 is serif | serif | sans | - | value serif item-press; show - item-press
 case from code
-do 161 show serif
+do 185 show serif
 is serif | sans | - | - | show serif imperative
-do 211 show wide
+do 235 show wide
 is sans | sans | - | - | show - imperative
-do 262 show mono
+do 285 show mono
 is mono | sans | - | - | show mono imperative
-do 312 clear
+do 335 clear
 is sans | sans | - | - | show - imperative

@@ -53,6 +53,7 @@ pub fn Preview.current(p: Preview) -> str {
 pub fn Preview.option<Msg>(p: Preview, mut v: ui.View<Msg>, item: Item, wrap: (move Preview.Event) -> Msg) needs { Places } {
     let is_right_to_left = v.rtl()
     p.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: item.disabled, focusable: !item.disabled, preferred: item.value == p.value })
+    watch(last_part(v))
     v.describe_label(item.label)
     v.describe_radio(item.value == p.value)
     if item.disabled { v.describe(ui.DISABLED, "") }

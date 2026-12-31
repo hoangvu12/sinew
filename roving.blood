@@ -254,7 +254,7 @@ priv fn member_at(members: [Member], id: ui.Id) -> Option<Member> {
 }
 
 priv fn member_around_focus(members: [Member]) -> Option<Member> needs { Places } {
-    for member in members { if Places.holds_focus(member.id) && Places.followed_focus() != member.id { return .Some(member.clone()) } }
+    for member in members { if member.focusable && Places.holds_focus(member.id) && Places.followed_focus() != member.id { return .Some(member.clone()) } }
     .None
 }
 
