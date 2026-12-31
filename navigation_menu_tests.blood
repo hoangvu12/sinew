@@ -1,0 +1,250 @@
+namespace sinew
+
+priv enum NavigationMsg {
+    Outer(NavigationMenu.Event)
+    Inner(NavigationMenu.Event)
+    Field(Input.Event)
+    Open { value: str }
+    Shut
+    Focus { value: str }
+    Nothing
+}
+
+priv struct NavigationItem {
+    value: str
+    size: ui.Size
+    links: Vec<str>
+}
+
+priv struct NavigationPage {
+    outer: NavigationMenu
+    inner: NavigationMenu
+    field: Input = Input.new("find", "")
+    direction: ui.Direction
+    is_tall: bool
+    has_inner: bool
+    follows_pointer: bool
+    log: Vec<str> = []
+}
+
+priv const OUTER_ITEMS: [str; 5] = ["guides", "docs", "parts", "off", "more"]
+priv const INNER_ITEMS: [str; 2] = ["overlays", "forms"]
+
+priv fn is_named(names: [str], name: str) -> bool {
+    for one in names { if one == name { return true } }
+    false
+}
+
+priv fn navigation_item(value: str, has_inner: bool) -> NavigationItem {
+    let (w, h, links): (f32, f32, Vec<str>) = match value {
+        "guides" => (200.0, 80.0, ["intro", "setup"])
+        "parts" => (260.0, if has_inner { 134.0 } else { 74.0 }, ["menu", "tabs"])
+        "off" => (100.0, 44.0, ["none"])
+        "more" => (120.0, 74.0, ["", "blog"])
+        "overlays" => (100.0, 44.0, ["dialog"])
+        _ => (100.0, 44.0, ["field"])
+    }
+    NavigationItem { value: value.clone(), size: ui.Size { w, h }, links }
+}
+
+priv fn NavigationPage.open(settings: Settings) -> NavigationPage {
+    let outer = NavigationMenu.new("outer", if settings.text("orientation") == "vertical" { .Vertical } else { .Horizontal })
+    let inner = NavigationMenu.new("inner", .Vertical)
+    if settings.is_given("delay") {
+        let wait = std.time.millis(settings.numbers("delay")[0].to_i64())
+        outer.popup.delay = wait
+        outer.popup.close_delay = wait
+        inner.popup.delay = wait
+        inner.popup.close_delay = wait
+    }
+    outer.popup.opens_on_hover = settings.text("openOnHover") != "false"
+    outer.closes_on_link = settings.text("closeOnSelect") != "false"
+    if settings.is_on("current") { outer.current = .Some("docs") }
+    if settings.is_on("slides") { outer.popup.exit = std.time.millis(200) }
+    NavigationPage {
+        outer, inner, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+        is_tall: settings.is_on("tall"), has_inner: settings.is_on("nested"), follows_pointer: settings.is_on("follow")
+    }
+}
+
+priv fn list_id(around: ui.Id) -> ui.Id {
+    around.child("list at").child("reach").child("room").child("list")
+}
+
+priv fn NavigationPage.panel_id(p: NavigationPage, value: str) -> ui.Id {
+    let n = if is_named(INNER_ITEMS, value) { p.inner } else { p.outer }
+    popup_content_id(n.popup).child(PANELS).child(value).child(PANEL)
+}
+
+impl TestPage<NavigationMsg> for NavigationPage {
+    fn part(p: NavigationPage, name: str) -> ui.Id {
+        if name == "before" || name == "after" { return placed_id(ui.key(LAYERS).child("page"), name) }
+        if is_named(OUTER_ITEMS, name) { return placed_id(list_id(ui.key(LAYERS).child("page")), name) }
+        if is_named(INNER_ITEMS, name) { return placed_id(list_id(p.panel_id("parts")), name) }
+        for value in ["guides", "parts", "off", "more", "overlays", "forms"] {
+            if navigation_item(value, false).links.contains(name) { return placed_id(p.panel_id(value), name) }
+        }
+        p.panel_id("more").child("find at").child("find")
+    }
+
+    fn step(_p: NavigationPage, word: str, rest: str) -> Option<NavigationMsg> {
+        match word {
+            "open" => .Some(.Open { value: rest.clone() })
+            "shut" => .Some(.Shut)
+            "focus" => .Some(.Focus { value: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn NavigationPage.place(p: NavigationPage, at: u64) -> ui.Rect {
+    let along = at.to_f32()
+    if p.outer.orientation is .Vertical { return ui.Rect.new(100.0, 60.0 + along * 24.0, 60.0, 24.0) }
+    ui.Rect.new(if p.direction is .RightToLeft { 480.0 - along * 60.0 } else { 100.0 + along * 60.0 }, 60.0, 60.0, if p.is_tall { 40.0 } else { 24.0 })
+}
+
+priv fn NavigationPage.draw(p: NavigationPage, mut v: ui.View<NavigationMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            let first = p.place(0)
+            let last = p.place(4)
+            let around = ui.Rect.new(std.num.min(first.x, last.x), first.y, std.f32.abs(last.x - first.x) + first.w, last.bottom() - first.y)
+            placed(mut v, "list at", around) { mut v =>
+                v.stack("list", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    for at in 0..5u64 {
+                        let value = OUTER_ITEMS[at]
+                        let rect = p.place(at)
+                        place(mut v, value, value, ui.Rect.new(std.f32.abs(rect.x - first.x), rect.y - first.y, rect.w, rect.h)) { mut v =>
+                            if value == "docs" { p.outer.link(mut v, value) { move event => .Outer(event) } } else { p.outer.trigger(mut v, value, value == "off") { move event => .Outer(event) } }
+                        }
+                    }
+                }
+                p.outer.list(mut v) { move event => .Outer(event) }
+            }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        p.outer.content(mut v, ui.Box {}, { move event => .Outer(event) }) { mut v =>
+            for panel in p.outer.panels() {
+                p.outer.panel(mut v, panel, { move event => .Outer(event) }) { mut v => p.draw_panel(mut v, panel.value) }
+            }
+        }
+        p.inner.content(mut v, ui.Box {}, { move event => .Inner(event) }) { mut v =>
+            for panel in p.inner.panels() {
+                p.inner.panel(mut v, panel, { move event => .Inner(event) }) { mut v => p.draw_panel(mut v, panel.value) }
+            }
+        }
+    }
+}
+
+priv fn NavigationPage.draw_panel(p: NavigationPage, mut v: ui.View<NavigationMsg>, value: str) needs { Places } {
+    let item = navigation_item(value, p.has_inner)
+    v.spacer("size", .Fixed { pt: item.size.w }, .Fixed { pt: item.size.h })
+    for row in 0..item.links.len() {
+        let link = item.links[row]
+        let rect = ui.Rect.new(10.0, 10.0 + row.to_f32() * 30.0, 80.0, 24.0)
+        if link.is_empty() {
+            v.col("find at", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 10.0, top: 10.0, right: 0.0, bottom: 0.0 } }) { mut v => p.field.text_field(mut v, "find", "Find", ui.FieldSpec { w: .Fixed { pt: 80.0 }, h: .Fixed { pt: 24.0 } }) { move event => .Field(event) } }
+            continue
+        }
+        place(mut v, link, link, rect) { mut v =>
+            if is_named(INNER_ITEMS, value) {
+                p.inner.link(mut v, link) { move event => .Inner(event) }
+            } else {
+                p.outer.link(mut v, link, if link == "setup" { .Some(false) } else if link == "tabs" { .Some(true) } else { .None }) { move event => .Outer(event) }
+            }
+        }
+    }
+    if value == "parts" && p.has_inner {
+        placed(mut v, "list at", ui.Rect.new(10.0, 70.0, 80.0, 54.0)) { mut v =>
+            v.stack("list", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                for at in 0..2u64 {
+                    let value = INNER_ITEMS[at]
+                    place(mut v, value, value, ui.Rect.new(0.0, at.to_f32() * 30.0, 80.0, 24.0)) { mut v => p.inner.trigger(mut v, value) { move event => .Inner(event) } }
+                }
+            }
+            p.inner.list(mut v) { move event => .Inner(event) }
+        }
+    }
+}
+
+priv fn navigation_said(name: str, before: Option<str>, now: Option<str>, reason: Reason) -> str {
+    if now == before { "" } else { "$name${now ?? "-"} ${reason_word(reason)}" }
+}
+
+priv fn NavigationPage.on(mut p: NavigationPage, move msg: NavigationMsg, mut cmds: ui.Cmds<NavigationMsg>) needs { Places } {
+    let before = p.outer.open_item()
+    match move msg {
+        .Outer(event) => {
+            let change = p.outer.on(move event, mut cmds) { move event => .Outer(event) }
+            p.log.push(navigation_said("", before, p.outer.open_item(), change.popup.reason))
+        }
+        .Inner(event) => {
+            let inner_before = p.inner.open_item()
+            let change = p.inner.on(move event, mut cmds) { move event => .Inner(event) }
+            p.log.push(navigation_said("inner ", inner_before, p.inner.open_item(), change.popup.reason))
+            if change.link is .Some(_) && !change.opens_elsewhere {
+                p.outer.shut(mut cmds, .LinkPress) { move event => .Outer(event) }
+                p.log.push(navigation_said("", before, p.outer.open_item(), .LinkPress))
+            }
+        }
+        .Field(event) => { let _ = p.field.on(move event, mut cmds) { move event => .Field(event) } }
+        .Open { value } => {
+            p.outer.open(value, mut cmds) { move event => .Outer(event) }
+            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative))
+        }
+        .Shut => {
+            p.outer.shut(mut cmds) { move event => .Outer(event) }
+            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative))
+        }
+        .Focus { value } => p.outer.focus(if value.is_empty() { .None } else { .Some(value) }, mut cmds)
+        .Nothing => ()
+    }
+}
+
+priv fn place_among(value: str) -> u64 {
+    for at in 0..5u64 { if OUTER_ITEMS[at] == value { return at } }
+    5
+}
+
+priv fn motion_word(motion: Option<NavigationMotion>) -> str {
+    let .Some(way) = motion else { return "" }
+    match way {
+        .FromStart => " from-start"
+        .FromEnd => " from-end"
+        .ToStart => " to-start"
+        .ToEnd => " to-end"
+    }
+}
+
+priv fn NavigationPage.panels_text(p: NavigationPage, n: NavigationMenu, scene: ui.Scene<NavigationMsg>) -> Vec<str> {
+    let shown: Vec<str> = []
+    if n.popup.phase is .Closed { return shown }
+    let panels = n.panels()
+    panels.sort_by { (a: NavigationPanel, b: NavigationPanel) -> Ordering => place_among(a.value).cmp(place_among(b.value)) }
+    for panel in panels {
+        shown.push("${panel.value} ${rect_or_dash(scene.rect_of(p.panel_id(panel.value)))}${motion_word(panel.motion)}")
+    }
+    shown
+}
+
+priv fn NavigationPage.snapshot(mut p: NavigationPage, scene: ui.Scene<NavigationMsg>) -> str needs { Places } {
+    let shown = p.panels_text(p.outer, scene)
+    shown.append_move(p.panels_text(p.inner, scene))
+    let names = ["before", "guides", "docs", "parts", "off", "more", "after", "intro", "setup", "menu", "tabs", "none", "find", "blog", "overlays", "forms", "dialog", "field"]
+    let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
+    p.log.clear()
+    "${joined(shown, "; ")} | ${rect_or_dash(p.outer.indicator(p.follows_pointer))} | ${name_among(p, scene, names)} | $events"
+}
+
+test "a navigation menu does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("navigation_menu")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, NavigationPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

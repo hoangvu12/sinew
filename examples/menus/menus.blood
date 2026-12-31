@@ -11,10 +11,12 @@ enum Which {
 enum Msg {
     Menu { which: Which, event: sinew.Menu.Event }
     Bar(sinew.Menubar.Event)
+    Site(sinew.NavigationMenu.Event)
     Exported
 }
 
 struct State {
+    site: sinew.NavigationMenu
     bar: sinew.Menubar
     file: sinew.Menu
     row: sinew.Menu
@@ -68,7 +70,19 @@ fn bar_menus() -> Vec<sinew.BarMenu> {
     ]
 }
 
+fn site_links(item: str) -> Vec<str> {
+    match item {
+        "Product" => ["Overview", "Changelog", "Status"]
+        "Learn" => ["Guides", "Examples"]
+        _ => []
+    }
+}
+
 fn start() -> State {
+    let site = sinew.NavigationMenu.new("site")
+    site.current = .Some("Docs")
+    site.popup.exit = std.time.millis(140)
+    site.popup.position.side_offset = 8.0
     let bar = sinew.Menubar.new("bar")
     bar.menu.checked = ["sidebar"]
     let file = sinew.Menu.new("file")
@@ -77,7 +91,7 @@ fn start() -> State {
     let row = sinew.Menu.new("row")
     file.popup.exit = std.time.millis(120)
     row.popup.exit = std.time.millis(120)
-    State { bar, file, row }
+    State { site, bar, file, row }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -86,6 +100,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.file.listen(mut v, file_items()) { move event => .Menu { which: .File, event } }
         let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(14.0) })
         v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
+            site_list(s, mut v)
             v.row("bar", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
                 for menu in bar_menus() {
                     let is_open = s.bar.open_menu() == .Some(menu.value.clone())
@@ -107,9 +122,49 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             }
             text(mut v, "last", s.last, MUTED)
         }
+        if s.site.indicator() is .Some(over) {
+            let (x, w) = (v.spring("line x", over.x, motion.SWIFT), v.spring("line w", over.w, motion.SWIFT))
+            sinew.placed(mut v, "line", ui.Rect.new(x + 10.0, over.bottom() - 2.0, w - 20.0, 2.0)) { mut v => v.rect("ink", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(TEXT), radius: 1.0 }) }) }
+        }
+        site_panels(s, mut v)
         menu(mut v, s.file, file_items(), .File)
         menu(mut v, s.row, row_items(), .Row)
         menu(mut v, s.bar.menu, s.bar.open_items(bar_menus()), .Bar)
+    }
+}
+
+fn site_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("site", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
+        for item in ["Product", "Docs", "Learn", "Pricing"] {
+            let face = v.style(ui.Style { hover_bg: color(LIT), radius: 6.0 })
+            v.row(item, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", item, TEXT) }
+            if site_links(item).is_empty() {
+                s.site.link(mut v, item) { move event => .Site(event) }
+            } else {
+                s.site.trigger(mut v, item) { move event => .Site(event) }
+            }
+        }
+    }
+    s.site.list(mut v) { move event => .Site(event) }
+}
+
+fn site_panels(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let shown = s.site.popup.progress(mut v, motion.SWIFT)
+    let surface = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4, opacity: shown, clip_children: true })
+    s.site.content(mut v, ui.Box { style: surface }, { move event => .Site(event) }) { mut v =>
+        for panel in s.site.panels() {
+            let seen = v.spring("${panel.value} seen", if panel.is_leaving { 0.0 } else { 1.0 }, motion.SWIFT)
+            s.site.panel(mut v, panel, { move event => .Site(event) }) { mut v =>
+                let room = v.style(ui.Style { pad: ui.Insets.all(8.0), opacity: seen })
+                v.col("links", ui.Box { w: .Fixed { pt: if panel.value == "Product" { 240.0 } else { 180.0 } }, style: room }) { mut v =>
+                    for link in site_links(panel.value) {
+                        let face = v.style(ui.Style { hover_bg: color(LIT), radius: 6.0 })
+                        v.row(link, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", link, TEXT) }
+                        s.site.link(mut v, link) { move event => .Site(event) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -165,6 +220,13 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
             .Bar => on_bar(mut s, .Menu(move event), mut cmds)
         }
         .Bar(event) => on_bar(mut s, move event, mut cmds)
+        .Site(event) => {
+            let change = s.site.on(move event, mut cmds) { move event => .Site(event) }
+            if change.link is .Some(link) {
+                s.last = if change.opens_elsewhere { "$link, in a new window" } else { "Went to $link" }
+                if link == "Docs" || link == "Pricing" { s.site.current = .Some(link) }
+            }
+        }
         .Exported => {
             s.last = "Exported"
             s.file.finish("export", .None, mut cmds) { move event => .Menu { which: .File, event } }
@@ -185,6 +247,6 @@ fn on_file(mut s: State, move event: sinew.Menu.Event, mut cmds: ui.Cmds<Msg>) n
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew menus", 560.0, 460.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew menus", 560.0, 500.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }
