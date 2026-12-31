@@ -44,10 +44,16 @@ priv fn locale_of(place: str) -> Locale {
             long_date: "dddd, d MMMM, yyyy"
             year_and_month: "'tháng' M 'năm' yyyy"
         }
+        "cs" => Locale {
+            months: ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
+            numeric_date: "dd.MM.yyyy"
+            long_date: "dddd d. MMMM yyyy"
+        }
         "windows" => Locale {
             months: ["Tha\u{301}ng Giêng", "Tha\u{301}ng Hai", "Tha\u{301}ng Ba", "Tha\u{301}ng Tư", "Tha\u{301}ng Năm", "Tha\u{301}ng Sa\u{301}u", "Tha\u{301}ng Ba\u{309}y", "Tha\u{301}ng Ta\u{301}m", "Tha\u{301}ng Chi\u{301}n", "Tha\u{301}ng Mươ\u{300}i", "Tha\u{301}ng Mươ\u{300}i Mô\u{323}t", "Tha\u{301}ng Mươ\u{300}i Hai"]
             short_months: ["Thg1", "Thg2", "Thg3", "Thg4", "Thg5", "Thg6", "Thg7", "Thg8", "Thg9", "Thg10", "Thg11", "Thg12"]
             weekdays: ["Thư\u{301} Hai", "Thư\u{301} Ba", "Thư\u{301} Tư", "Thư\u{301} Năm", "Thư\u{301} Sa\u{301}u", "Thư\u{301} Ba\u{309}y", "Chu\u{309} Nhâ\u{323}t"]
+            numeric_date: "dd/MM/yyyy"
             long_date: "dd MMMM yyyy dddd"
         }
         "ca" => Locale { numeric_date: "yyyy-MM-dd" }

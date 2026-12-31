@@ -3,7 +3,7 @@ import { DateInput, DateInputSegment } from "./ui-sdk/packages/react/src/date-in
 import { TimeInput, TimeInputSegment } from "./ui-sdk/packages/react/src/time-input"
 import { partOf, report, show, takeReports } from "./page"
 
-function Page({ value: first = null, time, uk, refuse, taken, ...options }) {
+function Page({ value: first = null, time, uk, locale, refuse, taken, ...options }) {
   const [value, setValue] = useState(first)
   const Input = time ? TimeInput : DateInput
   const Segment = time ? TimeInputSegment : DateInputSegment
@@ -12,7 +12,7 @@ function Page({ value: first = null, time, uk, refuse, taken, ...options }) {
       <button data-part="before" />
       <Input
         {...options}
-        locale={uk ? "en-GB" : "en-US"}
+        locale={locale ?? (uk ? "en-GB" : "en-US")}
         unavailable={taken ? [taken] : undefined}
         data-part="root"
         value={value}
