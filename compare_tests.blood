@@ -367,10 +367,6 @@ priv fn letters_of(text: str) -> Vec<str> {
     letters
 }
 
-priv fn after(text: str, start: str) -> str {
-    if text.starts_with(start) { text[start.len()..text.len()].clone() } else { "" }
-}
-
 priv fn number(text: str) -> f32 {
     std.num.parse_f32(text) ?? 0.0
 }

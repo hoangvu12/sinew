@@ -18,7 +18,7 @@ pub struct ObservedChange {
     pub reason: Reason
     pub source: Source
     priv path: Vec<ui.Id>
-    priv is_hidden: bool
+    priv is_secret: bool
 }
 
 /// Whether the control is this part or inside it.
@@ -172,7 +172,7 @@ priv fn observed(control: Control, key: str, previous: str) -> ObservedChange {
     ObservedChange {
         ref: control.ref.clone(), id: control.id, kind: control.kind, label: control.label.clone(), row: control.row.clone()
         key: key.clone(), value: held_word(control, key), previous: previous.clone(), reason: .Imperative, source: .Programmatic
-        path: control.path.clone(), is_hidden: control.is_hidden
+        path: control.path.clone(), is_secret: !control.secret.is_empty() || (key == "value" && previous == REDACTED)
     }
 }
 

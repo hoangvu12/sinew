@@ -1,0 +1,136 @@
+case back and forward
+set animated true
+do 595 press wifi
+is 1 of You set Wifi to true | true; Free; Monday; Ana | -
+do 681 press Team
+is 2 of You set Wifi to true; You set Plan to Team | true; Team; Monday; Ana | -
+do 729 press Large
+is 3 of You set Wifi to true; You set Plan to Team; You set Plan to Large | true; Large; Monday; Ana | -
+do 779 seek 1
+is 1 of You set Wifi to true; You set Plan to Team; You set Plan to Large | true; Free; Monday; Ana | left nothing
+do 829 wait 300
+is 1 of You set Wifi to true; You set Plan to Team; You set Plan to Large | true; Free; Monday; Ana | left nothing
+do 1162 seek 3
+is 3 of You set Wifi to true; You set Plan to Team; You set Plan to Large | true; Large; Monday; Ana | left nothing
+do 1213 wait 300
+is 3 of You set Wifi to true; You set Plan to Team; You set Plan to Large | true; Large; Monday; Ana | left nothing
+do 1545 seek 0
+is 0 of You set Wifi to true; You set Plan to Team; You set Plan to Large | false; Free; Monday; Ana | -
+do 1595 wait 300
+is 0 of You set Wifi to true; You set Plan to Team; You set Plan to Large | false; Free; Monday; Ana | left nothing
+case what is one entry
+set animated false
+do 609 press name
+is 0 of - | false; Free; Monday; Ana | -
+do 680 key End
+is 0 of - | false; Free; Monday; Ana | -
+do 729 type bo
+is 1 of You set Name to Anabo | false; Free; Monday; Anabo | -
+do 777 press Team
+is 2 of You set Name to Anabo; You set Plan to Team | false; Team; Monday; Anabo | -
+do 827 press Large
+is 3 of You set Name to Anabo; You set Plan to Team; You set Plan to Large | false; Large; Monday; Anabo | -
+do 876 press Free
+is 4 of You set Name to Anabo; You set Plan to Team; You set Plan to Large; You set Plan to Free | false; Free; Monday; Anabo | -
+do 926 key ArrowRight
+is 5 of You set Name to Anabo; You set Plan to Team; You set Plan to Large; You set Plan to Free; You set Plan to Team | false; Team; Monday; Anabo | -
+do 976 key ArrowRight
+is 5 of You set Name to Anabo; You set Plan to Team; You set Plan to Large; You set Plan to Free; You set Plan to Large | false; Large; Monday; Anabo | -
+case a change after going back
+set animated true
+do 506 press wifi
+is 1 of You set Wifi to true | true; Free; Monday; Ana | -
+do 575 press Team
+is 2 of You set Wifi to true; You set Plan to Team | true; Team; Monday; Ana | -
+do 626 seek 1
+is 1 of You set Wifi to true; You set Plan to Team | true; Free; Monday; Ana | left nothing
+do 673 wait 300
+is 1 of You set Wifi to true; You set Plan to Team | true; Free; Monday; Ana | left nothing
+do 1007 press Large
+is 2 of You set Wifi to true; You set Plan to Large | true; Large; Monday; Ana | left nothing
+do 1057 clear
+is 0 of - | true; Large; Monday; Ana | left nothing
+case taking back what an agent did
+set animated true
+do 505 press wifi
+is 1 of You set Wifi to true | true; Free; Monday; Ana | -
+do 574 act Plan|setValue|Team
+is 2 of You set Wifi to true; Agent set Plan to Team | true; Team; Monday; Ana | -
+do 625 wait 300
+is 2 of You set Wifi to true; Agent set Plan to Team | true; Team; Monday; Ana | -
+do 955 act Name|setValue|Bo
+is 3 of You set Wifi to true; Agent set Plan to Team; Agent set Name to Bo | true; Team; Monday; Bo | -
+do 1005 wait 300
+is 3 of You set Wifi to true; Agent set Plan to Team; Agent set Name to Bo | true; Team; Monday; Bo | -
+do 1338 press Large
+is 4 of You set Wifi to true; Agent set Plan to Team; Agent set Name to Bo; You set Plan to Large | true; Large; Monday; Bo | -
+do 1389 undo agent
+is 4 of You set Wifi to true; Agent set Plan to Team; Agent set Name to Bo; You set Plan to Large | true; Large; Monday; Ana | -
+do 1438 wait 500
+is 4 of You set Wifi to true; Agent set Plan to Team (reverted); Agent set Name to Bo (reverted); You set Plan to Large | true; Large; Monday; Ana | left nothing
+case several items
+set animated true
+do 503 press days
+is 0 of - | false; Free; Monday; Ana | -
+do 589 press Friday
+is 1 of You set Days to Monday, Friday | false; Free; Monday, Friday; Ana | -
+do 637 press Tuesday
+is 2 of You set Days to Monday, Friday; You set Days to Monday, Friday, Tuesday | false; Free; Monday, Friday, Tuesday; Ana | -
+do 687 key Escape
+is 2 of You set Days to Monday, Friday; You set Days to Monday, Friday, Tuesday | false; Free; Monday, Friday, Tuesday; Ana | -
+do 737 seek 1
+is 1 of You set Days to Monday, Friday; You set Days to Monday, Friday, Tuesday | false; Free; Monday, Friday; Ana | left nothing
+do 787 wait 500
+is 1 of You set Days to Monday, Friday; You set Days to Monday, Friday, Tuesday | false; Free; Monday, Friday; Ana | left nothing
+case a person is faster
+set asks true
+set animated true
+do 534 press wifi
+is 1 of You set Wifi to true | true; Free; Monday; Ana | -
+do 603 press Team
+is 2 of You set Wifi to true; You set Plan to Team | true; Team; Monday; Ana | -
+do 651 seek 0
+is 0 of You set Wifi to true; You set Plan to Team | true; Team; Monday; Ana | -
+do 701 wait 200
+is 0 of You set Wifi to true; You set Plan to Team | true; Team; Monday; Ana | -
+do 937 press Large
+is 1 of You set Plan to Large | true; Large; Monday; Ana | -
+do 984 answer yes
+is 1 of You set Plan to Large | true; Large; Monday; Ana | -
+do 1034 wait 300
+is 1 of You set Plan to Large | true; Large; Monday; Ana | -
+do 1368 answer yes
+is 1 of You set Plan to Large | false; Large; Monday; Ana | left value Free
+do 1418 wait 300
+is 1 of You set Plan to Large | false; Large; Monday; Ana | left value Free
+case a secret
+set secret true
+set animated true
+do 613 press name
+is 0 of - | false; Free; Monday; [redacted] | -
+do 685 key End
+is 0 of - | false; Free; Monday; [redacted] | -
+do 734 type b
+is 1 of You set Name to [redacted] | false; Free; Monday; [redacted] | -
+do 782 seek 0
+is 1 of You set Name to [redacted] | false; Free; Monday; [redacted] | left value [redacted]
+do 831 wait 300
+is 1 of You set Name to [redacted] | false; Free; Monday; [redacted] | left value [redacted]
+case trying values
+set animated true
+do 644 stage Wifi|checked|true; Nothing|value|1; Days|value|Friday; Name|value|Bo
+is 1 of Agent set Wifi to true | true; Free; Monday; Ana | -
+do 695 wait 1000
+is 3 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo | true; Free; Friday; Bo | staged false>true; Monday>Friday; Ana>Bo
+do 1728 revert
+is 4 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana | true; Free; Friday; Ana | -
+do 1779 wait 1000
+is 6 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana; Agent set Days to Monday; Agent set Wifi to false | false; Free; Monday; Ana | left nothing
+do 2812 act Wifi|setChecked|true
+is 7 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana; Agent set Days to Monday; Agent set Wifi to false; Agent set Wifi to true | true; Free; Monday; Ana | left nothing
+do 2862 wait 300
+is 7 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana; Agent set Days to Monday; Agent set Wifi to false; Agent set Wifi to true | true; Free; Monday; Ana | left nothing
+do 3196 revert
+is 7 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana; Agent set Days to Monday; Agent set Wifi to false; Agent set Wifi to true | true; Free; Monday; Ana | -
+do 3245 wait 300
+is 7 of Agent set Wifi to true; Agent set Days to Friday; Agent set Name to Bo; Agent set Name to Ana; Agent set Days to Monday; Agent set Wifi to false; Agent set Wifi to true | true; Free; Monday; Ana | -

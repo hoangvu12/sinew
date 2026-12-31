@@ -80,8 +80,8 @@ priv struct AgentCall {
     at: u64 = 0
     phase: AgentPhase = .Look
     known: Vec<str> = []
+    skipped: Vec<str> = []
     result: AgentResult = AgentResult {}
-    failed: Vec<u64> = []
 }
 
 @derive(Eq)
@@ -163,6 +163,12 @@ priv fn start_call(move call: AgentCall) -> u64 needs { Places } {
     number
 }
 
+priv fn skip_in_call(number: u64, ref: str) needs { Places } {
+    let watched = Places.take_watched()
+    for call in mut watched.agent.calls { if call.number == number { call.skipped.push(ref.clone()) } }
+    Places.put_watched(move watched)
+}
+
 priv fn take_agent_inputs() -> Vec<ui.Input> needs { Places } {
     let watched = Places.take_watched()
     let inputs = std.mem.replace(mut watched.agent.inputs, [])
@@ -201,13 +207,16 @@ priv fn agent_turn<Msg>(mut w: Watched, mut scene: ui.Scene<Msg>, now_ns: u64) {
                 return
             }
             if call.known.is_empty() { call.known = [control.ref.clone() for control in w.controls] }
-            match try plan_step(w.controls, call.steps[call.at]) {
+            match try call.plan(w.controls) {
                 .Ok(plan) => w.ask(mut call, move plan, now_ns, scene.focused())
                 .Err(refusal) => call.fail(refusal.message)
             }
         }
         .Ask { plan, since_ns } => match w.agent.answer {
-            .Some(true) => call.phase = .Work(work_on(w.controls, move plan, scene.focused(), now_ns))
+            .Some(true) => match try call.plan(w.controls) {
+                .Ok(plan) => call.phase = .Work(work_on(w.controls, move plan, scene.focused(), now_ns))
+                .Err(refusal) => call.fail(refusal.message)
+            }
             .Some(false) => call.fail(if plan.action.confirm.is_empty() { "The app refused ${plan.action.action} on ${plan.action.ref}." } else { "The person said no to \"${plan.action.confirm}\"." })
             .None => if now_ns >= since_ns + w.agent.answer_ns {
                 call.fail("No answer to ${plan.action.action} on ${plan.action.ref} in ${w.agent.answer_ns / 1_000_000_000} seconds, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.")
@@ -217,6 +226,12 @@ priv fn agent_turn<Msg>(mut w: Watched, mut scene: ui.Scene<Msg>, now_ns: u64) {
     }
     let rest = std.mem.replace(mut w.agent.calls, [move call])
     for later in move rest { w.agent.calls.push(later) }
+}
+
+priv fn AgentCall.plan(c: AgentCall, controls: [Control]) -> AgentPlan fails { AgentRefusal } {
+    let step = c.steps[c.at]
+    if c.skipped.contains(step.ref) { fail AgentRefusal { message: "The restoration of ${step.ref} was superseded by a newer change." } }
+    plan_step(controls, step)?
 }
 
 priv fn Watched.ask(mut w: Watched, mut call: AgentCall, move plan: AgentPlan, now_ns: u64, focused: ui.Id) {
@@ -310,7 +325,7 @@ priv fn AgentWork.give_back_focus<Msg>(k: AgentWork, mut scene: ui.Scene<Msg>) {
 }
 
 priv fn AgentWork.learn(mut k: AgentWork, control: Control) {
-    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, labels) { k.has_chosen = true }
+    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, items_in(control, labels)) { k.has_chosen = true }
     let (Option.Some(now), Option.Some(before)) = (control.number, k.last.number) else { return }
     if k.is_page { k.page = (now - before).abs() } else { k.small = (now - before).abs() }
 }
@@ -321,7 +336,7 @@ priv fn AgentWork.is_met(k: AgentWork, control: Control) -> bool {
         .Check(is_checked) => control.checked == .Some(if is_checked { .Checked } else { .Unchecked })
         .Open(is_open) => control.open == .Some(is_open)
         .Choose(labels) => match control.open {
-            .None => has_same_items(control.chosen, labels)
+            .None => has_same_items(control.chosen, items_in(control, labels))
             .Some(true) => false
             .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels.clone(), ", "))
         }
@@ -343,9 +358,10 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
             for one in inside { if has_words(one.label, text) { return [.Activate { id: one.id }] } }
             fail AgentRefusal { message: "No button \"$text\" in ${control.ref}. Buttons: ${labels_of(inside)}." }
         }
-        .Choose(labels) => {
+        .Choose(asked) => {
             if control.open == .Some(false) { return if k.is_begun { [] } else { [.Activate { id: control.id }] } }
             if control.items.is_empty() { return [] }
+            let labels = items_in(control, asked)
             for label in labels { let _ = item_named(control, label)? }
             for at in 0..control.items.len() {
                 let is_wanted = labels.any { label => is_same_text(label, control.items[at]) }
@@ -423,7 +439,6 @@ priv fn AgentCall.succeed(mut c: AgentCall, ref: str, result: str, changes: Vec<
 
 priv fn AgentCall.fail(mut c: AgentCall, message: str) {
     c.phase = .Look
-    c.failed.push(c.at)
     if c.is_each_alone {
         c.at += 1
         return
@@ -489,7 +504,7 @@ priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentR
         }
         .Input => .Write(args[0].clone())
         _ => {
-            if !control.items.is_empty() { for label in args { let _ = item_named(control, label)? } }
+            if !control.items.is_empty() { for label in items_in(control, args) { let _ = item_named(control, label)? } }
             .Choose(args.to_vec())
         }
     }
@@ -558,6 +573,20 @@ priv fn several_named(found: [Control], ref: str) -> str {
     }
     let hint = if section.is_empty() { "" } else { ", or put its section first, like \"$section > $ref\"" }
     "\"$ref\" names ${found.len()} components: ${std.text.join(names, ", ")}. Use a ref$hint. A page tells them apart with a word in one label the other lacks, like a verb or the row's name."
+}
+
+priv fn items_in(control: Control, labels: [str]) -> Vec<str> {
+    if labels.len() != 1 || control.items.any({ item => is_same_text(item, labels[0]) }) { return labels.to_vec() }
+    let items: Vec<str> = []
+    let rest = labels[0].clone()
+    while !rest.is_empty() {
+        let next = control.items.find_index { item => rest == item || rest.starts_with("$item, ") }
+        let .Some(at) = next else { return labels.to_vec() }
+        items.push(control.items[at].clone())
+        rest = after(rest, control.items[at])
+        rest = after(rest, ", ")
+    }
+    items
 }
 
 priv fn item_named(control: Control, label: str) -> u64 fails { AgentRefusal } {
@@ -630,6 +659,10 @@ priv fn leading_number(text: str) -> Option<f32> {
 priv fn plain_number(number: f32) -> str {
     let text = "$number"
     if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text }
+}
+
+priv fn after(text: str, start: str) -> str {
+    if text.starts_with(start) { text[start.len()..text.len()].clone() } else { "" }
 }
 
 priv fn post_input(window: ui.Window, input: ui.Input) needs { ui.WindowHost } {
