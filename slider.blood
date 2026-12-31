@@ -172,11 +172,7 @@ pub fn Slider.propose(s: Slider, move event: Slider.Event) -> Slider.Change need
 
 /// Carries out what [[Slider.propose]] returned.
 pub fn Slider.apply<Msg>(mut s: Slider, move change: Slider.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    if change.commit is .Some(commit) {
-        report(commit.reason, commit.source)
-    } else if change.values is .Some(_) {
-        if change.source is .Programmatic { report(change.reason, change.source) } else { report_step(change.reason, change.source) }
-    }
+    if change.commit is .Some(_) || change.values is .Some(_) { report_until_commit(change.commit, change.reason, change.source) }
     if change.focus is .Some(index) && Places.part_named(slider_name(change.next, "$index")) is .Some(thumb) { cmds.focus(thumb) }
     s = change.next
     if change.values is .Some(values) { s.values = values }
