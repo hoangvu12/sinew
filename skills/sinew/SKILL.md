@@ -61,7 +61,7 @@ When it doesn't compile or behaves oddly, look the symptom up in [references/tra
 - **Name every control** that shows no words of its own: `v.describe_label("Close")`, or `Field.control` for a field. A button in a row names its row: "Remove Emma".
 - **Key rows by the item's id**, never by their place in the list.
 - **Show focus.** Every part that takes focus has a style with `focus_for: v.scope_id().child(key)`.
-- **Check color.** Text needs 4.5:1 against what is behind it; edges of controls and filled states need 3:1. `sinew.contrast_ratio` computes it.
+- **Check color.** Text needs 4.5:1 against what is behind it; edges of controls and filled states need 3:1. `sinew.contrast_ratio` computes it from two colors that `sinew.parse_color("#ededef")` reads.
 - **No comments that say what the code does.**
 
 ## When you're done

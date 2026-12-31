@@ -58,7 +58,10 @@ fn Palette.cell<Msg>(p: Palette, mut v: ui.View<Msg>, cell: sinew.GridCell, wrap
     let .Some(found) = p.color_at(cell) else { return }
     v.describe_label(found.label)
     v.describe(ui.SELECTABLE | (if found.value == p.value { ui.SELECTED } else { 0u8 }) | (if found.disabled { ui.DISABLED } else { 0u8 }), "")
-    if found.disabled { return }
+    if found.disabled {
+        p.grid.join(mut v, cell, false)
+        return
+    }
     v.on_click(wrap(.Activated { cell }))
     p.grid.cell(mut v, cell) { move event => wrap(.Grid(move event)) }
 }

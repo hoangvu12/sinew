@@ -17,6 +17,7 @@ The last test in [starter/starter_tests.blood](../starter/starter_tests.blood) i
 
 - `ref` is a label ("Title"), a label in a section ("Email > Digest"), or the `ref` of a snapshot.
 - `action` is `press`, `setValue`, `setChecked`, `setOpen` or `expect`. A control's `actions` in the snapshot say which it takes.
+- `setValue` on a choice takes the labels that should be chosen in the end: `args: ["Red", "Blue"]`, or `[""]` for none. Sinew presses the items that differ, first those that go.
 - An agent's steps take time, as a person's do: put `.Wait { time: std.time.seconds(2) }` before the asserts.
 - When a step is refused, `sinew.take_events()` holds an `Acted` whose `result.error` says why. Assert on it, as the starter does.
 

@@ -7,7 +7,7 @@
 - Tests lie beside the app in `<name>_tests.blood`, in its namespace, each inside `provide { sinew.Places.Live }`.
 - **Acts**: `.Press { id }`, `.Hover { id }`, `.Drag { id, x, y }`, `.Key { name: "Shift+Tab" }`, `.Type { text }`, `.Wait { time }`, `.Send(msg)`. `blood show --docs sinew.TestAct` has the rest.
 - **Ids** are the keys you drew with, from the root down: `ui.key("layers").child("page").child("form").child("add")`. Inside a popup they start at `sinew.popup_content_id(window.page.clear)`.
-- **Read**: `window.page` is your state, `window.focused()`, `window.speak(id)` is what a screen reader says, `window.said` what was announced, `window.rect_of(id)` where a part lies, `.None` when it isn't drawn.
+- **Read**: `window.page` is your state, `window.focused()`, `window.speak(id)` is what a screen reader says (with "?" for every byte of letters like "é" and "€", only in this test helper), `window.said` what was announced, `window.rect_of(id)` where a part lies, `.None` when it isn't drawn.
 - **Wait for what fades in.** Tab can't reach a popup or a message before it has: `.Wait { time: std.time.millis(500) }`.
 - A test never reads the clock: give `start` a fixed day.
 
