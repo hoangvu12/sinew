@@ -1,0 +1,64 @@
+const cases = [
+  ["typing filters and Enter chooses", {}, ["key Tab", "key Tab", "type b", "type l", "key Enter", "key Backspace", "key Enter", "key Enter", "type x", "key Enter"]],
+  ["arrows open the list and go through it", { values: ["banana"] }, ["key Tab", "key Tab", "key ArrowDown", "key ArrowDown", "key ArrowUp", "key ArrowUp", "key PageUp", "key PageDown", "key Home", "key End", "key Escape", "key ArrowUp", "key Alt+ArrowUp", "key Alt+ArrowDown", "key ArrowDown", "key Tab"]],
+  ["text nobody chose goes back", { values: ["apple"] }, ["press input", "type s", "key Escape", "key Backspace", "press 5,300", "press input", "key Backspace", "key Tab"]],
+  ["deleting the text", { values: ["apple"] }, ["key Tab", "key Tab", "key Backspace", "key Escape", "press input", "key Control+a", "key Backspace", "press 5,300", "key Escape"]],
+  ["the buttons", { values: ["apple"] }, ["press trigger", "press trigger", "press trigger", "key ArrowDown", "press clear", "press trigger", "press input", "key Escape", "press input", "type b", "press clear"]],
+  ["pointing", {}, ["press input", "move item:banana", "move item:grape", "key ArrowDown", "move item:melon", "press item:grape", "press item:melon", "activate trigger", "activate item:apple"]],
+  ["a refused value", { values: ["apple"], refuse: "banana" }, ["press input", "press item:banana", "key ArrowDown", "key Escape"]],
+  ["read only", { values: ["apple"], readOnly: true }, ["key Tab", "key Tab", "key ArrowDown", "type b", "press trigger", "press input"]],
+  ["disabled", { values: ["apple"], disabled: true }, ["key Tab", "key Tab", "press trigger"]],
+  ["several values as chips", { multiple: true, chips: true }, ["press input", "type b", "key Enter", "type mel", "key Enter", "press item:lemon", "press item:banana", "key Escape", "key Backspace", "wait 600", "type a", "key ArrowLeft", "key ArrowLeft", "key Backspace", "key Backspace"]],
+  ["keys on chips", { multiple: true, chips: true, values: ["apple", "banana", "lemon", "melon"] }, ["key Tab", "key Tab", "key ArrowLeft", "key ArrowLeft", "key ArrowLeft", "key Delete", "key ArrowRight", "key Backspace", "key Escape", "key ArrowLeft", "key ArrowRight", "key ArrowLeft", "key Backspace", "key Backspace", "press remove:apple"]],
+  ["chips from right to left", { multiple: true, chips: true, rtl: true, values: ["apple", "banana"] }, ["press input", "key Escape", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft"]],
+  ["presses on chips", { multiple: true, chips: true, values: ["apple", "banana"] }, ["press chip:apple", "press input", "press remove:apple", "press chips", "press clear", "wait 600"]],
+  ["chips that don't fit", { multiple: true, chips: true, overflow: true, values: ["apple", "banana", "lemon", "melon"], items: "fruits" }, ["press input", "press item:apple", "press item:banana", "press item:apple", "key Escape", "key ArrowLeft"]],
+  ["the text stays", { multiple: true, keepQuery: true }, ["press input", "type b", "key Enter", "key ArrowDown", "key Enter", "key Escape"]],
+  ["a limit", { multiple: true, maxSelected: 2, all: true }, ["press input", "press item:apple", "key ArrowDown", "press item:all", "type m", "key ArrowUp", "key Enter", "key Backspace", "move item:lemon", "key ArrowDown", "key Enter", "press item:apple", "press item:apple"]],
+  ["select all of what matches", { multiple: true, all: true }, ["press input", "type b", "press item:all", "press item:all"]],
+  ["making a new item", { creates: true }, ["press input", "type ban", "key ArrowUp", "type anas", "key Enter", "press input", "type Banana", "key Home", "type x", "press item:create"]],
+  ["making several new items", { creates: true, multiple: true, minLength: 3 }, ["press input", "type fi", "type g", "move item:create", "key Enter", "type plum", "press item:create"]],
+  ["making a new item takes time", { creates: true, waits: true }, ["press input", "type fig", "key Enter", "key Enter", "wait 1100", "done", "press input", "type kiwi", "key Enter", "key Escape", "press input", "done"]],
+  ["any text is a value", { allowCustomValue: true }, ["press input", "type fig", "key Enter", "type s", "press 5,300", "press input", "key Control+a", "type Lemon", "key Enter", "key Backspace", "key Escape"]],
+  ["any text is one of several values", { allowCustomValue: true, multiple: true, chips: true, maxSelected: 2 }, ["press input", "type fig", "key Enter", "type fig", "key Enter", "type a", "key Escape", "type nut", "key Enter", "type b", "key Enter"]],
+  ["always highlighted", { auto: "always", values: ["banana"] }, ["press input", "key ArrowDown", "key Escape", "press clear", "press input", "type l"]],
+  ["the selected one highlighted", { auto: "selected", values: ["banana"] }, ["press input", "key ArrowUp", "press clear", "press trigger"]],
+  ["nothing highlighted", { auto: "off" }, ["press input", "type b", "key Enter", "key ArrowDown", "type l", "key Enter"]],
+  ["recent ones first, then groups", { items: "groups", recent: ["leek", "fig"] }, ["press input", "type b", "key Backspace", "press item:leek", "press input"]],
+  ["matching from the start", { filter: "startsWith" }, ["press input", "type e", "key Backspace", "type cit"]],
+  ["results that come later", { filter: "none", values: ["apple"], hasStatus: true }, ["press input", "key Control+a", "type p", "status loading", "results pear,plum", "status idle", "key ArrowDown", "results fig,plum", "results fig", "key Enter", "results kiwi"]],
+  ["what is said", {}, ["press input", "type b", "wait 600", "type x", "wait 600", "status loading", "type y", "wait 600", "status idle", "wait 600", "key Escape", "wait 600"]],
+  ["the next page", { items: "towns", loads: true, loop: false }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "move 80,250", "wheel -300", "type 1", "key PageDown", "key PageDown"]],
+  ["the field is in the popup", { inside: true, values: ["banana"] }, ["key Tab", "key Tab", "key Enter", "type l", "key Enter", "press trigger", "key Escape", "key ArrowDown", "key ArrowDown", "press 5,300", "press trigger", "key Tab"]],
+  ["another window comes to the front", {}, ["press input", "type b", "window inactive", "window active", "key ArrowDown"]],
+  ["your code changes it", { values: ["apple"] }, ["set banana", "press input", "key ArrowDown", "set lemon", "type s", "set apple", "key Escape", "set "]],
+  ["the closing list keeps its rows", { animated: true }, ["press input", "type b", "wait 400", "key Enter", "wait 60", "wait 400"]],
+  ["labels in one line", { multiple: true, summary: 2 }, ["press input", "press item:apple", "press item:banana", "press item:lemon", "press item:melon"]],
+]
+
+const style = `
+  [data-part=before] { position: absolute; left: 0; top: 0; width: 20px; height: 20px; padding: 0; border: 0; }
+  [data-part=after] { position: absolute; left: 600px; top: 440px; width: 20px; height: 20px; padding: 0; border: 0; }
+  [data-part=line] { position: absolute; left: 40px; top: 100px; display: flex; gap: 10px; }
+  [data-part=input] { height: 32px; width: 160px; padding: 0; border: 0; outline: 0; }
+  [data-part=chips] { width: 300px; height: 32px; display: flex; gap: 4px; }
+  [data-part=chips] [data-part=input] { flex: 1; width: 0; min-width: 60px; }
+  [data-part^=chip\\:] { width: 60px; height: 32px; flex: none; display: flex; justify-content: end; outline: 0; }
+  [data-part^=chip\\:][hidden] { display: none; }
+  [data-part^=remove] { width: 20px; height: 32px; padding: 0; border: 0; }
+  [data-part=overflow] { width: 40px; height: 32px; flex: none; overflow: hidden; white-space: nowrap; }
+  [data-part=trigger], [data-part=clear] { width: 32px; height: 32px; padding: 0; border: 0; }
+  [data-part=summary] { position: absolute; left: 40px; top: 440px; }
+  [data-part=list] { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; width: max(160px, var(--anchor-width)); max-height: var(--available-height); overflow: hidden; outline: 0; }
+  .animated { transition: opacity 150ms; }
+  .animated[data-closed] { opacity: 0; }
+  [data-part=list] > * { flex: none; }
+  [data-part=list] > [data-part=input] { height: 30px; width: 100%; }
+  [data-part=rows] { flex: 0 1 auto; min-height: 0; padding: 4px; overflow-y: auto; scroll-padding-block: 4px; outline: 0; }
+  [data-part^=heading] { height: 24px; }
+  [role=option] { height: 28px; overflow: hidden; }
+  [data-part=status] { height: 20px; }
+  [data-part=empty]:not(:empty) { height: 40px; }
+`
+
+export default { cases, style }
