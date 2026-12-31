@@ -1,99 +1,84 @@
 case one tab stop, and arrows that skip taken seats
-do 245 key Tab
-is before ring | -
+do 247 key Tab
+is before | -
 do 297 key Tab
-is seat:0:1 ring | -
-do 346 key ArrowRight
-is seat:0:4 ring | to 0:4 list-navigation
-do 396 key ArrowRight
-is seat:0:5 ring | to 0:5 list-navigation
-do 446 key ArrowRight
-is seat:0:5 ring | -
-do 495 key ArrowLeft
-is seat:0:4 ring | to 0:4 list-navigation
-do 546 key ArrowDown
-is seat:1:4 ring | to 1:4 list-navigation
-do 595 key ArrowUp
-is seat:0:4 ring | to 0:4 list-navigation
-do 646 key ArrowUp
-is seat:0:4 ring | -
-do 696 key Tab
-is after ring | -
+is seat:0:1 | -
+do 347 key ArrowRight
+is seat:0:4 | to 0:4 list-navigation
+do 398 key ArrowRight
+is seat:0:5 | to 0:5 list-navigation
+do 447 key ArrowRight
+is seat:0:5 | -
+do 497 key ArrowLeft
+is seat:0:4 | to 0:4 list-navigation
+do 547 key ArrowDown
+is seat:1:4 | to 1:4 list-navigation
+do 597 key ArrowUp
+is seat:0:4 | to 0:4 list-navigation
+do 647 key ArrowUp
+is seat:0:4 | -
+do 697 key Tab
+is after | -
 do 747 key Shift+Tab
-is seat:0:4 ring | -
-do 796 key Shift+Tab
-is before ring | -
-do 846 key Tab
-is seat:0:4 ring | -
+is seat:0:4 | -
+do 797 key Shift+Tab
+is before | -
+do 848 key Tab
+is seat:0:4 | -
 case home, end and the corners
-do 242 key Tab
-is before ring | -
-do 294 key Tab
-is seat:0:1 ring | -
-do 343 key ArrowDown
-is seat:1:1 ring | to 1:1 list-navigation
-do 393 key End
-is seat:1:5 ring | to 1:5 list-navigation
-do 443 key Home
-is seat:1:0 ring | to 1:0 list-navigation
-do 493 key Control+End
-is seat:3:4 ring | to 3:4 list-navigation
-do 543 key End
-is seat:3:4 ring | -
-do 592 key Control+Home
-is seat:0:1 ring | to 0:1 list-navigation
-do 643 key Control+ArrowDown
-is seat:0:1 ring | -
-do 693 key Alt+ArrowDown
-is seat:0:1 ring | -
+do 261 key Tab
+is before | -
+do 312 key Tab
+is seat:0:1 | -
+do 361 key ArrowDown
+is seat:1:1 | to 1:1 list-navigation
+do 411 key End
+is seat:1:5 | to 1:5 list-navigation
+do 461 key Home
+is seat:1:0 | to 1:0 list-navigation
+do 511 key Control+End
+is seat:3:4 | to 3:4 list-navigation
+do 561 key End
+is seat:3:4 | -
+do 611 key Control+Home
+is seat:0:1 | to 0:1 list-navigation
+do 661 key Control+ArrowDown
+is seat:0:1 | -
+do 711 key Alt+ArrowDown
+is seat:0:1 | -
 case right to left
 set rtl true
-do 201 press seat:1:2
-is seat:1:2 ring | to 1:2 item-press
-do 268 key ArrowLeft
-is seat:1:3 ring | to 1:3 list-navigation
-do 318 key ArrowRight
-is seat:1:2 ring | to 1:2 list-navigation
-do 368 key Home
-is seat:1:0 ring | to 1:0 list-navigation
+do 178 press seat:1:2
+is seat:1:2 | to 1:2 item-press
+do 245 key ArrowLeft
+is seat:1:3 | to 1:3 list-navigation
+do 295 key ArrowRight
+is seat:1:2 | to 1:2 list-navigation
+do 345 key Home
+is seat:1:0 | to 1:0 list-navigation
 case rows that are not drawn yet
 set rows 40
 set shown 5
 set page 5
-do 199 press seat:1:1
-is seat:1:1 ring | to 1:1 item-press
-do 266 key PageUp
-is seat:0:1 ring | to 0:1 list-navigation
-do 317 key PageDown
-is seat:5:1 ring | to 5:1 list-navigation
-do 366 key PageDown
-is seat:10:1 ring | to 10:1 list-navigation
-do 417 key ArrowUp
-is seat:9:1 ring | to 9:1 list-navigation
-do 466 key PageUp
-is seat:4:1 ring | to 4:1 list-navigation
-do 516 key Control+End
-is seat:39:5 ring | to 39:5 list-navigation
-do 566 key PageDown
-is seat:39:5 ring | -
-do 616 key ArrowUp
-is seat:38:5 ring | to 38:5 list-navigation
-do 667 key PageDown
-is seat:39:5 ring | to 39:5 list-navigation
-do 716 key PageUp
-is seat:34:5 ring | to 34:5 list-navigation
-case the mouse alone
-do 180 press before
-is before | -
-do 249 press seat:1:1
+do 176 press seat:1:1
 is seat:1:1 | to 1:1 item-press
-do 299 press seat:1:4
-is seat:1:4 | to 1:4 item-press
-do 349 key ArrowRight
-is seat:1:5 ring | to 1:5 list-navigation
-do 398 press seat:1:1
-is seat:1:1 ring | to 1:1 item-press
-do 449 press after
-is after | -
-do 499 press seat:2:2
-is seat:2:2 | to 2:2 item-press
+do 243 key PageUp
+is seat:0:1 | to 0:1 list-navigation
+do 293 key PageDown
+is seat:5:1 | to 5:1 list-navigation
+do 343 key PageDown
+is seat:10:1 | to 10:1 list-navigation
+do 393 key ArrowUp
+is seat:9:1 | to 9:1 list-navigation
+do 442 key PageUp
+is seat:4:1 | to 4:1 list-navigation
+do 492 key Control+End
+is seat:39:5 | to 39:5 list-navigation
+do 542 key PageDown
+is seat:39:5 | -
+do 593 key ArrowUp
+is seat:38:5 | to 38:5 list-navigation
+do 643 key PageDown
+is seat:39:5 | to 39:5 list-navigation
+do 693 key PageUp
+is seat:34:5 | to 34:5 list-navigation

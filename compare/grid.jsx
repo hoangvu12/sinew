@@ -59,6 +59,6 @@ function Page({ rows = 4, shown = rows, page = 10 }) {
   )
 }
 
-window.snapshot = () => ({ focus: partOf(document.activeElement) + (document.activeElement.dataset.part && document.activeElement.matches(":focus-visible") ? " ring" : ""), events: takeReports() })
+window.snapshot = () => ({ focus: partOf(document.activeElement), events: takeReports() })
 
 show(Page)

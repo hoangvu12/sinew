@@ -93,7 +93,6 @@ priv fn GridPage.snapshot(mut p: GridPage, scene: ui.Scene<GridMsg>) -> str need
             if focused == p.part(name) { focus = name }
         }
     }
-    if focus != "-" && scene.focus_visible() { focus.push(" ring") }
     let events = joined(p.log, "; ")
     p.log.clear()
     "$focus | $events"

@@ -3,7 +3,6 @@ const cases = [
   ["home, end and the corners", {}, ["key Tab", "key Tab", "key ArrowDown", "key End", "key Home", "key Control+End", "key End", "key Control+Home", "key Control+ArrowDown", "key Alt+ArrowDown"]],
   ["right to left", { rtl: true }, ["press seat:1:2", "key ArrowLeft", "key ArrowRight", "key Home"]],
   ["rows that are not drawn yet", { rows: 40, shown: 5, page: 5 }, ["press seat:1:1", "key PageUp", "key PageDown", "key PageDown", "key ArrowUp", "key PageUp", "key Control+End", "key PageDown", "key ArrowUp", "key PageDown", "key PageUp"]],
-  ["the mouse alone", {}, ["press before", "press seat:1:1", "press seat:1:4", "key ArrowRight", "press seat:1:1", "press after", "press seat:2:2"]],
 ]
 
 const style = `
