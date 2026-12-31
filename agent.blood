@@ -336,10 +336,10 @@ priv fn AgentWork.is_met(k: AgentWork, control: Control) -> bool {
         .Press(_) | .PressIn(_) => k.is_leaving || k.looks >= 2
         .Check(is_checked) => control.checked == .Some(if is_checked { .Checked } else { .Unchecked })
         .Open(is_open) => control.open == .Some(is_open)
-        .Choose(labels) => if is_range(control) { is_same_text(control.value ?? "", std.text.join(labels.clone(), ", ")) } else { match control.open {
+        .Choose(labels) => if is_range(control) { is_same_text(control.value ?? "", std.text.join(labels, ", ")) } else { match control.open {
             .None => has_same_items(control.chosen, chosen_labels(control, labels))
             .Some(true) => false
-            .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels.clone(), ", "))
+            .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels, ", "))
         } }
         .Write(text) => (if control.secret.is_empty() { control.value ?? "" } else { control.secret }) == text || (control.amount is .Some(amount) && amount.now is .Some(now) && now == parsed(text))
         .Slide(number) => control.number is .Some(now) && is_same_number(now, number)
@@ -531,7 +531,7 @@ priv fn check_amount(control: Control, amount: Amount, text: str) fails { AgentR
 priv fn check_control(control: Control, step: AgentStep) -> AgentGoal fails { AgentRefusal } {
     if step.args.is_empty() { fail AgentRefusal { message: "expect on \"${step.ref}\" needs what to check, as \"args\": [value]." } }
     if control.is_secret { fail AgentRefusal { message: "${called(control)} is private, so expect can't check it." } }
-    let wanted = std.text.join(step.args.clone(), ", ")
+    let wanted = std.text.join(step.args, ", ")
     let is_so = is_same_text(held_word(control, "checked"), wanted) || is_same_text(control.value ?? "", wanted)
         || (control.amount is .Some(amount) && amount.now == .Some(parsed(wanted)) && !wanted.is_empty()) || (control.number is .Some(now) && leading_number(wanted) is .Some(number) && is_same_number(now, number))
         || (!control.row.is_empty() && has_words(control.row, wanted))
@@ -633,7 +633,7 @@ priv fn chosen_labels(control: Control, labels: [str]) -> Vec<str> {
 
 priv fn item_named(control: Control, label: str) -> u64 fails { AgentRefusal } {
     for at in 0..control.items.len() { if is_same_text(control.items[at], label) { return at } }
-    fail AgentRefusal { message: "No item \"$label\" in ${called(control)}. Its items: ${std.text.join(control.items.clone(), ", ")}." }
+    fail AgentRefusal { message: "No item \"$label\" in ${called(control)}. Its items: ${std.text.join(control.items, ", ")}." }
 }
 
 priv fn is_range(control: Control) -> bool {

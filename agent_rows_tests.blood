@@ -115,7 +115,7 @@ priv fn rows_told(mut w: TestWindow<RowsPage, RowsMsg>) -> str needs { Places } 
     for event in take_events() {
         if event is .Acted { result, .. } { w.page.told.push(if result.error is .Some(error) { "step ${error.step} failed: ${error.message}" } else { "done" }) }
     }
-    std.text.join(w.page.told.clone(), "; ")
+    std.text.join(w.page.told, "; ")
 }
 
 test "an agent finds rows, popups and lists as with UI SDK's createAgent" {

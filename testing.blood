@@ -79,7 +79,7 @@ pub fn TestWindow.rect_of<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> Opt
 /// The part that has focus, or `ui.Id.none()`.
 pub fn TestWindow.focused<Page, Msg>(w: TestWindow<Page, Msg>) -> ui.Id needs { Places } { focused_part(w.scene) }
 
-/// What a screen reader says on reaching a part, like "Wifi, switch, on".
+/// What a screen reader says on reaching a part, like "Flag, button, checked".
 pub fn TestWindow.speak<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> str { w.scene.a11y.speak(id) }
 
 priv fn TestWindow.steps_of<Page, Msg>(w: TestWindow<Page, Msg>, move act: TestAct<Msg>, at: u64) -> Vec<Act<Msg>> fails { TestProblem } {
@@ -297,7 +297,7 @@ priv fn key_called(name: str) -> Option<ui.KeyIn> {
         _ => {
             if name.char_count() == 1 { return .Some(.Char { ch: std.text.decode_char(name, 0).c }) }
             if !name.starts_with("F") { return .None }
-            let n = std.num.parse_u64(after(name, "F")) catch { _ => return .None }
+            let n = std.num.parse_u64(after(name, "F")) ?? return .None
             .F { n: n.to_u8() }
         }
     })

@@ -28,7 +28,7 @@ pub struct HistoryEntry {
     priv is_choice: bool = false
 }
 
-@derive(Eq)
+@derive(Copy, Eq)
 priv enum HistoryMove {
     Seek { to: u64, source: Source }
     UndoSource { of: Source, source: Source }

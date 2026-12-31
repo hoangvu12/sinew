@@ -127,7 +127,7 @@ priv fn agent_on(mut p: AgentPage, move msg: AgentMsg, mut cmds: ui.Cmds<AgentMs
 priv fn agent_told(event: WindowEvent) -> str {
     match event {
         .Changed(change) => change_text(change)
-        .Asked(action) => "asked ${action.action} ${action.label} ${std.text.join(action.args.clone(), " ")}"
+        .Asked(action) => "asked ${action.action} ${action.label} ${std.text.join(action.args, " ")}"
         .Acted { result, .. } => if result.error is .Some(error) { "step ${error.step} failed: ${error.message}" } else {
             let said = [" [${step.result}]" for step in result.steps if !step.result.is_empty()]
             "done${std.text.join(said, "")}"
@@ -140,7 +140,7 @@ priv fn agent_told_now(mut w: TestWindow<AgentPage, AgentMsg>) -> str needs { Pl
         if event is .Changed(change) && change.key == "open" && change.source is .Agent { continue }
         w.page.told.push(agent_told(event))
     }
-    let told = std.text.join(w.page.told.clone(), "; ")
+    let told = std.text.join(w.page.told, "; ")
     if w.page.shows_focus { "${name_of_focused(w, ["name", "region", "volume"])} | $told" } else { told }
 }
 

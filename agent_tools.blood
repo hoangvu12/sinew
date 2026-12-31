@@ -160,7 +160,7 @@ priv fn read_steps(input: str) -> Vec<AgentStep> fails { AgentRefusal } {
 
 priv fn add_words(mut words: Vec<str>, value: std.json.Value) {
     match value {
-        .Str { value } => words.push(value.clone())
+        .Str { value: text } => words.push(text.clone())
         .List { items } => for at in 0..items.len() { add_words(mut words, items[at]) }
         _ => words.push(std.json.encode(value))
     }

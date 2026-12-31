@@ -123,7 +123,7 @@ priv fn fields_on(mut p: FieldsPage, move msg: FieldsMsg, mut cmds: ui.Cmds<Fiel
 priv fn FieldsPage.told_now(mut p: FieldsPage) -> str needs { Places } {
     if !p.keeps { p.told = [] }
     for event in take_events() { p.told.push(without_labels(agent_told(event))) }
-    std.text.join(p.told.clone(), "; ")
+    std.text.join(p.told, "; ")
 }
 
 priv fn without_labels(told: str) -> str {
