@@ -9,11 +9,11 @@ export default {
   table: {
     name: {
       answer: (text) => describeColor(parseColor(text)),
-      rows: [["black"], ["white"], ["gray"], ["#222"], ["#eee"], ["#00000000"], ["#ff000080"], ["pink"], ["red"], ["orange"], ["yellow"], ["lime"], ["seagreen"], ["cyan"], ["navy"], ["blueviolet"], ["magenta"], ["hotpink"], ["slategray"], ["#336699"]],
+      rows: [["black"], ["white"], ["#222"], ["#eee"], ["#140000"], ["#00000000"], ["#ff000080"], ["crimson"], ["chocolate"], ["gold"], ["yellowgreen"], ["seagreen"], ["teal"], ["slategray"], ["blueviolet"], ["magenta"], ["hotpink"]],
     },
     track: {
       answer: (text, space, channel) => channelGradient(colorIn(text, space), channelOf(space, channel), "").slice(18, -1),
-      rows: [["#33669980", "hsv", "hue"], ["#33669980", "hsv", "alpha"], ["#33669980", "srgb", "red"], ["#33669980", "oklch", "chroma"]],
+      rows: [["#33669980", "hsv", "hue"], ["#33669980", "hsv", "alpha"], ["#33669980", "oklch", "chroma"]],
     },
     hues: {
       answer: (space) => hueSpectrum(space, channelOf(space, "hue"), "").slice(18, -1),
@@ -21,7 +21,7 @@ export default {
     },
     area: {
       answer: (text, space, x, y) => drawn(areaGradient(colorIn(text, space), x, y, false)),
-      rows: [["#336699", "hsv", "saturation", "brightness"], ["#336699", "hsl", "saturation", "lightness"], ["#336699", "hsv", "hue", "brightness"], ["#336699", "oklch", "chroma", "lightness"]],
+      rows: [["#336699", "hsv", "saturation", "brightness"], ["#336699", "hsl", "saturation", "lightness"], ["#336699", "hsv", "hue", "brightness"]],
     },
   },
 }

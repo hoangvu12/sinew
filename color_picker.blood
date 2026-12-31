@@ -454,7 +454,6 @@ priv fn ColorPicker.Change.choose(mut c: ColorPicker.Change, color: Color, reaso
 }
 
 priv fn ColorPicker.Change.on_mouse(mut c: ColorPicker.Change, axes: ColorPicker.Axes, input: ui.InputEvent, is_rtl: bool) needs { Places } {
-    if c.next.is_locked() { c.next.drag.stop() }
     match if c.next.is_locked() { Drag.Report.Ended { canceled: true, is_click: false } } else { c.next.drag.follow(input) } {
         .Pressed { x, y } => {
             c.next.grab = .Some(ColorGrab { axes, from: c.next.value.clone(), reason: .TrackPress })

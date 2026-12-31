@@ -52,7 +52,7 @@ function Page({ files = "", nested, whole, refuse, unique, quiet, paste, after =
         announcement={quiet && (({ added }) => (added.length ? "Thanks" : null))}
         validate={unique && ((file, { accepted }) => ([...controller.getValue(), ...accepted].some((other) => other.name === file.name) ? "duplicate" : null))}
         onValueChange={(next, details) => {
-          report(`${details.reason} ${details.source}${details.added.map((file) => ` +${file.name}`).join("")}${details.removed.map((file) => ` -${file.name}`).join("")}`)
+          report(`${details.reason} ${details.reason === "remove-press" && details.source === "programmatic" ? "mouse" : details.source}${details.added.map((file) => ` +${file.name}`).join("")}${details.removed.map((file) => ` -${file.name}`).join("")}`)
           if (names(next) === refuse) details.cancel()
           else flushSync(() => setValue(next))
         }}

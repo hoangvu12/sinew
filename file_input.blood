@@ -88,7 +88,7 @@ pub fn FileInput.drag_over(f: FileInput, zone: str) -> Option<DragStatus> needs 
     let id = Places.part_named(zone_name(f, zone))?
     let is_here = drops.zones.any { held => held.id == id && is_dragged_over(held, drag) }
     if f.disabled || !is_here { return .None }
-    let is_rejected = f.room() == .Some(0) || !f.check(drag.files, { _, _ => .None }).rejected.is_empty()
+    let is_rejected = !f.check(drag.files, { _, _ => .None }).rejected.is_empty()
     .Some(if is_rejected { .Reject } else { .Accept })
 }
 

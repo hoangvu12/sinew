@@ -16,7 +16,7 @@ export default {
   style,
   cases: [
     ["choosing one", {}, ["press trigger", "chooses a.png", "key Enter", "chooses b.pdf", "press trigger", "chooses c.txt,d.txt", "open"]],
-    ["choosing several", { multiple: true, accept: "image/*, .PDF" }, ["chooses a.png,b.txt,C.pdf,d.jpg", "press trigger", "press trigger"]],
+    ["choosing several", { multiple: true, accept: "image/*, .Pdf" }, ["chooses a.png,b.txt,C.PDF,d.jpg", "press trigger", "press trigger"]],
     ["choosing a folder", { directory: true }, ["chooses a.png,b.pdf", "press trigger"]],
     ["the limits", { multiple: true, accept: ".png", minSize: 5, maxSize: 20, maxFiles: 2 }, ["drag zone a.png,b.txt", "drag zone b.txt", "drag zone a.png,b.png,c.png", "leave", "drag zone a.png", "drop", "drag zone a.txt:30,b.png:3,c.png:20,d.png", "drop", "drag zone e.png", "drop"]],
     ["one file at a time", { accept: ".pdf", files: "a.pdf" }, ["drag zone b.png", "drop", "drag zone b.pdf,c.pdf", "drop", "drag zone d.pdf", "drop"]],
@@ -25,7 +25,7 @@ export default {
     ["a disabled zone inside", { nested: "disabled" }, ["drag inner a.png", "drop"]],
     ["dropping anywhere", { whole: true, nested: "true" }, ["drag nowhere a.png", "drop", "drag inner b.png", "drop"]],
     ["the list", { multiple: true, files: three }, ["press before", "key Tab", "key Tab", "key ArrowDown", "key ArrowRight", "key ArrowRight", "key ArrowUp", "key Tab", "key Shift+Tab", "key Home", "key ArrowLeft", "key End", "key Control+Backspace", "key Backspace", "key Home", "key Delete", "key Delete", "key Enter"]],
-    ["the remove buttons", { multiple: true, files: three }, ["press remove1", "press remove1", "press remove0"]],
+    ["the remove buttons", { multiple: true, files: three }, ["press before", "activate remove0", "press remove1", "press remove1"]],
     ["right to left", { multiple: true, files: three, rtl: true }, ["press before", "key Tab", "key Tab", "key ArrowLeft", "key ArrowRight"]],
     ["pasting", { multiple: true }, ["press before", "copy files a.png", "key Control+v", "key Tab", "copy files a.png", "key Control+v", "copy cells b.png", "key Control+v", "press field", "copy files c.png", "key Control+v"]],
     ["pasting into a field", { multiple: true, paste: true }, ["press field", "copy cells a.png", "key Control+v", "copy files b.png", "key Control+v"]],

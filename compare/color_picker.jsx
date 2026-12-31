@@ -18,7 +18,7 @@ import { partOf, report, rounded, show, takeReports } from "./page"
 
 const controller = createColorPickerController()
 const part = (name) => document.querySelector(`[data-part=${name}]`)
-const swatches = { red: "#ff0000", sky: "oklch(0.7 0.15 237)", clear: "#00000000", odd: "nocolor" }
+const swatches = { red: "#ff0000", sky: "oklch(0.7 0.25 237)", clear: "#00000000", odd: "nocolor" }
 
 function Page({ value, refuse, x, y, channel, canvas, rtl, ...options }) {
   const [space, setSpace] = useState(options.space)
@@ -76,7 +76,7 @@ function painted() {
   const { width, height } = canvas
   const { data } = canvas.getContext("2d").getImageData(0, 0, width, height, { colorSpace: "srgb" })
   const opaque = data.reduce((sum, value, at) => (at % 4 === 3 ? sum + value : sum), 0)
-  return `${width}x${height} ${data.slice(60 * width * 4, 60 * width * 4 + 3).join(",")} ${opaque}`
+  return `${width}x${height} ${data.slice((60 * width + 20) * 4, (60 * width + 20) * 4 + 3).join(",")} ${opaque}`
 }
 
 window.snapshot = () => ({
