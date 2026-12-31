@@ -120,6 +120,14 @@ pub fn Tabs.tab<Msg>(t: Tabs, mut v: ui.View<Msg>, item: Item, wrap: (move Tabs.
     }
 }
 
+/// Makes the part drawn last the list the tabs are in, for a row that can be too long: a
+/// [[ScrollArea]], or a [[ui.View.scroll]]. It scrolls to a tab when that is selected.
+pub fn Tabs.list<Msg>(t: Tabs, v: ui.View<Msg>) needs { Places } {
+    let .Some(value) = t.value else { return }
+    let is_laid_out = Places.of(last_part(v)) is .Some(_)
+    if is_laid_out && member_named(t.roving, value) is .Some(tab) { Places.keep_shown(Showing { part: tab, within: last_part(v) }) }
+}
+
 /// Lets Tab reach the part drawn last, for a panel without anything in it that takes focus.
 pub fn Tabs.panel<Msg>(_t: Tabs, mut v: ui.View<Msg>) {
     v.on_input_masked(ui.InputMask.of(.Focus)) { move _ => .Pass }
@@ -156,7 +164,11 @@ priv fn direction_between(from: ui.Rect, to: ui.Rect, orientation: Orientation) 
 }
 
 priv fn place_of_member(r: RovingFocus, key: str) -> Option<ui.Rect> needs { Places } {
-    for member in Places.members(ui.key(r.name)) { if member.key == key { return Places.of(member.id) } }
+    Places.of(member_named(r, key)?)
+}
+
+priv fn member_named(r: RovingFocus, key: str) -> Option<ui.Id> needs { Places } {
+    for member in Places.members(ui.key(r.name)) { if member.key == key { return .Some(member.id) } }
     .None
 }
 

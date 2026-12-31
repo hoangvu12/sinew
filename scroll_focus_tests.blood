@@ -4,6 +4,7 @@ namespace sinew
 priv enum FocusScrollMsg {
     Area(ScrollArea.Event)
     Focus { name: str }
+    Show { name: str }
     Scroll { top: f32 }
     Nothing
 }
@@ -42,7 +43,11 @@ impl TestPage<FocusScrollMsg> for FocusScrollPage {
     }
 
     fn step(_p: FocusScrollPage, word: str, rest: str) -> Option<FocusScrollMsg> {
-        .Some(if word == "focus" { .Focus { name: rest.clone() } } else { .Scroll { top: number(rest) } })
+        match word {
+            "focus" => .Some(.Focus { name: rest.clone() })
+            "show" => .Some(.Show { name: rest.clone() })
+            _ => .Some(.Scroll { top: number(rest) })
+        }
     }
 }
 
@@ -90,6 +95,7 @@ priv fn FocusScrollPage.on(mut p: FocusScrollPage, move msg: FocusScrollMsg, mut
     match move msg {
         .Area(event) => p.frame.on(move event, mut cmds) { move e => .Area(e) }
         .Focus { name } => focus(p.part(name), mut cmds)
+        .Show { name } => p.frame.show(p.part(name))
         .Scroll { top } => p.frame.on(.To { axis: .Vertical, offset: top }, mut cmds) { move e => .Area(e) }
         .Nothing => ()
     }

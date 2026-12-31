@@ -94,6 +94,11 @@ pub service Places {
     fn note_recovering(recovery: Option<Recovery>)
     fn ask_auto_scroll(asked: AutoScroll)
     fn take_auto_scroll() -> Option<AutoScroll>
+    /// Has the scrolling parts around a part show it after the frame that is being drawn.
+    fn show(showing: Showing)
+    /// The same, once for as long as it is the one to show.
+    fn keep_shown(showing: Showing)
+    fn take_shown() -> Vec<Showing>
     /// Notes a [[ScrollArea]] that is drawn.
     fn add_scroller(scroller: Scroller)
     fn scrollers() -> Vec<Scroller>
@@ -245,6 +250,8 @@ priv struct Known {
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
     auto_scroll: Option<AutoScroll> = .None
+    shown: Vec<Showing> = []
+    kept_shown: Map<ui.Id, ui.Id> = Map.new()
     scrollers: Vec<Scroller> = []
     nudges: Map<ui.Id, (f32, f32)> = Map.new()
     roll: Option<Roll> = .None
@@ -546,6 +553,23 @@ pub layer Places.Live: Places, System {
             asked
         }
     }
+    fn show(showing: Showing) {
+        known.with { mut k => k.shown.push(showing) }
+    }
+    fn keep_shown(showing: Showing) {
+        known.with { mut k =>
+            if k.kept_shown.lookup(showing.within) == .Some(showing.part) { return }
+            k.kept_shown.insert(showing.within, showing.part)
+            k.shown.push(showing)
+        }
+    }
+    fn take_shown() -> Vec<Showing> {
+        known.with { mut k =>
+            let shown = k.shown.clone()
+            k.shown.clear()
+            shown
+        }
+    }
     fn add_scroller(scroller: Scroller) {
         known.with { mut k =>
             k.scrollers.retain { held => held.name != scroller.name }
@@ -628,7 +652,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     let is_new = is_active && !has_switched && !scene.eph.pointer_focus && scene.focused() != before
-    let has_scrolled = is_new && show_part(mut scene, scene.focused(), mut inputs)
+    let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene)

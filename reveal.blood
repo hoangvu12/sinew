@@ -8,6 +8,21 @@ pub struct Scroller {
     pub window: ui.Id
 }
 
+/// A part to be shown by scrolling what is around it, up to `within`.
+@derive(Copy, Eq)
+pub struct Showing {
+    pub part: ui.Id
+    pub within: ui.Id
+}
+
+@derive(Copy)
+priv enum ShowRule {
+    /// The least that shows it whole.
+    Nearest
+    /// What a browser does for focus.
+    Focus
+}
+
 /// How far something can still scroll each way, in points.
 @derive(Copy)
 priv struct ScrollReach {
@@ -58,18 +73,29 @@ priv fn is_hidden_stop<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Pla
     let takes_focus = right.target.action == ui.engine.Action.Press.to_u32() || right.target.action == ui.engine.Action.Field.to_u32()
     let is_in_view = ui.engine.clip_to(shown.clip[node], shown.presented[node]).h > 0.0
     if !right.enabled || !takes_focus || is_in_view || !(shown.alpha[node] > 0.0) { return false }
-    !ui.engine.focus_occluded(scene.slab.v.decl, shown, id) && shifts_to(scene, node) is .Some(_)
+    !ui.engine.focus_occluded(scene.slab.v.decl, shown, id) && shifts_to(scene, node, .Focus, ui.Id.none()) is .Some(_)
 }
 
-priv fn show_part<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
-    let .Some(node) = scene.slab.v.decl.find(id) else { return false }
-    let .Some(shifts) = shifts_to(scene, node.to_u64()) else { return false }
+priv fn scroll_to_shown<Msg>(mut scene: ui.Scene<Msg>, new_focus: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let has_scrolled = false
+    let is_focus_shown = false
+    for showing in Places.take_shown() {
+        if showing.part == new_focus { is_focus_shown = true }
+        if show_part(mut scene, showing, .Nearest, mut inputs) { has_scrolled = true }
+    }
+    if is_focus_shown { return has_scrolled }
+    show_part(mut scene, Showing { part: new_focus, within: ui.Id.none() }, .Focus, mut inputs) || has_scrolled
+}
+
+priv fn show_part<Msg>(mut scene: ui.Scene<Msg>, showing: Showing, rule: ShowRule, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let .Some(node) = scene.slab.v.decl.find(showing.part) else { return false }
+    let .Some(shifts) = shifts_to(scene, node.to_u64(), rule, showing.within) else { return false }
     let has_scrolled = false
     for shift in shifts { if scroll_node(mut scene, shift, mut inputs) { has_scrolled = true } }
     has_scrolled
 }
 
-priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<Vec<ScrollShift>> needs { Places } {
+priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64, rule: ShowRule, within: ui.Id) -> Option<Vec<ScrollShift>> needs { Places } {
     let decl = scene.slab.v.decl
     let rect = scene.slab.shown.presented[node]
     let shifts: Vec<ScrollShift> = []
@@ -78,20 +104,22 @@ priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<Vec<ScrollShif
         let i = at.to_u64()
         let view = scene.slab.shown.presented[i]
         if scroll_reach(scene, i) is .Some(reach) {
-            let dx = std.num.clamp(focus_shift(rect.x, rect.w, view.x, view.w, ENOUGH_ACROSS), -reach.left, reach.right)
-            let dy = std.num.clamp(focus_shift(rect.y, rect.h, view.y, view.h, rect.h), -reach.up, reach.down)
+            let dx = std.num.clamp(rule.shift(rect.x, rect.w, view.x, view.w, ENOUGH_ACROSS), -reach.left, reach.right)
+            let dy = std.num.clamp(rule.shift(rect.y, rect.h, view.y, view.h, rect.h), -reach.up, reach.down)
             shifts.push(ScrollShift { node: i, dx, dy })
             rect = ui.Rect { x: rect.x - dx, y: rect.y - dy, ..rect }
         }
         let is_apart = rect.x >= view.right() || rect.right() <= view.x || rect.y >= view.bottom() || rect.bottom() <= view.y
         if is_apart && (i == 0 || decl.kind[i] is .Scroll || decl.clips_children(i)) { return .None }
+        if decl.id[i] == within { break }
         at = decl.parent[i]
     }
     .Some(shifts)
 }
 
-priv fn focus_shift(start: f32, size: f32, view_start: f32, view_size: f32, enough: f32) -> f32 {
+priv fn ShowRule.shift(rule: ShowRule, start: f32, size: f32, view_start: f32, view_size: f32, enough: f32) -> f32 {
     let (before, after) = (start - view_start, start + size - view_start - view_size)
+    if rule is .Nearest { return if before < 0.0 { before } else { std.num.max(0.0, after) } }
     let seen = std.num.min(start + size, view_start + view_size) - std.num.max(start, view_start)
     if seen <= 0.0 { return (before + after) / 2.0 }
     if seen >= std.num.min(size, enough) || seen >= view_size { return 0.0 }

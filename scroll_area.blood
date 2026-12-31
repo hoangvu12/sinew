@@ -228,6 +228,12 @@ pub fn ScrollArea.bar<Msg>(s: ScrollArea, mut v: ui.View<Msg>, axis: ScrollArea.
     }
 }
 
+/// Scrolls just so far that a part of the content can be seen, both ways. Call it when you handle a
+/// message: a part that the message adds counts too.
+pub fn ScrollArea.show(s: ScrollArea, part: ui.Id) needs { Places } {
+    if Places.part_named(ui.key(s.name)) is .Some(area) { Places.show(Showing { part, within: area }) }
+}
+
 /// Whether a button that scrolls to the end is of use: the end is out of view, and it isn't on its
 /// way there.
 pub fn ScrollArea.is_end_away(s: ScrollArea) -> bool needs { Places } {
