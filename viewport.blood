@@ -1,0 +1,298 @@
+namespace sinew
+
+priv const ZOOM_STEP: f32 = 1.25
+
+/// Lets a person pan and zoom a canvas that is larger than its frame: a chart, a map, a board. They
+/// drag empty space or turn the wheel to pan, and turn it with Ctrl to zoom at the mouse. The
+/// middle button, or Space with a drag, pans from on top of an item too. While the frame has
+/// focus, `+` and `-` zoom and `0` goes back to 100%. `name` tells the canvas from the window's
+/// others.
+///
+/// Items keep their place in canvas units. [[Viewport.frame]] draws the frame, and
+/// [[Viewport.place]] every item in it.
+@derive(Eq)
+pub struct Viewport {
+    pub name: str
+    pub at: Viewport.Position = Viewport.Position {}
+    pub min_zoom: f32 = 0.1
+    pub max_zoom: f32 = 4.0
+    priv drag: Drag = Drag {}
+    priv start: PanStart = PanStart {}
+    priv is_space_held: bool = false
+    priv is_covered: bool = false
+}
+
+/// Where the canvas is: its origin, in points from the top left of the frame, and its scale.
+@derive(Copy, Eq, Show)
+pub struct Viewport.Position {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub zoom: f32 = 1.0
+}
+
+@derive(Copy, Eq)
+priv struct PanStart {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    at: Viewport.Position = Viewport.Position {}
+}
+
+/// What happened to a canvas. Everything but `Frame` and `Cover` is for code, like a zoom button
+/// or an item that got focus.
+@derive(Eq)
+pub enum Viewport.Event {
+    Frame { input: ui.InputEvent }
+    /// The same, on the layer that is over the items while Space is held.
+    Cover { input: ui.InputEvent }
+    MoveTo(Viewport.Position)
+    /// In points on screen.
+    PanBy { dx: f32, dy: f32 }
+    /// Keeps the canvas still under `around`, a point in the window, or under the middle of the frame.
+    ZoomTo { zoom: f32, around: Option<(f32, f32)> }
+    ZoomBy { factor: f32, around: Option<(f32, f32)> }
+    /// Shows a box of the canvas whole and centered in the room that `padding` leaves.
+    Fit { rect: ui.Rect, padding: ui.Insets, max_zoom: f32 }
+    /// Pans the least that brings a box of the canvas into view: for an item that got focus.
+    Reveal { rect: ui.Rect, padding: ui.Insets }
+}
+
+/// What a canvas wants to change. Set `to` to `.None` to refuse it, or to another position to keep
+/// the canvas within limits.
+@derive(Copy, Eq)
+pub struct Viewport.Change {
+    pub to: Option<Viewport.Position>
+    pub reason: Reason
+    pub source: Source
+    /// Empty space was clicked: pressed and let go without a drag.
+    pub is_click: bool
+    priv drag: Drag
+    priv start: PanStart
+    priv is_space_held: bool
+    priv is_covered: bool
+}
+
+pub fn Viewport.new(name: str) -> Viewport {
+    Viewport { name: name.clone() }
+}
+
+/// Whether the canvas is being dragged, or would be by a press on an item: Space is held.
+pub fn Viewport.is_panning(p: Viewport) -> bool {
+    p.is_space_held || (p.drag.press is .Some(press) && press.has_dragged)
+}
+
+/// Draws the frame, which clips the items that `body` draws with [[Viewport.place]].
+pub fn Viewport.frame<Msg>(p: Viewport, mut v: ui.View<Msg>, b: ui.Box, wrap: (move Viewport.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let clip = v.style(ui.Style { clip_children: true })
+    v.stack(p.name, b) { mut v =>
+        v.stack("canvas", ui.Box { w: .Fill, h: .Fill, style: clip }) { mut v => body(mut v) }
+        if p.is_covered {
+            v.row("cover", ui.Box.fill()) { mut v => v.space() }
+            v.on_input { move input => if p.wants(input) { .Send(wrap(.Cover { input })) } else { .Pass } }
+        }
+    }
+    Places.name_part(ui.key(p.name), last_part(v))
+    v.on_input { move input => if p.wants(input) { .Send(wrap(.Frame { input })) } else { .Pass } }
+}
+
+/// Draws an item at `rect`, in canvas units, as large as the zoom makes it.
+pub fn Viewport.place<Msg>(p: Viewport, mut v: ui.View<Msg>, key: str, rect: ui.Rect, body: (mut ui.View<Msg>) -> ()) -> () {
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
+    let reach = v.style(ui.Style { direction: .LeftToRight })
+    let scaled = v.style(ui.Style { direction, scale: p.at.zoom, anchor_x: 1.0, anchor_y: 1.0 })
+    let (right, bottom) = (p.at.x + (rect.x + rect.w) * p.at.zoom, p.at.y + (rect.y + rect.h) * p.at.zoom)
+    let beyond = ui.Insets { right: std.num.max(0.0, -right), bottom: std.num.max(0.0, -bottom) }
+    v.col(key, ui.Box { w: .Fixed { pt: std.num.max(0.0, right) }, h: .Fixed { pt: std.num.max(0.0, bottom) }, align: .End, justify: .End, style: reach }) { mut v =>
+        v.col("beyond", ui.Box { w: .Fixed { pt: rect.w + beyond.right }, h: .Fixed { pt: rect.h + beyond.bottom }, pad: beyond }) { mut v =>
+            v.col("item", ui.Box { w: .Fixed { pt: rect.w }, h: .Fixed { pt: rect.h }, style: scaled }) { mut v => body(mut v) }
+        }
+    }
+}
+
+/// Whether an input is for the canvas. An item that has focus can hand it the zoom keys.
+pub fn Viewport.wants(p: Viewport, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Wheel { .. } => true
+        .Key { key: .Space, .. } => !has_shortcut(input) && !input.mods.shift
+        .Text { .. } => zoom_key(input) is .Some(_)
+        .KeyUp { key: .Space } | .Blur => p.is_space_held
+        .Move => p.drag.is_pressed() || (p.is_covered && !p.is_space_held)
+        _ => p.drag.wants(as_left(input))
+    }
+}
+
+/// A point in the window, in canvas units.
+pub fn Viewport.to_canvas(p: Viewport, x: f32, y: f32) -> (f32, f32) needs { Places } {
+    let frame = p.frame_rect()
+    ((x - frame.x - p.at.x) / p.at.zoom, (y - frame.y - p.at.y) / p.at.zoom)
+}
+
+/// A point of the canvas, in the window.
+pub fn Viewport.to_window(p: Viewport, x: f32, y: f32) -> (f32, f32) needs { Places } {
+    let frame = p.frame_rect()
+    (x * p.at.zoom + p.at.x + frame.x, y * p.at.zoom + p.at.y + frame.y)
+}
+
+/// A box in the window, like where [[Places]] says a part is, in canvas units.
+pub fn Viewport.rect_on_canvas(p: Viewport, rect: ui.Rect) -> ui.Rect needs { Places } {
+    let (x, y) = p.to_canvas(rect.x, rect.y)
+    ui.Rect.new(x, y, rect.w / p.at.zoom, rect.h / p.at.zoom)
+}
+
+/// The box of the canvas that is in view.
+pub fn Viewport.visible(p: Viewport) -> ui.Rect needs { Places } {
+    p.rect_on_canvas(p.frame_rect())
+}
+
+/// What `event` would change, without changing it.
+pub fn Viewport.propose(p: Viewport, move event: Viewport.Event) -> Viewport.Change needs { Places } {
+    let change = Viewport.Change { to: .None, reason: .Imperative, source: .Programmatic, is_click: false, drag: p.drag, start: p.start, is_space_held: p.is_space_held, is_covered: p.is_covered }
+    let next: Option<Viewport.Position> = match move event {
+        .Frame { input } => change.on_input(p, input)
+        .Cover { input } => {
+            if input.kind is .Down { .. } { change.is_space_held = true }
+            change.on_input(p, input)
+        }
+        .MoveTo(at) => .Some(at)
+        .PanBy { dx, dy } => .Some(p.panned(dx, dy))
+        .ZoomTo { zoom, around } => .Some(p.zoomed(zoom, around))
+        .ZoomBy { factor, around } => .Some(p.zoomed(p.at.zoom * factor, around))
+        .Fit { rect, padding, max_zoom } => .Some(p.fitted(rect, padding, max_zoom))
+        .Reveal { rect, padding } => {
+            change.reason = .FocusIn
+            .Some(p.revealed(rect, padding))
+        }
+    }
+    if next is .Some(at) {
+        let to = Viewport.Position { zoom: p.clamp(at.zoom), ..at }
+        if to != p.at { change.to = .Some(to) }
+    }
+    change
+}
+
+/// Carries out what [[Viewport.propose]] returned.
+pub fn Viewport.apply(mut p: Viewport, change: Viewport.Change) needs { Places } {
+    if p.is_covered && !change.is_covered && Places.part_named(ui.key(p.name)) is .Some(frame) { Places.hold_focus(frame) }
+    p.at = change.to ?? p.at
+    p.drag = change.drag
+    p.start = change.start
+    p.is_space_held = change.is_space_held
+    p.is_covered = change.is_covered
+}
+
+/// [[Viewport.propose]] and [[Viewport.apply]] in one, for an app that refuses nothing.
+pub fn Viewport.on(mut p: Viewport, move event: Viewport.Event) -> Viewport.Change needs { Places } {
+    let change = p.propose(move event)
+    p.apply(change)
+    change
+}
+
+/// The zoom a screen reader should hear about, after a zoom key. [[zoom_message]] says it in
+/// English. Hand it to [[Places.announce]] as `.Polite`.
+pub fn Viewport.Change.message(c: Viewport.Change) -> Option<f32> {
+    if c.reason is .ZoomKey && c.to is .Some(to) { .Some(to.zoom) } else { .None }
+}
+
+pub fn zoom_message(zoom: f32) -> str {
+    "Zoom ${std.f32.floor(zoom * 100.0 + 0.5).to_i64()}%"
+}
+
+priv fn Viewport.Change.on_input(mut c: Viewport.Change, p: Viewport, input: ui.InputEvent) -> Option<Viewport.Position> needs { Places } {
+    c.source = .Mouse
+    c.is_covered = p.is_covered && input.kind is .Blur
+    let spot: Option<(f32, f32)> = .Some((input.rect.x + input.x, input.rect.y + input.y))
+    if input.kind is .Wheel { dx, dy, .. } {
+        c.reason = .Wheel
+        if input.mods.shift && dx == 0.0 { return .Some(p.panned(-dy, 0.0)) }
+        if !input.mods.cmd { return .Some(p.panned(-dx, -dy)) }
+        return .Some(p.zoomed(p.at.zoom * std.f32.exp(std.num.clamp(dy, -50.0, 50.0) * -0.01), spot))
+    }
+    if zoom_key(input) is .Some(factor) {
+        c.reason = .ZoomKey
+        c.source = .Keyboard
+        return .Some(p.zoomed(if factor == 0.0 { 1.0 } else { p.at.zoom * factor }, .None))
+    }
+    if input.kind is .Key { key: .Space, .. } { c.is_space_held = true }
+    if input.kind is .KeyUp { .. } | .Blur { c.is_space_held = false }
+    let report = c.drag.follow(as_left(input))
+    if c.is_space_held || (p.is_covered && c.drag.is_pressed()) { c.is_covered = true }
+    match report {
+        .Pressed { x, y } => {
+            c.start = PanStart { x, y, at: p.at }
+            .None
+        }
+        .Moved(moved) => {
+            c.reason = .Drag
+            let from = p.start.at
+            .Some(Viewport.Position { x: from.x + moved.x - p.start.x, y: from.y + moved.y - p.start.y, zoom: from.zoom })
+        }
+        .Ended { is_click, .. } => {
+            c.is_click = is_click && input.kind is .Up { button: .Left }
+            .None
+        }
+        .Nothing => .None
+    }
+}
+
+priv fn Viewport.frame_rect(p: Viewport) -> ui.Rect needs { Places } {
+    rect_named(ui.key(p.name)) ?? ui.Rect.zero()
+}
+
+priv fn Viewport.clamp(p: Viewport, zoom: f32) -> f32 {
+    std.num.clamp(zoom, p.min_zoom, p.max_zoom)
+}
+
+priv fn Viewport.panned(p: Viewport, dx: f32, dy: f32) -> Viewport.Position {
+    Viewport.Position { x: p.at.x + dx, y: p.at.y + dy, zoom: p.at.zoom }
+}
+
+priv fn Viewport.zoomed(p: Viewport, zoom: f32, around: Option<(f32, f32)>) -> Viewport.Position needs { Places } {
+    let frame = p.frame_rect()
+    let (x, y) = if around is .Some(point) { (point.0 - frame.x, point.1 - frame.y) } else { (frame.w / 2.0, frame.h / 2.0) }
+    let next = p.clamp(zoom)
+    let growth = next / p.at.zoom
+    Viewport.Position { x: x - (x - p.at.x) * growth, y: y - (y - p.at.y) * growth, zoom: next }
+}
+
+priv fn Viewport.fitted(p: Viewport, rect: ui.Rect, padding: ui.Insets, max_zoom: f32) -> Viewport.Position needs { Places } {
+    let frame = p.frame_rect()
+    let (width, height) = (frame.w - padding.left - padding.right, frame.h - padding.top - padding.bottom)
+    let zoom = p.clamp(std.num.min(max_zoom, std.num.min(width / std.num.max(rect.w, 1.0), height / std.num.max(rect.h, 1.0))))
+    Viewport.Position {
+        x: padding.left + width / 2.0 - (rect.x + rect.w / 2.0) * zoom
+        y: padding.top + height / 2.0 - (rect.y + rect.h / 2.0) * zoom
+        zoom
+    }
+}
+
+priv fn Viewport.revealed(p: Viewport, rect: ui.Rect, padding: ui.Insets) -> Viewport.Position needs { Places } {
+    let frame = p.frame_rect()
+    let zoom = p.at.zoom
+    let dx = shift_into(p.at.x + rect.x * zoom, rect.w * zoom, padding.left, frame.w - padding.right)
+    let dy = shift_into(p.at.y + rect.y * zoom, rect.h * zoom, padding.top, frame.h - padding.bottom)
+    p.panned(dx, dy)
+}
+
+priv fn shift_into(start: f32, size: f32, from: f32, to: f32) -> f32 {
+    if size > to - from { return (from + to - size) / 2.0 - start }
+    if start < from { return from - start }
+    std.num.min(0.0, to - start - size)
+}
+
+priv fn zoom_key(input: ui.InputEvent) -> Option<f32> {
+    let .Text { text } = input.kind else { return .None }
+    match text {
+        "+" | "=" => .Some(ZOOM_STEP)
+        "-" | "_" => .Some(1.0 / ZOOM_STEP)
+        "0" => .Some(0.0)
+        _ => .None
+    }
+}
+
+priv fn as_left(input: ui.InputEvent) -> ui.InputEvent {
+    let kind: ui.InputKind = match input.kind {
+        .Down { button: .Middle, clicks } => .Down { button: .Left, clicks }
+        .Up { button: .Middle } => .Up { button: .Left }
+        _ => return input.clone()
+    }
+    ui.InputEvent { kind, ..input }
+}

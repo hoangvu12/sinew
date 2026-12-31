@@ -82,5 +82,5 @@ priv fn Toolbar.join<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem) ->
 }
 
 priv fn caret_is_at(at: u64) -> bool needs { Places } {
-    !(Places.caret() is .Some(caret)) || (caret.start == at && caret.end == at)
+    !(Places.caret() is .Some(caret)) || (caret.start() == at && caret.end() == at)
 }

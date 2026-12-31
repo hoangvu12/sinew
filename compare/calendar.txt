@@ -1,0 +1,380 @@
+case one tab stop, on the first day when today is taken
+set unavailable on:2026-10-01,on:2026-10-16
+do 1071 key Tab
+is before ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1214 key Tab
+is previous ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1274 key Tab
+is next ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1330 key Tab
+is day:26-10-02 ring | Friday, October 2, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1396 key Tab
+is after ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1445 key Shift+Tab
+is day:26-10-02 ring | Friday, October 2, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1493 key ArrowRight
+is day:26-10-03 ring | Saturday, October 3, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | focus 26-10-03 list-navigation
+do 1543 press 100,50
+is - | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1592 press previous
+is previous | - | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | - | - - - | - | 26-10-01 | - | September 2026 | month 26-09 previous-press
+do 1674 press next
+is next | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | October 2026 | month 26-10 next-press
+do 1726 key Tab
+is day:26-10-03 ring | Saturday, October 3, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+do 1775 key Shift+Tab
+is next ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-01+26-10-16 | - | - | -
+case arrows go by day and week, into other months
+set defaultMonth 2026-10
+do 1000 press day:26-10-30
+is day:26-10-30 | Friday, October 30, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-30 | - - - | - | - | - | - | focus 26-10-30 item-press; value 26-10-30 item-press
+do 1236 key ArrowRight
+is day:26-10-31 ring | Saturday, October 31, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-30 | - - - | - | - | - | - | focus 26-10-31 list-navigation
+do 1314 key ArrowRight
+is day:26-11-01 ring | Sunday, November 1, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | November 2026 | focus 26-11-01 list-navigation; month 26-11 list-navigation
+do 1378 key ArrowUp
+is day:26-10-25 ring | Sunday, October 25, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-30 | - - - | - | - | - | October 2026 | focus 26-10-25 list-navigation; month 26-10 list-navigation
+do 1447 key ArrowDown
+is day:26-11-01 ring | Sunday, November 1, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | November 2026 | focus 26-11-01 list-navigation; month 26-11 list-navigation
+do 1505 key Control+ArrowDown
+is day:26-11-01 ring | Sunday, November 1, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | - | -
+do 1555 key Alt+ArrowDown
+is day:26-11-01 ring | Sunday, November 1, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | - | -
+do 1606 key Shift+ArrowLeft
+is day:26-10-31 ring | Saturday, October 31, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-30 | - - - | - | - | - | October 2026 | focus 26-10-31 list-navigation; month 26-10 list-navigation
+case page keys go by month and year, home and end by week
+set defaultMonth 2026-10
+do 1065 press day:26-10-31
+is day:26-10-31 | Saturday, October 31, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | - | focus 26-10-31 item-press; value 26-10-31 item-press
+do 1266 key PageDown
+is day:26-11-30 ring | Monday, November 30, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | November 2026 | focus 26-11-30 list-navigation; month 26-11 list-navigation
+do 1351 key End
+is day:26-12-05 ring | Saturday, December 5, 2026 | December 2026 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | - | - | December 2026 | focus 26-12-05 list-navigation; month 26-12 list-navigation
+do 1424 key Home
+is day:26-11-29 ring | Sunday, November 29, 2026 | November 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | - | - | November 2026 | focus 26-11-29 list-navigation; month 26-11 list-navigation
+do 1488 key PageUp
+is day:26-10-29 ring | Thursday, October 29, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | October 2026 | focus 26-10-29 list-navigation; month 26-10 list-navigation
+do 1536 key Shift+PageDown
+is day:27-10-29 ring | Friday, October 29, 2027 | October 2027 | previous+next | October 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 27-09-26..27-11-06 | 27-09-26..27-09-30+27-11-01..27-11-06 | - | - | - - - | - | - | - | October 2027 | focus 27-10-29 list-navigation; month 27-10 list-navigation
+do 1587 key Shift+PageUp
+is day:26-10-29 ring | Thursday, October 29, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | October 2026 | focus 26-10-29 list-navigation; month 26-10 list-navigation
+case right to left
+set rtl true
+do 862 press day:26-10-14
+is day:26-10-14 | Wednesday, October 14, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-14 | - - - | - | - | - | - | focus 26-10-14 item-press; value 26-10-14 item-press
+do 1096 key ArrowLeft
+is day:26-10-15 ring | Thursday, October 15, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-14 | - - - | - | - | - | - | focus 26-10-15 list-navigation
+do 1161 key ArrowRight
+is day:26-10-14 ring | Wednesday, October 14, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-14 | - - - | - | - | - | - | focus 26-10-14 list-navigation
+case one date
+do 856 activate day:26-10-16
+is day:26-10-16 ring | Friday, October 16, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-16 | - - - | - | - | - | - | value 26-10-16 item-press
+do 1082 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | focus 26-10-20 item-press; value 26-10-20 item-press
+do 1187 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | -
+do 1268 key ArrowRight
+is day:26-10-21 ring | Wednesday, October 21, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | focus 26-10-21 list-navigation
+do 1335 key Enter
+is day:26-10-21 ring | Wednesday, October 21, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-21 | - - - | - | - | - | - | value 26-10-21 item-press
+do 1383 key ArrowRight
+is day:26-10-22 ring | Thursday, October 22, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-21 | - - - | - | - | - | - | focus 26-10-22 list-navigation
+do 1433 key Space
+is day:26-10-22 ring | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22 | - - - | - | - | - | - | value 26-10-22 item-press
+do 1481 press day:26-09-29
+is day:26-09-29 | Tuesday, September 29, 2026 selected | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | September 2026 | value 26-09-29 item-press; focus 26-09-29 item-press; month 26-09 item-press
+do 1547 key Shift+Tab
+is next ring | - | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | -
+do 1597 key Tab
+is day:26-09-29 ring | Tuesday, September 29, 2026 selected | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | -
+do 1647 move day:26-09-16
+is day:26-09-29 ring | Tuesday, September 29, 2026 selected | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | -
+do 1765 down
+is day:26-09-16 | Wednesday, September 16, 2026 | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | focus 26-09-16 item-press
+do 1814 move 600,5
+is day:26-09-16 | Wednesday, September 16, 2026 | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | -
+do 1931 up
+is day:26-09-16 | Wednesday, September 16, 2026 | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | - | -
+case a date that can be let go
+set values 2026-10-20
+set deselectable true
+do 854 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | value none item-press
+do 1091 key Enter
+is day:26-10-20 ring | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | value 26-10-20 item-press
+case it opens on the selected date
+set values 2027-02-10
+do 853 press next
+is next | - | March 2027 | previous+next | March 2027 Sun Mon Tue Wed Thu Fri Sat 5 | 27-02-28..27-04-03 | 27-02-28+27-04-01..27-04-03 | - | - | - - - | - | - | - | March 2027 | month 27-03 next-press
+do 1114 press previous
+is previous | - | February 2027 | previous+next | February 2027 Sun Mon Tue Wed Thu Fri Sat 5 | 27-01-31..27-03-06 | 27-01-31+27-03-01..27-03-06 | - | 27-02-10 | - - - | - | - | - | February 2027 | month 27-02 previous-press
+do 1217 press previous
+is previous | - | January 2027 | previous+next | January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-12-27..27-02-06 | 26-12-27..26-12-31+27-02-01..27-02-06 | - | - | - - - | - | - | - | January 2027 | month 27-01 previous-press
+do 1299 key Tab
+is next ring | - | January 2027 | previous+next | January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-12-27..27-02-06 | 26-12-27..26-12-31+27-02-01..27-02-06 | - | - | - - - | - | - | - | - | -
+do 1347 key Tab
+is day:27-01-01 ring | Friday, January 1, 2027 | January 2027 | previous+next | January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-12-27..27-02-06 | 26-12-27..26-12-31+27-02-01..27-02-06 | - | - | - - - | - | - | - | - | -
+case several dates
+set mode multiple
+do 812 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | focus 26-10-20 item-press; value 26-10-20 item-press
+do 1076 press day:26-10-13
+is day:26-10-13 | Tuesday, October 13, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-13+26-10-20 | - - - | - | - | - | - | focus 26-10-13 item-press; value 26-10-13+26-10-20 item-press
+do 1184 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-13 | - - - | - | - | - | - | focus 26-10-20 item-press; value 26-10-13 item-press
+do 1263 press day:26-09-29
+is day:26-09-29 | Tuesday, September 29, 2026 selected | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | 26-09-29 | - - - | - | - | - | September 2026 | value 26-09-29+26-10-13 item-press; focus 26-09-29 item-press; month 26-09 item-press
+case a range, from either end
+set mode range
+do 849 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | 26-10-20 - 26-10-20 | 26-10-20 | - | - | - | focus 26-10-20 item-press; start 26-10-20 item-press
+do 1086 move day:26-10-23
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-23 | 26-10-20 26-10-21..26-10-22 26-10-23 | 26-10-20..26-10-23 | - | - | - | -
+do 1231 move day:26-10-18
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-18..26-10-20 | 26-10-18 26-10-19 26-10-20 | 26-10-18..26-10-20 | - | - | - | -
+do 1376 press day:26-10-18
+is day:26-10-18 | Sunday, October 18, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-18..26-10-20 | 26-10-18 26-10-19 26-10-20 | - | - | - | - | focus 26-10-18 item-press; start none item-press; value 26-10-18+26-10-20 item-press
+do 1442 press day:26-10-22
+is day:26-10-22 | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22 | 26-10-22 - 26-10-22 | 26-10-22 | - | - | - | focus 26-10-22 item-press; start 26-10-22 item-press
+do 1510 key ArrowDown
+is day:26-10-29 ring | Thursday, October 29, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22..26-10-29 | 26-10-22 26-10-23..26-10-28 26-10-29 | 26-10-22..26-10-29 | - | - | - | focus 26-10-29 list-navigation
+do 1574 key Enter
+is day:26-10-29 ring | Thursday, October 29, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22..26-10-29 | 26-10-22 26-10-23..26-10-28 26-10-29 | - | - | - | - | start none item-press; value 26-10-22+26-10-29 item-press
+do 1625 press day:26-10-22
+is day:26-10-22 | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22 | 26-10-22 - 26-10-22 | 26-10-22 | - | - | - | focus 26-10-22 item-press; start 26-10-22 item-press
+do 1675 key Escape
+is day:26-10-22 ring | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22..26-10-29 | 26-10-22 26-10-23..26-10-28 26-10-29 | - | - | - | - | start none escape-key
+do 1724 key Escape
+is day:26-10-22 ring | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-22..26-10-29 | 26-10-22 26-10-23..26-10-28 26-10-29 | - | - | - | - | -
+case a range shows where it would end while the mouse is elsewhere
+set mode range
+do 1000 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | 26-10-20 - 26-10-20 | 26-10-20 | - | - | - | focus 26-10-20 item-press; start 26-10-20 item-press
+do 1150 key ArrowRight
+is day:26-10-21 ring | Wednesday, October 21, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-21 | 26-10-20 - 26-10-21 | 26-10-20..26-10-21 | - | - | - | focus 26-10-21 list-navigation
+do 1229 move day:26-10-23
+is day:26-10-21 ring | Wednesday, October 21, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-23 | 26-10-20 26-10-21..26-10-22 26-10-23 | 26-10-20..26-10-23 | - | - | - | -
+do 1374 move 600,5
+is day:26-10-21 ring | Wednesday, October 21, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-21 | 26-10-20 - 26-10-21 | 26-10-20..26-10-21 | - | - | - | -
+case a range has its limits
+set mode range
+set minDays 2
+set maxDays 5
+set unavailable on:2026-10-22
+do 849 press day:26-10-19
+is day:26-10-19 | Monday, October 19, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19 | 26-10-19 - 26-10-19 | 26-10-19 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | focus 26-10-19 item-press; start 26-10-19 item-press
+do 1087 press day:26-10-19
+is day:26-10-19 | Monday, October 19, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19 | 26-10-19 - 26-10-19 | 26-10-19 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | -
+do 1197 press day:26-10-23
+is day:26-10-23 | Friday, October 23, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19 | 26-10-19 - 26-10-19 | 26-10-19 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | focus 26-10-23 item-press
+do 1275 move day:26-10-20
+is day:26-10-23 | Friday, October 23, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19..26-10-20 | 26-10-19 - 26-10-20 | 26-10-19..26-10-20 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | -
+do 1394 key Space
+is day:26-10-23 ring | Friday, October 23, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19 | 26-10-19 - 26-10-19 | 26-10-19 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | -
+do 1438 press day:26-10-13
+is day:26-10-13 | Tuesday, October 13, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-19 | 26-10-19 - 26-10-19 | 26-10-19 | 26-09-27..26-10-14+26-10-22..26-10-31 | - | - | focus 26-10-13 item-press
+do 1505 press day:26-10-15
+is day:26-10-15 | Thursday, October 15, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-15..26-10-19 | 26-10-15 26-10-16..26-10-18 26-10-19 | - | 26-10-22 | - | - | focus 26-10-15 item-press; start none item-press; value 26-10-15+26-10-19 item-press
+case a range over days that are taken
+set mode range
+set allowUnavailable true
+set unavailable on:2026-10-22
+do 840 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | 26-10-20 - 26-10-20 | 26-10-20 | 26-10-22 | - | - | focus 26-10-20 item-press; start 26-10-20 item-press
+do 1083 press day:26-10-22
+is day:26-10-22 | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | 26-10-20..26-10-22 | 26-10-22 | - | - | focus 26-10-22 item-press
+do 1196 press day:26-10-24
+is day:26-10-24 | Saturday, October 24, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-24 | 26-10-20 26-10-21..26-10-23 26-10-24 | - | 26-10-22 | - | - | focus 26-10-24 item-press; start none item-press; value 26-10-20+26-10-24 item-press
+case days that can't be picked
+set unavailable weekend,between:2026-10-12:2026-10-14,before:2026-09-29,after:2026-10-28
+do 842 press day:26-10-13
+is day:26-10-13 | Tuesday, October 13, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-09-28+26-10-03..26-10-04+26-10-10..26-10-14+26-10-17..26-10-18+26-10-24..26-10-25+26-10-29..26-10-31 | - | - | focus 26-10-13 item-press
+do 1081 key Enter
+is day:26-10-13 ring | Tuesday, October 13, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-09-28+26-10-03..26-10-04+26-10-10..26-10-14+26-10-17..26-10-18+26-10-24..26-10-25+26-10-29..26-10-31 | - | - | -
+do 1158 key ArrowRight
+is day:26-10-14 ring | Wednesday, October 14, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-09-28+26-10-03..26-10-04+26-10-10..26-10-14+26-10-17..26-10-18+26-10-24..26-10-25+26-10-29..26-10-31 | - | - | focus 26-10-14 list-navigation
+do 1220 press day:26-09-28
+is day:26-09-28 | Monday, September 28, 2026 | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | - | - - - | - | 26-08-30..26-09-28+26-10-03 | - | September 2026 | focus 26-09-28 item-press; month 26-09 item-press
+case the first and the last date
+set min 2026-10-10
+set max 2026-11-20
+do 842 press day:26-10-12
+is day:26-10-12 | Monday, October 12, 2026 selected | October 2026 | next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | - - - | - | 26-09-27..26-10-09 | - | - | focus 26-10-12 item-press; value 26-10-12 item-press
+do 1075 press day:26-10-05
+is day:26-10-12 | Monday, October 12, 2026 selected | October 2026 | next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | - - - | - | 26-09-27..26-10-09 | - | - | -
+do 1171 key ArrowUp
+is day:26-10-10 ring | Saturday, October 10, 2026 | October 2026 | next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | - - - | - | 26-09-27..26-10-09 | - | - | focus 26-10-10 list-navigation
+do 1235 key PageUp
+is day:26-10-10 ring | Saturday, October 10, 2026 | October 2026 | next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | - - - | - | 26-09-27..26-10-09 | - | - | -
+do 1284 press next
+is next | - | November 2026 | previous | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | 26-11-21..26-12-05 | - | November 2026 | month 26-11 next-press
+do 1348 press next
+is next | - | November 2026 | previous | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | - | - - - | - | 26-11-21..26-12-05 | - | - | -
+do 1397 press day:26-11-18
+is day:26-11-18 | Wednesday, November 18, 2026 selected | November 2026 | previous | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | 26-11-18 | - - - | - | 26-11-21..26-12-05 | - | - | focus 26-11-18 item-press; value 26-11-18 item-press
+do 1449 key ArrowDown
+is day:26-11-20 ring | Friday, November 20, 2026 | November 2026 | previous | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | 26-11-18 | - - - | - | 26-11-21..26-12-05 | - | - | focus 26-11-20 list-navigation
+do 1498 press day:26-12-01
+is day:26-11-20 ring | Friday, November 20, 2026 | November 2026 | previous | November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-12-05 | 26-12-01..26-12-05 | - | 26-11-18 | - - - | - | 26-11-21..26-12-05 | - | - | -
+case it opens on the first date that can be picked
+set min 2026-12-03
+set unavailable on:2026-12-03
+do 958 key Tab
+is before ring | - | December 2026 | next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | 26-11-29..26-12-03 | - | - | -
+do 1053 key Tab
+is previous ring | - | December 2026 | next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | 26-11-29..26-12-03 | - | - | -
+do 1122 key Tab
+is next ring | - | December 2026 | next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | 26-11-29..26-12-03 | - | - | -
+do 1190 key Tab
+is day:26-12-04 ring | Friday, December 4, 2026 | December 2026 | next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | 26-11-29..26-12-03 | - | - | -
+case read only
+set readOnly true
+do 904 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | focus 26-10-20 item-press
+do 1098 key Enter
+is day:26-10-20 ring | Tuesday, October 20, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | -
+do 1166 press day:26-09-29
+is day:26-09-29 | Tuesday, September 29, 2026 | September 2026 | previous+next | September 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | - | - - - | - | - | - | September 2026 | focus 26-09-29 item-press; month 26-09 item-press
+case disabled
+set disabled true
+do 954 key Tab
+is before ring | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1048 key Tab
+is previous ring | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1115 key Tab
+is next ring | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1184 key Tab
+is after ring | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1243 press day:26-10-20
+is - | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1325 press next
+is next | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+do 1374 press day:26-09-29
+is - | - | October 2026 | - | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-09-27..26-10-31 | - | - | -
+case two months
+set months 2
+set pageBy page
+do 982 press day:26-11-30
+is day:26-11-30 | Monday, November 30, 2026 selected | October – November 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5+November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-12-05 | 26-09-27..26-09-30+26-12-01..26-12-05 | 26-10-16 | 26-11-30 | - - - | - | - | - | - | focus 26-11-30 item-press; value 26-11-30 item-press
+do 1132 key ArrowRight
+is day:26-12-01 ring | Tuesday, December 1, 2026 | December 2026 – January 2027 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5+January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-11-29..26-12-31+27-01-01..27-02-06 | 26-11-29..26-11-30+27-02-01..27-02-06 | - | 26-11-30 | - - - | - | - | - | December 2026 – January 2027 | focus 26-12-01 list-navigation; month 26-12 list-navigation
+do 1227 press previous
+is previous | - | October – November 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5+November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-12-05 | 26-09-27..26-09-30+26-12-01..26-12-05 | 26-10-16 | 26-11-30 | - - - | - | - | - | October – November 2026 | month 26-10 previous-press
+do 1323 press day:26-12-02
+is day:26-12-02 | Wednesday, December 2, 2026 selected | December 2026 – January 2027 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5+January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-11-29..26-12-31+27-01-01..27-02-06 | 26-11-29..26-11-30+27-02-01..27-02-06 | - | 26-12-02 | - - - | - | - | - | December 2026 – January 2027 | value 26-12-02 item-press; focus 26-12-02 item-press; month 26-12 item-press
+case two months, one at a time
+set months 2
+do 898 press day:26-11-10
+is day:26-11-10 | Tuesday, November 10, 2026 selected | October – November 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5+November 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-12-05 | 26-09-27..26-09-30+26-12-01..26-12-05 | 26-10-16 | 26-11-10 | - - - | - | - | - | - | focus 26-11-10 item-press; value 26-11-10 item-press
+do 1101 next
+is day:26-11-10 | Tuesday, November 10, 2026 selected | November – December 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5+December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-11-30+26-12-01..27-01-02 | 27-01-01..27-01-02 | - | 26-11-10 | - - - | - | - | - | November – December 2026 | month 26-11 imperative
+do 1191 key PageDown
+is day:26-12-10 ring | Thursday, December 10, 2026 | November – December 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5+December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-11-30+26-12-01..27-01-02 | 27-01-01..27-01-02 | - | 26-11-10 | - - - | - | - | - | - | focus 26-12-10 list-navigation
+do 1260 key PageDown
+is day:27-01-10 ring | Sunday, January 10, 2027 | December 2026 – January 2027 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5+January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-11-29..26-12-31+27-01-01..27-02-06 | 26-11-29..26-11-30+27-02-01..27-02-06 | - | - | - - - | - | - | - | December 2026 – January 2027 | focus 27-01-10 list-navigation; month 26-12 list-navigation
+do 1353 key PageUp
+is day:26-12-10 ring | Thursday, December 10, 2026 | December 2026 – January 2027 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5+January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-11-29..26-12-31+27-01-01..27-02-06 | 26-11-29..26-11-30+27-02-01..27-02-06 | - | - | - - - | - | - | - | - | focus 26-12-10 list-navigation
+do 1401 key PageUp
+is day:26-11-10 ring | Tuesday, November 10, 2026 selected | November – December 2026 | previous+next | November 2026 Sun Mon Tue Wed Thu Fri Sat 5+December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-01..26-11-30+26-12-01..27-01-02 | 27-01-01..27-01-02 | - | 26-11-10 | - - - | - | - | - | November – December 2026 | focus 26-11-10 list-navigation; month 26-11 list-navigation
+case other weeks and names
+set defaultMonth 2026-02
+set months 3
+set weekStartsOn 1
+set weekdayFormat two-letter
+set monthFormat short
+set fixedWeeks true
+set showOutsideDays false
+do 894 press next
+is next | - | Mar – May 2026 | previous+next | March 2026 Mo Tu We Th Fr Sa Su 6+April 2026 Mo Tu We Th Fr Sa Su 6+May 2026 Mo Tu We Th Fr Sa Su 6 | 26-03-01..26-03-31+26-04-01..26-04-30+26-05-01..26-05-31 | - | - | - | - - - | - | - | - | Mar – May 2026 | month 26-03 next-press
+case the shortest names
+set defaultMonth 2026-12
+set months 2
+set weekStartsOn 1
+set weekdayFormat narrow
+set monthFormat narrow
+do 894 press next
+is next | - | J – F 2027 | previous+next | January 2027 M T W T F S S 5+February 2027 M T W T F S S 4 | 26-12-28..27-02-28 | 26-12-28..26-12-31 | - | - | - - - | - | - | - | J – F 2027 | month 27-01 next-press
+case weekdays in full
+set weekdayFormat long
+do 864 press previous
+is previous | - | September 2026 | previous+next | September 2026 Sunday Monday Tuesday Wednesday Thursday Friday Saturday 5 | 26-08-30..26-10-03 | 26-08-30..26-08-31+26-10-01..26-10-03 | - | - | - - - | - | - | - | September 2026 | month 26-09 previous-press
+case choosing a month and a year
+set selects true
+set min 2025-03-10
+set max 2028-05-20
+do 826 month 2
+is - | - | February 2026 | previous+next | February 2026 Sun Mon Tue Wed Thu Fri Sat 4 | 26-02-01..26-02-28 | - | - | - | - - - | - | - | February of January..December, 2026 of 2025..2028 | February 2026 | month 26-02 select-change
+do 943 year 2025
+is - | - | March 2025 | next | March 2025 Sun Mon Tue Wed Thu Fri Sat 6 | 25-02-23..25-04-05 | 25-02-23..25-02-28+25-04-01..25-04-05 | - | - | - - - | - | 25-02-23..25-03-09 | March of March..December, 2025 of 2025..2028 | March 2025 | month 25-03 select-change
+do 1030 year 2028
+is - | - | March 2028 | previous+next | March 2028 Sun Mon Tue Wed Thu Fri Sat 5 | 28-02-27..28-04-01 | 28-02-27..28-02-29+28-04-01 | - | - | - - - | - | - | March of January..May, 2028 of 2025..2028 | March 2028 | month 28-03 select-change
+do 1118 month 5
+is - | - | May 2028 | previous | May 2028 Sun Mon Tue Wed Thu Fri Sat 5 | 28-04-30..28-06-03 | 28-04-30+28-06-01..28-06-03 | - | - | - - - | - | 28-05-21..28-06-03 | May of January..May, 2028 of 2025..2028 | May 2028 | month 28-05 select-change
+case choosing a year without limits
+set selects true
+do 893 year 2016
+is - | - | October 2016 | previous+next | October 2016 Sun Mon Tue Wed Thu Fri Sat 6 | 16-09-25..16-11-05 | 16-09-25..16-09-30+16-11-01..16-11-05 | - | - | - - - | - | - | October of January..December, 2016 of 2006..2026 | October 2016 | month 16-10 select-change
+case your code moves focus
+set max 2027-01-10
+do 900 focus 2026-12-25
+is day:26-12-25 ring | Friday, December 25, 2026 | December 2026 | previous+next | December 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-11-29..27-01-02 | 26-11-29..26-11-30+27-01-01..27-01-02 | - | - | - - - | - | - | - | December 2026 | focus 26-12-25 imperative; month 26-12 imperative
+do 997 focus 2027-03-01
+is day:27-01-10 ring | Sunday, January 10, 2027 | January 2027 | previous | January 2027 Sun Mon Tue Wed Thu Fri Sat 6 | 26-12-27..27-02-06 | 26-12-27..26-12-31+27-02-01..27-02-06 | - | - | - - - | - | 27-01-11..27-02-06 | - | January 2027 | focus 27-01-10 imperative; month 27-01 imperative
+case your code selects
+set mode range
+set values 2026-10-05,2026-10-07
+set max 2026-10-30
+set maxDays 5
+do 842 select 2026-10-20,2026-10-22
+is - | - | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | - | 26-10-31 | - | - | value 26-10-20+26-10-22 imperative
+do 936 select 2026-10-20,2026-10-29
+is - | - | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | - | 26-10-31 | - | - | -
+do 1004 select 2026-10-29,2026-10-31
+is - | - | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | - | 26-10-31 | - | - | -
+do 1049 select 2026-10-20
+is - | - | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | - | 26-10-31 | - | - | -
+do 1101 press day:26-10-12
+is day:26-10-12 | Monday, October 12, 2026 selected | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | 26-10-12 - 26-10-12 | 26-10-12 | 26-09-27..26-10-07+26-10-17..26-10-31 | - | - | focus 26-10-12 item-press; start 26-10-12 item-press
+do 1197 select 2026-10-20,2026-10-21
+is day:26-10-12 | Monday, October 12, 2026 selected | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-12 | 26-10-12 - 26-10-12 | 26-10-12 | 26-09-27..26-10-07+26-10-17..26-10-31 | - | - | value 26-10-20+26-10-21 imperative
+do 1246 key Escape
+is day:26-10-12 ring | Monday, October 12, 2026 | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-21 | 26-10-20 - 26-10-21 | - | 26-10-31 | - | - | start none escape-key
+do 1294 select 
+is day:26-10-12 ring | Monday, October 12, 2026 | October 2026 | previous | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | 26-10-31 | - | - | value none imperative
+case a refused move
+set refuse focus
+do 866 key Tab
+is before ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | -
+do 978 key Tab
+is previous ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | -
+do 1046 key Tab
+is next ring | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | -
+do 1111 key Tab
+is day:26-10-16 ring | Friday, October 16, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | -
+do 1160 key ArrowRight
+is day:26-10-16 ring | Friday, October 16, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | focus 26-10-17 list-navigation
+do 1207 key PageDown
+is day:26-10-16 ring | Friday, October 16, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | focus 26-11-16 list-navigation
+do 1256 press day:26-10-20
+is day:26-10-16 | Friday, October 16, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | - - - | - | - | - | - | focus 26-10-20 item-press; value 26-10-20 item-press
+do 1325 press day:26-09-29
+is - | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-09-29 | - - - | - | - | - | - | value 26-09-29 item-press; focus 26-09-29 item-press
+case a refused month
+set refuse month
+do 904 press day:26-10-31
+is day:26-10-31 | Saturday, October 31, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | - | focus 26-10-31 item-press; value 26-10-31 item-press
+do 1045 key ArrowRight
+is day:26-10-31 ring | Saturday, October 31, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | - | focus 26-11-01 list-navigation; month 26-11 list-navigation
+do 1109 press next
+is next | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-31 | - - - | - | - | - | - | month 26-11 next-press
+do 1176 press day:26-09-29
+is - | - | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-09-29 | - - - | - | - | - | - | value 26-09-29 item-press; focus 26-09-29 item-press; month 26-09 item-press
+case a refused end
+set mode range
+set refuse start none item-press
+do 876 press day:26-10-20
+is day:26-10-20 | Tuesday, October 20, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20 | 26-10-20 - 26-10-20 | 26-10-20 | - | - | - | focus 26-10-20 item-press; start 26-10-20 item-press
+do 1038 press day:26-10-22
+is day:26-10-22 | Thursday, October 22, 2026 selected | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | 26-10-20..26-10-22 | 26-10-20 26-10-21 26-10-22 | 26-10-20..26-10-22 | - | - | - | focus 26-10-22 item-press; start none item-press
+do 1119 key Escape
+is day:26-10-22 ring | Thursday, October 22, 2026 | October 2026 | previous+next | October 2026 Sun Mon Tue Wed Thu Fri Sat 5 | 26-09-27..26-10-31 | 26-09-27..26-09-30 | 26-10-16 | - | - - - | - | - | - | - | start none escape-key

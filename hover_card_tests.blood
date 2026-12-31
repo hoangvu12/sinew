@@ -1,0 +1,86 @@
+namespace sinew
+
+@derive(Eq)
+priv enum CardMsg {
+    Outer(Popup.Event)
+    Inner(Popup.Event)
+    Nothing
+}
+
+priv struct CardPage {
+    outer: Popup = hover_card("popup")
+    inner: Popup = hover_card("inner")
+    is_empty: bool
+    log: Vec<str> = []
+}
+
+impl TestPage<CardMsg> for CardPage {
+    fn part(p: CardPage, name: str) -> ui.Id {
+        match name {
+            "popup" => popup_content_id(p.outer)
+            "join" => placed_id(popup_content_id(p.inner).child("box"), name)
+            "follow" | "team" => placed_id(popup_content_id(p.outer).child("box"), name)
+            _ => placed_id(ui.key(LAYERS).child("page"), name)
+        }
+    }
+
+    fn step(_p: CardPage, _word: str, _rest: str) -> Option<CardMsg> {
+        .None
+    }
+}
+
+priv fn card_draw(p: CardPage, mut v: ui.View<CardMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            place(mut v, "link", "Ada", ui.Rect.new(200.0, 160.0, 100.0, 32.0)) { mut v =>
+                v.on_click(.Nothing)
+                p.outer.trigger(mut v) { move event => .Outer(event) }
+            }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(150.0, 80.0)) { mut v =>
+                if !p.is_empty {
+                    placed_button(mut v, "follow", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
+                    place(mut v, "team", "Team", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v =>
+                        v.on_click(.Nothing)
+                        p.inner.trigger(mut v) { move event => .Inner(event) }
+                    }
+                }
+            }
+        }
+        p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "join", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+        }
+    }
+}
+
+priv fn card_on(mut p: CardPage, move msg: CardMsg, mut cmds: ui.Cmds<CardMsg>) needs { Places } {
+    match move msg {
+        .Outer(event) => p.log.push(popup_said("", p.outer.on(move event, mut cmds) { move event => .Outer(event) }))
+        .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
+        .Nothing => ()
+    }
+}
+
+priv fn card_snapshot(mut p: CardPage, scene: ui.Scene<CardMsg>) -> str needs { Places } {
+    let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
+    p.log.clear()
+    let focus = name_among(p, scene, ["before", "link", "after", "popup", "follow", "team", "join"])
+    "${rect_or_dash(shown_rect(p.outer, scene))} | ${rect_or_dash(shown_rect(p.inner, scene))} | $focus | $events"
+}
+
+test "a hover card does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("hover_card")? {
+            provide { Places.Live } {
+                let page = CardPage { is_empty: one.settings.is_on("empty") }
+                page.outer.disabled = one.settings.is_on("disabled")
+                found.push(first_difference(one, move page, { p, mut v => card_draw(p, mut v) }, { mut p, move msg, mut cmds => card_on(mut p, move msg, mut cmds) }) { mut w => card_snapshot(mut w.page, w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

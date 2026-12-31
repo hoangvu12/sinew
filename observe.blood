@@ -108,7 +108,7 @@ priv fn ref_of(mut refs: Map<ui.Id, str>, id: ui.Id) -> str {
     ref
 }
 
-priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64) -> bool needs { Places } {
+priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     let watched = Places.take_watched()
     if watched.is_on {
         let before = std.mem.replace(mut watched.controls, [])
@@ -120,7 +120,10 @@ priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64) -> bool needs { 
             let is_shown = why.frame is .Some(frame) && scene.frames > frame
             watched.report = if is_shown { .None } else { .Some(ChangeReport { frame: .Some(why.frame ?? scene.frames), ..why }) }
         }
+        let focused = scene.focused()
         agent_turn(mut watched, mut scene, now_ns)
+        for input in std.mem.replace(mut watched.agent.inputs, []) { inputs.push(input.clone()) }
+        if scene.focused() != focused { inputs.push(.Tick { now_ns: scene.now_ns }) }
     }
     let is_busy = !watched.agent.calls.is_empty() && !agent_waits(watched.agent)
     Places.put_watched(move watched)

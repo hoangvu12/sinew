@@ -61,7 +61,7 @@ A part is known from the frame after the first time someone asked for it. So a p
 
 `layers` is the window's root: the page first, then every popup as a direct child, so a popup covers the page and nothing clips it. Give it `.RightToLeft` for an app in a language read that way.
 
-A popup moves focus into itself, and back to its trigger when it closes. It closes on Escape, on Tab, on a press outside and when another window comes to the front, each with its own reason. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
+A popup moves focus into itself, and back to its trigger when it closes. What closes it depends on its kind, and each way has its own reason: a dropdown closes on Escape, on Tab, on a press outside and when another window comes to the front, a dialog keeps Tab inside, and an alert dialog waits for an answer. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
 
 Tab closes a list and goes on from the trigger: `look` presses Tab once more when focus is back there.
 
@@ -131,7 +131,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The window gets taller and then shorter again, with nothing pressed in between | The list forgets how far it was scrolled | The list returns to where it was | Losing your place helps nobody |
 | End pressed while the list still glides from the wheel | The list stops short, and the highlighted item is out of view | The highlighted item is in view | Chrome adds the rest of the wheel to where the key went |
 | Tab after a press on nothing | Goes on from where you pressed | Starts at the top of the window | That is how Blood does it |
-| A screen reader while a list is open | Can still read the page behind it | Reaches only the list | Blood hides what is behind a part that blocks presses |
 | A press on a disabled row | Focus moves to that row | Focus stays on the highlighted row | Blood gives a disabled part no input |
 | A screen reader presses a control | Reported as `virtual` | Reported as `Mouse`, on a popup's trigger as `Programmatic` | Blood sends it as an ordinary press |
 | A screen reader reaches a field | Hears label, description and problem apart | Hears them as one text | Blood has one text for each part |
@@ -152,15 +151,63 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press on a radio button of a disabled group | Focus stays where it was | Nothing has focus | That is how Blood does it |
 | The size of a cell range or a lasso | Read out by itself | You call `Places.announce` with `Change.message()` or `lasso_message` | You pick the words |
 | Another copy of your app saves a preference | Heard at once | Heard when you call `Preference.read` | Nothing watches the file |
+| A press on a button inside an item, then a drag | Drags the item | Doesn't | The button takes the press |
+| The dragged item is deleted | Its copy stays under the mouse until you let go | Its copy goes at once | There is nothing left to draw it from |
+| Your code moves an item that is picked up but hasn't moved yet | It is followed to its new place | It stays where it was picked up | Not built. It is rare |
+| Tab after an item was carried to another list | Goes on from the item | Goes on from where the item was | Blood treats it as a new part |
+| A list fills up while an item is held over it | The item goes back at once | It goes back at the next input | Nothing watches your lists |
+| A press on an item that the keyboard has picked up | It stays picked up | Puts it back | Focus leaves the item first |
+| Your code moves an item that has focus to another list | Focus can get lost | Focus stays on the item | Losing your place helps nobody |
+| An item is held near the edge of a list | The list scrolls so much per frame | It scrolls so much per 16 ms | The same speed on every screen |
+| A press on empty canvas | Focus stays where it was | The canvas gets focus | That is how Blood does it |
+| `+`, `-`, `0` or Space with an item of the canvas focused | Zooms or pans | Only when the item hands the key on with `Viewport.wants` | Blood gives keys only to the focused part |
+| The middle button on an item that takes presses itself | Pans | Only when the item hands it on with `Viewport.wants` | Blood gives a press to one part |
+| An item is picked up, moved or dropped | Read out by itself | You call `Places.announce` with `Change.message()` | You pick the words |
+| A calendar's month turns under a mouse that rests, while a range is being picked | The day now under the mouse is previewed | It is previewed when the mouse next moves | Blood sends no mouse move when only the page changes |
+| Dates that can't be picked | Can be given as a function | You list them with `.On`, or use `.Between`, `.Weekdays`, `.Before` or `.After` | A calendar in your state has to be comparable, and Blood can't compare functions |
+| Names of months and weekdays | In the language of `locale` | In English | Blood's own library has only those |
+| Today in a calendar | Taken from the clock | You pass it to `Calendar.new` | Your app decides when a new day starts |
+| The lists of months and years above a calendar | The browser's own dropdowns | You draw them, for example with a `Select`, from `month_choices` and `year_choices` | Blood has no dropdown of its own |
+| A press on a day that has focus from the keyboard | The outline stays | The outline goes | That is how Blood does it |
+| The part that opened a popup is removed | A hidden one closes the popup, a removed one leaves it open | Both close it | Blood only knows that a part isn't drawn |
+| Enter or Space on a part with a tooltip | Closes the tooltip | Leaves it open, unless a press opens and closes it | The key belongs to the other control |
+| A mouse press on a part that shows its outline from the keyboard | The popup it opens shows an outline too | No outline | Chrome's habit |
+| A popup opened with Ctrl and a key | No outline | Outline | Chrome doesn't count Ctrl as keyboard use |
+| A screen reader meets a question that has to be answered | "Alert dialog" | "Dialog" | Blood has no such role |
+| Dates and numbers in another language | Written in it | English, with your own order and signs | Blood's own library has only English |
+| Escape in a field with a clear button | Empties it | Empties it if you set `escape_clears` | The field can't know that you drew the button |
+| Enter in a number or a date you are typing | Finishes it, and sends the form | Finishes it. The next Enter reaches your app | A part takes a key or leaves it |
+| A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
+| A refused change in a token field | The caret moves | The caret stays | Nothing was typed |
+| Shift and an arrow beside a token | Two presses to select it | One press | Chrome stops once at its edge |
+| A replaced character of a code is refused | The caret moves on | The caret stays | The same as in the other fields |
+| Shift and arrows in a code | Selects several boxes | The boxes don't show it | Blood doesn't tell when the selection changes by itself |
+| Digits in other scripts in a code | All become 0 to 9 | Arabic, Persian, Hindi, Bengali, Thai and wide digits do | Blood has no table for the others |
+| A percent field without a step | Steps by 1% | Steps by 100%, so give it a step of 0.01 | A percent is a fraction |
+| A photo that a phone saved sideways | Turned upright before the cut | Cut as it is stored | Blood's image package doesn't read that note |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
 
-- Several windows: `Places` and `layers` know one window.
+- Several windows: `Places` and `layers` know one window, and Blood doesn't tell an app which window a message came from.
+- A popover or a dialog inside a frame of the page: they always cover the window.
+- Tab doesn't reach a part that is scrolled out of view, for example in a dialog taller than the window. Blood counts only what is drawn.
+- A field for several lines: Blood can't edit them on the desktop.
+- Dates and numbers in languages other than English, and the person's language.
+- Dragging the mouse inside a text field selects nothing in a real window on Linux. Blood does the same without Sinew.
+- Copied tokens are pasted as plain text, because Blood's field picks what is copied.
+- A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
+- The arrow parts that scroll a dropdown's list while you point at them.
+- A click shorter than one frame on a popup's closing button can leave the outline on the button that opened it. A click of normal length doesn't.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
 - A tab outside the visible part of a row isn't scrolled into view.
 - Selecting cells doesn't scroll the grid when the mouse comes near its edge.
+- A list drawn with `v.list` doesn't scroll while an item is held near its edge. One drawn with `v.scroll` does.
+- An item that lies wholly outside the canvas can't be reached with Tab.
+- The items of a `Transfer` have to sit directly in their list, with their value as key.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
+- A screen reader can't hear which date is today, nor that a date with focus can't be picked, and it reads the days one by one and not as a table.
+- On Linux, Space stays held on a canvas after it is let go: Blood says so only on Windows.
 - On Mac and Linux, `System` means whatever your app picks: `sinew.windows` answers only on Windows.
 - A mouse that is plugged in while the app does nothing shows only when the window is drawn again.

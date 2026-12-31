@@ -1,0 +1,452 @@
+namespace sinew
+
+/// One of the lists a [[Transfer]] moves items between. An item's `value` is unique across them all.
+@derive(Eq)
+pub struct ItemList {
+    pub key: str
+    /// What a screen reader calls it.
+    pub label: str
+    pub items: Vec<Item> = []
+}
+
+/// The item being moved, and the list that shows it meanwhile.
+@derive(Eq, Show)
+pub struct Transfer.Draft {
+    /// The item that was picked up.
+    pub key: str
+    /// Every item that moves with it, itself included, in the order they show.
+    pub keys: Vec<str>
+    /// The list they are in now.
+    pub list: str
+    /// Every item that list shows now.
+    pub order: Vec<str>
+    /// Whether the mouse drags it, rather than the keyboard moving it.
+    pub is_dragged: bool
+}
+
+/// What happened to lists that items move between. Everything but `Item` is for code: a menu's
+/// "Move to Done" is a `Move`, and buttons can pick up, step and drop as the keyboard does.
+@derive(Eq)
+pub enum Transfer.Event {
+    Item { value: str, input: ui.InputEvent, is_rtl: bool }
+    Grab { value: str }
+    /// Moves the picked-up item to this list, and this place among the items that don't move.
+    MoveTo { list: str, index: u64 }
+    Drop
+    PutBack
+    Move { value: str, list: str, index: u64 }
+}
+
+/// Where items went.
+@derive(Eq, Show)
+pub struct Transfer.Landing {
+    /// The item that was picked up.
+    pub key: str
+    pub from: str
+    pub to: str
+    /// Its place in the list it went to.
+    pub index: u64
+    /// Every item that moved, itself included.
+    pub moved: Vec<MovedItem>
+}
+
+/// An item that moved, and the list it came from.
+@derive(Eq, Show)
+pub struct MovedItem {
+    pub key: str
+    pub from: str
+}
+
+/// What a screen reader should hear about a move between lists. [[transfer_message]] says it in
+/// English.
+@derive(Eq, Show)
+pub struct TransferMessage {
+    pub step: MoveStep
+    pub key: str
+    pub label: str
+    /// How many items move together.
+    pub count: u64
+    /// What the list it is in is called.
+    pub list: str
+    /// Its place in that list, from 1.
+    pub position: u64
+    pub total: u64
+}
+
+/// What a move wants to change. Set `landing` to `.None` to refuse it: the item goes back.
+@derive(Eq)
+pub struct Transfer.Change {
+    pub landing: Option<Transfer.Landing>
+    pub reason: Reason
+    pub source: Source
+    /// The item that was clicked: pressed and let go without a drag.
+    pub clicked: Option<str>
+    priv next: Transfer
+    priv tab: Option<TabWay> = .None
+    priv said: Option<TransferMessage> = .None
+    priv refused: Option<TransferMessage> = .None
+}
+
+/// Lets a person move items between lists by dragging them, or with the keyboard: Space or Enter
+/// picks an item up, Up, Down, Home and End move it in its list, Left and Right to the next list,
+/// Space or Enter drops it, and Escape puts it back. The app draws [[Transfer.lists]], which shows
+/// each step; its own lists change once, on the drop. `name` tells it from the window's others.
+@derive(Eq)
+pub struct Transfer {
+    pub name: str
+    /// Items that move together when one of them is picked up, like the selected ones.
+    pub group: Vec<str> = []
+    pub auto_scroll: AutoScroll = AutoScroll {}
+    pub draft: Option<Transfer.Draft> = .None
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD, cancel_on_escape: true }
+    priv start: Option<DragStart> = .None
+}
+
+pub fn Transfer.new(name: str) -> Transfer {
+    Transfer { name: name.clone() }
+}
+
+/// The lists to draw, each with the items it shows now. Left and Right go through them in this order.
+pub fn Transfer.lists(t: Transfer, lists: [ItemList]) -> Vec<ItemList> {
+    let .Some(draft) = t.current(lists) else { return lists.to_vec() }
+    with_moved(lists, draft.keys, draft.list, draft.order)
+}
+
+/// Whether an item is picked up, by itself or with its group.
+pub fn Transfer.is_moving(t: Transfer, value: str) -> bool {
+    t.draft is .Some(draft) && draft.keys.contains(value)
+}
+
+/// Whether the mouse drags an item, by itself or with its group. What its list draws for it is the
+/// place it would drop; [[Transfer.floating]] is the item under the mouse.
+pub fn Transfer.is_dragging(t: Transfer, value: str) -> bool {
+    t.is_moving(value) && t.draft is .Some(draft) && draft.is_dragged
+}
+
+/// Makes the container being drawn a list that items can be dropped in. Call it inside the list,
+/// after its items.
+pub fn Transfer.list<Msg>(t: Transfer, mut v: ui.View<Msg>, list: ItemList, wrap: (move Transfer.Event) -> Msg) needs { Places } {
+    Places.name_part(t.list_name(list.key), v.scope_id())
+    let .Some(start) = t.start else { return }
+    if !t.is_dragging(start.key) || index_of(list.items, start.key) is .Some(_) { return }
+    v.row(start.key, ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v => v.space() }
+    t.listen(mut v, Item { value: start.key.clone(), label: "" }, wrap)
+}
+
+/// Makes the part drawn last an item: it can be dragged, and moved with the keyboard. Draw it
+/// directly in its list, with the item's value as its key.
+pub fn Transfer.item<Msg>(t: Transfer, mut v: ui.View<Msg>, item: Item, wrap: (move Transfer.Event) -> Msg) needs { Places } {
+    t.mark(mut v, item)
+    t.listen(mut v, item, wrap)
+}
+
+/// Makes the part drawn last an item without giving it the mouse and the keys: for one with an
+/// input handler of its own that asks [[Transfer.wants]].
+pub fn Transfer.mark<Msg>(t: Transfer, mut v: ui.View<Msg>, item: Item) needs { Places } {
+    Places.name_part(t.item_name(item.value), last_part(v))
+}
+
+/// Whether an input on `item` is for the move. The arrow keys are the app's until it is picked up.
+pub fn Transfer.wants(t: Transfer, item: Item, input: ui.InputEvent) -> bool {
+    t.drag.wants(input) || wants_key(item, input, t.draft is .Some(_), t.draft is .Some(draft) && !draft.is_dragged && draft.key == item.value)
+}
+
+/// Draws the item in `draft` under the mouse, in the size it had. Call it as a direct child of
+/// [[layers]]. Nothing is drawn while no item is dragged.
+pub fn Transfer.floating<Msg>(t: Transfer, mut v: ui.View<Msg>, lists: [ItemList], body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    if t.current(lists) is .Some(draft) && draft.is_dragged && t.start is .Some(start) {
+        t.auto_scroll.run()
+        start.preview.draw(mut v, t.name) { mut v => body(mut v) }
+    }
+}
+
+/// What `event` would change, without changing it. `lists` are the app's. `takes` says whether a
+/// list takes an item from another list; one that doesn't is skipped.
+pub fn Transfer.propose(t: Transfer, move event: Transfer.Event, lists: [ItemList], takes: (str, str) -> bool) -> Transfer.Change needs { Places } {
+    let change = Transfer.Change { landing: .None, reason: .Imperative, source: .Programmatic, clicked: .None, next: t.clone() }
+    change.next.draft = t.current(lists)
+    if change.next.draft is .Some(draft) {
+        let guests = draft.keys.filter { key => list_with(lists, key) != list_at(lists, draft.list) }
+        if !takes_all(guests, draft.list, takes) { change.next.draft = .None }
+    }
+    match move event {
+        .Item { value, input, is_rtl } => if t.drag.wants(input) { change.on_mouse(value, input, lists, takes) } else { change.on_key(value, input, is_rtl, lists, takes) }
+        .Grab { value } => { let _ = change.grab(value, false, lists, takes) }
+        .MoveTo { list, index } => { let _ = change.move_to(list, index, lists, takes) }
+        .Drop => change.drop(.MoveKey, .Programmatic, lists)
+        .PutBack => change.put_back(lists)
+        .Move { value, list, index } => change.send(value, list, index, lists, takes)
+    }
+    change
+}
+
+/// Carries out what [[Transfer.propose]] returned, and moves the items in `lists`.
+pub fn Transfer.apply(mut t: Transfer, move change: Transfer.Change, mut lists: Vec<ItemList>) needs { Places } {
+    if change.tab is .Some(way) { Places.pass_tab(way) }
+    if change.landing is .Some(landing) { lists = landed(lists, landing) }
+    t = change.next
+}
+
+/// [[Transfer.propose]] and [[Transfer.apply]] in one, for an app whose lists take every item.
+pub fn Transfer.on(mut t: Transfer, move event: Transfer.Event, mut lists: Vec<ItemList>) -> Transfer.Change needs { Places } {
+    let change = t.propose(move event, lists, { _, _ => true })
+    t.apply(change.clone(), mut lists)
+    change
+}
+
+/// What a screen reader should hear about this change. Put it in words and hand it to
+/// [[Places.announce]] as `.Assertive`.
+pub fn Transfer.Change.message(c: Transfer.Change) -> Option<TransferMessage> {
+    if c.landing is .None && c.refused is .Some(_) { c.refused.clone() } else { c.said.clone() }
+}
+
+/// The message in English.
+pub fn transfer_message(message: TransferMessage) -> str {
+    let label = if message.count > 1 { "${message.count} items" } else { message.label.clone() }
+    let at = "${message.list}, position ${message.position} of ${message.total}"
+    match message.step {
+        .Grab => "Picked up $label, $at."
+        .Move => "$label, $at."
+        .Drop => "Dropped $label in $at."
+        .Cancel => "Moved $label back to $at."
+    }
+}
+
+priv fn Transfer.listen<Msg>(t: Transfer, mut v: ui.View<Msg>, item: Item, wrap: (move Transfer.Event) -> Msg) {
+    let is_rtl = v.rtl()
+    v.on_input { move input =>
+        if t.wants(item, input) { .Send(wrap(.Item { value: item.value.clone(), input, is_rtl })) } else { .Pass }
+    }
+}
+
+priv fn Transfer.list_name(t: Transfer, key: str) -> ui.Id { ui.key(t.name).child("list").child(key) }
+
+priv fn Transfer.item_name(t: Transfer, value: str) -> ui.Id { ui.key(t.name).child("item").child(value) }
+
+priv fn Transfer.current(t: Transfer, lists: [ItemList]) -> Option<Transfer.Draft> {
+    let .Some(draft) = t.draft else { return .None }
+    let .Some(at) = list_at(lists, draft.list) else { return .None }
+    if list_with(lists, draft.key) is .None { return .None }
+    let keys: Vec<str> = []
+    for list in lists {
+        for item in list.items { if draft.keys.contains(item.value) { keys.push(item.value.clone()) } }
+    }
+    let now = values_of(lists[at].items)
+    let before: u64 = 0
+    for key in draft.order {
+        if draft.keys.contains(key) { break }
+        if now.contains(key) { before += 1 }
+    }
+    .Some(Transfer.Draft { key: draft.key.clone(), order: moved_to(now, keys, before), keys, list: draft.list.clone(), is_dragged: draft.is_dragged })
+}
+
+priv fn Transfer.Change.on_key(mut c: Transfer.Change, value: str, input: ui.InputEvent, is_rtl: bool, lists: [ItemList], takes: (str, str) -> bool) needs { Places } {
+    let .Some(draft) = c.next.draft.clone() else {
+        if input.kind is .Key { .. } { let _ = c.grab(value, false, lists, takes) }
+        return
+    }
+    if draft.is_dragged { return }
+    let at = place_in(draft.order, draft.keys[0]) ?? 0
+    match input.kind {
+        .Blur => if Places.kept_focus() is .None { c.put_back(lists) }
+        .Key { key: .Enter | .Space, .. } => c.drop(.MoveKey, .Keyboard, lists)
+        .Key { key: .Escape, .. } => c.put_back(lists)
+        .Key { key: .Tab, .. } => {
+            c.tab = .Some(if input.mods.shift { TabWay.Back } else { TabWay.Forward })
+            c.put_back(lists)
+        }
+        .Key { key: .Up, .. } => if at > 0 { let _ = c.move_to(draft.list, at - 1, lists, takes) }
+        .Key { key: .Down, .. } => { let _ = c.move_to(draft.list, at + 1, lists, takes) }
+        .Key { key: .Home, .. } => { let _ = c.move_to(draft.list, 0, lists, takes) }
+        .Key { key: .End, .. } => { let _ = c.move_to(draft.list, draft.order.len(), lists, takes) }
+        .Key { key: .Left | .Right, .. } => if !has_shortcut(input) { c.move_across((input.kind is .Key { key: .Right, .. }) != is_rtl, at, lists, takes) }
+        _ => ()
+    }
+}
+
+priv fn Transfer.Change.move_across(mut c: Transfer.Change, is_forward: bool, index: u64, lists: [ItemList], takes: (str, str) -> bool) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    let at = list_at(lists, draft.list) ?? 0
+    let steps = if is_forward { lists.len - at - 1 } else { at }
+    for step in 1..=steps {
+        let to = if is_forward { at + step } else { at - step }
+        if c.move_to(lists[to].key, index, lists, takes) { return }
+    }
+}
+
+priv fn Transfer.Change.on_mouse(mut c: Transfer.Change, value: str, input: ui.InputEvent, lists: [ItemList], takes: (str, str) -> bool) needs { Places } {
+    let is_press_gone = !(input.kind is .Down { .. }) && c.next.start is .Some(start) && start.key != value
+    if is_press_gone {
+        c.next.drag.stop()
+        return
+    }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            if c.next.draft is .None && rect_named(c.next.item_name(value)) is .Some(rect) {
+                c.next.start = .Some(DragStart { key: value.clone(), x, y, preview: DragPreview { start: rect } })
+            } else {
+                c.next.drag.stop()
+            }
+        }
+        .Moved(moved) => {
+            if moved.is_first { let _ = c.grab(value, true, lists, takes) }
+            let .Some(start) = c.next.start.clone() else { return }
+            start.preview.dx = moved.x - start.x
+            start.preview.dy = moved.y - start.y
+            c.next.start = .Some(start)
+            let .Some(list) = c.next.nearest_list(moved.x, moved.y, lists) else { return }
+            let _ = c.move_to(list, c.drop_place(list, moved.y, lists), lists, takes)
+        }
+        .Ended { canceled, is_click } => {
+            if is_click { c.clicked = .Some(value.clone()) }
+            if canceled { c.put_back(lists) } else { c.drop(.Drag, .Mouse, lists) }
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn Transfer.nearest_list(t: Transfer, x: f32, y: f32, lists: [ItemList]) -> Option<str> needs { Places } {
+    let nearest: Option<str> = .None
+    let least: f32 = 0.0
+    for list in lists {
+        let .Some(rect) = rect_named(t.list_name(list.key)) else { continue }
+        let (dx, dy) = (x - std.num.clamp(x, rect.x, rect.x + rect.w), y - std.num.clamp(y, rect.y, rect.y + rect.h))
+        let distance = dx * dx + dy * dy
+        if nearest is .None || distance < least {
+            least = distance
+            nearest = .Some(list.key.clone())
+        }
+    }
+    nearest
+}
+
+priv fn Transfer.Change.drop_place(c: Transfer.Change, key: str, y: f32, lists: [ItemList]) -> u64 needs { Places } {
+    let .Some(at) = list_at(lists, key) else { return 0 }
+    let first: Option<u64> = .None
+    let passed: Option<u64> = .None
+    let place: u64 = 0
+    for item in lists[at].items {
+        if c.next.is_moving(item.value) { continue }
+        if rect_named(c.next.item_name(item.value)) is .Some(rect) {
+            first = .Some(first ?? place)
+            if y > rect.y + rect.h / 2.0 { passed = .Some(place + 1) }
+        }
+        place += 1
+    }
+    passed ?? first ?? 0
+}
+
+priv fn Transfer.Change.grab(mut c: Transfer.Change, value: str, is_dragged: bool, lists: [ItemList], takes: (str, str) -> bool) -> bool {
+    let .Some(from) = list_with(lists, value) else { return false }
+    let is_grouped = c.next.group.contains(value)
+    let keys: Vec<str> = []
+    for list in lists {
+        for item in list.items {
+            let is_taken = list.key == lists[from].key || takes(item.value, lists[from].key)
+            if item.value == value && item.disabled { return false }
+            if item.value == value || (is_grouped && !item.disabled && is_taken && c.next.group.contains(item.value)) { keys.push(item.value.clone()) }
+        }
+    }
+    if c.next.draft is .Some(_) { return false }
+    let before: u64 = 0
+    for item in lists[from].items {
+        if item.value == value { break }
+        if !keys.contains(item.value) { before += 1 }
+    }
+    let order = moved_to(values_of(lists[from].items), keys, before)
+    let keys_moving = keys.len()
+    c.next.draft = .Some(Transfer.Draft { key: value.clone(), keys, list: lists[from].key.clone(), order, is_dragged })
+    c.said = transfer_said(.Grab, value, keys_moving, c.next.lists(lists))
+    true
+}
+
+priv fn Transfer.Change.move_to(mut c: Transfer.Change, key: str, index: u64, lists: [ItemList], takes: (str, str) -> bool) -> bool {
+    let .Some(draft) = c.next.draft.clone() else { return false }
+    let .Some(at) = list_at(lists, key) else { return false }
+    if key != draft.list && !takes_all(draft.keys, key, takes) { return false }
+    let order = moved_to(values_of(lists[at].items), draft.keys, index)
+    if key == draft.list && order == draft.order { return false }
+    let (value, count) = (draft.key.clone(), draft.keys.len())
+    c.next.draft = .Some(Transfer.Draft { list: key.clone(), order, ..draft })
+    c.said = transfer_said(.Move, value, count, c.next.lists(lists))
+    true
+}
+
+priv fn Transfer.Change.drop(mut c: Transfer.Change, reason: Reason, source: Source, lists: [ItemList]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.said = transfer_said(.Drop, draft.key, draft.keys.len(), c.next.lists(lists))
+    c.next.draft = .None
+    let landing = landing_of(draft, lists)
+    if landed(lists, landing) == lists.to_vec() { return }
+    c.refused = transfer_said(.Cancel, draft.key, draft.keys.len(), lists)
+    c.landing = .Some(landing)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Transfer.Change.put_back(mut c: Transfer.Change, lists: [ItemList]) {
+    let .Some(draft) = c.next.draft.clone() else { return }
+    c.next.draft = .None
+    c.said = transfer_said(.Cancel, draft.key, draft.keys.len(), lists)
+}
+
+priv fn Transfer.Change.send(mut c: Transfer.Change, value: str, to: str, index: u64, lists: [ItemList], takes: (str, str) -> bool) {
+    let .Some(from) = list_with(lists, value) else { return }
+    let .Some(at) = list_at(lists, to) else { return }
+    if from != at && !takes(value, to) { return }
+    let order = moved_to(values_of(lists[at].items), [value.clone()], index)
+    let landing = landing_of(Transfer.Draft { key: value.clone(), keys: [value.clone()], list: to.clone(), order, is_dragged: false }, lists)
+    let next = landed(lists, landing)
+    if next == lists.to_vec() { return }
+    c.said = transfer_said(.Drop, value, 1, next)
+    c.landing = .Some(landing)
+}
+
+priv fn takes_all(keys: [str], list: str, takes: (str, str) -> bool) -> bool {
+    for key in keys { if !takes(key, list) { return false } }
+    true
+}
+
+priv fn landing_of(draft: Transfer.Draft, lists: [ItemList]) -> Transfer.Landing {
+    let landing = Transfer.Landing { key: draft.key.clone(), from: "", to: draft.list.clone(), index: place_in(draft.order, draft.key) ?? 0, moved: [] }
+    for list in lists {
+        for item in list.items {
+            if item.value == draft.key { landing.from = list.key.clone() }
+            if draft.keys.contains(item.value) { landing.moved.push(MovedItem { key: item.value.clone(), from: list.key.clone() }) }
+        }
+    }
+    landing
+}
+
+priv fn landed(lists: [ItemList], landing: Transfer.Landing) -> Vec<ItemList> {
+    let .Some(to) = list_at(lists, landing.to) else { return lists.to_vec() }
+    let keys = [item.key.clone() for item in landing.moved]
+    let start = landing.index - (place_in(keys, landing.key) ?? 0)
+    with_moved(lists, keys, landing.to, moved_to(values_of(lists[to].items), keys, start))
+}
+
+priv fn with_moved(lists: [ItemList], keys: Vec<str>, to: str, order: [str]) -> Vec<ItemList> {
+    let all: Vec<Item> = []
+    for list in lists { all.append_cloned(list.items) }
+    [ItemList {
+        items: if list.key == to { items_in(all, order) } else { list.items.filter { item => !keys.contains(item.value) } }
+        ..list.clone()
+    } for list in lists]
+}
+
+priv fn transfer_said(step: MoveStep, value: str, count: u64, shown: [ItemList]) -> Option<TransferMessage> {
+    let .Some(at) = list_with(shown, value) else { return .None }
+    let items = shown[at].items.view_of()
+    let .Some(place) = index_of(items, value) else { return .None }
+    .Some(TransferMessage { step, key: value.clone(), label: items[place].label.clone(), count, list: shown[at].label.clone(), position: place + 1, total: items.len })
+}
+
+priv fn list_at(lists: [ItemList], key: str) -> Option<u64> {
+    for i in 0..lists.len { if lists[i].key == key { return .Some(i) } }
+    .None
+}
+
+priv fn list_with(lists: [ItemList], value: str) -> Option<u64> {
+    for i in 0..lists.len { if index_of(lists[i].items, value) is .Some(_) { return .Some(i) } }
+    .None
+}

@@ -1,0 +1,86 @@
+namespace sinew
+
+priv enum OtpMsg {
+    Code(OtpInput.Event)
+    Pressed
+    Paste { text: str }
+}
+
+priv struct OtpPage {
+    code: OtpInput
+    refuse: str
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn OtpPage.open(settings: Settings) -> OtpPage {
+    let length: u64 = if settings.is_given("length") { number(settings.text("length")).to_u64() } else { 6 }
+    let code = OtpInput.new("code", length, if settings.is_given("pattern") { .Alphanumeric } else { .Digits }, settings.text("value"))
+    code.disabled = settings.is_on("disabled")
+    code.field.read_only = settings.is_on("readOnly")
+    OtpPage { code, refuse: settings.text("refuse"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<OtpMsg> for OtpPage {
+    fn part(_p: OtpPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            "field" => page.child("line").child("way").child("code").child("field")
+            _ => page.child("line").child("way").child("code").child("slots").child(name)
+        }
+    }
+
+    fn step(_p: OtpPage, _word: str, rest: str) -> Option<OtpMsg> { .Some(.Paste { text: rest.clone() }) }
+}
+
+priv fn OtpPage.draw(p: OtpPage, mut v: ui.View<OtpMsg>) needs { Places } {
+    let way = v.style(ui.Style { direction: p.direction })
+    test_page(mut v, .Pressed) { mut v =>
+        v.row("way", ui.Box { style: way }) { mut v =>
+            p.code.root(mut v, "code", "Code", ui.Box.fixed(240.0, 40.0), { move e => .Code(e) }) { mut v =>
+                v.row("slots", ui.Box {}) { mut v =>
+                    for index in 0..p.code.length {
+                        v.rect("slot$index", ui.Box.fixed(40.0, 40.0))
+                        p.code.slot(v, index)
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn OtpPage.on(mut p: OtpPage, move msg: OtpMsg) needs { Places } {
+    let event = match move msg {
+        .Code(event) => event
+        .Paste { text } => OtpInput.Event.Field(ui.FieldChange { operation: .Paste, selection: p.code.field.selection, text })
+        .Pressed => return
+    }
+    let change = p.code.propose(move event)
+    if change.value.clone() is .Some(value) {
+        p.log.push("value ${if value.is_empty() { "-" } else { value.clone() }} ${reason_word(change.reason)}")
+        if value == p.refuse { change.value = .None }
+    }
+    if change.commit.clone() is .Some(commit) { p.log.push("commit ${commit.value} ${reason_word(commit.reason)}") }
+    p.code.apply(move change)
+}
+
+priv fn OtpPage.snapshot(mut p: OtpPage, scene: ui.Scene<OtpMsg>) -> str needs { Places } {
+    let slots = ["${if slot.text.is_empty() { "_" } else { slot.text.clone() }}${if slot.has_caret { "|" } else if slot.is_active { "*" } else { "" }}" for slot in p.code.slots()]
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${std.text.join(slots, " ")} | ${focused_name(p, scene, ["field", "before", "after"])} | $events"
+}
+
+test "a code input does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("otp_input")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, OtpPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

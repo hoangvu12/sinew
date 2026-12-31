@@ -1,0 +1,102 @@
+case typing a code
+do 203 press slot3
+is _| _ _ _ _ _ | field | -
+do 275 type 12a3
+is 1 2 3 _| _ _ | field | value 1 input-change; value 12 input-change; value 123 input-change
+do 320 key Backspace
+is 1 2 _| _ _ _ | field | value 12 input-change
+do 371 type 3456
+is 1 2 3 4 5 6* | field | value 123 input-change; value 1234 input-change; value 12345 input-change; value 123456 input-change; commit 123456 input-change
+do 423 type 7
+is 1 2 3 4 5 7* | field | value 123457 input-change; commit 123457 input-change
+do 470 press before
+is 1 2 3 4 5 7 | before | -
+case changing one character
+set value 123456
+do 219 key Tab
+is 1 2 3 4 5 6 | before | -
+do 272 key Tab
+is 1 2 3 4 5 6* | field | -
+do 319 key ArrowLeft
+is 1 2 3 4 5* 6 | field | -
+do 370 type 9
+is 1 2 3 4 9 6* | field | value 123496 input-change; commit 123496 input-change
+do 418 key Home
+is 1* 2 3 4 9 6 | field | -
+do 468 key ArrowRight
+is 1 2* 3 4 9 6 | field | -
+do 519 key Backspace
+is 1 3* 4 9 6 _ | field | value 13496 input-change
+do 569 type 8
+is 1 8 3* 4 9 6 | field | value 183496 input-change; commit 183496 input-change
+do 618 press slot4
+is 1 8 3 4 9* 6 | field | -
+do 685 key Delete
+is 1 8 3 4 6* _ | field | value 18346 input-change
+do 735 key ArrowRight
+is 1 8 3 4 6* _ | field | -
+do 785 key ArrowLeft
+is 1 8 3 4* 6 _ | field | -
+do 835 key End
+is 1 8 3 4 6 _| | field | -
+case a pasted code
+set value 12
+do 217 press slot0
+is 1* 2 _ _ _ _ | field | -
+do 288 paste 98-7
+is 9 8 7 2 _| _ | field | value 9872 paste
+do 334 paste 123 456
+is 1 2 3 4 5 6* | field | value 123456 paste; commit 123456 paste
+do 384 paste Your code is 111111
+is 1 2 3 4 5 6* | field | -
+do 434 key Control+z
+is 9* 8* 7* 2* _ _ | field | value 9872 undo
+case the whole code at once
+set value 123
+do 232 press slot1
+is 1 2* 3 _ _ _ | field | -
+do 300 key Control+a
+is 1* 2* 3* _ _ _ | field | -
+do 350 type 7
+is 7 _| _ _ _ _ | field | value 7 input-change
+case letters and digits
+set length 4
+set pattern alphanumeric
+do 247 press slot0
+is _| _ _ _ | field | -
+do 316 type a_1
+is a 1 _| _ | field | value a input-change; value a1 input-change
+do 365 paste ٤b
+is a 1 4 b* | field | value a14b paste; commit a14b paste
+case from the right
+set value 123
+set rtl true
+do 229 key Tab
+is 1 2 3 _ _ _ | before | -
+do 283 key Tab
+is 1 2 3 _| _ _ | field | -
+do 330 key ArrowRight
+is 1 2 3* _ _ _ | field | -
+do 380 key ArrowLeft
+is 1 2 3 _| _ _ | field | -
+case read-only
+set value 123
+set readOnly true
+do 228 press slot1
+is 1 2* 3 _ _ _ | field | -
+do 295 paste 45
+is 1 2* 3 _ _ _ | field | -
+do 345 key Backspace
+is 1 2* 3 _ _ _ | field | -
+case disabled
+set value 123
+set disabled true
+do 260 press slot1
+is 1 2 3 _ _ _ | - | -
+case a refused code
+set value 12
+set refuse 129
+do 275 press slot2
+is 1 2 _| _ _ _ | field | -
+do 343 type 9
+is 1 2 _| _ _ _ | field | value 129 input-change

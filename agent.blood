@@ -169,13 +169,6 @@ priv fn skip_in_call(number: u64, ref: str) needs { Places } {
     Places.put_watched(move watched)
 }
 
-priv fn take_agent_inputs() -> Vec<ui.Input> needs { Places } {
-    let watched = Places.take_watched()
-    let inputs = std.mem.replace(mut watched.agent.inputs, [])
-    Places.put_watched(move watched)
-    inputs
-}
-
 priv fn is_agent_waiting() -> bool needs { Places } {
     let watched = Places.take_watched()
     let is_waiting = agent_waits(watched.agent)
@@ -325,7 +318,7 @@ priv fn AgentWork.give_back_focus<Msg>(k: AgentWork, mut scene: ui.Scene<Msg>) {
 }
 
 priv fn AgentWork.learn(mut k: AgentWork, control: Control) {
-    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, items_in(control, labels)) { k.has_chosen = true }
+    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, chosen_labels(control, labels)) { k.has_chosen = true }
     let (Option.Some(now), Option.Some(before)) = (control.number, k.last.number) else { return }
     if k.is_page { k.page = (now - before).abs() } else { k.small = (now - before).abs() }
 }
@@ -336,7 +329,7 @@ priv fn AgentWork.is_met(k: AgentWork, control: Control) -> bool {
         .Check(is_checked) => control.checked == .Some(if is_checked { .Checked } else { .Unchecked })
         .Open(is_open) => control.open == .Some(is_open)
         .Choose(labels) => match control.open {
-            .None => has_same_items(control.chosen, items_in(control, labels))
+            .None => has_same_items(control.chosen, chosen_labels(control, labels))
             .Some(true) => false
             .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels.clone(), ", "))
         }
@@ -361,7 +354,7 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
         .Choose(asked) => {
             if control.open == .Some(false) { return if k.is_begun { [] } else { [.Activate { id: control.id }] } }
             if control.items.is_empty() { return [] }
-            let labels = items_in(control, asked)
+            let labels = chosen_labels(control, asked)
             for label in labels { let _ = item_named(control, label)? }
             for at in 0..control.items.len() {
                 let is_wanted = labels.any { label => is_same_text(label, control.items[at]) }
@@ -504,7 +497,7 @@ priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentR
         }
         .Input => .Write(args[0].clone())
         _ => {
-            if !control.items.is_empty() { for label in items_in(control, args) { let _ = item_named(control, label)? } }
+            if !control.items.is_empty() { for label in chosen_labels(control, args) { let _ = item_named(control, label)? } }
             .Choose(args.to_vec())
         }
     }
@@ -575,7 +568,7 @@ priv fn several_named(found: [Control], ref: str) -> str {
     "\"$ref\" names ${found.len()} components: ${std.text.join(names, ", ")}. Use a ref$hint. A page tells them apart with a word in one label the other lacks, like a verb or the row's name."
 }
 
-priv fn items_in(control: Control, labels: [str]) -> Vec<str> {
+priv fn chosen_labels(control: Control, labels: [str]) -> Vec<str> {
     if labels.len() != 1 || control.items.any({ item => is_same_text(item, labels[0]) }) { return labels.to_vec() }
     let items: Vec<str> = []
     let rest = labels[0].clone()
@@ -669,7 +662,9 @@ priv fn post_input(window: ui.Window, input: ui.Input) needs { ui.WindowHost } {
     let _ = match input {
         .Activate { id } => post_part(window, ui.engine.A11Y_ACT_PRESS, id)
         .Focus { id } => post_part(window, ui.engine.A11Y_ACT_FOCUS, id)
+        .Key { key: .Hotkey { id }, .. } => window.post_event(ui.engine.EV_HOTKEY, 0, id.to_i32(), 0)
         .Key { key, mods } => window.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(mods), key_code(key), 0)
+        .Tick { .. } => window.post_event(ui.engine.EV_TICK, 0, 0, 0)
         _ => false
     }
 }

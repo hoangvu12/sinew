@@ -1,0 +1,22 @@
+namespace sinew
+
+priv const BRIDGE_PADDING: f32 = 4.0
+
+/// Whether a point is on `from`, on `to`, or in the area between them that the pointer crosses on
+/// its way from one to the other.
+pub fn is_between(from: ui.Rect, to: ui.Rect, x: f32, y: f32) -> bool {
+    let (low, high): (f32, f32) = (0.0, 1.0)
+    let room: Vec<(f32, f32)> = [
+        (x - from.x, x - to.x)
+        (from.x + from.w - x, to.x + to.w - x)
+        (y - from.y, y - to.y)
+        (from.y + from.h - y, to.y + to.h - y)
+    ]
+    for (at_from, at_to) in room {
+        let (start, end) = (at_from + BRIDGE_PADDING, at_to + BRIDGE_PADDING)
+        if start < 0.0 && end < 0.0 { return false }
+        if start < 0.0 { low = std.num.max(low, start / (start - end)) }
+        if end < 0.0 { high = std.num.min(high, start / (start - end)) }
+    }
+    low <= high
+}
