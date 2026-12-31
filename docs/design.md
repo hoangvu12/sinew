@@ -239,7 +239,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
 - Dates and numbers in languages other than English, and the person's language.
-- Dragging the mouse inside a text field selects nothing in a real window on Linux. Blood does the same without Sinew.
+- Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
 - A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
