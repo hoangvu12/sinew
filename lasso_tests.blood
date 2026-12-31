@@ -97,6 +97,7 @@ priv fn LongBoard.draw(b: LongBoard, mut v: ui.View<LongBoardMsg>) needs { Place
                 }
                 b.lasso.surface(mut v) { move event => .Lasso(event) }
             }
+            b.area.bar(mut v, .Vertical, ui.StyleId.none(), { move event => .Area(event) }) { mut v => v.space() }
         }
     }
 }

@@ -69,7 +69,7 @@ priv fn roll<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Inpu
             }
         }
         if scroll_node(mut scene, shift, mut inputs) { next.has_scrolled = true }
-        at = scroller_from(scene, scene.slab.v.decl.parent[i])
+        at = scroller_above(scene, i)
     }
     Places.note_roll(.Some(next))
     is_across || is_along
@@ -97,7 +97,8 @@ priv fn roll_start<Msg>(scene: ui.Scene<Msg>, last: Option<ui.Id>, x: f32, y: f3
         let i = found.to_u64()
         if hit is .None || (hit is .Some(around) && around < i && i < scene.slab.v.decl.end[around].to_u64()) { return .Some(i) }
     }
-    if hit is .Some(i) { scroller_from(scene, i.to_u32()) } else { .None }
+    let .Some(i) = hit else { return .None }
+    if scroll_reach(scene, i) is .Some(_) { hit } else { scroller_above(scene, i) }
 }
 
 priv fn part_under<Msg>(scene: ui.Scene<Msg>, x: f32, y: f32) -> Option<u64> {
@@ -115,12 +116,21 @@ priv fn part_under<Msg>(scene: ui.Scene<Msg>, x: f32, y: f32) -> Option<u64> {
     hit
 }
 
-priv fn scroller_from<Msg>(scene: ui.Scene<Msg>, node: u32) -> Option<u64> needs { Places } {
+priv fn scroller_above<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<u64> needs { Places } {
     let decl = scene.slab.v.decl
-    let at = node
-    while at != ui.NO_NODE {
-        if scroll_reach(scene, at.to_u64()) is .Some(_) { return .Some(at.to_u64()) }
-        at = decl.parent[at.to_u64()]
+    let below = node
+    while decl.parent[below] != ui.NO_NODE {
+        let at = decl.parent[below].to_u64()
+        if scroll_reach(scene, at) is .Some(_) { return .Some(at) }
+        if window_of(scene, decl.id[at]) is .Some(window) && window != below { return .Some(window) }
+        below = at
+    }
+    .None
+}
+
+priv fn window_of<Msg>(scene: ui.Scene<Msg>, area: ui.Id) -> Option<u64> needs { Places } {
+    for scroller in Places.scrollers() {
+        if Places.part_named(scroller.name) == .Some(area) { return .Some(scene.slab.v.decl.find(scroller.window)?.to_u64()) }
     }
     .None
 }
