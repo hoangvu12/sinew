@@ -51,7 +51,12 @@ pub fn Field.label_part<Msg>(f: Field, mut v: ui.View<Msg>, move pressed: Msg) {
 /// Makes the part drawn last the field's control. A screen reader says the label, the description
 /// and the problem with it.
 pub fn Field.control<Msg>(f: Field, mut v: ui.View<Msg>) needs { Places } {
-    note_part(last_part(v)) { mut note => note.label = f.label.clone() }
-    v.describe_label(std.text.join([text.clone() for text in [f.label.clone(), f.description.clone(), f.error()] if !text.is_empty()], ", "))
-    if f.disabled { v.describe(ui.DISABLED, "") }
+    let part = last_part(v)
+    let control = Places.part_named(inner_field(part)) ?? part
+    let .Some(node) = v.decl.find(control) else { return }
+    let words = std.text.join([text.clone() for text in [f.label.clone(), f.description.clone(), f.error()] if !text.is_empty()], ", ")
+    let at = v.decl.bytes.len().to_u32()
+    v.decl.bytes.push_bytes(words)
+    ui.engine.insert_mark_sorted(mut v.decl, ui.engine.Mark { node, extra: ui.engine.MARK_LABEL, flags: if f.disabled { ui.DISABLED } else { 0 }, value_at: at, value_len: words.len().to_u32() })
+    note_part(control) { mut note => note.label = f.label.clone() }
 }

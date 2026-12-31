@@ -5,6 +5,7 @@ priv enum FieldsMsg {
     Password(PasswordInput.Event)
     Code(OtpInput.Event)
     Email(Input.Event)
+    Note(Textarea.Event)
     Day(Calendar.Event)
     Edit(Popup.Event)
     Title(Input.Event)
@@ -19,6 +20,7 @@ priv struct FieldsPage {
     code: OtpInput = OtpInput { name: "code", length: 4 }
     field: Field = Field { label: "Email", description: "We write once a month" }
     email: Input = Input { name: "email" }
+    note: Textarea
     day: Calendar
     edit: Popup = dialog("edit")
     title: Input = Input { name: "title" }
@@ -30,7 +32,9 @@ priv struct FieldsPage {
 priv fn FieldsPage.open(settings: Settings) -> FieldsPage {
     let day = Calendar.new("day", date_in("2026-10-16"))
     if settings.is_on("range") { day.mode = .Range } else { day.values = [date_in("2026-10-16")] }
-    let page = FieldsPage { day, password: PasswordInput.new("password"), keeps: settings.is_on("animated") }
+    let note = Textarea.new("note")
+    note.submit_shortcut = .Some(.Enter)
+    let page = FieldsPage { day, note, password: PasswordInput.new("password"), keeps: settings.is_on("animated") }
     page.title.field.set("Trip")
     page
 }
@@ -46,7 +50,7 @@ impl TestPage<FieldsMsg> for FieldsPage {
         page.child(name)
     }
 
-    fn step(_p: FieldsPage, _word: str, rest: str) -> Option<FieldsMsg> { .Some(.Act { steps: agent_steps(rest) }) }
+    fn step(_p: FieldsPage, _word: str, rest: str) -> Option<FieldsMsg> { .Some(.Act { steps: agent_steps(rest.replace("/", "\n")) }) }
 }
 
 priv fn fields_draw(p: FieldsPage, mut v: ui.View<FieldsMsg>) needs { Places } {
@@ -58,6 +62,8 @@ priv fn fields_draw(p: FieldsPage, mut v: ui.View<FieldsMsg>) needs { Places } {
             p.code.root(mut v, "code", "Code", ui.Box.fixed(80.0, 24.0), { move event => .Code(event) }) { mut v => v.space() }
             p.email.text_field(mut v, "email", "", spec) { move event => .Email(event) }
             p.field.control(mut v)
+            p.note.text_area(mut v, "note", "", TextareaSpec { w: .Fixed { pt: 60.0 }, min_h: 24.0, max_h: 24.0 }) { move event => .Note(move event) }
+            Field.new("Note").control(mut v)
             v.row("up", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
             p.price.button(mut v, true) { move event => .Price(event) }
             v.col("day", ui.Box {}) { mut v =>
@@ -108,6 +114,7 @@ priv fn fields_on(mut p: FieldsPage, move msg: FieldsMsg, mut cmds: ui.Cmds<Fiel
         .Password(event) => { let _ = p.password.on(move event, mut cmds) { move event => .Password(event) } }
         .Code(event) => { let _ = p.code.on(move event) }
         .Email(event) => { let _ = p.email.on(move event, mut cmds) { move event => .Email(event) } }
+        .Note(event) => if p.note.on(move event, mut cmds, { move event => .Note(move event) }).submits { p.told.push("sent") }
         .Day(event) => { let _ = p.day.on(move event, mut cmds) }
         .Edit(event) => { let _ = p.edit.on(move event, mut cmds) { move event => .Edit(event) } }
         .Title(event) => { let _ = p.title.on(move event, mut cmds) { move event => .Title(event) } }
@@ -121,9 +128,10 @@ priv fn fields_on(mut p: FieldsPage, move msg: FieldsMsg, mut cmds: ui.Cmds<Fiel
 }
 
 priv fn FieldsPage.told_now(mut p: FieldsPage) -> str needs { Places } {
-    if !p.keeps { p.told = [] }
     for event in take_events() { p.told.push(without_labels(agent_told(event))) }
-    std.text.join(p.told, "; ")
+    let told = std.text.join(p.told, "; ").replace("\n", "/")
+    if !p.keeps { p.told = [] }
+    told
 }
 
 priv fn without_labels(told: str) -> str {

@@ -390,11 +390,11 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
             let inputs: Vec<ui.Input> = [.Focus { id: control.id }, .Key { key: .Char { ch: 97u32 }, mods: ui.Mods { cmd: true } }]
             if text.is_empty() { inputs.push(.Key { key: .Backspace }) }
             for letter in text.chars() {
-                inputs.push(.Key { key: match letter {
-                    10u32 => .Enter
-                    32u32 => .Space
-                    _ => .Char { ch: letter }
-                } })
+                inputs.push(match letter {
+                    10u32 => .Key { key: .Enter, mods: ui.Mods { shift: true } }
+                    32u32 => .Key { key: .Space }
+                    _ => .Key { key: .Char { ch: letter } }
+                })
             }
             inputs
         }

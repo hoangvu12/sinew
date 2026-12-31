@@ -10,6 +10,7 @@ import { observe } from "@ui-sdk/react/observe"
 import { OTPInput, OTPInputGroup, OTPInputSlot } from "@ui-sdk/react/otp-input"
 import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover"
+import { Textarea } from "./ui-sdk/packages/react/src/textarea"
 import { show } from "./page.jsx"
 
 const written = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" })
@@ -36,6 +37,7 @@ function Page({ range }) {
         <Input data-part="email" />
         <FieldDescription>We write once a month</FieldDescription>
       </Field>
+      <Textarea aria-label="Note" data-part="note" submitShortcut="enter" onSubmit={() => told.push("sent")} />
       <Calendar aria-label="Day" today="2026-10-16" locale="en-US" mode={range ? "range" : undefined} defaultValue={range ? undefined : "2026-10-16"}>
         <CalendarNext data-part="next" />
         <CalendarGrid>
@@ -92,7 +94,7 @@ const argsOf = (ref, args) => {
 window.steps = {
   act: (rest) => {
     told = []
-    const steps = rest.split("; ").map((line) => {
+    const steps = rest.replaceAll("/", "\n").split("; ").map((line) => {
       const [ref, action, ...args] = line.split("|")
       return { ref, action, args: argsOf(ref, args) }
     })
@@ -100,4 +102,4 @@ window.steps = {
   },
 }
 
-window.snapshot = () => ({ told: (keeps ? told : told.splice(0)).join("; ") })
+window.snapshot = () => ({ told: (keeps ? told : told.splice(0)).join("; ").replaceAll("\n", "/") })
