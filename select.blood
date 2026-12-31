@@ -156,6 +156,8 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
 pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Select.Event) -> Msg) needs { Places } {
     let (focus, glide_steps, before) = (change.focus, change.glide_steps, change.searched_from.clone())
     let (was_open, was_drawn) = (s.is_open(), !(s.popup.phase is .Closed))
+    let (reason, source) = (change.reason, change.source)
+    let is_seen = change.values is .Some(_) || change.open is .Some(_)
     s = change.next
     if change.open == .Some(false) {
         s.closed_reason = change.reason
@@ -169,6 +171,7 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
     }
     change.popup.open = change.open
     s.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
+    if is_seen { report(reason, source) }
     if was_drawn && s.popup.phase is .Closed && !s.query.is_empty() { cmds.send(wrap(.Closed)) }
     if s.is_open() && !was_open {
         s.list.highlighted = change.start
@@ -194,7 +197,8 @@ pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Ev
     let id = last_part(v)
     watch(id)
     let is_held = s.press is .Some(_)
-    v.describe((if s.is_open() { ui.EXPANDED } else { 0u8 }) | (if s.disabled { ui.DISABLED } else { 0u8 }), "")
+    describe_opener(mut v, s.is_open(), popup_content_id(s.popup))
+    if s.disabled { v.describe(ui.DISABLED, "") }
     v.on_click(wrap(.Popup(.Activated { id })))
     v.on_input { move input =>
         let is_ours = match input.kind {

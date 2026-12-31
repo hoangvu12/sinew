@@ -67,6 +67,7 @@ pub fn RadioGroup.propose(r: RadioGroup, move event: RadioGroup.Event) -> RadioG
 
 /// Carries out what [[RadioGroup.propose]] returned.
 pub fn RadioGroup.apply<Msg>(mut r: RadioGroup, change: RadioGroup.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(_) { report(change.reason, change.source) }
     if change.value is .Some(value) {
         r.direction = r.direction_to(value)
         r.value = .Some(value.clone())

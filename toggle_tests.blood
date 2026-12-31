@@ -30,7 +30,7 @@ priv fn toggle_draw(p: TogglePage, mut v: ui.View<ToggleMsg>) {
     }
 }
 
-priv fn toggle_on(mut p: TogglePage, msg: ToggleMsg) {
+priv fn toggle_on(mut p: TogglePage, msg: ToggleMsg) needs { Places } {
     let .Button(event) = msg else { return }
     let change = p.toggle.on(event)
     if change.pressed is .Some(_) { p.events.push("${reason_word(change.reason)} ${source_word(change.source)}") }

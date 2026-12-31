@@ -210,6 +210,7 @@ pub fn Resizable.propose(r: Resizable, move event: Resizable.Event) -> Resizable
 /// Carries out what [[Resizable.propose]] returned.
 pub fn Resizable.apply<Msg>(mut r: Resizable, move change: Resizable.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
     if !change.focus.is_none() { cmds.focus(change.focus) }
+    if change.commit is .Some(_) || change.layout is .Some(_) { report_until_commit(change.commit, change.reason, change.source) }
     let before = r.sizes()
     r = change.next
     let .Some(layout) = change.layout else { return }

@@ -27,7 +27,7 @@ priv fn group_draw(p: GroupPage, mut v: ui.View<CheckboxGroup.Event>) {
     }
 }
 
-priv fn group_on(mut p: GroupPage, event: CheckboxGroup.Event) {
+priv fn group_on(mut p: GroupPage, event: CheckboxGroup.Event) needs { Places } {
     let change = p.group.on(event, p.items)
     if change.values is .Some(_) { p.events.push("${reason_word(change.reason)} ${source_word(change.source)}") }
 }

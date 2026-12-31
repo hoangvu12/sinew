@@ -117,6 +117,7 @@ pub fn NumberInput.propose(n: NumberInput, move event: NumberInput.Event) -> Num
 /// Carries out what [[NumberInput.propose]] returned. Typed text stays when its number is refused.
 pub fn NumberInput.apply<Msg>(mut n: NumberInput, move change: NumberInput.Change, mut cmds: ui.Cmds<Msg>, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
     if change.takes_focus { focus_field(n.name, mut cmds) }
+    if change.commit is .Some(_) || change.next.field.value != n.field.value || change.value is .Some(_) { report_until_commit(change.commit, change.reason, change.source) }
     let value = change.value ?? n.value
     n = change.next
     match change.later {
@@ -146,6 +147,7 @@ pub fn NumberInput.focus<Msg>(n: NumberInput, mut cmds: ui.Cmds<Msg>) needs { Pl
 pub fn NumberInput.text_field<Msg>(n: NumberInput, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move NumberInput.Event) -> Msg) needs { Places } {
     v.text_field(key, label, n.field, spec) { move edit => wrap(.Field(edit)) }
     Places.name_part(field_name(n.name), v.last_id())
+    note_part(v.last_id()) { mut note => note.amount = .Some(Amount { now: n.value, min: n.range.min, max: n.range.max }) }
     v.on_input { move input => if n.wants(input) { .Send(wrap(.Control(input))) } else { .Pass } }
     if n.disabled { v.describe(ui.DISABLED, n.field.value) }
 }

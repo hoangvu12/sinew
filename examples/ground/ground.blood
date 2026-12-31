@@ -233,7 +233,7 @@ fn storage(p: Palette, mut v: ui.View<Msg>) {
     }
 }
 
-fn agreement(s: State, p: Palette, mut v: ui.View<Msg>) {
+fn agreement(s: State, p: Palette, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.row("agreement", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
         box_face("terms", s.terms.checked, p, mut v)
         s.terms.part(mut v) { move event => .Terms(event) }

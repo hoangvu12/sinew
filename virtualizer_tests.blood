@@ -1,6 +1,6 @@
 namespace sinew
 
-priv enum RowsMsg {
+priv enum LinesMsg {
     Rows(Virtualizer.Event)
     Focused { row: i64 }
     Add { count: i64 }
@@ -12,7 +12,7 @@ priv enum RowsMsg {
     LetGo
 }
 
-priv struct RowsPage {
+priv struct LinesPage {
     list: Virtualizer
     hides_rows: bool
     rows: Vec<i64>
@@ -20,26 +20,26 @@ priv struct RowsPage {
     log: Vec<str> = []
 }
 
-priv fn RowsPage.open(settings: Settings) -> RowsPage {
+priv fn LinesPage.open(settings: Settings) -> LinesPage {
     let list = Virtualizer.new("list", 50.0)
     list.sticks_to_bottom = settings.is_on("log")
     let count = if settings.is_given("count") { number(settings.text("count")).to_i64() } else { 100 }
-    RowsPage { list, hides_rows: settings.is_on("moves"), rows: [row for row in 0i64..count] }
+    LinesPage { list, hides_rows: settings.is_on("moves"), rows: [row for row in 0i64..count] }
 }
 
-priv fn RowsPage.keys(p: RowsPage) -> Vec<str> { ["$row" for row in p.rows] }
+priv fn LinesPage.keys(p: LinesPage) -> Vec<str> { ["$row" for row in p.rows] }
 
-priv fn RowsPage.height(p: RowsPage, row: i64) -> f32 {
+priv fn LinesPage.height(p: LinesPage, row: i64) -> f32 {
     30.0 + ((row * 7 % 5 + 5) % 5).to_f32() * 10.0 + (if p.tall.contains(row) { 50.0 } else { 0.0 })
 }
 
-impl TestPage<RowsMsg> for RowsPage {
-    fn part(_p: RowsPage, name: str) -> ui.Id {
+impl TestPage<LinesMsg> for LinesPage {
+    fn part(_p: LinesPage, name: str) -> ui.Id {
         let list = ui.key("layers").child("page").child("line").child("list")
         if name == "list" { list } else { list.child(name) }
     }
 
-    fn step(_p: RowsPage, word: str, rest: str) -> Option<RowsMsg> {
+    fn step(_p: LinesPage, word: str, rest: str) -> Option<LinesMsg> {
         let (first, second) = first_word(rest)
         let count = number(first).to_i64()
         match word {
@@ -60,7 +60,7 @@ impl TestPage<RowsMsg> for RowsPage {
     }
 }
 
-priv fn RowsPage.draw(p: RowsPage, mut v: ui.View<RowsMsg>) needs { Places } {
+priv fn LinesPage.draw(p: LinesPage, mut v: ui.View<LinesMsg>) needs { Places } {
     layers(mut v) { mut v =>
         v.col("page", ui.Box.fill()) { mut v =>
             v.spacer("above", .Fill, .Fixed { pt: 100.0 })
@@ -78,7 +78,7 @@ priv fn RowsPage.draw(p: RowsPage, mut v: ui.View<RowsMsg>) needs { Places } {
     }
 }
 
-priv fn RowsPage.on(mut p: RowsPage, move msg: RowsMsg, mut cmds: ui.Cmds<RowsMsg>) needs { Places } {
+priv fn LinesPage.on(mut p: LinesPage, move msg: LinesMsg, mut cmds: ui.Cmds<LinesMsg>) needs { Places } {
     let keys = p.keys()
     match move msg {
         .Rows(event) => {
@@ -104,11 +104,11 @@ priv fn RowsPage.on(mut p: RowsPage, move msg: RowsMsg, mut cmds: ui.Cmds<RowsMs
     }
 }
 
-priv fn RowsPage.log_more(mut p: RowsPage, is_near_end: bool) {
+priv fn LinesPage.log_more(mut p: LinesPage, is_near_end: bool) {
     if is_near_end && !p.list.sticks_to_bottom { p.log.push("more after ${p.rows.len()}") }
 }
 
-priv fn RowsPage.snapshot(mut w: TestWindow<RowsPage, RowsMsg>) -> str needs { Places } {
+priv fn LinesPage.snapshot(mut w: TestWindow<LinesPage, LinesMsg>) -> str needs { Places } {
     let (first, last) = ("", "")
     for row in w.page.rows {
         let .Some(rect) = w.scene.rect_of(w.page.part("$row")) else { continue }
@@ -134,7 +134,7 @@ test "a long list and a log do what UI SDK's do" {
         let found = ""
         for one in recorded_cases("virtualizer")? {
             provide { Places.Live } {
-                found.push(first_difference(one, RowsPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => RowsPage.snapshot(mut w) })
+                found.push(first_difference(one, LinesPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => LinesPage.snapshot(mut w) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)
