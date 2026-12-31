@@ -2,8 +2,8 @@ Package {
     name: "dates"
     entry: "dates.main"
     deps: [
-        Dep { name: "sinew" },
-        Dep { name: "sinew.windows", allow_ffi: true },
+        Dep { name: "sinew", caps: [.Env, .Fs] },
+        Dep { name: "sinew.windows", allow_ffi: true, caps: [.Env, .Fs] },
         Dep { name: "motion", source: .Blood },
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
