@@ -29,6 +29,7 @@ priv struct Control {
     checked: Option<CheckedState> = .None
     open: Option<bool> = .None
     items: Vec<str> = []
+    disabled_items: Vec<str> = []
     min: f32 = 0.0
     max: f32 = 0.0
     disabled: bool = false
@@ -305,7 +306,7 @@ priv fn add_choice_item(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, Pa
     let words = name_of(decl, said, at)
     let flags = said[at].flags
     if (flags & (ui.CHECKED | ui.SELECTED)) != 0 { controls[index].chosen.push(words.clone()) }
-    if (flags & ui.DISABLED) == 0 { controls[index].disabled = false }
+    if (flags & ui.DISABLED) == 0 { controls[index].disabled = false } else { controls[index].disabled_items.push(words.clone()) }
     controls[index].items.push(words)
     controls[index].parts.push(decl.id[at])
     if controls[index].held is .None { controls[index].value = .Some(std.text.join(controls[index].chosen.clone(), ", ")) }

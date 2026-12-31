@@ -568,7 +568,12 @@ priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentR
             .Write(args[0].clone())
         }
         _ => {
-            if !control.items.is_empty() { for label in chosen_labels(control.items, args) { let _ = item_named(control, control.items, label)? } }
+            if !control.items.is_empty() {
+                for label in chosen_labels(control.items, args) {
+                    let item = control.items[item_named(control, control.items, label)?].clone()
+                    if control.disabled_items.contains(item) && !control.chosen.contains(item) { fail AgentRefusal { message: "\"$item\" in ${called(control)} is disabled now." } }
+                }
+            }
             .Choose(args.to_vec())
         }
     }

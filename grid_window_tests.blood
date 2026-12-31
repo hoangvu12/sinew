@@ -68,6 +68,13 @@ test "an agent swaps an item of a choice that is full, and finds the taken one a
         let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: ["One", "Four"] }])
         play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
         assert window.page.picked == [3, 0]
+        let _ = take_events()
+        let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: ["One", "Two"] }])
+        play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
+        assert window.page.picked == [3, 0]
+        for event in take_events() {
+            if event is .Acted { result, .. } { assert result.error is .Some(error) && error.message.contains("\"Two\" in") && error.message.contains("is disabled now") }
+        }
         let _ = agent_act([AgentStep { ref: "Seats", action: "setValue", args: ["Five"] }])
         play_seats(mut window, [.Wait { time: std.time.seconds(2) }])?
         assert window.page.picked == [4]
