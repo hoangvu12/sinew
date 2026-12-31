@@ -78,7 +78,7 @@ priv fn first_difference<P: TestPage<Msg>, Msg: std.Clone + std.Storable>(
         run_acts(mut window, move acts, draw, on)
         let seen = snapshot(mut window)
         if is_animated && !recorded.step.starts_with("wait") { continue }
-        if seen != recorded.wanted {
+        if !is_within(seen, recorded.wanted, number(one.settings.text("within"))) {
             return "${one.name}, ${recorded.step}\n  UI SDK ${recorded.wanted}\n  Sinew  $seen\n"
         }
     }
@@ -387,6 +387,17 @@ priv fn number(text: str) -> f32 {
 
 priv fn whole(value: f32) -> i64 {
     std.f32.floor(value + 0.5).to_i64()
+}
+
+priv fn is_within(seen: str, wanted: str, distance: f32) -> bool {
+    let (ours, theirs) = (seen.replace(",", " ").split(" "), wanted.replace(",", " ").split(" "))
+    if ours.len() != theirs.len() { return false }
+    for i in 0..ours.len() {
+        if ours[i] == theirs[i] { continue }
+        let far = std.f32.abs((std.num.parse_f32(ours[i]) ?? -1.0e6) - (std.num.parse_f32(theirs[i]) ?? 1.0e6))
+        if far > distance { return false }
+    }
+    true
 }
 
 priv fn joined(words: [str], between: str) -> str {

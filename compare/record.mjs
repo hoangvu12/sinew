@@ -76,7 +76,7 @@ const words = {
   },
 }
 
-function play(page, step) {
+function play(page, step, words) {
   const [word] = step.split(" ", 1)
   const rest = step.slice(word.length + 1)
   if (words[word]) return words[word](page, rest)
@@ -86,7 +86,7 @@ function play(page, step) {
 const settle = (page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))))
 
-async function recordCase(browser, { style, script, origin }, [name, settings, steps]) {
+async function recordCase(browser, { style, script, origin, words: own, within }, [name, settings, steps]) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 }, reducedMotion: "reduce" })
   if (origin) {
     await page.route(origin, (route) => route.fulfill({ contentType: "text/html", body: "" }))
@@ -98,6 +98,7 @@ async function recordCase(browser, { style, script, origin }, [name, settings, s
   await settle(page)
   const lines = [`case ${name}`]
   for (const [key, value] of Object.entries(settings)) lines.push(`set ${key} ${[].concat(value).join(",")}`)
+  if (within) lines.push(`set within ${within}`)
   const now = () => page.evaluate(() => Math.round(performance.now()))
   let typedAt = -Infinity
   for (const step of steps) {
@@ -107,7 +108,7 @@ async function recordCase(browser, { style, script, origin }, [name, settings, s
       typedAt = await now()
     }
     const at = await now()
-    if ((await play(page, step)) === "skipped") continue
+    if ((await play(page, step, { ...words, ...own })) === "skipped") continue
     await settle(page)
     const seen = await page.evaluate(() => window.snapshot())
     lines.push(`do ${at} ${step}`, `is ${Object.values(seen).join(" | ")}`)
