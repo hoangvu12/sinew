@@ -159,8 +159,8 @@ priv fn NavigationPage.draw_panel(p: NavigationPage, mut v: ui.View<NavigationMs
         placed(mut v, "list at", ui.Rect.new(10.0, 70.0, 80.0, 54.0)) { mut v =>
             v.stack("list", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 for at in 0..2u64 {
-                    let value = INNER_ITEMS[at]
-                    place(mut v, value, value, ui.Rect.new(0.0, at.to_f32() * 30.0, 80.0, 24.0)) { mut v => p.inner.trigger(mut v, value) { move event => .Inner(event) } }
+                    let inner = INNER_ITEMS[at]
+                    place(mut v, inner, inner, ui.Rect.new(0.0, at.to_f32() * 30.0, 80.0, 24.0)) { mut v => p.inner.trigger(mut v, inner) { move event => .Inner(event) } }
                 }
             }
             p.inner.list(mut v) { move event => .Inner(event) }

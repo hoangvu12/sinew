@@ -228,7 +228,7 @@ pub fn NavigationMenu.trigger<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value
     v.on_input { move input =>
         let is_ours = match input.kind {
             .Down { button: .Left, .. } | .Key { key: .Enter | .Space, .. } | .Move | .Leave => true
-            .Key { key, .. } => !input.mods.shift && !has_command_key(input.mods) && is_enter_key(key, is_vertical, is_right_to_left)
+            .Key { key, .. } => !input.mods.shift && !has_command_key(input.mods) && (if is_vertical { bar_arrow(key, is_right_to_left) > 0 } else { key is .Down })
             _ => false
         }
         if is_ours { .Send(wrap(.Trigger { value: value.clone(), input, is_right_to_left })) } else { .Pass }
@@ -310,10 +310,6 @@ priv fn NavigationMenu.row(n: NavigationMenu) -> Vec<str> needs { Places } {
     let row: Vec<str> = []
     for id in Places.seen().tabs { for part in n.parts(.Trigger) { if part.id == id { row.push(part.payload.clone()) } } }
     row
-}
-
-priv fn is_enter_key(key: ui.KeyIn, is_vertical: bool, is_right_to_left: bool) -> bool {
-    if is_vertical { bar_arrow(key, is_right_to_left) > 0 } else { key is .Down }
 }
 
 priv fn listen_to_steps<Msg>(mut v: ui.View<Msg>, inside: ui.Id, orientation: Orientation, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
