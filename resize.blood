@@ -96,6 +96,10 @@ priv struct ResizeStart {
     y: f32
 }
 
+pub fn Resize.new() -> Resize {
+    Resize {}
+}
+
 /// The handle being dragged on a box.
 pub fn Resize.dragging(r: Resize, key: str) -> Option<ResizeHandle> {
     if r.draft is .Some(draft) && draft.key == key { .Some(draft.handle) } else { .None }
@@ -115,8 +119,9 @@ pub fn Resize.handle<Msg>(r: Resize, mut v: ui.View<Msg>, item: ResizeItem, hand
 
 /// Makes the part drawn last empty space, where a drag draws `item`: a new box, which counts its
 /// place from the part's top left corner. Shift keeps it square.
-pub fn Resize.surface<Msg>(r: Resize, mut v: ui.View<Msg>, item: ResizeItem, wrap: (move Resize.Event) -> Msg) {
+pub fn Resize.surface<Msg>(r: Resize, mut v: ui.View<Msg>, item: ResizeItem, wrap: (move Resize.Event) -> Msg) needs { Places } {
     let scale = r.scale
+    Places.pass_over(last_part(v), .Always)
     v.on_input { move input =>
         if r.drag.wants(input) { .Send(wrap(.Surface { item: item.clone(), x: input.x / scale, y: input.y / scale, input })) } else { .Pass }
     }

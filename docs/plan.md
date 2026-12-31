@@ -69,8 +69,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `createMove`, `createResize`, `createSwipeActions`, `bindHold`, `bindRepeat`, `createArea`, `createSpans`, `stackSpans`, `isSpanFree`, `createPreview` | Planned, 1 |
-| `moveMessage`, `resizeMessage`, `spansMessage` | Planned, 1 |
+| `createMove`, `createResize`, `createSwipeActions`, `bindHold`, `bindRepeat`, `createArea`, `createSpans`, `stackSpans`, `isSpanFree`, `createPreview` | Done |
+| `moveMessage`, `resizeMessage`, `spansMessage` | Done |
 
 ### Lists and trees
 
@@ -84,9 +84,10 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `animateIn`, `animateOut` | Done for popups (`Popup.progress`, `Popup.exit`). For everything else, 1 |
-| `bindPanel` | Planned, 1 |
-| `createVelocityTracker`, `projectDistance`, `solveSpring`, `rubberBand`, `sectorOf` | Planned, 1 |
+| `animateIn`, `animateOut` | Done, as `Popup.progress` and `Popup.exit` for popups and `Presence` for everything else |
+| `bindPanel` | Done, as `Panel` |
+| `createVelocityTracker`, `projectDistance`, `rubberBand`, `sectorOf` | Done |
+| `solveSpring` | Left out. Blood's `motion.sample` gives the same numbers |
 | `hiddenAttrs`, `bindFindable`, `supportsHiddenUntilFound` | Left out. They serve the browser's own page search |
 
 ### Popups and layers
@@ -168,7 +169,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |
 | `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
 | `textarea` | Waits for Blood, which can't edit several lines on the desktop |
-| `slider`, `resizable`, `scroll-area` | Planned, 1 |
+| `slider`, `resizable`, `scroll-area` | Done |
 | `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
 | `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
 | `drawer`, `toast`, `carousel`, `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |

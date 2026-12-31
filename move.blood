@@ -71,6 +71,10 @@ pub struct Move {
     priv start_y: f32 = 0.0
 }
 
+pub fn Move.new() -> Move {
+    Move {}
+}
+
 pub fn Move.is_dragging(m: Move, key: str) -> bool {
     m.draft is .Some(draft) && draft.keys.contains(key)
 }

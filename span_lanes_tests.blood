@@ -1,0 +1,17 @@
+namespace sinew
+
+priv fn lanes_of(given: str) -> str {
+    let spans: Vec<Span> = []
+    for text in given.split(",") {
+        let words = text.split(" ")
+        spans.push(Span { id: "${spans.len()}", track: words[0].clone(), start: parsed(words[1]), end: parsed(words[2]) })
+    }
+    joined(["${place.lane}/${place.lanes}" for place in stack_spans(spans)], ",")
+}
+
+test "spans that overlap share a track like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = table_differences("span_lanes") { _question, given => lanes_of(given[0]) }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
