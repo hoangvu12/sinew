@@ -1,8 +1,15 @@
 import { InputClear, InputGroup } from "./ui-sdk/packages/react/src/input"
 import { Textarea } from "./ui-sdk/packages/react/src/textarea"
+import { createInputHistory } from "./ui-sdk/packages/core/src/foundation/text/input-history"
 import { partOf, report, show, takeReports } from "./page"
 
-function Page({ value = "", disabled, readOnly, clears, shortcut, composes }) {
+const history = createInputHistory({
+  entries: () => ["one", "two\nthree"],
+  read: () => field().value,
+  write: (value) => { field().value = value },
+})
+
+function Page({ value = "", disabled, readOnly, clears, shortcut, composes, recalls }) {
   window.composes = composes
   const field = (
     <Textarea
@@ -12,6 +19,7 @@ function Page({ value = "", disabled, readOnly, clears, shortcut, composes }) {
       disabled={disabled}
       readOnly={readOnly}
       submitShortcut={shortcut}
+      onKeyDown={recalls && ((event) => history.keydown(event.nativeEvent))}
       onSubmit={() => report("submit")}
       onValueChange={(value, { reason }) => reason !== "input-change" && report(reason)}
     />

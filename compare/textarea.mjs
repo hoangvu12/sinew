@@ -28,6 +28,7 @@ export default {
     ["disabled", { value: "one", disabled: true }, ["press field", "press 260,108", "type x", "key Tab"]],
     ["clearing", { value: "one/two/three/four", clears: true }, ["press field", "press before", "press clear", "type a", "key Escape", "press before", "press 260,108"]],
     ["submitting with Ctrl+Enter", { shortcut: "mod+enter" }, ["press field", "type a", "key Enter", "key Control+Shift+Enter", "key Control+Enter"]],
+    ["earlier texts", { recalls: true }, ["press field", "type a draft that is long enough for two", "key ArrowUp", "key ArrowUp", "key ArrowUp", "key ArrowUp", "key ArrowDown", "key Shift+ArrowLeft", "key ArrowDown", "key ArrowDown"]],
     ["composing", { shortcut: "enter", composes: true }, ["press field", "compose ni", "key Enter", "commit ni", "key Enter"]],
   ],
 }

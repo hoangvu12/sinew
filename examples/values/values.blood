@@ -213,8 +213,7 @@ pub fn command(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.row("command", look.frame(mut v)) { mut v =>
             s.command.text_field(mut v, "field", "Type one and press Enter", spec) { move e => .Command(e) }
             v.on_key(.Enter, ui.Mods {}, .Run)
-            v.on_key(.Up, ui.Mods {}, .Recall { key: .Up })
-            v.on_key(.Down, ui.Mods {}, .Recall { key: .Down })
+            s.history.listen(mut v) { key => .Recall { key } }
         }
         for at in 0..std.num.min(s.commands.len(), 4) { look.words(mut v, "ran$at", s.commands[s.commands.len() - 1 - at], look.MUTED, 13.0) }
     }

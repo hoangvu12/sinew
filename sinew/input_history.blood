@@ -21,8 +21,7 @@ pub fn InputHistory.new() -> InputHistory { InputHistory {} }
 
 /// The text `key` would bring back, or `.None` when the key is the field's own. `entries` are the
 /// earlier texts, oldest first. With `keys`, one for each entry, like a message's id, the text shown
-/// keeps its place when entries come or go. Without them any change starts over. In a field of several
-/// lines, ask only when the caret is on the first or the last.
+/// keeps its place when entries come or go. Without them any change starts over.
 pub fn InputHistory.propose(mut h: InputHistory, key: ui.KeyIn, mods: ui.Mods, entries: [str], keys: [str] = []) -> Option<HistoryStep> {
     if !(key is .Up || key is .Down) || mods.shift || mods.ctrl || mods.opt || mods.cmd { return .None }
     if h.entries.view_of() != entries || h.keys.view_of() != keys { h.follow(entries, keys) }
@@ -41,6 +40,18 @@ pub fn InputHistory.apply(mut h: InputHistory, step: HistoryStep, shown: str) {
 /// Starts again from the newest text and forgets edits, as after a message is sent.
 pub fn InputHistory.reset(mut h: InputHistory) {
     h = InputHistory.new()
+}
+
+/// Attaches to the field drawn last. Sends the Up and Down that can bring back a text: in a field of
+/// several lines, Up from the first and Down from the last, and none while its list is open.
+pub fn InputHistory.listen<Msg>(_h: InputHistory, mut v: ui.View<Msg>, wrap: (ui.KeyIn) -> Msg) needs { Places } {
+    let part = last_part(v)
+    let node = v.decl.find(Places.part_named(inner_field(part)) ?? part)
+    let is_busy = v.decl.marks.any { mark => Option.Some(mark.node) == node && mark.flags & (ui.EXPANDED | ui.READ_ONLY) != 0 }
+    let stand = Places.text_stand()
+    if is_busy || stand.is_composing || stand.is_selecting { return }
+    if stand.is_in_first_row { v.on_key(.Up, ui.Mods {}, wrap(.Up)) }
+    if stand.is_in_last_row { v.on_key(.Down, ui.Mods {}, wrap(.Down)) }
 }
 
 priv fn InputHistory.follow(mut h: InputHistory, entries: [str], keys: [str]) {

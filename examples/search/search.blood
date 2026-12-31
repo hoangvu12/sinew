@@ -5,6 +5,7 @@ pub enum Msg {
     City(sinew.Autocomplete.Event)
     Note(sinew.TriggerMenu.Event)
     Message(sinew.TriggerMenu.Event)
+    Recall { key: ui.KeyIn }
     Palette(sinew.Command.Event)
     Dialog(sinew.Popup.Event)
     Keys(sinew.Shortcuts.Event)
@@ -16,6 +17,7 @@ pub struct State {
     note: sinew.TriggerMenu
     message: sinew.TriggerMenu
     messages: Vec<str> = []
+    history: sinew.InputHistory
     palette: sinew.Command
     dialog: sinew.Popup
     keys: sinew.Shortcuts
@@ -85,7 +87,7 @@ pub fn start() -> State {
     note.scroll.padding = 5.0
     message.scroll.padding = 5.0
     palette.scroll.padding = 6.0
-    State { people, city, note, message, palette, dialog, keys: sinew.Shortcuts.new() }
+    State { people, city, note, message, history: sinew.InputHistory.new(), palette, dialog, keys: sinew.Shortcuts.new() }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -138,6 +140,7 @@ pub fn message(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let spec = look.text_area(mut v, .Fixed { pt: 560.0 })
     for at in 0..s.messages.len() { look.paragraph(mut v, "message$at", s.messages[at]) }
     s.message.text_area(mut v, "message", "Write a message", spec) { move e => .Message(move e) }
+    s.history.listen(mut v) { key => .Recall { key } }
 }
 
 pub fn palette(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -262,8 +265,12 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
             let change = s.message.on(move event, mut cmds) { move e => .Message(move e) }
             if change.submits && s.message.field is .Area(text) && text.is_filled() {
                 s.messages.push(text.text())
-                s.message.reset()
+                s.message.set("")
             }
+        }
+        .Recall { key } => if s.message.field is .Area(text) && s.history.propose(key, ui.Mods {}, s.messages) is .Some(earlier) {
+            s.history.apply(earlier, text.text())
+            s.message.set(earlier.text)
         }
         .Palette(event) => {
             let change = s.palette.on(move event, actions(), mut cmds) { move e => .Palette(e) }

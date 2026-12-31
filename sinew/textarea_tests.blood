@@ -2,12 +2,14 @@ namespace sinew
 
 priv enum TextareaMsg {
     Text(Textarea.Event)
+    Recall { key: ui.KeyIn }
     Pressed
 }
 
 priv struct TextareaPage {
     text: Textarea
-    composes: bool
+    settings: Settings
+    history: InputHistory = InputHistory.new()
     log: Vec<str> = []
 }
 
@@ -21,7 +23,7 @@ priv fn TextareaPage.open(settings: Settings) -> TextareaPage {
         "mod+enter" => .Some(.ModEnter)
         _ => .None
     }
-    TextareaPage { text, composes: settings.is_on("composes") }
+    TextareaPage { text, settings: settings.clone() }
 }
 
 impl TestPage<TextareaMsg> for TextareaPage {
@@ -43,6 +45,7 @@ priv fn TextareaPage.draw(p: TextareaPage, mut v: ui.View<TextareaMsg>) needs { 
             let bare = v.style(ui.Style { pad: ui.Insets.all(0.0) })
             v.row("group", ui.Box { w: .Fixed { pt: 240.0 } }) { mut v =>
                 p.text.text_area(mut v, "field", "Message", TextareaSpec { w: .Fixed { pt: 200.0 }, min_h: 32.0, max_h: 80.0, style: bare }) { move e => .Text(move e) }
+                if p.settings.is_on("recalls") { p.history.listen(mut v) { key => .Recall { key } } }
                 v.space()
                 if p.text.escape_clears && p.text.can_clear() {
                     v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
@@ -55,17 +58,24 @@ priv fn TextareaPage.draw(p: TextareaPage, mut v: ui.View<TextareaMsg>) needs { 
 }
 
 priv fn TextareaPage.on(mut p: TextareaPage, move msg: TextareaMsg, mut cmds: ui.Cmds<TextareaMsg>) needs { Places } {
-    if move msg is .Text(event) {
-        let change = p.text.on(move event, mut cmds) { move e => .Text(move e) }
-        if change.submits { p.log.push("submit") }
-        if change.reason is .ClearPress { p.log.push(reason_word(change.reason)) }
+    match move msg {
+        .Text(event) => {
+            let change = p.text.on(move event, mut cmds) { move e => .Text(move e) }
+            if change.submits { p.log.push("submit") }
+            if change.reason is .ClearPress { p.log.push(reason_word(change.reason)) }
+        }
+        .Recall { key } => if p.history.propose(key, ui.Mods {}, ["one", "two\nthree"]) is .Some(step) {
+            p.history.apply(step, p.text.text())
+            p.text.set(step.text)
+        }
+        .Pressed => ()
     }
 }
 
 priv fn TextareaPage.snapshot(mut p: TextareaPage, scene: ui.Scene<TextareaMsg>) -> str needs { Places } {
     let events = joined(p.log, "; ")
     p.log.clear()
-    if p.composes { return events }
+    if p.settings.is_on("composes") { return events }
     let id = Places.part_named(field_name("message")) ?? ui.Id.none()
     let focus = if scene.focused() == id { "field" } else { focused_name(p, scene, ["before", "after", "clear"]) }
     let caret = if focus == "field" && Places.caret() is .Some(now) { "${now.start()},${now.end()}" } else { "-" }

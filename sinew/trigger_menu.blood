@@ -269,20 +269,20 @@ priv fn trigger_menu(name: str, triggers: [Trigger], move field: TriggerField) -
     TriggerMenu { popup, field, triggers: triggers.to_vec() }
 }
 
-/// Empties the field, as after its text was sent.
-pub fn TriggerMenu.reset(mut m: TriggerMenu) {
+/// Shows another text, from code, with the list closed. Empty it after its text was sent.
+pub fn TriggerMenu.set(mut m: TriggerMenu, text: str) {
     m.field = match m.field {
         .Text(input) => {
             let next = input.clone()
-            next.field.set("")
+            next.field.set(text)
             TriggerField.Text(next)
         }
-        .Area(text) => {
-            let next = text.clone()
-            next.set("")
+        .Area(area) => {
+            let next = area.clone()
+            next.set(text)
             TriggerField.Area(next)
         }
-        .Tokens(input) => TriggerField.Tokens(TokenInput.new(input.name))
+        .Tokens(input) => TriggerField.Tokens(TokenInput.new(input.name, [.Text(text.clone())]))
     }
     m.level = .None
     m.left = .None
