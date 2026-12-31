@@ -299,6 +299,6 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live } {
         let now = std.time.local(std.sys.Clock.wall()) catch { _ => return 1 }
-        sinew.run("Sinew values", 790.0, 600.0, start(now.date), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew values", 790.0, 690.0, start(now.date), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }
