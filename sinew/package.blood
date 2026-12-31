@@ -3,9 +3,9 @@ Package {
     version: "0.1.0"
     caps: [.Env, .Fs]
     deps: [
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
-        Dep { name: "ui.app", source: .Blood, allow_ffi: true },
-        Dep { name: "motion", source: .Blood },
-        Dep { name: "image", source: .Blood }
+        Dep { name: "ui", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/ui" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] },
+        Dep { name: "ui.app", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/ui/app" }, allow_ffi: true },
+        Dep { name: "motion", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/motion" } },
+        Dep { name: "image", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/image" } }
     ]
 }
