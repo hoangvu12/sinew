@@ -85,11 +85,10 @@ priv fn SpansPage.draw_days(p: SpansPage, mut v: ui.View<SpansMsg>, style: ui.St
 }
 
 priv fn SpansPage.draw_tracks(p: SpansPage, mut v: ui.View<SpansMsg>, box: ui.Box) needs { Places } {
-    let new_id: Option<str> = if p.draws { .Some("new${p.made}") } else { .None }
     let shown = p.group.shown(p.spans)
     let lanes = stack_spans(shown)
     for day in DAYS {
-        p.group.track(mut v, day, box, new_id.clone(), { move e => .Spans(e) }) { mut v =>
+        p.group.track(mut v, day, box, if p.draws { .Some("new${p.made}") } else { .None }, { move e => .Spans(e) }) { mut v =>
             for index in 0..shown.len() {
                 let span = shown[index]
                 if span.track != day { continue }

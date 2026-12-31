@@ -167,10 +167,10 @@ pub fn Spans.track<Msg>(s: Spans, mut v: ui.View<Msg>, track: str, box: ui.Box, 
             }
         }
     }
-    let .Some(new_id) = new_id else { return }
+    let .Some(called) = new_id else { return }
     Places.pass_over(last_part(v), .Always)
     v.on_input { move input =>
-        if s.drag.wants(input) { .Send(wrap(.Track { track: track.clone(), new_id: new_id.clone(), input, is_rtl })) } else { .Pass }
+        if s.drag.wants(input) { .Send(wrap(.Track { track: track.clone(), new_id: called.clone(), input, is_rtl })) } else { .Pass }
     }
 }
 
