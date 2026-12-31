@@ -6,22 +6,26 @@ import { partOf, show } from "./page.jsx"
 const log = []
 const hours = Array.from({ length: 24 }, (_, at) => `h${at}`)
 
-async function flick() {
+async function throwList() {
   const at = { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: 60 }
-  const send = (type, clientY) => document.querySelector("[data-part=h9]").dispatchEvent(new PointerEvent(type, { ...at, clientY }))
-  send("pointerdown", 150)
-  for (const y of [130, 100, 70]) {
-    await new Promise((done) => setTimeout(done, 16))
-    send("pointermove", y)
+  const start = performance.now()
+  const send = async (type, clientY, ms) => {
+    const event = new PointerEvent(type, { ...at, clientY })
+    Object.defineProperty(event, "timeStamp", { value: start + ms })
+    document.querySelector("[data-part=h9]").dispatchEvent(event)
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
   }
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  send("pointerup", 70)
+  await send("pointerdown", 150, 0)
+  await send("pointermove", 130, 16)
+  await send("pointermove", 100, 32)
+  await send("pointermove", 70, 48)
+  await send("pointerup", 70, 48)
 }
 
 function Page({ value: start = "h9", disabledItems = [], refuses }) {
   const [value, setValue] = useState(start)
   const list = useRef()
-  window.steps = { set: setValue, flick }
+  window.steps = { set: setValue, throw: throwList }
   const passing = useRef(0)
   useLayoutEffect(() => bindScrollPicker(list.current, {
     onSelect: (index, { event }) => {

@@ -1,129 +1,129 @@
 case the wheel picks what passes
 set animated true
-do 318 move 60,150
+do 348 move 60,150
 is - | h9 | -9 | -
-do 435 wheel 100 100
+do 466 wheel 100 100
 is - | h16 | -16 | on the way
-do 1002 wait 900
+do 1032 wait 900
 is - | h16 | -16 | on the way
-do 1934 wheel -10
+do 1966 wheel -10
 is - | h16 | -16 | on the way
-do 2485 wait 900
+do 2516 wait 900
 is - | h16 | -16 | on the way
-do 3418 wheel -2000
+do 3449 wheel -2000
 is - | h0 | 0 | on the way
-do 3968 wait 1200
+do 3999 wait 1200
 is - | h0 | 0 | on the way
 case presses and keys
 set animated true
-do 298 press h10
+do 312 press h10
 is h10 | h10 | -10 | h10 item-press
-do 365 wait 900
+do 380 wait 900
 is h10 | h10 | -10 | h10 item-press
-do 1299 key ArrowDown
+do 1313 key ArrowDown
 is h11 | h11 | -11 | h10 item-press; h11 list-navigation
-do 1349 wait 900
+do 1363 wait 900
 is h11 | h11 | -11 | h10 item-press; h11 list-navigation
-do 2282 key End
+do 2297 key End
 is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation
-do 2332 wait 1300
+do 2346 wait 1300
 is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation
-do 3665 key PageUp
+do 3680 key PageUp
 is h19 | h19 | -19 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation
-do 3715 wait 900
+do 3730 wait 900
 is h19 | h19 | -19 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation
-do 4648 key PageDown
+do 4663 key PageDown
 is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation
-do 4699 key PageDown
+do 4713 key PageDown
 is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation
-do 4749 wait 900
+do 4763 wait 900
 is h23 | h23 | -23 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation
-do 5682 key Home
+do 5696 key Home
 is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation
-do 5732 wait 1300
+do 5746 wait 1300
 is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation
-do 7067 key PageUp
+do 7079 key PageUp
 is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation
-do 7115 wait 900
+do 7130 wait 900
 is h0 | h0 | 0 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation
-do 8049 key PageDown
+do 8063 key PageDown
 is h4 | h4 | -4 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation; h4 list-navigation
-do 8099 wait 900
+do 8112 wait 900
 is h4 | h4 | -4 | h10 item-press; h11 list-navigation; h23 list-navigation; h19 list-navigation; h23 list-navigation; h0 list-navigation; h4 list-navigation
 case a flick
 set animated true
-do 236 flick
+do 327 throw
 is - | h23 | -23 | h10 drag; h11 drag; h12 drag; h23 drag
-do 370 wait 2500
+do 545 wait 2500
 is - | h23 | -23 | h10 drag; h11 drag; h12 drag; h23 drag
 case disabled options
 set animated true
 set disabledItems h10,h11,h12
-do 219 move 60,150
+do 238 move 60,150
 is - | h9 | -9 | -
-do 336 wheel 40
+do 356 wheel 40
 is - | h9 | -9 | -
-do 886 wait 900
+do 906 wait 900
 is - | h9 | -9 | -
-do 1819 wheel 60
+do 1838 wheel 60
 is - | h13 | -13 | -
-do 2369 wait 900
+do 2389 wait 900
 is - | h13 | -13 | -
-do 3303 key Tab
+do 3322 key Tab
 is before | h13 | -13 | -
-do 3352 key Tab
+do 3372 key Tab
 is h13 | h13 | -13 | -
-do 3403 key PageUp
+do 3422 key PageUp
 is h9 | h9 | -9 | h9 list-navigation
-do 3452 wait 900
+do 3472 wait 900
 is h9 | h9 | -9 | h9 list-navigation
-do 4386 down
+do 4406 down
 is h9 | h9 | -9 | h9 list-navigation
-do 4436 move 60,90
+do 4455 move 60,90
 is h9 | h9 | -11 | h9 list-navigation
-do 4553 wait 200
+do 4571 wait 200
 is h9 | h9 | -11 | h9 list-navigation
-do 4786 up
+do 4806 up
 is h13 | h13 | -13 | h9 list-navigation; h13 drag
-do 4836 wait 900
+do 4856 wait 900
 is h13 | h13 | -13 | h9 list-navigation; h13 drag
 case from code
 set animated true
 set value h0
-do 218 move 60,100
+do 253 move 60,100
 is - | h0 | 0 | -
-do 335 down
+do 370 down
 is h0 | h0 | 0 | -
-do 385 move 60,70
+do 421 move 60,70
 is h1 | h1 | -1 | h1 drag
-do 502 wait 200
+do 537 wait 200
 is h1 | h1 | -1 | h1 drag
-do 735 up
+do 770 up
 is h1 | h1 | -1 | h1 drag
-do 785 wait 900
+do 820 wait 900
 is h1 | h1 | -1 | h1 drag
-do 1718 set h20
+do 1754 set h20
 is h20 | h20 | -20 | h1 drag
-do 1768 wait 1300
+do 1804 wait 1300
 is h20 | h20 | -20 | h1 drag
-do 3102 press h19
+do 3137 press h19
 is h19 | h19 | -19 | h1 drag; h19 item-press
-do 3168 wait 900
+do 3204 wait 900
 is h19 | h19 | -19 | h1 drag; h19 item-press
-do 4102 set h3
+do 4138 set h3
 is h3 | h3 | -3 | h1 drag; h19 item-press
-do 4151 wait 1300
+do 4188 wait 1300
 is h3 | h3 | -3 | h1 drag; h19 item-press
 case what is refused
 set animated true
 set refuses true
-do 216 press h10
+do 218 press h10
 is h10 | h9 | -9 | h10 item-press
-do 283 wait 900
+do 285 wait 900
 is h10 | h9 | -9 | h10 item-press
-do 1216 move 60,150
+do 1218 move 60,150
 is h10 | h9 | -9 | h10 item-press
-do 1334 wheel 30
+do 1335 wheel 30
 is h10 | h9 | -10 | h10 item-press
-do 1883 wait 900
+do 1885 wait 900
 is h10 | h9 | -10 | h10 item-press

@@ -31,7 +31,7 @@ impl TestPage<PickerMsg> for PickerPage {
     fn step(_p: PickerPage, word: str, rest: str) -> Option<PickerMsg> {
         match word {
             "set" => .Some(.Set { value: rest.clone() })
-            "flick" => .Some(.Flick)
+            "throw" => .Some(.Flick)
             _ => .None
         }
     }

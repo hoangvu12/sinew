@@ -13,12 +13,16 @@ pub enum Repeat.Report {
 
 /// A press that acts at once and again while it is held, like the arrows of a stepper. It waits
 /// while the mouse is off the part, and goes on when it comes back. Bind and feed it like a [[Hold]].
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Repeat {
     pub hold: Hold = Hold { delay: std.time.millis(400), repeat: .Some(std.time.millis(60)), tolerance: std.f32.INFINITY }
     priv count: u64 = 0
     priv is_inside: bool = true
     priv source: Source = .Mouse
+}
+
+pub fn Repeat.new() -> Repeat {
+    Repeat {}
 }
 
 pub fn Repeat.bind<Msg>(r: Repeat, mut v: ui.View<Msg>, wrap: (move Hold.Event) -> Msg) {

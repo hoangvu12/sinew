@@ -62,7 +62,7 @@ impl TestPage<ResizeMsg> for ResizePage {
     }
 }
 
-priv fn ResizePage.draw(p: ResizePage, mut v: ui.View<ResizeMsg>) {
+priv fn ResizePage.draw(p: ResizePage, mut v: ui.View<ResizeMsg>) needs { Places } {
     let scale = p.resize.scale
     v.col("page", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(40.0) }) { mut v =>
         v.stack("board", ui.Box.fixed(300.0 * scale, 200.0 * scale)) { mut v =>

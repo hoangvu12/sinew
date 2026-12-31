@@ -1,0 +1,102 @@
+namespace sinew
+
+@derive(Eq)
+priv enum AreaMsg {
+    Area(Area.Event)
+    Lock { is_on: bool }
+    Nothing
+}
+
+priv struct AreaPage {
+    area: Area
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn axis_of(words: Vec<str>) -> AreaAxis {
+    AreaAxis { min: parsed(words[0]), max: parsed(words[1]), step: parsed(words[2]), label: words[3].clone() }
+}
+
+priv fn AreaPage.open(settings: Settings) -> AreaPage {
+    let value = settings.words("value")
+    let area = Area.new("surface", AreaValue { x: parsed(value[0]), y: parsed(value[1]) })
+    if settings.is_given("x") { area.x = axis_of(settings.words("x")) }
+    if settings.is_given("y") { area.y = axis_of(settings.words("y")) }
+    AreaPage { area, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<AreaMsg> for AreaPage {
+    fn part(_p: AreaPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("last").child("after")
+            _ => page.child("line").child("way").child("surface").child("thumb").child("reach").child("room").child("thumb")
+        }
+    }
+
+    fn step(_p: AreaPage, word: str, rest: str) -> Option<AreaMsg> {
+        if word == "lock" { return .Some(.Lock { is_on: rest == "on" }) }
+        if word != "set" { return .None }
+        let sides = rest.split(",")
+        .Some(.Area(.Set { value: AreaValue { x: parsed(sides[0]), y: parsed(sides[1]) } }))
+    }
+}
+
+priv fn AreaPage.draw(p: AreaPage, mut v: ui.View<AreaMsg>) needs { Places } {
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box { pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("way", ui.Box { w: .Fixed { pt: 200.0 }, style: inner }) { mut v =>
+                p.area.surface(mut v, ui.Box.fixed(200.0, 100.0), { move e => .Area(e) }) { mut v =>
+                    p.area.thumb(mut v, ui.Size { w: 20.0, h: 20.0 }, "Point", .None, { move e => .Area(e) }) { mut v => v.space() }
+                }
+            }
+        }
+        v.space()
+        v.row("last", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn point_text(value: AreaValue) -> str {
+    let format = NumberFormat { max_decimals: .Some(2) }
+    "${format_number(value.x, format)},${format_number(value.y, format)}"
+}
+
+priv fn AreaPage.on(mut p: AreaPage, move msg: AreaMsg, mut cmds: ui.Cmds<AreaMsg>) needs { Places } {
+    match move msg {
+        .Area(event) => {
+            let change = p.area.on(event, mut cmds)
+            if change.value is .Some(value) { p.log.push("value ${point_text(value)} ${reason_word(change.reason)}") }
+            if change.commit is .Some(commit) { p.log.push("commit ${point_text(commit.value)} ${reason_word(commit.reason)}") }
+        }
+        .Lock { is_on } => p.area.disabled = is_on
+        .Nothing => ()
+    }
+}
+
+priv fn AreaPage.snapshot(mut p: AreaPage, scene: ui.Scene<AreaMsg>) -> str needs { Places } {
+    let thumb = scene.rect_of(p.part("thumb")) ?? ui.Rect.zero()
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${whole(thumb.x)},${whole(thumb.y)} | ${p.area.text()} | ${focused_name(p, scene, ["before", "after", "thumb"])} | $events"
+}
+
+test "an area does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("area")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, AreaPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

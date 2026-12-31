@@ -20,6 +20,10 @@ priv struct Sample {
     position: f32
 }
 
+pub fn VelocityTracker.new() -> VelocityTracker {
+    VelocityTracker {}
+}
+
 pub fn VelocityTracker.add(mut t: VelocityTracker, time_ns: u64, position: f32) {
     if !t.samples.is_empty() && time_ns <= t.samples[t.samples.len() - 1].time_ns { return }
     let horizon = t.horizon.ns.to_u64()
@@ -101,6 +105,10 @@ pub struct Presence {
 @derive(Copy, Eq)
 pub struct Presence.Event {
     priv turn: u64
+}
+
+pub fn Presence.new() -> Presence {
+    Presence {}
 }
 
 pub fn Presence.is_open(p: Presence) -> bool {
