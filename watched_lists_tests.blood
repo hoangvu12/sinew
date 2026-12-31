@@ -118,11 +118,7 @@ priv fn PicksPage.on(mut p: PicksPage, move msg: PicksMsg, mut cmds: ui.Cmds<Pic
 }
 
 priv fn picks_told() -> str needs { Places } {
-    let changes: Vec<str> = []
-    for event in take_events() {
-        if event is .Changed(change) { changes.push("${change.label} ${change.previous}>${change.value} ${reason_word(change.reason)} ${source_word(change.source)}") }
-    }
-    joined(changes, "; ")
+    joined([agent_told(event) for event in take_events()], "; ")
 }
 
 test "watching lists, trees and waterfalls tells what UI SDK's observe tells" {

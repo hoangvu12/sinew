@@ -98,7 +98,7 @@ priv fn LinesPage.on(mut p: LinesPage, move msg: LinesMsg, mut cmds: ui.Cmds<Lin
         }
         .Take { row } => p.rows = p.rows.filter { other => other != row }
         .Grow { row } => p.tall.push(row)
-        .Show { row, align } => p.log_more(p.list.scroll_to(keys, "$row", align))
+        .Show { row, align } => p.list.scroll_to(keys, "$row", align)
         .Bottom { is_smooth } => p.list.scroll_to_bottom(keys, is_smooth, mut cmds) { move event => .Rows(event) }
         .LetGo => p.list.release(keys)
     }
