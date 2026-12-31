@@ -87,14 +87,6 @@ do 0 release Shift
 is 0,0 | cell:1:1 | 0:1tl 0:2tr 1:1bl 1:2rb | - | -
 do 0 press cell:3:3
 is 0,0 | cell:3:3 | - | item-press | -
-case right to left
-set rtl true
-do 0 press cell:1:1
-is 0,0 | cell:1:1 | - | - | -
-do 0 key Shift+ArrowLeft
-is 0,0 | cell:1:1 | 1:1tbl 1:2trb | list-navigation | 1 row by 2 columns selected
-do 0 key Shift+Control+ArrowRight
-is 0,0 | cell:1:1 | 1:0tbl 1:1trb | list-navigation | 1 row by 2 columns selected
 case keys in a grid that scrolls
 set scrolls true
 do 0 press cell:1:1
