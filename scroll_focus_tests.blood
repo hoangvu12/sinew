@@ -173,6 +173,10 @@ priv fn StorePage.does(mut w: TestWindow<StorePage, StoreMsg>, move acts: Vec<Te
     w.play(move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
 }
 
+priv fn StorePage.hears(mut w: TestWindow<StorePage, StoreMsg>, move inputs: Vec<ui.Input>) needs { Places } {
+    run_acts(mut w, [.Input(input.clone()) for input in inputs], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+}
+
 test "showing a part scrolls its own area, and not the page around it" {
     provide { Places.Live } {
         let w = test_window<StorePage, StoreMsg>(StorePage {})
@@ -202,5 +206,18 @@ test "Tab passes what is faded out of view, and stays in a dialog over it" {
         StorePage.does(mut w, [.Send(.Ask), .Key { name: "Tab" }])?
         assert w.focused() == popup_content_id(w.page.help).child("close")
         assert w.page.list.is_at_end() && w.page.page.is_at_end()
+    }
+}
+
+test "a second Tab before the next frame scrolls to where focus is by then" {
+    provide { Places.Live } {
+        let w = test_window<StorePage, StoreMsg>(StorePage {})
+        StorePage.does(mut w, [.Send(.Page(.To { axis: .Vertical, offset: 250.0 })), .Send(.Focus { name: "item3" })])?
+        StorePage.hears(mut w, [.Key { key: .Tab }])
+        let looked = look_at(mut w.scene, true, w.now_ns)
+        StorePage.hears(mut w, looked.inputs.clone())
+        StorePage.does(mut w, [.Key { name: "Tab" }])?
+        assert w.focused() == StorePage.inside(w.page.list).child("item5")
+        assert w.page.list.offset() == 82.0
     }
 }

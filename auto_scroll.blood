@@ -68,7 +68,7 @@ priv fn roll<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Inpu
                 is_along = true
             }
         }
-        if scroll_node(mut scene, shift, mut inputs) { next.has_scrolled = true }
+        if scroll_node(mut scene, shift, false, mut inputs) { next.has_scrolled = true }
         at = scroller_above(scene, i)
     }
     Places.note_roll(.Some(next))

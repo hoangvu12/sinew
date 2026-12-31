@@ -8,6 +8,14 @@ pub struct Scroller {
     pub window: ui.Id
 }
 
+/// How far a [[ScrollArea]] scrolls, from where it is or from where it was drawn last.
+@derive(Copy, Eq)
+pub struct Nudge {
+    priv dx: f32
+    priv dy: f32
+    priv is_from_drawn: bool
+}
+
 /// A part to be shown by scrolling what is around it, up to `within`.
 @derive(Copy, Eq)
 pub struct Showing {
@@ -83,7 +91,7 @@ priv fn show_part<Msg>(mut scene: ui.Scene<Msg>, showing: Showing, rule: ShowRul
     let .Some(node) = scene.slab.v.decl.find(showing.part) else { return false }
     let .Some(shifts) = shifts_to(scene, node.to_u64(), rule, showing.within) else { return false }
     let has_scrolled = false
-    for shift in shifts { if scroll_node(mut scene, shift, mut inputs) { has_scrolled = true } }
+    for shift in shifts { if scroll_node(mut scene, shift, true, mut inputs) { has_scrolled = true } }
     has_scrolled
 }
 
@@ -136,11 +144,11 @@ priv fn scroll_reach<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<ScrollReach
     })
 }
 
-priv fn scroll_node<Msg>(mut scene: ui.Scene<Msg>, shift: ScrollShift, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+priv fn scroll_node<Msg>(mut scene: ui.Scene<Msg>, shift: ScrollShift, is_from_drawn: bool, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     if shift.dx == 0.0 && shift.dy == 0.0 { return false }
     let id = scene.slab.v.decl.id[shift.node]
     if area_at(id) is .Some(area) {
-        Places.nudge(area.name, shift.dx, shift.dy)
+        Places.nudge(area.name, Nudge { dx: shift.dx, dy: shift.dy, is_from_drawn })
         inputs.push(.Key { key: nudge_key(area.name) })
         return true
     }

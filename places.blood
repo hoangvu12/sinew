@@ -2,7 +2,7 @@ namespace sinew
 
 /// Where parts are in the window, as they were last drawn. Sinew's parts ask it while they are
 /// drawn and when something happens to them, and so can the app's own. [[run]] keeps it up to
-/// date; an app with a loop of its own calls [[look]].
+/// date; an app with a loop of its own calls [[next]].
 ///
 /// A part is known from the frame after the first time someone asked for it.
 pub service Places {
@@ -104,9 +104,9 @@ pub service Places {
     /// Notes a [[ScrollArea]] that is drawn.
     fn add_scroller(scroller: Scroller)
     fn scrollers() -> Vec<Scroller>
-    /// Has a [[ScrollArea]] scroll by so many points, once it hears of it.
-    fn nudge(area: ui.Id, dx: f32, dy: f32)
-    fn take_nudge(area: ui.Id) -> (f32, f32)
+    /// Has a [[ScrollArea]] scroll, once it hears of it.
+    fn nudge(area: ui.Id, nudge: Nudge)
+    fn take_nudge(area: ui.Id) -> Option<Nudge>
     fn roll() -> Option<Roll>
     fn note_roll(roll: Option<Roll>)
     /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
@@ -264,7 +264,7 @@ priv struct Known {
     shown: Vec<Showing> = []
     kept_shown: Map<ui.Id, ui.Id> = Map.new()
     scrollers: Vec<Scroller> = []
-    nudges: Map<ui.Id, (f32, f32)> = Map.new()
+    nudges: Map<ui.Id, Nudge> = Map.new()
     roll: Option<Roll> = .None
     repeats_move: bool = false
     caret: Option<Caret> = .None
@@ -596,17 +596,18 @@ pub layer Places.Live: Places, System {
     fn scrollers() -> Vec<Scroller> {
         known.with { mut k => k.scrollers.clone() }
     }
-    fn nudge(area: ui.Id, dx: f32, dy: f32) {
+    fn nudge(area: ui.Id, nudge: Nudge) {
         known.with { mut k =>
-            let (across, along) = k.nudges.lookup(area) ?? (0.0, 0.0)
-            k.nudges.insert(area, (across + dx, along + dy))
+            let next = nudge
+            if !nudge.is_from_drawn && k.nudges.lookup(area) is .Some(held) { next = Nudge { dx: held.dx + nudge.dx, dy: held.dy + nudge.dy, ..held } }
+            k.nudges.insert(area, next)
         }
     }
-    fn take_nudge(area: ui.Id) -> (f32, f32) {
+    fn take_nudge(area: ui.Id) -> Option<Nudge> {
         known.with { mut k =>
-            let by = k.nudges.lookup(area) ?? (0.0, 0.0)
+            let nudge = k.nudges.lookup(area)
             let _ = k.nudges.remove(area)
-            by
+            nudge
         }
     }
     fn roll() -> Option<Roll> {
@@ -795,11 +796,93 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
     scene.eph.focus_to(ui.Id.none())
 }
 
-/// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved or [[System]] has a new answer. Takes focus from them while another window is in
-/// front, and has a screen reader say what was announced. Call it after every
-/// [[ui.app.Runner.next]].
-pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
+/// [[ui.app.Runner.next]] for an app that draws Sinew's parts in a runner's only window, `id`. It
+/// also notes where they were drawn, and draws the window once more when something moved or
+/// [[System]] has a new answer. Takes focus from them while another window is in front, and has a
+/// screen reader say what was announced.
+@inline
+pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut runner: ui.app.Runner<WinId, Msg>,
+    id: WinId,
+    mut state: S,
+    shell: |S, mut ui.app.Shell<WinId, Msg>| -> (),
+    draw: |WinId, S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> bool from {} needs { ui.WindowHost, Places, System } {
+    if runner.should_exit() { return false }
+    let shell_retries: u8 = 0
+    let is_shell_due = true
+    let probed: Option<(u64, ui.WindowInfo)> = .None
+    let pump = ui.app.TurnPump<Msg>.Done
+    loop {
+        if is_shell_due {
+            is_shell_due = false
+            if probed is .Some((slot, info)) { runner.sh.begin_change_probe(runner.slot_id(slot), info) } else { runner.sh.clear() }
+            shell(state, mut runner.sh)
+            if probed is .Some((slot, info)) {
+                probed = .None
+                pump = runner.finish_shell_change(slot, info)
+            } else {
+                runner.reconcile_windows()
+                pump = runner.begin_pre_shell()
+            }
+        }
+        match move pump {
+            .Done => {
+                if runner.is_post_route() { break }
+                if runner.should_exit() { return false }
+                if runner.take_shell_dirty() {
+                    if shell_retries < 4 {
+                        shell_retries += 1
+                        is_shell_due = true
+                        pump = .Done
+                        continue
+                    }
+                    runner.wake_now()
+                }
+                if runner.take_shell_then_step() {
+                    pump = runner.begin_step()
+                    if !(pump is .Done) { continue }
+                }
+                if runner.check_quit_after_step() { return false }
+                if runner.open_count() == 0 { runner.sample_clock() }
+                pump = runner.maybe_queue_quit()
+                if !(pump is .Done) { continue }
+                runner.reconcile_wakes()
+                runner.begin_post_route()
+                let leased = runner.take_slot(0)
+                if move leased is .Some(window) {
+                    add_hidden_stops(mut window.session.scene)
+                    runner.restore_slot(0, move window)
+                }
+                pump = runner.poll_and_begin_route()
+            }
+            .Draw { slot } => {
+                let window = runner.slot_id(slot)
+                let leased = runner.take_slot(slot)
+                if move leased is .Some(held) {
+                    draw(window, state, mut held.session.scene.draft)
+                    runner.restore_slot(slot, move held)
+                }
+                pump = runner.after_draw()
+            }
+            .On { slot, msg } => {
+                let cmds = runner.begin_on_any(slot)
+                on(mut state, move msg, mut cmds)
+                pump = runner.end_on_any(slot, move cmds)
+            }
+            .ShellChange { slot, info } => {
+                probed = .Some((slot, info))
+                is_shell_due = true
+                pump = .Done
+            }
+        }
+    }
+    look(mut runner, id)
+    !runner.should_exit()
+}
+
+priv fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
     Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
     let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
@@ -863,7 +946,9 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
     defer runner.close()
     let app = move state
     let has_opened = false
-    while runner.next(
+    while next(
+        mut runner,
+        ui.app.MAIN,
         mut app,
         { _, mut shell => shell.window(ui.app.MAIN, title, w, h) },
         { _, now, mut v => draw(now, mut v) },
@@ -871,7 +956,6 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
     ) {
         if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
         has_opened = true
-        look(mut runner, ui.app.MAIN)
         let leased = runner.take_slot(0)
         if move leased is .Some(window) {
             let has_told = tell_events(mut window.session.scene, heard)

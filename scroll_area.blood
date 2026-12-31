@@ -265,9 +265,11 @@ pub fn ScrollArea.on<Msg>(mut s: ScrollArea, move event: ScrollArea.Event, mut c
         .To { axis, offset } => s.jump_to(axis, offset, mut cmds, wrap)
         .Tick(tick) => s.on_tick(tick, mut cmds, wrap)
         .Nudged { is_rtl } => {
-            let (dx, dy) = Places.take_nudge(ui.key(s.name))
-            if dy != 0.0 { s.jump_to(.Vertical, s.offset(.Vertical) + dy, mut cmds, wrap) }
-            if dx != 0.0 { s.jump_to(.Horizontal, s.offset(.Horizontal) + if is_rtl { -dx } else { dx }, mut cmds, wrap) }
+            if Places.take_nudge(ui.key(s.name)) is .Some(nudge) {
+                let (down, across) = if nudge.is_from_drawn { s.drawn_offsets(is_rtl) } else { (s.offset(.Vertical), s.offset(.Horizontal)) }
+                if nudge.dy != 0.0 { s.jump_to(.Vertical, down + nudge.dy, mut cmds, wrap) }
+                if nudge.dx != 0.0 { s.jump_to(.Horizontal, across + if is_rtl { -nudge.dx } else { nudge.dx }, mut cmds, wrap) }
+            }
         }
     }
     if before.0 && !s.is_bar_needed(.Vertical) { s.hide_later(.Vertical, mut cmds, wrap) }
@@ -313,6 +315,12 @@ priv fn ScrollArea.room(s: ScrollArea, axis: ScrollArea.Axis) -> ScrollRoom need
     let corner = if has_corner { s.bar_size } else { 0.0 }
     if axis is .Vertical { return ScrollRoom { visible: area.h, full: content.h, track: area.h - corner } }
     ScrollRoom { visible: area.w, full: content.w, track: area.w - corner }
+}
+
+priv fn ScrollArea.drawn_offsets(s: ScrollArea, is_rtl: bool) -> (f32, f32) needs { Places } {
+    let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
+    let content = named_place(ui.key(s.name).child("content")) ?? ui.Rect.zero()
+    (area.y - content.y, if is_rtl { content.right() - area.right() } else { area.x - content.x })
 }
 
 priv fn ScrollArea.main_axis(s: ScrollArea) -> ScrollArea.Axis needs { Places } {
