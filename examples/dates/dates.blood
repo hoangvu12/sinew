@@ -80,7 +80,7 @@ fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
     let pages = [sinew.Item { value: name.clone(), label: name.clone() } for name in ["Calendars", "Fields", "Language"]]
     let s = State {
         visit, stay, month: chooser("month"), year: chooser("year"), tabs: sinew.Tabs.new("pages", pages), pages, day, trip, meeting
-        price: sinew.NumberInput.new("price", .Some(1234.5), sinew.NumberRange { min: 0.0, step: 0.5 }), answer: ui.TextField { read_only: true }, languages
+        price: sinew.NumberInput.new("price", .Some(1234.5), sinew.NumberRange { min: 0.0, step: 0.5 }), answer: ui.TextField {}, languages
     }
     s.speak(0)
     s
