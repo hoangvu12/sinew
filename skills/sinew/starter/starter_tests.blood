@@ -55,7 +55,7 @@ test "an agent finds every control by name" {
         let window = sinew.test_window<State, Msg>(start(), 760.0, 520.0)
         play(mut window, [])?
         let labels: Vec<str> = [control.label.clone() for control in sinew.agent_snapshot()]
-        std.test.assert_msg(labels == ["Title", "Shelf", "Color", "Add"], std.text.join(labels.clone(), ", "))
+        std.test.assert_msg(labels == ["Title", "Shelf", "Color", "Add"], std.text.join(labels, ", "))
         let _ = sinew.agent_act([
             sinew.AgentStep { ref: "Title", action: "setValue", args: ["Emma"] }
             sinew.AgentStep { ref: "Color", action: "setValue", args: ["Green"] }

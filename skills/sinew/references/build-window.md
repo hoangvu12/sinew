@@ -94,7 +94,7 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 
 - Put colors, sizes and the parts you draw often (button, field, popup surface) in one file, as the starter's `look.blood` does. `v.style(...)` borrows `v`: put it in a `let` before the call that draws.
 - **Popups.** Set `popup.exit` in `start()`, and drive opacity and scale from `popup.progress`. `popup.origin` is the point it grows from. Lists take `anchor_width()` as width and `max_height` for a limit.
-- **States to draw** for every control: at rest, under the mouse and pressed (`hover_bg`, `pressed_bg` and `hover_opacity` in `ui.Style`), focused, chosen, disabled, wrong. A disabled part also needs `v.describe(ui.DISABLED, "")`, or its component's `disabled`.
+- **States to draw** for every control: at rest, under the mouse and pressed (`hover_bg` and `pressed_bg` in `ui.Style`), focused, chosen, disabled, wrong. A disabled part also needs `v.describe(ui.DISABLED, "")`, or its component's `disabled`.
 - **Removed rows.** `sinew.recover_focus` after drawing a row says where focus goes when that row is removed, as in the starter's list.
 - **Empty states.** Say what is missing and how to add the first one.
 - **Long text wraps**; Blood never cuts it with "…". Give the text that can be long `.Fill` as width, everything else in its row `.Hug`, and the row itself `.Hug` as height, so the row grows.

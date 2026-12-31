@@ -23,14 +23,14 @@ In `package.blood`, with the newest tag of the repository:
 
 ```blood
 deps: [
-    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>" }, allow_ffi: true }
+    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>" }, allow_ffi: true, caps: [.Env, .Fs] }
     Dep { name: "motion", source: .Blood }
     Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
 ]
 grants: [ Grant { via: ["sinew", "ui.app"], source: .Blood, allow_ffi: true } ]
 ```
 
-Then `blood pkg lock`. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
+Then `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
 
 `sinew.windows` (light or dark, the person's language, files) can't be fetched that way in Blood 0.0.28. An app that needs it keeps Sinew as a Git submodule and uses a workspace:
 
@@ -38,7 +38,7 @@ Then `blood pkg lock`. Keep the starter's `ffi` block: it stops Windows from ope
 Workspace { members: ["app", "vendor/sinew", "vendor/sinew/windows"] }
 ```
 
-There the app depends on `Dep { name: "sinew", allow_ffi: true }` and `Dep { name: "sinew.windows", allow_ffi: true }` without a `source`, and has no `grants`.
+There the app depends on `Dep { name: "sinew", allow_ffi: true, caps: [.Env, .Fs] }` and the same for `sinew.windows`, both without a `source`, and has no `grants`.
 
 ## Pick your path
 
