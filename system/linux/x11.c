@@ -5,7 +5,7 @@
 #include <xcb/xcb.h>
 #include <xcb/xcbext.h>
 
-enum { XDND_VERSION = 5, ACCEPTS = 1, WANTS_EVERY_MOVE = 2, HAS_MORE_TYPES = 1, MOST_TRIES = 50, WHOLE = 0x1fffffff };
+enum { XDND_VERSION = 5, ACCEPTS = 1, HAS_MORE_TYPES = 1, MOST_TRIES = 50, WHOLE = 0x1fffffff };
 enum { XFIXES_QUERY_VERSION = 0, XFIXES_SELECT_SELECTION = 2, EVERY_SELECTION_CHANGE = 7 };
 
 #define ATOMS(X) \
@@ -203,7 +203,7 @@ static void on_position(const uint32_t *data) {
         if (has_moved && drag.has_paths) desk_changed();
     }
     free(at);
-    tell_source(XDND_STATUS, WANTS_EVERY_MOVE | (drag.is_accepted ? ACCEPTS : 0), drag.is_accepted ? atoms[XDND_COPY] : XCB_ATOM_NONE);
+    tell_source(XDND_STATUS, drag.is_accepted ? ACCEPTS : 0, drag.is_accepted ? atoms[XDND_COPY] : XCB_ATOM_NONE);
 }
 
 static void end_drag(void) {

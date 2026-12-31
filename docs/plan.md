@@ -1,6 +1,6 @@
 # What gets ported
 
-Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. Windows comes first. Mac, Linux and phones come later.
+Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. It runs on Windows and Linux. Mac and phones come later.
 
 - **Done**: works, and does the same as UI SDK in every recorded case.
 - **Planned**: the number is the batch it is in.
@@ -43,7 +43,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Done |
-| `pageLocale`, `userLocale` | Done on Windows, as `sinew.system.locale()`, which fills a `Locale` |
+| `pageLocale`, `userLocale` | Done, as `sinew.system.locale()`, which fills a `Locale` on Windows and Linux |
 | `isComposing`, `isRTL` | Left out. Blood handles both |
 | `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
 
@@ -62,7 +62,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `subtreeEnd` | Done. What is dragged is always a copy above the page |
 | `bindDrag`, `dragThreshold` | Done, as `Drag` and `DRAG_THRESHOLD`, without `lock`: Blood can't hold the mouse in place |
 | `createAutoScroll` | Done, both ways |
-| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows says it through `sinew.system` |
+| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows and Linux say it through `sinew.system` |
 | `reorderMessage`, `treeReorderMessage`, `transferMessage` | Done |
 | `settleDraft` | Left out. Your state changes in the same step |
 
@@ -110,7 +110,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createPreference` | Done |
-| `createColorScheme` | Done. Follows the light or dark setting of Windows |
+| `createColorScheme` | Done. Follows the light or dark setting of Windows and Linux |
 | `createPointerKind` | Done, as `System.pointer_kind()`. Not tried on a computer with a touch screen yet |
 | `createLocalStorage` | Done. A file in the app's own settings folder |
 | `createSessionStorage` | Done. Kept while the app runs |
@@ -190,4 +190,4 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
 | `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |
 | `color-picker` | Done, without the eye dropper: Blood can't read a color off the screen |
-| `file-input` | Done on Windows: the file window, dropped files and pasted files. What is for web forms and phone cameras is left out |
+| `file-input` | Done on Windows and Linux: the file window, dropped files (not on Wayland) and pasted files. What is for web forms and phone cameras is left out |

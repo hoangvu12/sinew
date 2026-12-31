@@ -87,20 +87,31 @@ Tab closes a list and goes on from the trigger: Sinew presses Tab once more when
 
 Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. Sinew does the same.
 
-## Following the settings of Windows
+## Following the settings of the system
 
-Reading whether Windows is light or dark, and whether the computer has a mouse, calls Windows itself. That is a package of its own, `sinew.system`, so only apps that want it have to allow such calls:
+Whether the system is light or dark, the person's language, a mouse or only touch, and files from outside the app: these answers come from Windows or from the Linux desktop itself. That is a package of its own, `sinew.system`, so only apps that want it have to allow such calls. These two lines are the same for every system:
 
 - `package.blood` gets the two lines for `sinew.system` from [Use it in your app](../README.md#use-it-in-your-app).
 - `main` provides `sinew.system.Api, sinew.system.Live` inside `sinew.Places.Live`.
 
-Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what Windows says, and keeps the choice.
+Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what the system says, and keeps the choice.
 
-When the person asked Windows for fewer animations, what Sinew moves changes at once instead. For your own springs, `v.spring(key, target, sinew.calm(token))` does the same.
+When the person asked the system for fewer animations, what Sinew moves changes at once instead. For your own springs, `v.spring(key, target, sinew.calm(token))` does the same.
 
 `sinew.system.locale()` gives the `Locale` of the person's own settings, and `sinew.system.locale("de-DE")` that of a language: names of months and days, the order of a date, 12 or 24 hours, the signs in a number. Calendars, date and number fields take it. For a language read from the right, `is_right_to_left` says so, and you give `layers` and your popups that direction. [The dates page](../examples/dates/dates.blood) does this.
 
 An app that takes files provides `sinew.system.LiveFiles` as well, and Blood's `ui.desktop`, which opens the file window. [The pictures page](../examples/pictures/pictures.blood) does this.
+
+On Linux the answers come from what the desktop has, and nothing extra has to be installed to build the app:
+
+| Answer | Comes from | Without it |
+| --- | --- | --- |
+| Light or dark, fewer animations | `xdg-desktop-portal`, which GNOME and KDE bring | Unknown |
+| The file window | The same, so it is the desktop's own window | It doesn't open, and no files come |
+| Language | ICU, which GNOME and KDE bring. The language doesn't have to be installed | English |
+| Pasted files and pictures | X11, or Wayland where it lets apps see the clipboard. On GNOME through XWayland | No files. Text can still be pasted |
+| Dropped files | X11 | See [Not solved yet](#not-solved-yet) |
+| Mouse or touch | The kernel's list of input devices | Unknown |
 
 ## Watching a window, and letting an agent use it
 
@@ -219,9 +230,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A mouse press on a part that shows its outline from the keyboard | The popup it opens shows an outline too | No outline | Chrome's habit |
 | A popup opened with Ctrl and a key | No outline | Outline | Chrome doesn't count Ctrl as keyboard use |
 | A screen reader meets a question that has to be answered | "Alert dialog" | "Dialog" | Blood has no such role |
-| Names, order and signs of a language | From the browser | From Windows, or from you. Without either, American English | Blood's own library has only English. The words of Windows can differ from Chrome's |
+| Names, order and signs of a language | From the browser | From the system, or from you. Without either, American English | Blood's own library has only English. The words of Windows can differ from Chrome's |
 | A range in Japanese | "2026/10/16～2026/10/20" | "2026年10月16日 – 20日" | It is made from the long date of the language |
-| The percent sign and the comma in Arabic | "٪" and "،" | "%" and what Windows gives | Windows has no answer for them |
+| The percent sign and the comma in Arabic | "٪" and "،" | "%" and what the system gives | Windows has no answer for them |
 | A date with a time | Order and separator of the language, in Vietnamese the time first | The date first, then `before_time` | Windows has no pattern for both together |
 | Arabic digits typed in a date field | Ignored | Read | It would be odd to show digits that can't be typed |
 | The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In English, unless you fill `units` | Windows doesn't give them |
@@ -299,7 +310,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Your code turns the month while a date picker is open | Focus is lost | Focus stays in the popup | Losing your place helps nobody |
 | Alt+Down in a date picker's field after a mouse press | No outline on the day | Outline | The keyboard was used last |
 | A calendar is opened by key, and closed by a mouse press beside it | The button gets an outline | No outline | The mouse was used last |
-| Files that are too large are dragged over a file input | They seem to fit until they are dropped | They show as rejected before | Windows tells names and sizes during the drag |
+| Files that are too large are dragged over a file input | They seem to fit until they are dropped | They show as rejected before | The system tells names and sizes during the drag |
 | A picture is copied together with text, and pasted in a text field | Can count as a file | The text is typed | In a field, text comes first |
 | Files are dropped on a popup that lies over a file input | The popup gets them | The file input gets them | Its place counts, not what covers it |
 | R with Caps Lock on, in the cropper | Turns the image on | Turns it back, like Shift+R | Blood gives the letter, not the key |
@@ -331,11 +342,13 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Tab leaves a group when the next frame is drawn, so two Tabs sent within one frame count as one. No person types that fast, but a script can.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
-- Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the digits of Arabic are.
+- Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the words are right, but digits in the same line are drawn backwards, so "31" reads "13", and the feet of some letters are cut off.
+- On Linux, Japanese, Chinese, Korean, Thai and other scripts show as boxes, even with their fonts installed: Blood looks for a missing letter only in DejaVu Sans or Noto Sans.
 - A read-only text field can't be selected or copied.
 - The cropper's corners and selection show no cursors of their own: Blood has none for them.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken, and only PNG is read as a pasted picture.
-- The file window doesn't belong to the app's window, and it has no choice "All files".
+- The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
+- On Wayland, files can't be dragged onto the window: the drop goes to Blood's own connection, and Blood ignores it.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.
 - A screen reader calls a slider, the cropper's selection and its handles "group".
 - Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
@@ -364,5 +377,5 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
 - A screen reader can't hear which date is today, nor that a date with focus can't be picked, and it reads the days one by one and not as a table.
 - On Linux, Space stays held on a canvas after it is let go: Blood says so only on Windows.
-- On Mac and Linux, `System` means whatever your app picks: `sinew.system` answers only on Windows.
-- A mouse that is plugged in while the app does nothing shows only when the window is drawn again.
+- On a Mac, `System` means whatever your app picks: `sinew.system` answers only on Windows and Linux.
+- On Windows, a mouse that is plugged in while the app does nothing shows only when the window is drawn again.

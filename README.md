@@ -4,7 +4,7 @@
 
 A dropdown is a popup, arrow keys that move through a list, typing to jump to an item, and a selection. Sinew has each of those as its own piece, and also put together as a finished control.
 
-**Status: early.** Most of UI SDK works: popups and dialogs, menus, drawers, toasts, carousels, command palettes, comboboxes, lists, trees, tabs, fields, sliders, calendars, files and colors, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
+**Status: early.** Most of UI SDK works: popups and dialogs, menus, drawers, toasts, carousels, command palettes, comboboxes, lists, trees, tabs, fields, sliders, calendars, files and colors, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. It runs on Windows and Linux; on a Mac it doesn't know the settings of the system yet.
 
 ## Use it in your app
 
@@ -21,7 +21,7 @@ grants: [
 ]
 ```
 
-The two `caps` are for settings that Sinew saves and files that a person picks. Whether Windows is light or dark, the person's language, and choosing files are a second package. An app that wants them adds this dep and this grant:
+The two `caps` are for settings that Sinew saves and files that a person picks. Whether the system is light or dark, the person's language, and choosing files are a second package. An app that wants them adds this dep and this grant, the same for Windows, Linux and Mac:
 
 ```blood
 Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }

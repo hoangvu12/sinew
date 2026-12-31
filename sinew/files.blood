@@ -59,7 +59,8 @@ pub struct FileDrag {
     pub is_dropped: bool = false
 }
 
-/// The files outside the app, for a [[FileInput]]. The package `sinew.system` answers it on Windows.
+/// The files outside the app, for a [[FileInput]]. The package `sinew.system` answers it on Windows
+/// and Linux.
 pub service Files {
     /// Opens the file window and waits until the person is done. Empty when they cancel.
     fn choose(request: FileRequest) -> Vec<File>
