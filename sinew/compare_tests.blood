@@ -144,9 +144,13 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
                 _ => 2
             }
             for press in 0..presses {
-                if press > 0 { acts.push(.Pass { ms: 16 }) }
+                if press > 0 { acts.push(.Pass { ms: 50 }) }
                 add_press(mut acts, x, y)
             }
+        }
+        "sweep" => {
+            let (from, to) = first_word(rest)
+            add_drag(mut acts, (from_x, from_y), point_of(w, from), point_of(w, to))
         }
         "flick" => {
             let (x, y) = point_of(w, rest)

@@ -39,6 +39,6 @@ Find the symptom, take the cure.
 
 ## It isn't possible yet
 
-In Blood 0.0.28, with or without Sinew: selecting text by dragging, a second window, a smallest size for the window of `sinew.run`, Arabic and Hebrew words drawn the right way on Windows, Arabic and Hebrew text of several lines on Linux. In Sinew: tokens in a field of several lines (`TokenInput` has one line), Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
+In Blood 0.0.29, with or without Sinew: selecting or copying text in a read-only field of one line (a read-only `Textarea` can), a second window, a smallest size for the window of `sinew.run`, Arabic and Hebrew words drawn the right way on Windows, Arabic and Hebrew text of several lines on Linux. In Sinew: tokens in a field of several lines (`TokenInput` has one line), Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
 
 The full list is "Not solved yet" in Sinew's `docs/design.md`. Tell the user before you build around one of these.

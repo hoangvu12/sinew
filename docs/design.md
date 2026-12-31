@@ -160,6 +160,7 @@ A component of Sinew also says why and by whom it changed, for [who watches](#wa
 | Step | Does |
 |---|---|
 | `press trigger`, `double item:a`, `move 5,40` | Presses, presses twice or points at a part or a place in the window |
+| `sweep 40,116 190,116` | Drags from one place to another |
 | `down`, `up` | Holds the mouse button and lets go, for dragging |
 | `key Control+ArrowDown`, `type apple` | One key, or text letter by letter |
 | `hold Shift`, `release Shift` | Keeps a key down during the next steps |
@@ -246,6 +247,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
 | A refused change in a token field | The caret moves | The caret stays | Nothing was typed |
 | Shift and an arrow beside a token | Two presses to select it | One press | Chrome stops once at its edge |
+| The mouse is dragged into the middle of a token | All of it is selected at once | Half of it looks selected until you let go, then all of it | Moving the selection would end Blood's drag |
+| The mouse is dragged out below a field | Selects to the end | Selects as far as the mouse is to the side | That is how Blood does it |
+| A third quick press on a value edited in place | Everything stays selected | Places the caret | The second press opened the field, so it is the field's first |
 | A replaced character of a code is refused | The caret moves on | The caret stays | The same as in the other fields |
 | Shift and arrows in a code | Selects several boxes | The boxes don't show it | Blood doesn't tell when the selection changes by itself |
 | Digits in other scripts in a code | All become 0 to 9 | Arabic, Persian, Hindi, Bengali, Thai and wide digits do | Blood has no table for the others |
@@ -353,7 +357,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.
 - A screen reader calls a slider, the cropper's selection and its handles "group".
-- Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
 - Going from one item to another with the same label isn't told to who watches: it reads the words on the screen, and those stay the same.

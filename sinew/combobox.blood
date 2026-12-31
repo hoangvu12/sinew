@@ -121,6 +121,7 @@ pub struct Combobox {
     priv closed_reason: Reason = .Imperative
     priv closed_source: Source = .Programmatic
     priv typing_turn: u64 = 0
+    priv listing: Option<Option<str>> = .None
 }
 
 /// A closed combobox with nothing selected. `name` tells it from the window's other fields and
@@ -237,6 +238,7 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
             change.focus = Places.part_named(field_name(c.input.name))
         }
         .Listed { before } => {
+            change.next.listing = .None
             if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
             if c.highlighted(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.show_row(items, at) }
         }
@@ -286,7 +288,7 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     if query is .Some(_) { start_over(mut c.more) }
     if change.is_from_typing && query is .Some(_) {
         c.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
+        c.listing = .Some(change.best_before)
         if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }
@@ -330,6 +332,7 @@ pub fn Combobox.text_field<Msg>(c: Combobox, mut v: ui.View<Msg>, key: str, labe
     input.field.read_only = c.read_only
     bare_field(input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
     if !c.field_in_popup { popup_field(c.popup, mut v, wrap(.FieldPressed)) }
+    if c.listing is .Some(before) { tell_once_drawn(mut v, v.last_id(), wrap(.Listed { before: before.clone() })) }
     v.on_input { move input =>
         match input.kind {
             .Focus => .Send(wrap(.Input(.Focused)))

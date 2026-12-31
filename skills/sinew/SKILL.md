@@ -38,7 +38,7 @@ While the repository has no tag, `branch: "main"` takes its place. Then `blood p
 
 ```blood
 Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
-Grant { via: ["sinew.system", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
+Grant { via: ["sinew.system", "ui.desktop"], source: .Blood, allow_ffi: true }
 ```
 
 An app that opens the file window uses `ui.desktop` itself. It takes the `ui.desktop` line of Sinew's `examples/package.blood` as a dep, in place of that grant.

@@ -17,15 +17,15 @@ jobs:
         include:
           - system: Linux
             runner: ubuntu-24.04
-            blood: blood-0.0.28-linux-x86_64.tar.gz
+            blood: blood-0.0.29-linux-x86_64.tar.gz
             sum: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
           - system: Windows
             runner: windows-2025
-            blood: blood-0.0.28-windows-x86_64.zip
+            blood: blood-0.0.29-windows-x86_64.zip
             sum: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
           - system: Mac
             runner: macos-26
-            blood: blood-0.0.28-macos-arm64.tar.gz
+            blood: blood-0.0.29-macos-arm64.tar.gz
             sum: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -44,7 +44,7 @@ jobs:
       - name: Get Blood
         if: steps.blood.outputs.cache-hit != 'true'
         run: |
-          curl -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.28/${{ matrix.blood }}" -o "$RUNNER_TEMP/${{ matrix.blood }}"
+          curl -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.29/${{ matrix.blood }}" -o "$RUNNER_TEMP/${{ matrix.blood }}"
           cd "$RUNNER_TEMP"
           check=$(command -v sha256sum || echo shasum -a 256)
           echo "${{ matrix.sum }}  ${{ matrix.blood }}" | $check -c -

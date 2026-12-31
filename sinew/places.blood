@@ -46,9 +46,6 @@ pub service Places {
     /// Whether focus is on this part or on one inside it.
     fn holds_focus(id: ui.Id) -> bool
     fn note_focus_path(path: Vec<ui.Id>)
-    /// Has the mouse look like `cursor` over this part, and while it drags from there.
-    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor)
-    fn cursor_of(id: ui.Id) -> ui.PointerCursor
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
@@ -67,7 +64,9 @@ pub service Places {
     fn moving_to() -> ui.Id
     fn note_mover(is_pointer: bool)
     fn is_moved_by_pointer() -> bool
-    fn follow_focus(id: ui.Id, is_from_keyboard: bool)
+    fn follow_focus(id: ui.Id)
+    /// Notes how focus came to `id`, before [[Places.follow_focus]] follows it there.
+    fn note_focus_source(id: ui.Id, is_from_keyboard: bool)
     /// The part that had focus after the last frame.
     fn followed_focus() -> ui.Id
     /// Says while you draw which text of a field something hangs on, and where the caret has to stay
@@ -124,6 +123,9 @@ pub service Places {
     /// Sends `key` once a drawn part that listens to it is on the screen.
     fn wake(key: ui.KeyIn)
     fn take_woken() -> Vec<ui.KeyIn>
+    /// [[Places.wake]], but not while the mouse button is held on `part`.
+    fn wake_at_release(key: ui.KeyIn, part: ui.Id)
+    fn note_pressed(part: ui.Id)
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
@@ -308,7 +310,6 @@ priv struct Place {
     is_asked: bool = true
     name: Option<ui.Id> = .None
     pass_over: PassOver = .Never
-    cursor: ui.PointerCursor = .Default
 }
 
 @derive(Copy)
@@ -355,6 +356,7 @@ priv struct Known {
     roll: Option<Roll> = .None
     repeats_move: bool = false
     woken: Vec<ui.KeyIn> = []
+    woken_at_release: Map<ui.Id, ui.KeyIn> = Map.new()
     caret: Option<Caret> = .None
     text_stand: TextStand = TextStand {}
     caret_step: Option<CaretStep> = .None
@@ -535,15 +537,6 @@ pub layer Places.Live: Places, System, Files {
             k.has_changed = true
         }
     }
-    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor) {
-        known.with { mut k =>
-            let place = k.places.lookup(id) ?? Place {}
-            k.places.insert(id, Place { is_asked: true, cursor, ..place })
-        }
-    }
-    fn cursor_of(id: ui.Id) -> ui.PointerCursor {
-        known.with { mut k => (k.places.lookup(id) ?? Place {}).cursor }
-    }
     fn name_part(name: ui.Id, part: ui.Id) {
         known.with { mut k =>
             let place = k.places.lookup(part) ?? Place {}
@@ -613,14 +606,13 @@ pub layer Places.Live: Places, System, Files {
     fn kept_whole(id: ui.Id) -> Vec<Caret> {
         known.with { mut k => k.whole.lookup(id) ?? [] }
     }
-    fn follow_focus(id: ui.Id, is_from_keyboard: bool) {
+    fn note_focus_source(id: ui.Id, is_from_keyboard: bool) {
+        known.with { mut k => if !id.is_none() && id != k.focused { k.is_focus_from_keyboard = is_from_keyboard && id != k.moving_to } }
+    }
+    fn follow_focus(id: ui.Id) {
         known.with { mut k =>
-            let was_moved = id == k.moving_to
-            if id == k.focused && !was_moved { return }
-            if !id.is_none() {
-                if id != k.focused { k.is_focus_from_keyboard = is_from_keyboard && !was_moved }
-                k.moving_to = ui.Id.none()
-            }
+            if id == k.focused && id != k.moving_to { return }
+            if !id.is_none() { k.moving_to = ui.Id.none() }
             k.focused = id
         }
     }
@@ -752,6 +744,17 @@ pub layer Places.Live: Places, System, Files {
     }
     fn take_woken() -> Vec<ui.KeyIn> {
         known.with { mut k => std.mem.replace(mut k.woken, []) }
+    }
+    fn wake_at_release(key: ui.KeyIn, part: ui.Id) {
+        known.with { mut k => k.woken_at_release.insert(part, key) }
+    }
+    fn note_pressed(part: ui.Id) {
+        known.with { mut k =>
+            let held = k.woken_at_release.remove(part)
+            for (_, key) in k.woken_at_release.entries() { k.woken.push(key) }
+            k.woken_at_release.clear()
+            if held is .Some(key) { k.woken_at_release.insert(part, key) }
+        }
     }
     fn take_repeat() -> bool {
         known.with { mut k =>
@@ -900,7 +903,10 @@ priv struct Looked {
 }
 
 priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
-    if scene.staged { return Looked { has_changed: false, inputs: [] } }
+    if scene.staged {
+        Places.note_focus_source(scene.focused(), !scene.eph.pointer_focus)
+        return Looked { has_changed: false, inputs: [] }
+    }
     let marks = Places.marks()
     for id in Places.tracked() { if !marks.any({ mark => id == mark.id || id == mark.id.child(CARET) }) { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) } }
     for mark in marks { look_at_mark(scene, mark) }
@@ -917,7 +923,8 @@ priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_acti
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
-    Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    Places.note_focus_source(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    Places.follow_focus(scene.focused())
     let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
@@ -929,6 +936,7 @@ priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_acti
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
+    Places.note_pressed(scene.eph.press)
     for key in Places.take_woken() { inputs.push(.Key { key }) }
     for input in inputs { if input is .Key { key, .. } { tell_part(mut scene, key) } }
     inputs.retain { input => input is .Tick { .. } }
@@ -968,10 +976,6 @@ priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let _ = scene.eph.focus_to(heir)
     scene.eph.pointer_focus = is_from_pointer
     true
-}
-
-priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
-    Places.cursor_of(scene.hovered())
 }
 
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
@@ -1168,7 +1172,6 @@ priv fn look<WinId: std.Eq, Msg: std.Clone + std.Storable>(mut runner: ui.app.Ru
             let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
             let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
         }
-        let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let will_draw = window.session.has_work()
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
@@ -1180,6 +1183,12 @@ priv fn look<WinId: std.Eq, Msg: std.Clone + std.Storable>(mut runner: ui.app.Ru
 
 priv fn watch(id: ui.Id) needs { Places } {
     let _ = Places.of(id)
+}
+
+priv fn tell_once_drawn<Msg>(mut v: ui.View<Msg>, id: ui.Id, move msg: Msg) needs { Places } {
+    let key: ui.KeyIn = .Hotkey { id: (id.child("drawn").bits & 0x7fff_ffff).to_u32() }
+    v.key(key, ui.Mods {}, move msg)
+    Places.wake(key)
 }
 
 priv fn last_part<Msg>(v: ui.View<Msg>) -> ui.Id {

@@ -191,7 +191,7 @@ pub fn Spans.span<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, lane: SpanLane
         v.stack("span", ui.Box.fill()) { mut v => body(mut v) }
         Places.name_part(s.span_name(span.id), last_part(v))
         s.join(last_part(v), span, !span.disabled)
-        if s.action(span.id) is .Some(.Resize) { Places.show_cursor(last_part(v), s.edge_cursor()) }
+        if s.action(span.id) is .Some(.Resize) { v.cursor(s.edge_cursor()) }
         s.listen(mut v, span, .None, wrap)
     }
 }
@@ -200,7 +200,7 @@ pub fn Spans.span<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, lane: SpanLane
 pub fn Spans.edge<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, edge: SpanEdge, wrap: (move Spans.Event) -> Msg) needs { Places } {
     if span.disabled { return }
     Places.pass_over(last_part(v), .Always)
-    Places.show_cursor(last_part(v), s.edge_cursor())
+    v.cursor(s.edge_cursor())
     s.listen(mut v, span, .Some(edge), wrap)
 }
 

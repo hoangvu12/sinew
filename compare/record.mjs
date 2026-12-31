@@ -61,6 +61,13 @@ const words = {
     if (!point) return "skipped"
     await page.mouse.move(...point, { steps: 4 })
   },
+  async sweep(page, points) {
+    const [from, to] = points.split(" ").map((point) => point.split(",").map(Number))
+    await page.mouse.move(...from)
+    await page.mouse.down()
+    await page.mouse.move(...to, { steps: 4 })
+    await page.mouse.up()
+  },
   async flick(page, target) {
     await page.mouse.move(...(await pointOf(page, target)), { steps: 4 })
     await page.mouse.up()
