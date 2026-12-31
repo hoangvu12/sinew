@@ -25,6 +25,7 @@ priv const BESIDE_DAY: u32 = 0x10000000
 priv const FIRST_DAY_OF_WEEK: u32 = 0x100C
 priv const DECIMAL: u32 = 0x0E
 priv const GROUP: u32 = 0x0F
+priv const READING_LAYOUT: u32 = 0x70
 priv const GROUP_SIZES: u32 = 0x10
 priv const DIGITS: u32 = 0x13
 priv const DIGIT_CHOICE: u32 = 0x1014
@@ -92,6 +93,7 @@ pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
     if short_months[0] == "1" { short_months = months.clone() }
     sinew.Locale {
         tag: text_of(name)
+        is_right_to_left: told(name, READING_LAYOUT, "0") == "1"
         numbers: sinew.NumberSigns {
             decimal: told(name, DECIMAL, english.numbers.decimal)
             group: told(name, GROUP, english.numbers.group)

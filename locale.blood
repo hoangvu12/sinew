@@ -37,6 +37,8 @@ pub struct NumberSigns {
 pub struct Locale {
     /// Its tag, like "en-US".
     pub tag: str = "en-US"
+    /// Whether it is read from the right, for the `direction` of the page's `ui.Style`.
+    pub is_right_to_left: bool = false
     pub numbers: NumberSigns = NumberSigns {}
     /// January first, as they stand alone.
     pub months: Vec<str> = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
