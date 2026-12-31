@@ -76,6 +76,10 @@ Reading whether Windows is light or dark, and whether the computer has a mouse, 
 
 `Places.set_light(true)` makes the title bar and the focus outline fit a light page. [The settings page](../examples/ground/ground.blood) does all of this.
 
+`sinew.windows.locale()` gives the `Locale` of the person's own settings, and `sinew.windows.locale("de-DE")` that of a language: names of months and days, the order of a date, 12 or 24 hours, the signs in a number. Calendars, date and number fields take it. For a language read from the right, `is_right_to_left` says so, and you give `layers` and your popups that direction. [The dates page](../examples/dates/dates.blood) does this.
+
+An app that takes files provides `sinew.windows.LiveFiles` as well, and Blood's `ui.desktop`, which opens the file window. [The pictures page](../examples/pictures/pictures.blood) does this.
+
 ## Watching a window, and letting an agent use it
 
 `observe` tells every change of a control: which one, from what to what, why, and whether a person, an agent or your code did it. `History` steps back and forward through those changes, or takes back only what an agent did. `agent_tools` gives a model the controls that are on the screen; it uses them with the same input a person has, and `ask_before_agents` lets your app approve or refuse a step. [The example](../examples/watching/) does all of it.
@@ -185,7 +189,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | An item is picked up, moved or dropped | Read out by itself | You call `Places.announce` with `Change.message()` | You pick the words |
 | A calendar's month turns under a mouse that rests, while a range is being picked | The day now under the mouse is previewed | It is previewed when the mouse next moves | Blood sends no mouse move when only the page changes |
 | Dates that can't be picked | Can be given as a function | You list them with `.On`, or use `.Between`, `.Weekdays`, `.Before` or `.After` | A calendar in your state has to be comparable, and Blood can't compare functions |
-| Names of months and weekdays | In the language of `locale` | In English | Blood's own library has only those |
 | Today in a calendar | Taken from the clock | You pass it to `Calendar.new` | Your app decides when a new day starts |
 | The lists of months and years above a calendar | The browser's own dropdowns | You draw them, for example with a `Select`, from `month_choices` and `year_choices` | Blood has no dropdown of its own |
 | A press on a day that has focus from the keyboard | The outline stays | The outline goes | That is how Blood does it |
@@ -194,7 +197,12 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A mouse press on a part that shows its outline from the keyboard | The popup it opens shows an outline too | No outline | Chrome's habit |
 | A popup opened with Ctrl and a key | No outline | Outline | Chrome doesn't count Ctrl as keyboard use |
 | A screen reader meets a question that has to be answered | "Alert dialog" | "Dialog" | Blood has no such role |
-| Dates and numbers in another language | Written in it | English, with your own order and signs | Blood's own library has only English |
+| Names, order and signs of a language | From the browser | From Windows, or from you. Without either, American English | Blood's own library has only English. The words of Windows can differ from Chrome's |
+| A range in Japanese | "2026/10/16～2026/10/20" | "2026年10月16日 – 20日" | It is made from the long date of the language |
+| The percent sign and the comma in Arabic | "٪" and "،" | "%" and what Windows gives | Windows has no answer for them |
+| A date with a time | Order and separator of the language, in Vietnamese the time first | The date first, then `before_time` | Windows has no pattern for both together |
+| Arabic digits typed in a date field | Ignored | Read | It would be odd to show digits that can't be typed |
+| The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In English, unless you fill `units` | Windows doesn't give them |
 | Escape in a field with a clear button | Empties it | Empties it if you set `escape_clears` | The field can't know that you drew the button |
 | Enter in a number or a date you are typing | Finishes it, and sends the form | Finishes it. The next Enter reaches your app | A part takes a key or leaves it |
 | A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
@@ -263,6 +271,18 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A carousel plays from the start, and the person wants fewer animations | It doesn't start | You decide, with `Places.reduces_motion()` | Your app sets `playing` |
 | A drawer goes to another stop, or a carousel starts or stops playing | Told to who watches | Not told, and a carousel's page only when it has dots | Sinew reads the screen, and no control there shows it |
 | Tab past the last toast | Leaves the page | Starts at the top of the window | That is how Blood does it |
+| The month turns because a date picker opens | Reason `imperative` | The reason it opened | It says what the person did |
+| Your code turns the month while a date picker is open | Focus is lost | Focus stays in the popup | Losing your place helps nobody |
+| Alt+Down in a date picker's field after a mouse press | No outline on the day | Outline | The keyboard was used last |
+| A calendar is opened by key, and closed by a mouse press beside it | The button gets an outline | No outline | The mouse was used last |
+| Files that are too large are dragged over a file input | They seem to fit until they are dropped | They show as rejected before | Windows tells names and sizes during the drag |
+| A picture is copied together with text, and pasted in a text field | Can count as a file | The text is typed | In a field, text comes first |
+| Files are dropped on a popup that lies over a file input | The popup gets them | The file input gets them | Its place counts, not what covers it |
+| R with Caps Lock on, in the cropper | Turns the image on | Turns it back, like Shift+R | Blood gives the letter, not the key |
+| The image to crop is turned or mirrored | The browser turns it | You draw the picture that `turned_image` returns | Blood can't turn or mirror a picture |
+| The ratio of a crop changes | You change a prop | You send the event `Aspect` | The crop has to be fitted at that moment |
+| The area and the tracks of a color picker | Gradients | A picture from `area_image`, and tracks with as many colors as you ask for. 25 look exact | Blood mixes the colors of a gradient differently from what a press picks |
+| The color space changes, and changes back, on a gray | The hue is lost | The hue stays | Theirs looks like a mistake |
 
 ## Not solved yet
 
@@ -272,7 +292,16 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
-- Dates and numbers in languages other than English, and the person's language.
+- Calendars other than the Gregorian one, like the Buddhist years in Thailand.
+- What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
+- Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the digits of Arabic are.
+- A read-only text field can't be selected or copied.
+- An app that runs with `sinew.run` can't show pictures it makes itself, so it can't draw a cropper or a color area.
+- The cropper's corners and selection show no cursors of their own: Blood has none for them.
+- Files that aren't on the disk, dragged from a mail or a browser, aren't taken, and only PNG is read as a pasted picture.
+- The file window doesn't belong to the app's window, and it has no choice "All files".
+- Two sliders for the same channel in one color picker share a name, so only one of them works right.
+- A screen reader calls a slider, the cropper's selection and its handles "group".
 - Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
