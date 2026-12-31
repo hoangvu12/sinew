@@ -129,7 +129,7 @@ fn answers(s: State) -> str {
     all
 }
 
-fn language(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+fn language(s: State, mut v: ui.View<Msg>) {
     words(mut v, "copy", "All of it as text: press here, then Ctrl+A and Ctrl+C", MUTED)
     v.row("answer", ui.Box { h: .Fixed { pt: 36.0 }, ..boxed(mut v) }) { mut v =>
         let spec = typed(mut v, "field", 900.0)
