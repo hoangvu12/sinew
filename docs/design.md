@@ -129,7 +129,7 @@ All of this reads what a control draws for a screen reader. A control of your ow
 
 `compare/` plays the same steps in both. A script opens UI SDK in Chrome, presses, types, drags and scrolls, and after every step writes down what is open, focused, highlighted and selected, where the popup is, how far the list is scrolled and which changes were reported. The test plays those steps in Sinew and must see the same.
 
-A case is there because a person would notice if it went wrong, and because no other case notices it. To check that, break the code on purpose, one line at a time: every break a person would notice has to fail a case, and a case that never fails alone can go. There are no tests of single functions.
+A case is there because a person would notice if it went wrong, and because no other case notices it. To check that, break the code on purpose, one line at a time: every break a person would notice has to fail a case, and a case that never fails alone can go.
 
 ```sh
 cd compare && npm install && npx playwright install chromium && npm run record && cd ..
@@ -239,7 +239,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The percent sign and the comma in Arabic | "٪" and "،" | "%" and what the system gives | Windows has no answer for them |
 | A date with a time | Order and separator of the language, in Vietnamese the time first | The date first, then `before_time` | Windows has no pattern for both together |
 | Arabic digits typed in a date field | Ignored | Read | It would be odd to show digits that can't be typed |
-| The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In the language on Linux. In English on Windows, unless you fill `units` | Windows doesn't give them |
+| The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In the language on Linux and Macs. In English on Windows, unless you fill `units` | Windows doesn't give them |
 | Escape in a field with a clear button | Empties it | Empties it if you set `escape_clears` | The field can't know that you drew the button |
 | Enter in a number or a date you are typing | Finishes it, and sends the form | Finishes it. The next Enter reaches your app | A part takes a key or leaves it |
 | A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
@@ -341,7 +341,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - An inline popup with `Full` or `Pointer` that is itself inside another popup blocks the page, but not the rest of that other popup. `TrapFocus`, which is what `inline` is meant for, isn't affected.
 - The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
 - Two radio groups in one toolbar count as one choice for an agent.
-- Moving and resizing by a corner show no cursor of their own: Blood has none for them.
+- Moving, resizing by a corner and the selection of the cropper show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
 - Tab leaves a group when the next frame is drawn, so two Tabs sent within one frame count as one. No person types that fast, but a script can.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
@@ -349,8 +349,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the words are right, but digits in the same line are drawn backwards, so "31" reads "13", and the feet of some letters are cut off.
 - On Linux, Japanese, Chinese, Korean, Thai and other scripts show as boxes, even with their fonts installed: Blood looks for a missing letter only in DejaVu Sans or Noto Sans.
 - A read-only text field can't be selected or copied.
-- The cropper's corners and selection show no cursors of their own: Blood has none for them.
-- Files that aren't on the disk, dragged from a mail or a browser, aren't taken, and only PNG is read as a pasted picture.
+- Files that aren't on the disk, dragged from a mail or a browser, aren't taken. As a pasted picture only PNG is read, on a Mac also TIFF.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
 - On Wayland, files can't be dragged onto the window: the drop goes to Blood's own connection, and Blood ignores it.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.

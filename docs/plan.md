@@ -1,28 +1,16 @@
 # What gets ported
 
-Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. It runs on Windows, Linux and Mac. Phones come later.
+Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. It runs on Windows, Linux and Mac.
 
 - **Done**: works, and does the same as UI SDK in every recorded case.
-- **Planned**: the number is the batch it is in.
-- **Windows version**: does the same job another way.
 - **Left out**: exists only because of the browser, or Blood already does it.
 
 Names keep UI SDK's words in Blood's spelling: `createRovingFocus` becomes `RovingFocus`.
 
-## Batches
+Planned:
 
-1. The behaviors, and the components that need only one group of them. The groups share no files:
-   - **Ground**: the test window, saving and undoing, the plain controls.
-   - **Popups**: layers, popover, tooltip, hover card, dialogs.
-   - **Focus**: arrow keys through rows, grids and tabs, shortcuts, cell ranges.
-   - **Lists**: filtering, long lists, trees, selecting ranges.
-   - **Drag**: reordering, moving between lists, the canvas.
-   - **Moving**: moving, resizing, sliders, motion.
-   - **Values**: numbers, dates, colors, languages, text fields.
-2. The components that need several groups: menus, comboboxes, calendars, drawers, toasts and the like.
-3. Watching changes, history, agents, the helper for testing your own app, and the skill that teaches coding agents to use Sinew.
-
-A group is finished when its cases are recorded in UI SDK, Sinew does the same in all of them, it was watched in a real window, and the tests passed on Windows. [What earns a case its place](design.md#checking-against-ui-sdk) is the same for every group.
+- Phones: the keyboard on the screen, two fingers, and menus, lists and calendars that open as a sheet on a small screen.
+- Fields of several lines, once Blood can edit them on the desktop.
 
 ## Behaviors
 
@@ -35,7 +23,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `registerShortcut`, `matchesShortcut`, `formatShortcut` | Done, without `repeat` and `allowInInput`: Blood doesn't say that a key is held, and gives a text field its keys first |
 | `byCell` | Left out. Blood draws from state, so there is no single cell to update |
 | `keepFocus` | Left out. Blood keeps focus by a part's name |
-| `inputHints` | Left out until phones. Windows picks its touch keyboard itself |
+| `inputHints` | Left out until phones. The system picks its touch keyboard itself |
 | `ariaKeyshortcuts` | Left out. It writes a web attribute |
 
 ### Text
@@ -43,7 +31,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Done |
-| `pageLocale`, `userLocale` | Done, as `sinew.system.locale()`, which fills a `Locale` on Windows and Linux |
+| `pageLocale`, `userLocale` | Done, as `sinew.system.locale()`, which fills a `Locale` from the system |
 | `isComposing`, `isRTL` | Left out. Blood handles both |
 | `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
 
@@ -62,7 +50,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `subtreeEnd` | Done. What is dragged is always a copy above the page |
 | `bindDrag`, `dragThreshold` | Done, as `Drag` and `DRAG_THRESHOLD`, without `lock`: Blood can't hold the mouse in place |
 | `createAutoScroll` | Done, both ways |
-| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows and Linux say it through `sinew.system` |
+| `prefersReducedMotion` | Done, as `Places.reduces_motion`. The system says it through `sinew.system` |
 | `reorderMessage`, `treeReorderMessage`, `transferMessage` | Done |
 | `settleDraft` | Left out. Your state changes in the same step |
 
@@ -110,7 +98,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createPreference` | Done |
-| `createColorScheme` | Done. Follows the light or dark setting of Windows and Linux |
+| `createColorScheme` | Done. Follows the light or dark setting of the system |
 | `createPointerKind` | Done, as `System.pointer_kind()`. Not tried on a computer with a touch screen yet |
 | `createLocalStorage` | Done. A file in the app's own settings folder |
 | `createSessionStorage` | Done. Kept while the app runs |
@@ -127,7 +115,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `announce` | Done, as `Places.announce` |
-| `prepareAnnouncements` | Left out. Windows needs no preparing |
+| `prepareAnnouncements` | Left out. The system needs no preparing |
 | `bindViewport`, `bindAvoidKeyboard` | Left out until phones |
 
 ### Changes and history
@@ -190,4 +178,4 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
 | `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |
 | `color-picker` | Done, without the eye dropper: Blood can't read a color off the screen |
-| `file-input` | Done on Windows and Linux: the file window, dropped files (not on Wayland) and pasted files. What is for web forms and phone cameras is left out |
+| `file-input` | Done: the file window, dropped files (not on Wayland) and pasted files. What is for web forms and phone cameras is left out |

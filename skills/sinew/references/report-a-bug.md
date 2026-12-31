@@ -21,7 +21,7 @@ Title: `Select: <what goes wrong>`. Body:
 
 ```md
 ### Version
-Sinew <tag>, Blood <version>, <Windows or Linux, and its version>
+Sinew <tag>, Blood <version>, <Windows, Linux or macOS, and its version>
 
 ### Reproduction
 <the whole test or the small app, and the command that runs it>
