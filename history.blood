@@ -5,7 +5,7 @@ namespace sinew
 pub struct ControlValue {
     /// The control, by its ref or its label.
     pub ref: str
-    /// `value`, `checked` or `open`.
+    /// `value`, `checked`, `open` or `expanded`.
     pub key: str = "value"
     pub value: str
 }
@@ -219,6 +219,7 @@ priv fn step_to(to: ControlValue) -> AgentStep {
     let action = match to.key {
         "checked" => "setChecked"
         "open" => "setOpen"
+        "expanded" => "setExpanded"
         _ => "setValue"
     }
     AgentStep { ref: to.ref.clone(), action, args: [to.value.clone()] }

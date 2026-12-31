@@ -9,7 +9,7 @@ pub struct ObservedChange {
     pub kind: ControlKind
     pub label: str
     pub row: str
-    /// `value`, `checked` or `open`.
+    /// `value`, `checked`, `open`, or `expanded` for the open branches of a tree.
     pub key: str
     /// What it holds now, in the words on the screen; `true`, `false` or `mixed` for the other keys.
     pub value: str
@@ -166,7 +166,7 @@ priv fn Watched.differences(w: Watched, before: [Control]) -> Vec<ObservedChange
     for control in w.controls {
         if control.is_popup_list { continue }
         let .Some(old) = control_named(before, control.ref) else { continue }
-        for key in ["value", "checked", "open"] {
+        for key in ["value", "expanded", "checked", "open"] {
             if held_word(old, key) == held_word(control, key) && (key != "value" || old.secret == control.secret) { continue }
             changes.push(observed(control, key, held_word(old, key)))
         }
@@ -219,8 +219,9 @@ priv fn held_word(control: Control, key: str) -> str {
             .Some(.Checked) => "true"
             .Some(.Indeterminate) => "mixed"
             .Some(.Unchecked) => "false"
-            .None => ""
+            .None => if control.tree is .Some(tree) { std.text.join(tree.checked ?? [], ", ") } else { "" }
         }
+        "expanded" => if control.tree is .Some(tree) { std.text.join(tree.expanded, ", ") } else { "" }
         _ => if control.open is .Some(is_open) { "$is_open" } else { "" }
     }
 }

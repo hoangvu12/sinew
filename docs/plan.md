@@ -51,8 +51,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `createSelection` | Done for one and several values. Ranges and "select all" are not compared yet, 1 |
-| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Done. Scrolling when a drag comes near the edge, 1 |
+| `createSelection` | Done, with ranges and "select all" |
+| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Done |
 | `byCellRange` | Left out, like `byCell` |
 
 ### Drag and drop
@@ -61,7 +61,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 |---|---|
 | `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `subtreeEnd` | Done. What is dragged is always a copy above the page |
 | `bindDrag`, `dragThreshold` | Done, as `Drag` and `DRAG_THRESHOLD`, without `lock`: Blood can't hold the mouse in place |
-| `createAutoScroll` | Done, up and down. Blood has no part that scrolls sideways |
+| `createAutoScroll` | Done, both ways |
+| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows says it through `sinew.windows` |
 | `reorderMessage`, `treeReorderMessage`, `transferMessage` | Done |
 | `settleDraft` | Left out. Your state changes in the same step |
 
@@ -76,9 +77,11 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `createListbox` | Done for lists without a search field. Filtering, 1 |
-| `createVirtualizer`, `createStickToBottom`, `bindScrollPicker`, `createInlineEdit` | Planned, 1 |
-| `createTreeCollection`, `treeDataNodes`, `treeFromPaths`, `visibleTreeRows`, `treeCheckedStates`, `toggleTreeChecked` | Planned, 1 |
+| `createListbox` | Done, with filtering. Loading page by page is `LoadMore` |
+| `createVirtualizer`, `createStickToBottom` | Done, both in `Virtualizer`, up and down. Blood's own list doesn't go sideways |
+| `bindScrollPicker`, `createInlineEdit` | Done, as `ScrollPicker` and `InlineEdit`, up and down and for one line |
+| `createAsyncOptions` | Left out. It runs web requests. Your app loads, and sets `LoadMore.status` |
+| `createTreeCollection`, `treeDataNodes`, `treeFromPaths`, `visibleTreeRows`, `treeCheckedStates`, `toggleTreeChecked` | Done |
 
 ### Motion
 
@@ -95,7 +98,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `position` | Done |
-| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards and dropdowns. The kinds for menus, comboboxes and navigation are written, and get compared with their components, 2 |
+| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards, dropdowns, menus and navigation menus. The kind for comboboxes is written, and gets compared with its component, 2 |
 | `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupSlots` | Done, as methods of `Popup` |
 | `popupViewport` | Done, with nothing to call: a dialog taller than the window scrolls by itself |
 | `bindLayer`, `bindPersistentLayer`, `isDismissal` | Done, as `layers`, `persistent_layer` and `Reason.is_dismissal` |
@@ -169,17 +172,18 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 1 |
+| `select` | Done |
 | `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. `createConfirm` is left out, it needs `await` |
-| `listbox`, `tree`, `timeline`, `waterfall` | Planned, 1 |
-| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done. In a row of tabs that is too long, scrolling to the selected one, 1 |
+| `listbox`, `tree`, `timeline`, `waterfall` | Done. The component is called `ListboxRoot`, because `Listbox` is the behavior |
+| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
 | `separator` | Left out. Draw a line and call `v.decorative()`: Blood can't tell a screen reader that it is a separator |
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |
 | `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
 | `textarea` | Waits for Blood, which can't edit several lines on the desktop |
 | `slider`, `resizable`, `scroll-area` | Done |
-| `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
+| `menu`, `menubar`, `navigation-menu` | Done, without the form as a sheet, 2 |
+| `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
 | `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
 | `drawer`, `toast`, `carousel`, `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
 | `file-input` | Windows version, 2. Opens the file window of Windows |

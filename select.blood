@@ -16,6 +16,8 @@ pub enum Select.Event {
     Query { text: str }
     /// The list shows what was found.
     Searched { before: Option<str> }
+    /// Nobody typed for half a second.
+    Paused { turn: u64, has_said_loading: bool }
     Closed
     Clear { trigger: ui.Id }
     Arrow { way: ScrollWay, input: ui.InputEvent }
@@ -46,6 +48,8 @@ pub struct Select.Change {
     priv focus: Option<ui.Id> = .None
     priv highlights: bool = false
     priv searched_from: Option<str> = .None
+    priv says: str = ""
+    priv waits_for_results: bool = false
     priv glide_steps: u64 = 0
 }
 
@@ -76,6 +80,11 @@ pub struct Select {
     /// select takes the list. Closing empties it.
     pub query: str = ""
     pub more: LoadMore = LoadMore {}
+    /// Whether a screen reader hears how many results there are, in English, once typing pauses.
+    /// Turn it off when a line in the list says so already, or to say it in other words with
+    /// [[Places.announce]].
+    pub tells_results: bool = true
+    priv query_turn: u64 = 0
     priv closed_reason: Reason = .Imperative
     priv closed_source: Source = .Programmatic
     priv press: Option<HeldPress> = .None
@@ -132,6 +141,11 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
                 scroll_reveal(mut change.next.scroll, select_item_id(s, items[at]))
             }
         }
+        .Paused { turn, has_said_loading } => if turn == s.query_turn && s.is_open() && !s.query.trim().is_empty() {
+            change.waits_for_results = s.more.status is .Loading
+            let is_known = change.waits_for_results && has_said_loading
+            if !is_known { change.says = results_said(items, s.more.status) }
+        }
         .Closed => {
             change.query = .Some("")
             change.reason = s.closed_reason
@@ -158,6 +172,7 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
     let (was_open, was_drawn) = (s.is_open(), !(s.popup.phase is .Closed))
     let (reason, source) = (change.reason, change.source)
     let is_seen = change.values is .Some(_) || change.open is .Some(_)
+    let (says, waits_for_results) = (change.says.clone(), change.waits_for_results)
     s = change.next
     if change.open == .Some(false) {
         s.closed_reason = change.reason
@@ -168,10 +183,14 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
         s.query = text
         start_over(mut s.more)
         if was_open { cmds.send(wrap(.Searched { before })) }
+        s.query_turn += 1
+        if s.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: s.query_turn, has_said_loading: false })) }
     }
     change.popup.open = change.open
     s.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
     if is_seen { report(reason, source) }
+    if !says.is_empty() { Places.announce(says, .Polite) }
+    if waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: s.query_turn, has_said_loading: true })) }
     if was_drawn && s.popup.phase is .Closed && !s.query.is_empty() { cmds.send(wrap(.Closed)) }
     if s.is_open() && !was_open {
         s.list.highlighted = change.start

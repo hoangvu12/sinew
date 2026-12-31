@@ -13,7 +13,7 @@ const cases = [
   ["hover crosses to the popup, and a press keeps it", { openOnHover: true, side: "right" }, ["move trigger", "wait 400", "move 303,150", "wait 100", "move first", "wait 100", "move trigger", "press trigger", "move 40,300", "wait 100", "press trigger"]],
   ["hover moves to another trigger", { openOnHover: true }, ["move trigger", "wait 400", "move other", "wait 100", "wait 400"]],
   ["it may not be dismissed", { dismissible: false }, ["press trigger", "key Escape", "press 40,300", "press after", "press trigger"]],
-  ["focus moves with a ring from the keyboard only", { ring: true }, ["press trigger", "press close", "key Enter", "key Escape", "press 40,300", "press trigger", "press 40,300"]],
+  ["focus moves with a ring from the keyboard only", { ring: true }, ["press trigger", "press close", "key Enter", "key Escape", "key Enter", "key Tab", "key Tab", "key Enter", "press 40,300", "press trigger", "press 40,300"]],
   ["nothing inside takes focus", { empty: true }, ["press trigger", "key Shift+Tab", "key Tab", "key Tab"]],
   ["tab passes a group at once", { grouped: true }, ["press trigger", "key ArrowRight", "key Tab", "key Shift+Tab", "key Shift+Tab"]],
   ["it leaves focus alone", { initialFocus: "none" }, ["press trigger", "key Tab", "key Escape"]],

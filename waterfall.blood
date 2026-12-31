@@ -190,9 +190,11 @@ pub fn Waterfall.reveal<Msg>(mut w: Waterfall, value: str, items: [WaterfallItem
 /// scrolls when `frame` is lower than what is in it. The axis and column headers go above it.
 pub fn Waterfall.rows<Msg>(w: Waterfall, mut v: ui.View<Msg>, items: [WaterfallItem], frame: ui.Box, wrap: (move Waterfall.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let list = v.scope_id().child(w.roving.name)
-    scrolling_rows(mut v, w.roving.name, frame, w.scroll_to_revealed(), span_tree(items).visible(w.expanded).len(), body)
+    let tree = span_tree(items)
+    scrolling_rows(mut v, w.roving.name, frame, w.scroll_to_revealed(), tree.visible(w.expanded).len(), body)
     let chosen: Vec<str> = if w.value is .Some(value) { [value.clone()] } else { [] }
     note_chosen(list, chosen) { value => span_label(items, value) ?? value.clone() }
+    note_tree(list, w.roving.name, tree, w.expanded, .None, v.rtl(), false) { value => span_label(items, value) ?? value.clone() }
     w.roving.join(mut v, RovingItem { key: "", focusable: false })
     v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
         if input.kind is .Wheel { dy, precise, .. } && listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }

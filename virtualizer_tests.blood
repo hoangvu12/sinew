@@ -98,7 +98,7 @@ priv fn LinesPage.on(mut p: LinesPage, move msg: LinesMsg, mut cmds: ui.Cmds<Lin
         }
         .Take { row } => p.rows = p.rows.filter { other => other != row }
         .Grow { row } => p.tall.push(row)
-        .Show { row, align } => p.log_more(p.list.scroll_to(keys, "$row", align))
+        .Show { row, align } => p.list.scroll_to(keys, "$row", align)
         .Bottom { is_smooth } => p.list.scroll_to_bottom(keys, is_smooth, mut cmds) { move event => .Rows(event) }
         .LetGo => p.list.release(keys)
     }
@@ -138,5 +138,22 @@ test "a long list and a log do what UI SDK's do" {
             }
         }
         std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+test "with less motion a log is where it goes at once" {
+    provide { Places.Live } {
+        Places.set_reduced_motion(.Some(true))
+        let given: Map<str, str> = Map.new()
+        given.insert("log", "true")
+        let window = test_window<LinesPage, LinesMsg>(LinesPage.open(Settings { given }))
+        let seen: Vec<str> = []
+        for step in ["wait 16", "move 60,200", "turn", "wait 1500", "bottom smooth", "wait 1500"] {
+            let acts = acts_of(mut window, step) ?? [.Input(.Wheel { x: 60.0, y: 200.0, dy: -300.0, notch: true }), .Settle]
+            run_acts(mut window, move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+            seen.push(LinesPage.snapshot(mut window))
+        }
+        assert seen[2] != seen[1] && seen[3] == seen[2]
+        assert seen[4] == seen[1] && seen[5] == seen[1]
     }
 }

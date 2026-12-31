@@ -15,6 +15,7 @@ const cases = [
   ["it stays while it saves", { slow: true }, ["press trigger", "press save", "key Escape", "press 40,300", "press close", "press nest", "finish now"]],
   ["opened from code while a part is pressed", {}, ["press before", "key Escape"]],
   ["taller than the window", { tall: true }, ["press trigger", "move 320,240", "wheel 5000", "press save", "press trigger", "press 40,300"]],
+  ["tab through one taller than the window", { tall: true, follows: true }, ["press trigger", "key Shift+Tab", "key Shift+Tab", "key Tab", "key Tab"]],
   ["a toast stays usable above it", { toast: true }, ["press trigger", "press toast", "key Escape"]],
   ["its trigger goes away", {}, ["press trigger", "gone trigger", "key Escape"]],
   ["another window comes to the front", {}, ["press trigger", "window inactive", "window active", "key Escape"]],

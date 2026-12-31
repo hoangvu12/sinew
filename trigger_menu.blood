@@ -725,13 +725,13 @@ priv fn TriggerMenu.Change.on_text(mut c: TriggerMenu.Change, before: str, text:
     }
     let found = find_trigger(text[0..caret], c.next.triggers)
     if found is .Some(at) && !c.next.is_dismissed(at) {
-        c.enter(level_of(at, text, caret), .InputChange, .Keyboard)
+        c.enter(level_at(at, text, caret), .InputChange, .Keyboard)
         return
     }
     if c.next.level is .Some(_) { c.end(.InputChange, .Keyboard, false) }
 }
 
-priv fn level_of(found: TriggerFound, text: str, caret: u64) -> TriggerLevel {
+priv fn level_at(found: TriggerFound, text: str, caret: u64) -> TriggerLevel {
     let query = text[found.query_start..caret].clone()
     TriggerLevel { rule: found.rule, start: found.start, query_start: found.query_start, end: caret, typed: query.clone(), query }
 }
@@ -763,13 +763,13 @@ priv fn TriggerMenu.Change.step_back(mut c: TriggerMenu.Change, level: TriggerLe
         return
     }
     let found: Option<TriggerFound> = if level.is_continued { .None } else { find_trigger(text[0..caret], c.next.triggers) }
-    if found is .Some(at) { c.enter(level_of(at, text, caret), .InputChange, .Keyboard) } else { c.end(.InputChange, .Keyboard, false) }
+    if found is .Some(at) { c.enter(level_at(at, text, caret), .InputChange, .Keyboard) } else { c.end(.InputChange, .Keyboard, false) }
 }
 
 priv fn TriggerMenu.Change.reopen(mut c: TriggerMenu.Change, text: str, caret: u64, reason: Reason, source: Source) needs { Places } {
     let .Some(found) = find_trigger(text[0..caret], c.next.triggers) else { return }
     c.next.dismissed.retain { held => held.start != found.start }
-    c.enter(level_of(found, text, caret), reason, source)
+    c.enter(level_at(found, text, caret), reason, source)
 }
 
 priv fn TriggerMenu.Change.type_trigger(mut c: TriggerMenu.Change, trigger: str) needs { Places } {

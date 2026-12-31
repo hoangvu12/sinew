@@ -1,0 +1,277 @@
+namespace scrolling
+
+@derive(Copy, Eq)
+enum Part {
+    Months
+    Settings
+    Sheet
+    Photos
+    Plan
+}
+
+@derive(Eq)
+enum Msg {
+    Scrolled { part: Part, event: sinew.ScrollArea.Event }
+    Month(sinew.Tabs.Event)
+    Setting { at: u64, event: sinew.Checkbox.Event }
+    Cell(sinew.CellRangeSelection.Event)
+    Lasso(sinew.Lasso.Event)
+    Task(sinew.Spans.Event)
+    Terms(sinew.Popup.Event)
+    Calm(sinew.Checkbox.Event)
+    Agreed(sinew.Checkbox.Event)
+}
+
+struct State {
+    areas: Vec<sinew.ScrollArea>
+    months: Vec<sinew.Item>
+    month: sinew.Tabs
+    switches: Vec<sinew.Checkbox>
+    cells: sinew.CellRangeSelection
+    lasso: sinew.Lasso
+    photos: Vec<sinew.Item>
+    chosen: Vec<str> = []
+    spans: sinew.Spans
+    tasks: Vec<sinew.Span>
+    made: u64 = 1
+    terms: sinew.Popup
+    calm: sinew.Checkbox = sinew.Checkbox {}
+    agreed: sinew.Checkbox = sinew.Checkbox {}
+}
+
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+const PANEL: u32 = 0x1a1a1d
+const RAISED: u32 = 0x2b2b30
+const ACCENT: u32 = 0x6e8bff
+const TINT: u32 = 0x26324f
+
+const MONTHS: [str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+const SETTINGS: u64 = 50
+const HOURS: u64 = 10
+const HOUR: f32 = 90.0
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn items(names: [str]) -> Vec<sinew.Item> {
+    [sinew.Item { value: name.clone(), label: name.clone() } for name in names]
+}
+
+fn area(name: str, is_wide: bool) -> sinew.ScrollArea {
+    let area = sinew.ScrollArea.new(name)
+    area.scrolls_sideways = is_wide
+    area
+}
+
+fn start() -> State {
+    let months = items(MONTHS)
+    let names = ["Photo ${at + 1}" for at in 0..24u64]
+    let spans = sinew.Spans.new("plan", ["Today"])
+    spans.max = HOURS.to_f64()
+    spans.step = 0.5
+    let terms = sinew.dialog("terms")
+    terms.exit = std.time.millis(150)
+    State {
+        areas: [area("months", true), area("settings", false), area("sheet", true), area("photos", false), area("plan", false)]
+        month: sinew.Tabs.new("month", months), months
+        switches: [sinew.Checkbox {} for _ in 0..SETTINGS]
+        cells: sinew.CellRangeSelection.new(sinew.GridFocus { name: "cells", rows: 30, cols: 12 })
+        lasso: sinew.Lasso.new("lasso"), photos: items(names), spans, terms
+        tasks: [sinew.Span { id: "Standup", track: "Today", start: 1.0, end: 2.0 }, sinew.Span { id: "Review", track: "Today", start: 6.0, end: 7.5 }]
+    }
+}
+
+fn index_of(part: Part) -> u64 {
+    match part {
+        .Months => 0
+        .Settings => 1
+        .Sheet => 2
+        .Photos => 3
+        .Plan => 4
+    }
+}
+
+fn words(mut v: ui.View<Msg>, key: str, text: str, rgb: u32) {
+    v.text(key, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: 13.0 } }))
+}
+
+fn scrolling(s: State, mut v: ui.View<Msg>, part: Part, box: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { sinew.Places } {
+    let area = s.areas[index_of(part)].clone()
+    area.area(mut v, box, { move event => .Scrolled { part, event } }) { mut v =>
+        area.content(mut v) { mut v => body(mut v) }
+        for axis in [sinew.ScrollArea.Axis.Vertical, .Horizontal] {
+            let track = v.style(ui.Style { opacity: v.spring("bar $axis", if area.is_bar_shown(axis) { 1.0 } else { 0.0 }, motion.SWIFT) })
+            area.bar(mut v, axis, track, { move event => .Scrolled { part, event } }) { mut v =>
+                v.row("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(3.0) }) { mut v =>
+                    v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(if area.is_dragging(axis) { MUTED } else { 0x4a4a52 }), radius: 3.0 }) })
+                }
+            }
+        }
+    }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(24.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
+            v.row("top", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 }, align: .Center, gap: 20.0 }) { mut v =>
+                months(s, mut v)
+                button(mut v, "Read the terms")
+                s.terms.trigger(mut v) { move event => .Terms(event) }
+                choice(mut v, "calm", "Less motion", s.calm, { move event => .Calm(event) })
+            }
+            v.row("below", ui.Box { w: .Fill, h: .Fill, gap: 24.0 }) { mut v =>
+                settings(s, mut v)
+                v.col("middle", ui.Box { w: .Fixed { pt: 380.0 }, h: .Fill, gap: 18.0 }) { mut v =>
+                    sheet(s, mut v)
+                    photos(s, mut v)
+                }
+                plan(s, mut v)
+            }
+        }
+        terms(s, mut v)
+    }
+}
+
+fn months(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    scrolling(s, mut v, .Months, ui.Box.fixed(520.0, 40.0)) { mut v =>
+        v.row("row", ui.Box.hug()) { mut v =>
+            for month in s.months {
+                let is_here = s.month.is_selected(month.value)
+                let face = v.style(ui.Style { bg: color(if is_here { TINT } else { PANEL }), radius: 7.0 })
+                v.row(month.value, ui.Box { w: .Fixed { pt: 92.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", month.label, if is_here { TEXT } else { MUTED }) }
+                s.month.tab(mut v, month) { move event => .Month(event) }
+            }
+        }
+    }
+    s.month.list(v)
+}
+
+fn button(mut v: ui.View<Msg>, label: str) {
+    let face = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 8.0 })
+    v.row(label, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets { left: 14.0, right: 14.0 }, style: face }) { mut v => words(mut v, "label", label, TEXT) }
+}
+
+fn choice(mut v: ui.View<Msg>, key: str, label: str, one: sinew.Checkbox, wrap: (move sinew.Checkbox.Event) -> Msg) {
+    v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0 }) { mut v =>
+        let face = v.style(ui.Style { bg: color(if one.checked is .Checked { ACCENT } else { PANEL }), border: color(LINE), border_w: 1.0, radius: 5.0, focus_for: v.scope_id().child("box") })
+        v.rect("box", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 18.0 }, style: face })
+        one.part(mut v, wrap)
+        v.describe_label(label)
+        words(mut v, "label", label, TEXT)
+    }
+}
+
+fn settings(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let face = v.style(ui.Style { bg: color(PANEL), radius: 8.0 })
+    scrolling(s, mut v, .Settings, ui.Box { w: .Fixed { pt: 200.0 }, h: .Fill, style: face }) { mut v =>
+        v.col("rows", ui.Box { w: .Fill, pad: ui.Insets { left: 14.0, top: 8.0, right: 14.0, bottom: 8.0 } }) { mut v =>
+            for at in 0..SETTINGS { choice(mut v, "$at", "Setting ${at + 1}", s.switches[at], { move event => .Setting { at, event } }) }
+        }
+    }
+}
+
+fn sheet(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    scrolling(s, mut v, .Sheet, ui.Box { w: .Fill, h: .Fixed { pt: 250.0 } }) { mut v =>
+        v.col("rows", ui.Box.hug()) { mut v =>
+            for row in 0..s.cells.grid.rows {
+                v.row("$row", ui.Box.hug()) { mut v =>
+                    for col in 0..s.cells.grid.cols {
+                        let cell = sinew.GridCell { row, col }
+                        let is_in = s.cells.edges(cell) is .Some(_)
+                        let face = v.style(ui.Style { bg: color(if is_in { TINT } else { PANEL }), border: color(if s.cells.grid.is_active(cell) { ACCENT } else { LINE }), border_w: 0.5 })
+                        v.row("$col", ui.Box { w: .Fixed { pt: 70.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .End, pad: ui.Insets { right: 8.0 }, style: face }) { mut v => words(mut v, "label", "${(row + 1) * (col + 3)}", TEXT) }
+                        s.cells.cell(mut v, cell) { move event => .Cell(event) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn photos(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let face = v.style(ui.Style { bg: color(0x151517), radius: 8.0 })
+    scrolling(s, mut v, .Photos, ui.Box { w: .Fill, h: .Fill, style: face }) { mut v =>
+        v.stack("board", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+            v.col("rows", ui.Box { w: .Fill, h: .Hug, gap: 16.0, pad: ui.Insets.all(24.0) }) { mut v =>
+                for row in 0..s.photos.len() / 3 {
+                    v.row("$row", ui.Box { w: .Hug, h: .Hug, gap: 16.0 }) { mut v =>
+                        for photo in s.photos[row * 3..row * 3 + 3] {
+                            let is_in = if s.lasso.draft is .Some(_) { s.lasso.touches(photo.value) } else { s.chosen.contains(photo.value) }
+                            let face = v.style(ui.Style { bg: color(if is_in { ACCENT } else { RAISED }), radius: 6.0 })
+                            v.row(photo.value, ui.Box { w: .Fixed { pt: 90.0 }, h: .Fixed { pt: 60.0 }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", photo.label, TEXT) }
+                            s.lasso.item(mut v, photo.value)
+                        }
+                    }
+                }
+            }
+            if s.lasso.draft is .Some(draft) {
+                sinew.placed(mut v, "draft", draft.rect) { mut v => v.rect("frame", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { border: color(ACCENT), border_w: 1.0 }) }) }
+            }
+        }
+        s.lasso.surface(mut v) { move event => .Lasso(event) }
+    }
+}
+
+fn plan(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let shown = s.spans.shown(s.tasks)
+    let lanes = sinew.stack_spans(shown)
+    scrolling(s, mut v, .Plan, ui.Box.fill()) { mut v =>
+        v.row("day", ui.Box { w: .Fill, h: .Fixed { pt: HOURS.to_f32() * HOUR }, gap: 8.0 }) { mut v =>
+            v.col("hours", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fill }) { mut v =>
+                for hour in 0..HOURS { v.row("$hour", ui.Box { w: .Fill, h: .Fixed { pt: HOUR } }) { mut v => words(mut v, "label", "${hour + 8}:00", MUTED) } }
+            }
+            let face = v.style(ui.Style { bg: color(PANEL), radius: 8.0 })
+            s.spans.track(mut v, "Today", ui.Box { w: .Fill, h: .Fill, style: face }, .Some("Task ${s.made}"), { move event => .Task(event) }) { mut v =>
+                for at in 0..shown.len() {
+                    s.spans.span(mut v, shown[at], lanes[at], { move event => .Task(event) }) { mut v =>
+                        let face = v.style(ui.Style { bg: color(0x33447a), radius: 6.0, clip_children: true })
+                        v.row("face", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(8.0), style: face }) { mut v => words(mut v, "label", shown[at].id, TEXT) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn terms(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let shown = s.terms.progress(mut v, motion.SWIFT)
+    s.terms.backdrop(mut v, ui.Style { bg: color(0x000000), opacity: 0.5 * shown })
+    s.terms.content(mut v, { move event => .Terms(event) }) { mut v =>
+        let face = v.style(ui.Style { bg: color(RAISED), radius: 12.0, opacity: shown })
+        v.col("face", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug, gap: 14.0, pad: ui.Insets.all(24.0), style: face }) { mut v =>
+            words(mut v, "title", "The terms", TEXT)
+            s.terms.title(mut v)
+            choice(mut v, "agree", "I have read all of it", s.agreed, { move event => .Agreed(event) })
+            for at in 1..=16u64 { v.text_box("term$at", "$at. Everything you scroll stays yours, and comes back when you scroll the other way.", .Fill, .Hug, v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 14.0 } })) }
+            button(mut v, "Save")
+            s.terms.close(mut v, "save") { move event => .Terms(event) }
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Scrolled { part, event } => s.areas[index_of(part)].on(event, mut cmds) { move event => .Scrolled { part, event } }
+        .Month(event) => { let _ = s.month.on(event, s.months, mut cmds) }
+        .Setting { at, event } => { let _ = s.switches[at].on(event) }
+        .Cell(event) => { let _ = s.cells.on(event, mut cmds) { _ => false } }
+        .Lasso(event) => if s.lasso.on(event, s.photos, s.chosen).selected is .Some(chosen) { s.chosen = chosen }
+        .Task(event) => if s.spans.on(event, mut s.tasks, mut cmds).message is .Some(message) && message.action is .Some(.Draw) { s.made += 1 }
+        .Terms(event) => { let _ = s.terms.on(event, mut cmds) { move event => .Terms(event) } }
+        .Calm(event) => {
+            let _ = s.calm.on(event)
+            sinew.Places.set_reduced_motion(if s.calm.checked is .Checked { .Some(true) } else { .None })
+        }
+        .Agreed(event) => { let _ = s.agreed.on(event) }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        provide { sinew.windows.Api, sinew.windows.Live } {
+            sinew.run("Sinew scrolling", 1080.0, 720.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        }
+    }
+}

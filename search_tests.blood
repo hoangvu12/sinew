@@ -19,6 +19,7 @@ priv struct SearchPage {
 priv fn SearchPage.open(settings: Settings) -> SearchPage {
     let food = Select.new("food")
     food.searches = true
+    food.tells_results = settings.is_on("plain")
     food.scroll.padding = 4.0
     food.selection.values = settings.words("values")
     food.selection.multiple = settings.is_on("multiple")
@@ -105,6 +106,7 @@ priv fn SearchPage.draw(p: SearchPage, mut v: ui.View<SearchMsg>) needs { Places
                 }
             }
             if p.settings.is_on("arrows") { p.food.scroll_arrow(mut v, .Down, arrow, { move e => .Food(e) }) { mut v => v.space() } }
+            if p.settings.is_on("plain") { return }
             v.row("status", ui.Box { h: .Fixed { pt: 20.0 } }) { mut v => v.space() }
             if p.says_nothing(items) { v.row("empty", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v => v.space() } }
         }
@@ -135,7 +137,7 @@ priv fn SearchPage.on(mut p: SearchPage, move msg: SearchMsg, mut cmds: ui.Cmds<
     }
 }
 
-priv fn SearchPage.snapshot(mut p: SearchPage, scene: ui.Scene<SearchMsg>) -> str needs { Places } {
+priv fn SearchPage.snapshot(mut p: SearchPage, scene: ui.Scene<SearchMsg>, said: str) -> str needs { Places } {
     let items = p.shown()
     let is_open = p.food.is_open()
     let focus = "-"
@@ -154,7 +156,7 @@ priv fn SearchPage.snapshot(mut p: SearchPage, scene: ui.Scene<SearchMsg>) -> st
     let around: Vec<str> = []
     for name in ["up", "down", "clear"] { if scene.rect_of(p.part(name)) is .Some(_) { around.push(name.clone()) } }
     let status = if p.food.more.status is .Loading { "loading" } else { "${result_count(items)}${if p.says_nothing(items) { "Nothing" } else { "" }}" }
-    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${joined(p.food.selection.values, "+")} | ${if p.food.query.is_empty() { "-" } else { p.food.query.clone() }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $popup | $scroll | ${joined(around, ",")} | ${if is_open { status } else { "-" }} | ${joined(p.log, "; ")}"
+    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${joined(p.food.selection.values, "+")} | ${if p.food.query.is_empty() { "-" } else { p.food.query.clone() }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $popup | $scroll | ${joined(around, ",")} | ${if is_open && !p.settings.is_on("plain") { status } else { "-" }} | $said | ${joined(p.log, "; ")}"
     p.log.clear()
     line
 }
@@ -190,7 +192,10 @@ test "a select with a search field does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("search")? {
             provide { Places.Live } {
-                found.push(first_difference(one, SearchPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+                found.push(first_difference(one, SearchPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(w.scene, said)
+                })
             }
         }
         std.test.assert_msg(found.is_empty(), found)
