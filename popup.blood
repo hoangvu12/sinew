@@ -339,7 +339,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
             p.show(mut cmds)
             if change.announces { Places.announce(p.payload, .Polite) }
         }
-        .Some(false) => p.hide(returns_focus, mut cmds, wrap)
+        .Some(false) => p.hide(returns_focus, if change.reason is .ParentClose { Places.moving_to() } else { ui.Id.none() }, mut cmds, wrap)
         .None => ()
     }
 }
@@ -568,7 +568,7 @@ priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id) needs { Places } {
     cmds.focus(id)
 }
 
-priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
+priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, on_its_way: ui.Id, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     p.wait += 1
     if p.exit > std.time.millis(0) {
         p.phase = .Closing
@@ -582,7 +582,7 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
         .Part { id } => id
         .None => return
     }
-    popup_focus(mut cmds, target)
+    popup_focus(mut cmds, if on_its_way.is_none() { target } else { on_its_way })
 }
 
 priv fn popup_first_trigger(p: Popup) -> ui.Id needs { Places } {

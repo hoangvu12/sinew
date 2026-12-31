@@ -341,11 +341,14 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     if (next.is_held && !seen.is_held) || is_counted || has_focused {
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y }
-        if part == ground_id() {
+        if part == ground_id() || (seen.focus.is_none() && stack.is_cover(part)) {
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if stack.is_cover(part) {
             focus_part(mut scene, seen.focus)
             scene.eph.pointer_focus = seen.is_from_pointer
+        } else if (scene.focused().is_none() || Places.passing_of(scene.focused()) is .Always) && stack.index(stack.innermost(press.path)) is .Some(at) && takes_focus(stack.popups[at]) {
+            focus_part(mut scene, stack.ids[at])
+            scene.eph.pointer_focus = true
         }
         for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
         let beside = stack.beside(press, seen.open)
