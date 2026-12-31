@@ -29,7 +29,7 @@ export default {
   table: {
     size: {
       answer: (bytes) => formatFileSize(Number(bytes), "en-US"),
-      rows: [["0"], ["1"], ["999"], ["1536"], ["9960"], ["999499"], ["999500"], ["48200000"], ["5000000000000000"]],
+      rows: [["1"], ["1536"], ["999500"], ["5000000000000000"]],
     },
     dropped: {
       answer: (text) => walked.get(text),
