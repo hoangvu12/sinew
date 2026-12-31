@@ -269,6 +269,26 @@ priv fn trigger_menu(name: str, triggers: [Trigger], move field: TriggerField) -
     TriggerMenu { popup, field, triggers: triggers.to_vec() }
 }
 
+/// Empties the field, as after its text was sent.
+pub fn TriggerMenu.reset(mut m: TriggerMenu) {
+    m.field = match m.field {
+        .Text(input) => {
+            let next = input.clone()
+            next.field.set("")
+            TriggerField.Text(next)
+        }
+        .Area(text) => {
+            let next = text.clone()
+            next.set("")
+            TriggerField.Area(next)
+        }
+        .Tokens(input) => TriggerField.Tokens(TokenInput.new(input.name))
+    }
+    m.level = .None
+    m.left = .None
+    m.dismissed = []
+}
+
 pub fn TriggerMenu.is_open(m: TriggerMenu) -> bool { m.popup.is_open() }
 
 /// Whether suggestions are on their way.

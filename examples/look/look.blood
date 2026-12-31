@@ -97,6 +97,11 @@ pub fn field<Msg>(mut v: ui.View<Msg>, w: ui.Sizing = .Fill, pad: f32 = 11.0) ->
     ui.FieldSpec { w, h: .Fixed { pt: HEIGHT }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), font: ui.Font { size_pt: 14.0 }, pad: sides(pad) }) }
 }
 
+pub fn text_area<Msg>(mut v: ui.View<Msg>, w: ui.Sizing = .Fill) -> sinew.TextareaSpec {
+    let style = v.style(ui.Style { bg: color(SURFACE), border: color(EDGE), border_w: 1.0, radius: 8.0, font: ui.Font { size_pt: 14.0 }, pad: ui.Insets { left: 11.0, top: 8.0, right: 11.0, bottom: 8.0 } })
+    sinew.TextareaSpec { w, min_h: 60.0, max_h: 160.0, style, thumb: bar(mut v, 0x55555d) }
+}
+
 pub fn card<Msg>(mut v: ui.View<Msg>, pad: f32 = 5.0) -> ui.StyleId {
     v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(pad) })
 }

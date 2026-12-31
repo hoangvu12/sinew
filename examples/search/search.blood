@@ -4,6 +4,7 @@ pub enum Msg {
     People(sinew.Combobox.Event)
     City(sinew.Autocomplete.Event)
     Note(sinew.TriggerMenu.Event)
+    Message(sinew.TriggerMenu.Event)
     Palette(sinew.Command.Event)
     Dialog(sinew.Popup.Event)
     Keys(sinew.Shortcuts.Event)
@@ -13,6 +14,8 @@ pub struct State {
     people: sinew.Combobox
     city: sinew.Autocomplete
     note: sinew.TriggerMenu
+    message: sinew.TriggerMenu
+    messages: Vec<str> = []
     palette: sinew.Command
     dialog: sinew.Popup
     keys: sinew.Shortcuts
@@ -67,17 +70,22 @@ pub fn start() -> State {
     let city = sinew.Autocomplete.new("city")
     city.completes_text = true
     let note = sinew.TriggerMenu.with_tokens("note", triggers())
+    let text = sinew.Textarea.new("message")
+    text.submit_shortcut = .Some(.Enter)
+    let message = sinew.TriggerMenu.with_textarea("message", triggers(), text)
     let palette = sinew.Command.new("commands")
     let dialog = sinew.dialog("palette")
     people.popup.exit = std.time.millis(150)
     city.popup.exit = std.time.millis(150)
     note.popup.exit = std.time.millis(150)
+    message.popup.exit = std.time.millis(150)
     dialog.exit = std.time.millis(150)
     people.scroll.padding = 5.0
     city.scroll.padding = 5.0
     note.scroll.padding = 5.0
+    message.scroll.padding = 5.0
     palette.scroll.padding = 6.0
-    State { people, city, note, palette, dialog, keys: sinew.Shortcuts.new() }
+    State { people, city, note, message, palette, dialog, keys: sinew.Shortcuts.new() }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -86,6 +94,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             look.example(mut v, "People") { mut v => people(s, mut v) }
             look.example(mut v, "City") { mut v => city(s, mut v) }
             look.example(mut v, "Note, with @ for people and / for commands") { mut v => note(s, mut v) }
+            look.example(mut v, "Message. Enter sends it, Shift+Enter starts a line") { mut v => message(s, mut v) }
             palette(s, mut v)
         }
         above(s, mut v)
@@ -123,6 +132,12 @@ pub fn note(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let spec = look.field(mut v)
     v.row("note", look.frame(mut v, .Fixed { pt: 560.0 })) { mut v => s.note.text_field(mut v, "field", "Write a note", spec) { move e => .Note(e) } }
     look.words(mut v, "sent", s.sent, look.MUTED)
+}
+
+pub fn message(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.text_area(mut v, .Fixed { pt: 560.0 })
+    for at in 0..s.messages.len() { look.paragraph(mut v, "message$at", s.messages[at]) }
+    s.message.text_area(mut v, "message", "Write a message", spec) { move e => .Message(move e) }
 }
 
 pub fn palette(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -176,19 +191,26 @@ pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             }
         }
     }
-    let mentions = s.note.items()
-    let note_style = look.popup(mut v, s.note.popup, 0.0)
-    s.note.panel(mut v, ui.Box { w: .Fixed { pt: 240.0 }, style: note_style }, { move e => .Note(e) }) { mut v =>
-        s.note.rows(mut v, mentions, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }, { move e => .Note(e) }) { mut v =>
-            for at in 0..mentions.len() {
-                heading(mut v, mentions, at)
-                let row = row_box(mut v, s.note.is_highlighted(mentions, mentions[at].value))
-                s.note.item(mut v, mentions, mentions[at], row, { move e => .Note(e) }) { mut v => label(mut v, mentions[at]) }
+    mentions(s.note, false, mut v)
+    mentions(s.message, true, mut v)
+    draw_palette(s, mut v)
+}
+
+fn picked(is_message: bool, move event: sinew.TriggerMenu.Event) -> Msg { if is_message { .Message(move event) } else { .Note(move event) } }
+
+fn mentions(m: sinew.TriggerMenu, is_message: bool, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let found = m.items()
+    let style = look.popup(mut v, m.popup, 0.0)
+    m.panel(mut v, ui.Box { w: .Fixed { pt: 240.0 }, style }, { move e => picked(is_message, move e) }) { mut v =>
+        m.rows(mut v, found, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }, { move e => picked(is_message, move e) }) { mut v =>
+            for at in 0..found.len() {
+                heading(mut v, found, at)
+                let row = row_box(mut v, m.is_highlighted(found, found[at].value))
+                m.item(mut v, found, found[at], row, { move e => picked(is_message, move e) }) { mut v => label(mut v, found[at]) }
             }
         }
     }
-    s.note.ghost(mut v) { mut v => look.words(mut v, "hint", s.note.hint(), look.HINT) }
-    draw_palette(s, mut v)
+    m.ghost(mut v) { mut v => look.words(mut v, "hint", m.hint(), look.HINT) }
 }
 
 fn listen(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -236,6 +258,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
             let change = s.note.on(move event, mut cmds) { move e => .Note(e) }
             if change.submits { s.sent = "Sent" }
         }
+        .Message(event) => {
+            let change = s.message.on(move event, mut cmds) { move e => .Message(move e) }
+            if change.submits && s.message.field is .Area(text) && text.is_filled() {
+                s.messages.push(text.text())
+                s.message.reset()
+            }
+        }
         .Palette(event) => {
             let change = s.palette.on(move event, actions(), mut cmds) { move e => .Palette(e) }
             if change.runs is .Some(value) {
@@ -253,6 +282,6 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew search", 640.0, 480.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew search", 640.0, 640.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

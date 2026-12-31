@@ -178,7 +178,7 @@ fn Textarea.open_box<Msg>(t: Textarea, mut v: ui.View<Msg>, key: str, spec: Text
 fn Textarea.editor<Msg>(t: Textarea, mut v: ui.View<Msg>, label: str, spec: TextareaSpec, wrap: (move Textarea.Event) -> Msg) needs { Places } {
     let look = v.lookup_style(spec.style)
     let caret_ink = if t.read_only { Option.Some(ui.Color.clear()) } else { look.caret_ink }
-    let style = v.style(ui.Style { pad: look.pad, color: look.color, font: look.font, caret_ink, text_align: look.text_align })
+    let style = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: look.pad, color: look.color, font: look.font, caret_ink, text_align: look.text_align })
     v.editor(EDITOR, label, t.body.doc, t.body.pane, ui.EditorSpec { style }) { move edit => wrap(.Field(move edit)) }
     v.decl.min_h[v.node_count() - 1] = spec.min_h
     if t.disabled { v.describe(ui.DISABLED, t.text()) } else if t.read_only { v.describe(ui.READ_ONLY, t.text()) }
@@ -190,7 +190,9 @@ fn Textarea.close_box<Msg: std.Storable>(t: Textarea, mut v: ui.View<Msg>, move 
     let area = t.shown_area(spec)
     close_all(mut v, move opened.content)
     if text_height(t.name) > spec.max_h && spec.thumb != ui.StyleId.none() {
-        area.bar(mut v, .Vertical, spec.track, { move e => wrap(.Scroll(move e)) }) { mut v => v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: spec.thumb }) }
+        area.bar(mut v, .Vertical, spec.track, { move e => wrap(.Scroll(move e)) }) { mut v =>
+            v.row("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(2.0) }) { mut v => v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: spec.thumb }) }
+        }
     }
     area.close_area(mut v, move opened.area) { move e => wrap(.Scroll(move e)) }
     v.end(move opened.outside)

@@ -2,6 +2,7 @@ namespace values
 
 pub enum Msg {
     Name(sinew.Input.Event)
+    About(sinew.Textarea.Event)
     Password(sinew.PasswordInput.Event)
     Price(sinew.NumberInput.Event)
     Day(sinew.DateInput.Event)
@@ -19,6 +20,7 @@ pub enum Msg {
 
 pub struct State {
     name: sinew.Input
+    about: sinew.Textarea
     password: sinew.PasswordInput
     price: sinew.NumberInput
     day: sinew.DateInput
@@ -43,7 +45,7 @@ pub fn start(today: std.time.Date) -> State {
     day.min = .Some(std.time.format_date(today))
     let ada = sinew.Token { kind: "mention", value: "ada", label: "Ada Lovelace", trigger: "@" }
     State {
-        name, password: sinew.PasswordInput.new("password", "hunter2"), price, day, hour: sinew.DateInput.for_time("hour", today)
+        name, about: sinew.Textarea.new("about"), password: sinew.PasswordInput.new("password", "hunter2"), price, day, hour: sinew.DateInput.for_time("hour", today)
         code: sinew.OtpInput.new("code"), note: sinew.TokenInput.new("note", [.Text("Ask "), .Token(ada), .Text(" about it")])
         command: sinew.Input.new("command"), history: sinew.InputHistory.new(), find: sinew.Input.new("find"), color: sinew.Input.new("color", "#6e8bff")
     }
@@ -61,6 +63,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 48.0, style: look.page(mut v) }) { mut v =>
         v.col("left", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
             name(s, mut v)
+            about(s, mut v)
             password(s, mut v)
             price(s, mut v)
             day(s, mut v)
@@ -90,6 +93,11 @@ pub fn name(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         }
         s.name.group(mut v) { move e => .Name(e) }
     }
+}
+
+pub fn about(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.text_area(mut v)
+    titled(mut v, "about", "About you") { mut v => s.about.text_area(mut v, "field", "A few lines for your page", spec) { move e => .About(move e) } }
 }
 
 pub fn password(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -250,6 +258,7 @@ fn found(person: str, query: str, mut v: ui.View<Msg>) {
 pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Name(event) => { let _ = s.name.on(move event, mut cmds) { move e => .Name(e) } }
+        .About(event) => { let _ = s.about.on(move event, mut cmds) { move e => .About(move e) } }
         .Password(event) => { let _ = s.password.on(move event, mut cmds) { move e => .Password(e) } }
         .Price(event) => { let _ = s.price.on(move event, mut cmds) { move e => .Price(e) } }
         .Day(event) => { let _ = s.day.on(move event, mut cmds) }

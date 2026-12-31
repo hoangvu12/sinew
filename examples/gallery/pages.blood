@@ -27,7 +27,7 @@ pub enum Home {
     Watching
 }
 
-const PAGES: [Page; 77] = [
+const PAGES: [Page; 78] = [
     Page { name: "Button", group: "Buttons", about: "A press runs it. While it works, more presses do nothing.", homes: [.Ground, .None] }
     Page { name: "Toggle", group: "Buttons", about: "A button that stays pressed.", homes: [.Ground, .None] }
     Page { name: "ToggleGroup", group: "Buttons", about: "A few buttons that stay pressed, one at a time or several.", homes: [.Ground, .None] }
@@ -41,6 +41,7 @@ const PAGES: [Page; 77] = [
     Page { name: "Field", group: "Fields", about: "A control with its label, and what is wrong with it.", homes: [.Ground, .None] }
     Page { name: "Label", group: "Fields", about: "The words beside a control. A press on them counts for the control.", homes: [.Ground, .Values] }
     Page { name: "Input", group: "Fields", about: "A line of text. Escape empties it.", homes: [.Values, .None] }
+    Page { name: "Textarea", group: "Fields", about: "Text of several lines. The field grows with it, and then scrolls.", homes: [.Values, .None] }
     Page { name: "NumberInput", group: "Fields", about: "A number that is typed, stepped, dragged or scrolled.", homes: [.Values, .Dates] }
     Page { name: "PasswordInput", group: "Fields", about: "Hidden text that can be shown.", homes: [.Values, .None] }
     Page { name: "OtpInput", group: "Fields", about: "A short code, one box for each sign. It can be pasted whole.", homes: [.Values, .None] }
@@ -232,6 +233,7 @@ fn values_page(name: str, s: values.State, mut v: ui.View<values.Msg>) needs { s
     match name {
         "Label" => look.example(mut v, "Press the word above the field") { mut v => values.name(s, mut v) }
         "Input" => values.name(s, mut v)
+        "Textarea" => values.about(s, mut v)
         "NumberInput" => look.example(mut v, "Drag the word, or scroll over the field") { mut v => values.price(s, mut v) }
         "PasswordInput" => values.password(s, mut v)
         "OtpInput" => values.code(s, mut v)
@@ -302,7 +304,10 @@ fn search_page(name: str, s: search.State, mut v: ui.View<search.Msg>) needs { s
         "Combobox" => look.example(mut v, "People") { mut v => search.people(s, mut v) }
         "Autocomplete" => look.example(mut v, "City") { mut v => search.city(s, mut v) }
         "Command" => search.palette(s, mut v)
-        _ => look.example(mut v, "Type @ for people, or / at the start for commands") { mut v => search.note(s, mut v) }
+        _ => {
+            look.example(mut v, "Type @ for people, or / at the start for commands") { mut v => search.note(s, mut v) }
+            look.example(mut v, "A message box. Enter sends, Shift+Enter starts a line") { mut v => search.message(s, mut v) }
+        }
     }
 }
 
