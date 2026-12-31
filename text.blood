@@ -1,16 +1,5 @@
 namespace sinew
 
-/// How a filter compares a text with what was typed.
-@derive(Copy, Eq, Hash, Show)
-pub enum MatchMode {
-    /// The query is anywhere in the text.
-    Contains
-    /// The text starts with the query.
-    StartsWith
-    /// The query's letters are in the text in order, so "gp" finds "Git push".
-    Fuzzy
-}
-
 /// A matched part of a text, in bytes from `start` up to `end`, as in `text[start..end]`.
 @derive(Copy, Eq, Show)
 pub struct MatchRange {
@@ -39,9 +28,9 @@ pub fn fuzzy_score(text: str, query: str, locale: str = "en") -> f64 {
 }
 
 /// The parts of `text` that `query` matched. Empty when nothing did.
-pub fn match_ranges(text: str, query: str, mode: MatchMode, locale: str = "en") -> Vec<MatchRange> {
+pub fn match_ranges(text: str, query: str, mode: Filter, locale: str = "en") -> Vec<MatchRange> {
     let needle = fold_text(query.trim(), locale)
-    if needle.is_empty() { return [] }
+    if needle.is_empty() || mode is .Everything { return [] }
     let haystack = fold_text(text, locale)
     let found: Vec<MatchRange> = if mode is .StartsWith {
         let start = leading_spaces(haystack)
