@@ -313,7 +313,7 @@ pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, w
 /// nothing left to turn to. Screen readers hear "Previous month" or "Next month", until you call
 /// `View.describe_label` after it.
 pub fn Calendar.step<Msg>(_c: Calendar, mut v: ui.View<Msg>, step: CalendarStep, wrap: (move Calendar.Event) -> Msg) {
-    v.describe_label("$step month")
+    v.describe_label(if step is .Next { "Next month" } else { "Previous month" })
     press_button(mut v, Calendar.Event.Step { step, source: .Mouse }, Calendar.Event.Step { step, source: .Keyboard }, wrap)
 }
 
