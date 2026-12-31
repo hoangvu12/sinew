@@ -49,6 +49,8 @@ const RAISED: u32 = 0x2b2b30
 const ACCENT: u32 = 0x5b8def
 const TINT: u32 = 0x223150
 
+fn direction(s: State) -> ui.Direction { if s.visit.locale.is_right_to_left { .RightToLeft } else { .LeftToRight } }
+
 fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
 
 fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
@@ -116,7 +118,7 @@ fn words(mut v: ui.View<Msg>, key: str, text: str, rgb: u32) {
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 22.0, style: v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0) }) }) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 22.0, style: v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0), direction: direction(s) }) }) { mut v =>
             v.row("tabs", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
                 for page in s.pages {
                     let is_on = s.tabs.is_selected(page.value)
@@ -131,8 +133,8 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 _ => calendars(s, mut v)
             }
         }
-        choices(mut v, s.month, s.visit.month_choices(), .Month)
-        choices(mut v, s.year, s.visit.year_choices(), .Year)
+        choices(mut v, s.month, s.visit.month_choices(), .Month, direction(s))
+        choices(mut v, s.year, s.visit.year_choices(), .Year, direction(s))
         popups(s, mut v)
     }
 }
@@ -145,8 +147,10 @@ fn calendars(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 let (months, years) = (s.visit.month_choices(), s.visit.year_choices())
                 chosen(mut v, "month", s.month.labels(months))
                 s.month.trigger(mut v) { move event => .Choice { list: .Month, event } }
+                v.describe_label("Month, ${std.text.join(s.month.labels(months), "")}")
                 chosen(mut v, "year", s.year.labels(years))
                 s.year.trigger(mut v) { move event => .Choice { list: .Year, event } }
+                v.describe_label("Year, ${std.text.join(s.year.labels(years), "")}")
                 v.space()
                 arrow(mut v, s.visit, .Previous) { move event => .Calendar { which: .Visit, event } }
                 arrow(mut v, s.visit, .Next) { move event => .Calendar { which: .Visit, event } }
@@ -184,9 +188,10 @@ fn arrow(mut v: ui.View<Msg>, calendar: sinew.Calendar, step: sinew.CalendarStep
     let rgb = if calendar.can_step(step) { TEXT } else { FAINT }
     let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 7.0, focus_for: v.scope_id().child("$step") })
     v.row("$step", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: face }) { mut v =>
+        let points_right = (step is .Next) != v.rtl()
         v.canvas("arrow", ui.Size { w: 12.0, h: 12.0 }) { mut c, _ =>
             let pen = ui.canvas.StrokeStyle { width: 1.5, ink: ui.Color.from_rgb(rgb, 1.0), caps: ui.CAP_ROUND }
-            let (tip, back) = if step is .Next { (8.0f32, 4.5f32) } else { (4.0f32, 7.5f32) }
+            let (tip, back) = if points_right { (8.0f32, 4.5f32) } else { (4.0f32, 7.5f32) }
             c.line(ui.canvas.Pt.new(back, 2.5), ui.canvas.Pt.new(tip, 6.0), pen)
             c.line(ui.canvas.Pt.new(tip, 6.0), ui.canvas.Pt.new(back, 9.5), pen)
         }
@@ -239,12 +244,12 @@ fn chosen(mut v: ui.View<Msg>, key: str, labels: [str]) {
     v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, style: face }) { mut v => words(mut v, "value", std.text.join(labels.to_vec(), ""), TEXT) }
 }
 
-fn choices(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], list: List) needs { sinew.Places } {
+fn choices(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], list: List, direction: ui.Direction) needs { sinew.Places } {
     let shown = select.popup.progress(mut v, motion.SWIFT)
     let (anchor_x, anchor_y) = select.popup.origin(mut v)
     let surface = v.style(ui.Style {
         bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
-        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y
+        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y, direction
     })
     select.content(mut v, items, ui.Box { w: .Fixed { pt: 130.0 }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Choice { list, event } }) { mut v =>
         for item in items {

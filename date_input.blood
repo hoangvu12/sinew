@@ -159,7 +159,7 @@ pub fn DateInput.focus<Msg>(d: DateInput, mut cmds: ui.Cmds<Msg>, unit: Option<D
     focus_field(part_name(d.name, unit ?? d.units()[0]), mut cmds)
 }
 
-/// Draws one of [[DateInput.segments]] that has a `unit`.
+/// Draws one of [[DateInput.segments]] that has a `unit`, which is its key too: `"$unit"`.
 pub fn DateInput.segment<Msg>(d: DateInput, mut v: ui.View<Msg>, segment: DateSegment, spec: ui.FieldSpec, wrap: (move DateInput.Event) -> Msg) needs { Places } {
     let .Some(unit) = segment.unit else { return }
     let is_rtl = v.rtl()
