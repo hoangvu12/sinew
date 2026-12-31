@@ -1,10 +1,10 @@
 namespace lists
 
-@derive(Eq)
 enum Msg {
     Food(sinew.Select.Event)
     Months(sinew.ListboxRoot.Event)
     Files(sinew.Tree.Event)
+    Below(BelowMsg)
 }
 
 struct State {
@@ -14,6 +14,7 @@ struct State {
     months: Vec<sinew.Item>
     tree: sinew.Tree
     files: Vec<sinew.TreeItem>
+    below: Below
 }
 
 const ROW: f32 = 32.0
@@ -53,17 +54,20 @@ fn start() -> State {
     tree.expanded = ["src"]
     tree.token = .Some(motion.SWIFT)
     let files = sinew.tree_from_paths(["src/ui/button.blood", "src/ui/list.blood", "src/ui/icons/arrow.svg", "src/ui/icons/check.svg", "src/main.blood", "docs/guide.md", "docs/plan.md", "LICENSE", "README.md"])
-    State { food, items, year, months, tree, files }
+    State { food, items, year, months, tree, files, below: below() }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
         let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(32.0) })
-        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: page }) { mut v =>
-            food_button(s, mut v)
-            v.space()
-            files(s, mut v)
-            months(s, mut v)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 16.0, style: page }) { mut v =>
+            v.row("top", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+                food_button(s, mut v)
+                v.space()
+                files(s, mut v)
+                months(s, mut v)
+            }
+            s.below.draw(mut v)
         }
         food_list(s, mut v)
     }
@@ -105,6 +109,7 @@ fn file_row(s: State, mut v: ui.View<Msg>, file: sinew.TreeItem, depth: u64) nee
     let face = v.style(ui.Style { hover_bg: color(0x222226), radius: 6.0, pad: ui.Insets { left: 6.0 + 16.0 * depth.to_f32(), top: 0.0, right: 6.0, bottom: 0.0 } })
     let ink = v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 14.0 } })
     let quiet = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 10.0 } })
+    let bright = v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 10.0 } })
     let held = s.tree.checked_states(s.files).of(file.value)
     let mark = v.style(ui.Style { bg: if held is .Unchecked { .None } else { color(0x4668b8) }, border: color(if held is .Unchecked { 0x5a5a61 } else { 0x4668b8 }), border_w: 1.0, radius: 4.0 })
     s.tree.item(mut v, file, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, gap: 6.0, align: .Center, style: face }, { move event => .Files(event) }) { mut v =>
@@ -113,8 +118,8 @@ fn file_row(s: State, mut v: ui.View<Msg>, file: sinew.TreeItem, depth: u64) nee
         s.tree.indicator(v, file.value)
         v.row("box", ui.Box { style: mark, ..middle }) { mut v =>
             match held {
-                .Checked => v.text("all", "✓", quiet)
-                .Indeterminate => v.text("some", "–", quiet)
+                .Checked => v.text("all", "✓", bright)
+                .Indeterminate => v.text("some", "–", bright)
                 .Unchecked => ()
             }
         }
@@ -206,11 +211,12 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
         }
         .Files(event) => { let _ = s.tree.on(event, s.files, mut cmds) { move event => .Files(event) } }
         .Months(event) => { let _ = s.year.on(event, s.months, mut cmds) { move event => .Months(event) } }
+        .Below(msg) => s.below.on(move msg, mut cmds)
     }
 }
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew lists", 780.0, 520.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew lists", 1000.0, 780.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

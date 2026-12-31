@@ -191,12 +191,8 @@ pub fn Waterfall.rows<Msg>(w: Waterfall, mut v: ui.View<Msg>, items: [WaterfallI
     let list = v.scope_id().child(w.roving.name)
     scrolling_rows(mut v, w.roving.name, frame, w.scroll_to_revealed(), span_tree(items).visible(w.expanded).len(), body)
     w.roving.join(mut v, RovingItem { key: "", focusable: false })
-    v.on_input_masked(ui.InputMask.of(.Wheel).with(.Key)) { move input =>
-        match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
-            .Wheel { dy, precise, .. } => if listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
-            _ => .Pass
-        }
+    v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
+        if input.kind is .Wheel { dy, precise, .. } && listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
     }
 }
 
