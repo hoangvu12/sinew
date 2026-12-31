@@ -44,7 +44,7 @@ pub fn Field.error(f: Field) -> str {
 }
 
 /// Makes the part drawn last the field's label. [[label]] says how to answer `pressed`.
-pub fn Field.label_part<Msg>(f: Field, mut v: ui.View<Msg>, move pressed: Msg) {
+pub fn Field.label_part<Msg>(f: Field, mut v: ui.View<Msg>, move pressed: Msg) needs { Places } {
     if !f.disabled { label(mut v, move pressed) }
 }
 

@@ -3,7 +3,7 @@ namespace sinew
 /// Makes the part drawn last the label of a control: a press on it sends `pressed`, and Tab passes
 /// it by. Answer `pressed` by giving focus to the control and, for one that is pressed like a
 /// checkbox, by pressing it. Name the control itself with `View.describe_label`.
-pub fn label<Msg>(mut v: ui.View<Msg>, move pressed: Msg) {
+pub fn label<Msg>(mut v: ui.View<Msg>, move pressed: Msg) needs { Places } {
     v.on_input_masked(ui.InputMask.pointer()) { move input =>
         match input.kind {
             .Down { button: .Left, .. } => .Take
@@ -11,4 +11,5 @@ pub fn label<Msg>(mut v: ui.View<Msg>, move pressed: Msg) {
             _ => .Pass
         }
     }
+    Places.pass_over(last_part(v), .Always)
 }

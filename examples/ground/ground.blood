@@ -170,7 +170,7 @@ pub fn paper(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System }
     }
 }
 
-pub fn topics(s: State, mut v: ui.View<Msg>) {
+pub fn topics(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.col("topics", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
         v.row("whole", ui.Box { w: .Hug, h: .Fixed { pt: 24.0 }, align: .Center, gap: 10.0 }) { mut v =>
             look.check_box(mut v, "all", s.topics.parent_state(topic_items()))

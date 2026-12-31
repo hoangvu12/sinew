@@ -51,7 +51,7 @@ pub fn start(today: std.time.Date) -> State {
     }
 }
 
-fn titled(mut v: ui.View<Msg>, name: str, text: str, body: (mut ui.View<Msg>) -> ()) -> () {
+fn titled(mut v: ui.View<Msg>, name: str, text: str, body: (mut ui.View<Msg>) -> ()) -> () needs { sinew.Places } {
     v.col("$name field", ui.Box { w: .Fixed { pt: 340.0 }, gap: 7.0 }) { mut v =>
         v.row("title", ui.Box { w: .Hug }) { mut v => look.words(mut v, "words", text, look.MUTED, 13.0) }
         sinew.label(mut v, .Focus { name: name.clone() })

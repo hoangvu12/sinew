@@ -19,7 +19,7 @@ impl TestPage<LabelMsg> for LabelPage {
     }
 }
 
-priv fn label_draw(p: LabelPage, mut v: ui.View<LabelMsg>) {
+priv fn label_draw(p: LabelPage, mut v: ui.View<LabelMsg>) needs { Places } {
     v.row("page", ui.Box { pad: ui.Insets.all(20.0), gap: 20.0 }) { mut v =>
         plain_button(mut v, "before", .Beside)
         v.row("control", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }

@@ -8,7 +8,7 @@ const style = `
 
 const cases = [
   ["a problem shows once the form is sent, and hides when it is solved or the form starts over", {}, ["problem Too short", "submit", "problem Too long", "problem ", "problem Too short", "reset", "problem Too long"]],
-  ["the app shows the problem at once", { invalid: "true" }, ["problem Taken", "problem "]],
+  ["the app shows the problem at once", { invalid: "true" }, ["problem Taken", "problem ", "key Tab"]],
   ["the label gives focus to the control", {}, ["press label"]],
   ["a disabled field", { disabled: true }, ["press label", "key Tab"]],
 ]

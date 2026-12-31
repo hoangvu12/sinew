@@ -112,7 +112,7 @@ pub fn read(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.terms.trigger(mut v) { move event => .Terms(event) }
 }
 
-pub fn calm(s: State, mut v: ui.View<Msg>) { choice(mut v, "calm", "Less motion", s.calm) { move event => .Calm(event) } }
+pub fn calm(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { choice(mut v, "calm", "Less motion", s.calm) { move event => .Calm(event) } }
 
 pub fn months(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     scrolling(s, mut v, .Months, ui.Box.fixed(520.0, 44.0)) { mut v =>
@@ -128,7 +128,7 @@ pub fn months(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.month.list(v)
 }
 
-fn choice(mut v: ui.View<Msg>, key: str, label: str, one: sinew.Checkbox, wrap: (move sinew.Checkbox.Event) -> Msg) {
+fn choice(mut v: ui.View<Msg>, key: str, label: str, one: sinew.Checkbox, wrap: (move sinew.Checkbox.Event) -> Msg) needs { sinew.Places } {
     v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: look.HEIGHT }, align: .Center, gap: 10.0 }) { mut v =>
         look.check_box(mut v, "box", one.checked)
         one.part(mut v, wrap)
