@@ -40,18 +40,18 @@ pub fn AutoScroll.run(a: AutoScroll) needs { Places } {
     Places.ask_auto_scroll(a)
 }
 
-priv fn roll<Msg>(mut scene: ui.Scene<Msg>, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+priv fn roll<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     if scene.eph.input_grip is .None {
         Places.note_roll(.None)
         return false
     }
     let .Some(asked) = Places.take_auto_scroll() else { return false }
-    let before = Places.roll() ?? Roll { at_ns: scene.now_ns }
+    let before = Places.roll() ?? Roll { at_ns: now_ns }
     if before.has_scrolled { Places.repeat_move() }
     let (x, y) = (scene.eph.pointer_x, scene.eph.pointer_y)
-    let share = std.num.min(1.0, (scene.now_ns - before.at_ns).to_f32() / ROLL_NS.to_f32())
+    let share = std.num.min(1.0, (now_ns - before.at_ns).to_f32() / ROLL_NS.to_f32())
     let at = roll_start(scene, before.list, x, y)
-    let next = Roll { list: if at is .Some(i) { .Some(scene.slab.v.decl.id[i]) } else { .None }, at_ns: scene.now_ns }
+    let next = Roll { list: if at is .Some(i) { .Some(scene.slab.v.decl.id[i]) } else { .None }, at_ns: now_ns }
     let (is_across, is_along) = (false, false)
     while at is .Some(i) && !(is_across && is_along) {
         let id = scene.slab.v.decl.id[i]

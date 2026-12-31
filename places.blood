@@ -686,7 +686,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
     Places.note_caret(caret_in(scene))
-    let is_rolling = roll(mut scene, mut inputs)
+    let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
