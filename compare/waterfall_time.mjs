@@ -8,7 +8,7 @@ export default {
   table: {
     range: {
       answer: (text, inside) => spanRange([{ ...spans(text)[0], children: spans(inside) }, ...spans(text).slice(1)]).join(" "),
-      rows: [["10+50 20+100", "5+300"], ["10+50 40+-9", ""]],
+      rows: [["10+50 20+100", "5+300"], ["10+-5", ""]],
     },
     place: {
       answer: (span, range) => {
@@ -23,7 +23,7 @@ export default {
     },
     times: {
       answer: (range, max) => tickTimes(numbers(range), Number(max)).join(" "),
-      rows: [["5 5", "6"], ["0 10", "0"]],
+      rows: [["5 5", "6"], ["3 10", "0"], ["10 39", "1"]],
     },
     text: {
       answer: (time) => formatTime(Number(time), "en"),
