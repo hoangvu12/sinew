@@ -371,7 +371,7 @@ priv fn slide_id(viewport: ui.Id, slide: str) -> ui.Id {
 priv fn Carousel.draw_slide<Msg>(c: Carousel, mut v: ui.View<Msg>, key: str, label: str, box: ui.Box, body: (mut ui.View<Msg>, str) -> ()) needs { Places } {
     let id = v.scope_id().child(key)
     let is_awaited = c.focus_on == .Some(key.clone())
-    let is_out = !c.pages.is_empty() && !is_awaited && !c.is_in_view(v, key) && !Places.holds_focus(id)
+    let is_out = !c.pages.is_empty() && !c.is_in_view(v, key) && !Places.holds_focus(id)
     let start = id.child(START)
     v.stack(key, ui.Box { w: box.w, h: box.h }) { mut v =>
         if is_awaited || Places.followed_focus() == start {
@@ -590,8 +590,7 @@ priv fn Carousel.Change.press_slide(mut c: Carousel.Change, slide: str, now_ns: 
     let .Some(at) = track.keys.find_index { key => key == slide } else { return }
     if c.next.shows(track.starts(c.next.first), at, c.next.position(now_ns)) { return }
     let .Some(page) = c.next.pages.find_index { page => page.slides.contains(at) } else { return }
-    let middle = track.starts(c.next.first)[at] + track.sizes[at] / 2.0
-    c.go(page + 1, .Some(middle > c.next.position(now_ns) + track.room / 2.0), .ItemPress, .Mouse)
+    c.go(page + 1, .None, .ItemPress, .Mouse)
 }
 
 priv fn Carousel.Change.come_to_rest(mut c: Carousel.Change) needs { Places } {
@@ -659,13 +658,6 @@ priv fn Carousel.stay_on(mut c: Carousel, page: u64) needs { Places } {
     if c.motion.is_held() || c.motion.is_settling() { c.motion.aim(place, c.track.most()) } else { c.motion = Snapper.resting_at(place, c.room().extents[place]) }
 }
 
-priv fn is_scrolled_out<Msg>(scene: ui.Scene<Msg>, id: ui.Id, rect: ui.Rect) -> bool {
-    path_to(scene, id).any { around =>
-        around != id && scene.slab.v.decl.find(around) is .Some(node) && scene.slab.v.decl.clips_children(node.to_u64()) && scene.rect_of(around) is .Some(window)
-            && (rect.x >= window.right() || rect.right() <= window.x || rect.y >= window.bottom() || rect.bottom() <= window.y)
-    }
-}
-
 priv fn look_at_carousels<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Input> needs { Places } {
     let told: Vec<ui.Input> = []
     let kept: Vec<CarouselDrawn> = []
@@ -679,9 +671,10 @@ priv fn look_at_carousels<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Input> needs { Pl
             track.sizes.push(if carousel.size is .Some(count) { slide_size(track, count) } else if track.is_vertical { slide.h } else { slide.w })
             track.heights.push(slide.h)
         }
+        let seen = rect_in_view(scene, carousel.root)
         let look = CarouselLook {
             is_hovered: scene.eph.pointer is .Hovers && root.contains(scene.eph.pointer_x, scene.eph.pointer_y)
-            is_hidden: is_scrolled_out(scene, carousel.id, root), has_focus: path.contains(carousel.root) || path.contains(carousel.id), is_by_keyboard: Places.is_focus_from_keyboard()
+            is_hidden: seen.w <= 0.0 || seen.h <= 0.0, has_focus: path.contains(carousel.root) || path.contains(carousel.id), is_by_keyboard: Places.is_focus_from_keyboard()
         }
         let is_running = carousel.is_playing && !look.is_hovered && !look.is_hidden
         if track != carousel.known || carousel.needs_word || look.has_focus != carousel.look.has_focus || is_running != carousel.is_counting { told.push(.Key { key: carousel_key(carousel.id) }) }

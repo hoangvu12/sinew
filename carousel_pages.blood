@@ -121,12 +121,10 @@ fn CarouselTrack.turn(t: CarouselTrack, position: f32, first: u64, to: Option<Ca
     let now = t.starts(first)
     let anchor = first
     for slide in 0..now.len() { if now[slide] <= position + 0.5 && now[slide] > now[anchor] { anchor = slide } }
-    let leaders: Vec<u64> = [group[0] for group in groups]
-    if leaders.contains(first) { leaders = [first] }
-    for group in groups { leaders.push(group[0]) }
     let best: Option<CarouselTurn> = .None
     let most_room = 0.0f32
-    for leader in leaders {
+    for group in groups {
+        let leader = group[0]
         let starts = t.starts(leader)
         let delta = starts[anchor] - now[anchor]
         let at = position + delta
@@ -141,11 +139,10 @@ fn CarouselTrack.turn(t: CarouselTrack, position: f32, first: u64, to: Option<Ca
             best = .Some(CarouselTurn { first: leader, delta })
             most_room = room
         }
-        if to is .Some(_) && leader == first { break }
     }
     best
 }
 
-fn page_after(page: u64, is_forward: bool, count: u64, wraps: bool) -> u64 {
+priv fn page_after(page: u64, is_forward: bool, count: u64, wraps: bool) -> u64 {
     if is_forward { if page < count { page + 1 } else if wraps { 1 } else { page } } else if page > 1 { page - 1 } else if wraps { count } else { page }
 }
