@@ -1,0 +1,478 @@
+case a stack opens under the mouse, and the oldest waits for room
+do 952 show one,two,three,four
+is four 320,420,40 front; three 320,410,40; two 320,400,40 | - | - | - | -
+do 1004 wait 200
+is four 320,420,40 front; three 320,410,40; two 320,400,40 | - | - | Four. Three. Two. More | -
+do 1252 move four
+is four 320,420,40 front paused; three 320,370,40 paused; two 320,300,60 paused | expanded | - | - | -
+do 1386 move 400,415
+is four 320,420,40 front paused; three 320,370,40 paused; two 320,300,60 paused | expanded | - | - | -
+do 1502 press three-close
+is four 320,420,40 front paused; three 320,370,40 leaving; two 320,350,60 paused; one 320,300,40 paused | expanded | two | - | three close-press
+do 1553 wait 100
+is four 320,420,40 front paused; three 320,370,40 leaving; two 320,350,60 paused; one 320,300,40 paused | expanded | two | - | -
+do 1702 wait 400
+is four 320,420,40 front paused; two 320,350,60 paused; one 320,300,40 paused | expanded | two | - | -
+do 2135 move 40,400
+is four 320,420,40 front; two 320,410,40; one 320,400,40 | - | two | - | -
+do 2252 dismiss four
+is four 320,420,40 front leaving; two 320,400,60 front; one 320,390,60 | - | two | - | four imperative
+do 2301 wait 500
+is two 320,400,60 front; one 320,390,60 | - | two | - | -
+do 2852 dismiss
+is two 320,400,60 front leaving; one 320,420,40 front leaving | - | - | - | two imperative; one imperative
+do 2901 wait 500
+is - | - | - | - | -
+case one closed under the mouse keeps the stack open until it is gone
+do 949 show one,two,three
+is three 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | - | -
+do 1000 wait 200
+is three 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | Three. Two. More. One | -
+do 1249 move two
+is three 320,420,40 front paused; two 320,350,60 paused; one 320,300,40 paused | expanded | - | - | -
+do 1383 dismiss one
+is three 320,420,40 front paused; two 320,350,60 paused; one 320,300,40 leaving | expanded | - | - | one imperative
+do 1433 move 40,400
+is three 320,420,40 front; two 320,410,40; one 320,400,40 leaving | - | - | - | -
+do 1550 wait 400
+is three 320,420,40 front; two 320,410,40 | - | - | - | -
+do 1998 move two
+is three 320,420,40 front paused; two 320,350,60 paused | expanded | - | - | -
+do 2114 press two-close
+is three 320,420,40 front paused; two 320,350,60 leaving | expanded | three | - | two close-press
+do 2165 move 40,400
+is three 320,420,40 front paused; two 320,350,60 leaving | expanded | three | - | -
+do 2281 wait 400
+is three 320,420,40 front | - | three | - | -
+case its time goes on when nothing may stop it
+set pauseOnHover false
+set pauseOnWindowBlur false
+do 967 show quick
+is quick 320,420,40 front | - | - | - | -
+do 1015 wait 200
+is quick 320,420,40 front | - | - | Quick | -
+do 1265 move quick
+is quick 320,420,40 front | expanded | - | - | -
+do 1398 wait 900
+is - | - | - | - | quick timeout
+do 2329 move 40,400
+is - | - | - | - | -
+do 2446 show quick
+is quick 320,420,40 front | - | - | - | -
+do 2496 window inactive
+is quick 320,420,40 front | - | - | - | -
+do 2546 wait 800
+is quick 320,420,40 front leaving | - | - | Quick | quick timeout
+case one that waits keeps the time it has left
+set maxVisible 1
+do 889 show quick
+is quick 320,420,40 front | - | - | - | -
+do 938 wait 300
+is quick 320,420,40 front | - | - | Quick | -
+do 1282 show brief
+is brief 320,420,40 front; quick 320,420,40 front leaving | - | - | - | -
+do 1331 wait 500
+is brief 320,420,40 front leaving; quick 320,420,40 front | - | - | Brief | brief timeout
+do 1880 wait 350
+is quick 320,420,40 front leaving | - | - | - | quick timeout
+do 2280 wait 500
+is - | - | - | - | -
+case swiped away to the side
+do 914 show one,two
+is two 320,400,60 front; one 320,390,60 | - | - | - | -
+do 963 wait 200
+is two 320,400,60 front; one 320,390,60 | - | - | Two. More. One | -
+do 1213 move 500,410
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | - | - | -
+do 1330 down
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1381 move 506,410
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1496 move 460,430
+is two 310,400,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1611 move 530,440
+is two 350,400,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1728 wait 100
+is two 350,400,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1862 up
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1912 move 500,410
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 2028 down
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 2078 move 545,410
+is two 365,400,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 2195 wait 100
+is two 365,400,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 2328 up
+is two 365,400,60 front leaving; one 320,420,40 front paused | expanded | one | - | two swipe
+do 2379 wait 400
+is one 320,420,40 front | - | one | - | -
+case swiped down, and with a flick
+do 886 show one,two
+is two 320,400,60 front; one 320,390,60 | - | - | - | -
+do 947 wait 200
+is two 320,400,60 front; one 320,390,60 | - | - | Two. More. One | -
+do 1194 move 400,430
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | - | - | -
+do 1311 down
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1362 move 404,410
+is two 320,393,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1478 move 400,445
+is two 320,415,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1595 move 400,475
+is two 320,445,60 front paused swiping; one 320,350,40 paused | expanded | two | - | -
+do 1710 up
+is two 320,445,60 front leaving; one 320,420,40 front paused | expanded | one | - | two swipe
+do 1762 wait 400
+is one 320,420,40 front | - | one | - | -
+do 2211 move 400,440
+is one 320,420,40 front paused | expanded | one | - | -
+do 2327 down
+is one 320,420,40 front paused | expanded | one | - | -
+do 2377 flick 435,440
+is one 355,420,40 front leaving | expanded | - | - | one swipe
+do 2493 wait 400
+is - | - | - | - | -
+case swiped where it can't go
+set side top
+set align center
+do 895 show firm,one
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 945 wait 200
+is one 170,20,40 front; firm 170,30,40 | - | - | One. Firm | -
+do 1192 move 300,40
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | - | - | -
+do 1309 down
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | one | - | -
+do 1360 move 380,40
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | one | - | -
+do 1476 move 300,130
+is one 170,20,40 front; firm 170,30,40 | - | one | - | -
+do 1593 up
+is one 170,20,40 front; firm 170,30,40 | - | one | - | -
+do 1643 move 300,40
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | one | - | -
+do 1759 down
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | one | - | -
+do 1808 move 300,20
+is one 170,0,40 front paused swiping; firm 170,70,40 paused | expanded | one | - | -
+do 1927 move 300,130
+is one 170,33,40 front paused swiping; firm 170,70,40 paused | expanded | one | - | -
+do 2041 wait 100
+is one 170,33,40 front paused swiping; firm 170,70,40 paused | expanded | one | - | -
+do 2175 up
+is one 170,20,40 front; firm 170,30,40 | - | one | - | -
+do 2225 down
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 2275 move 300,-10
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 2392 wait 100
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 2542 up
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 2592 wait 400
+is one 170,20,40 front; firm 170,30,40 | - | - | - | -
+do 3041 move 300,40
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | - | - | -
+do 3158 down
+is one 170,20,40 front paused; firm 170,70,40 paused | expanded | one | - | -
+do 3208 move 300,0
+is one 170,-20,40 front paused swiping; firm 170,70,40 paused | expanded | one | - | -
+do 3325 up
+is one 170,-20,40 front leaving; firm 170,20,40 front paused | expanded | firm | - | one swipe
+do 3375 wait 400
+is firm 170,20,40 front | - | firm | - | -
+do 3825 move 300,40
+is firm 170,20,40 front paused | expanded | firm | - | -
+do 3941 down
+is firm 170,20,40 front paused | expanded | firm | - | -
+do 3991 move 300,0
+is firm 170,20,40 front | - | firm | - | -
+do 4108 up
+is firm 170,20,40 front | - | firm | - | -
+do 4158 wait 100
+is firm 170,20,40 front | - | firm | - | -
+case swiped from the right to the left
+set rtl true
+set expanded true
+do 883 show one
+is one 20,420,40 front | expanded | - | - | -
+do 931 wait 200
+is one 20,420,40 front | expanded | - | One | -
+do 1175 move 200,440
+is one 20,420,40 front paused | expanded | - | - | -
+do 1292 down
+is one 20,420,40 front paused | expanded | one | - | -
+do 1341 move 260,440
+is one 31,420,40 front paused swiping | expanded | one | - | -
+do 1457 wait 100
+is one 31,420,40 front paused swiping | expanded | one | - | -
+do 1592 up
+is one 20,420,40 front paused | expanded | one | - | -
+do 1641 move 200,440
+is one 20,420,40 front paused | expanded | one | - | -
+do 1759 down
+is one 20,420,40 front paused | expanded | one | - | -
+do 1807 move 90,440
+is one -90,420,40 front paused swiping | expanded | one | - | -
+do 1926 wait 100
+is one -90,420,40 front paused swiping | expanded | one | - | -
+do 2056 window away
+is one 20,420,40 front paused | expanded | one | - | -
+case swiped to the start
+set align start
+set expanded true
+do 907 show one,two
+is two 20,400,60 front; one 20,350,40 | expanded | - | - | -
+do 958 wait 200
+is two 20,400,60 front; one 20,350,40 | expanded | - | Two. More. One | -
+do 1210 move 312,440
+is two 20,400,60 front paused; one 20,350,40 paused | expanded | - | - | -
+do 1323 down
+is two 20,400,60 front paused; one 20,350,40 paused | expanded | two | - | -
+do 1374 move 0,440
+is two -292,400,60 front paused swiping; one 20,350,40 paused | expanded | two | - | -
+do 1490 wait 100
+is two -292,400,60 front paused swiping; one 20,350,40 paused | expanded | two | - | -
+do 1623 up
+is two -292,400,60 front leaving; one 20,420,40 front paused | expanded | one | - | two swipe
+do 1672 wait 400
+is one 20,420,40 front | expanded | one | - | -
+case the keyboard goes there and back
+do 855 press after
+is - | - | after | - | -
+do 955 show undo,two
+is two 320,400,60 front; undo 320,390,60 | - | after | - | -
+do 1004 wait 200
+is two 320,400,60 front; undo 320,390,60 | - | after | Two. More. Gone | -
+do 1255 key F6
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | two | - | -
+do 1305 key Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | two-close | - | -
+do 1355 key Shift+Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | two | - | -
+do 1406 key F6
+is two 320,400,60 front; undo 320,390,60 | - | after | - | -
+do 1455 key F6
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | two | - | -
+do 1505 key Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | two-close | - | -
+do 1553 key Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | undo | - | -
+do 1603 key Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | undo-action | - | -
+do 1655 key Tab
+is two 320,400,60 front paused; undo 320,350,40 paused | expanded | undo-close | - | -
+do 1703 key Tab
+is two 320,400,60 front; undo 320,390,60 | - | after | - | -
+case focus goes on when one closes
+do 900 press before
+is - | - | before | - | -
+do 970 show one,two,three
+is three 320,420,40 front; two 320,410,40; one 320,400,40 | - | before | - | -
+do 1018 wait 200
+is three 320,420,40 front; two 320,410,40; one 320,400,40 | - | before | Three. Two. More. One | -
+do 1270 key F6
+is three 320,420,40 front paused; two 320,350,60 paused; one 320,300,40 paused | expanded | three | - | -
+do 1319 key Escape
+is three 320,420,40 front leaving; two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | three escape-key
+do 1371 wait 400
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1801 key Tab
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two-close | - | -
+do 1851 key Enter
+is two 320,400,60 front leaving; one 320,420,40 front paused | expanded | one | - | two close-press
+do 1901 wait 400
+is one 320,420,40 front paused | expanded | one | - | -
+do 2334 key Escape
+is one 320,420,40 front leaving | - | before | - | one escape-key
+do 2384 wait 400
+is - | - | before | - | -
+do 2818 key F6
+is - | - | before | - | -
+case focus had nowhere to go back to
+do 934 show one,firm
+is firm 320,420,40 front; one 320,410,40 | - | - | - | -
+do 984 wait 200
+is firm 320,420,40 front; one 320,410,40 | - | - | Firm. One | -
+do 1236 key F6
+is firm 320,420,40 front paused; one 320,370,40 paused | expanded | firm | - | -
+do 1285 key Escape
+is firm 320,420,40 front paused; one 320,370,40 paused | expanded | firm | - | -
+do 1335 key Tab
+is firm 320,420,40 front paused; one 320,370,40 paused | expanded | firm-close | - | -
+do 1385 key Tab
+is firm 320,420,40 front paused; one 320,370,40 paused | expanded | one | - | -
+do 1433 key Escape
+is firm 320,420,40 front paused; one 320,370,40 leaving | expanded | firm | - | one escape-key
+do 1484 wait 400
+is firm 320,420,40 front paused | expanded | firm | - | -
+do 1918 key F6
+is firm 320,420,40 front | - | - | - | -
+case reached with Tab
+do 873 show one,two
+is two 320,400,60 front; one 320,390,60 | - | - | - | -
+do 922 wait 200
+is two 320,400,60 front; one 320,390,60 | - | - | Two. More. One | -
+do 1164 key Tab
+is two 320,400,60 front; one 320,390,60 | - | before | - | -
+do 1216 key Tab
+is two 320,400,60 front; one 320,390,60 | - | after | - | -
+do 1265 key Tab
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1314 key Tab
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two-close | - | -
+do 1367 key Tab
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | one | - | -
+do 1414 key Tab
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | one-close | - | -
+do 1464 key Enter
+is two 320,400,60 front paused; one 320,350,40 leaving | expanded | two | - | one close-press
+do 1514 key Shift+Tab
+is two 320,400,60 front; one 320,390,60 leaving | - | after | - | -
+case a press leaves the stack closed
+do 916 show one,two
+is two 320,400,60 front; one 320,390,60 | - | - | - | -
+do 964 wait 200
+is two 320,400,60 front; one 320,390,60 | - | - | Two. More. One | -
+do 1214 press before
+is two 320,400,60 front; one 320,390,60 | - | before | - | -
+do 1280 press 340,440
+is two 320,400,60 front paused; one 320,350,40 paused | expanded | two | - | -
+do 1329 move 40,400
+is two 320,400,60 front; one 320,390,60 | - | two | - | -
+do 1446 key Shift+Tab
+is two 320,400,60 front; one 320,390,60 | - | after | - | -
+do 1496 press two-close
+is two 320,400,60 front leaving; one 320,420,40 front paused | expanded | one | - | two close-press
+do 1545 wait 400
+is one 320,420,40 front paused | expanded | one | - | -
+case its action
+do 894 show undo
+is undo 320,420,40 front | - | - | - | -
+do 962 wait 200
+is undo 320,420,40 front | - | - | Gone | -
+do 1212 press undo-action
+is undo 320,420,40 front leaving | expanded | - | - | undo; undo action
+do 1294 wait 400
+is - | - | - | - | -
+do 1726 show copy
+is copy 320,420,40 front paused | expanded | - | - | -
+do 1776 wait 200
+is copy 320,420,40 front paused | expanded | - | Link | -
+do 2009 press copy-action
+is copy 320,420,40 front paused | expanded | copy-action | - | copy
+do 2059 press copy-close
+is copy 320,420,40 front leaving | expanded | - | - | copy close-press
+do 2110 wait 400
+is - | - | - | - | -
+case an action that takes a while
+do 925 show slow
+is slow 320,420,40 front | - | - | - | -
+do 976 wait 200
+is slow 320,420,40 front | - | - | Gone | -
+do 1227 press slow-action
+is slow 320,420,40 front paused pending | expanded | slow-action | - | undo
+do 1293 move 40,400
+is slow 320,420,40 front paused pending | - | slow-action | - | -
+do 1409 press slow-action
+is slow 320,420,40 front paused pending | expanded | slow-action | - | -
+do 1459 move 40,400
+is slow 320,420,40 front paused pending | - | slow-action | - | -
+do 1575 wait 1100
+is slow 320,420,40 front paused pending | - | slow-action | Loading | -
+do 2707 finish failed
+is slow 320,420,40 front | - | slow-action | - | -
+do 2757 wait 200
+is slow 320,420,40 front | - | slow-action | - | -
+do 3007 press slow-action
+is slow 320,420,40 front paused pending | expanded | slow-action | - | undo
+do 3057 finish ok
+is slow 320,420,40 front leaving | expanded | - | - | slow action
+do 3107 wait 400
+is - | - | - | - | -
+case one the app keeps
+do 908 keep quick
+is - | - | - | - | -
+do 958 show quick
+is quick 320,420,40 front | - | - | - | -
+do 1006 wait 1000
+is quick 320,420,40 front | - | - | Quick | -
+do 2056 press quick-close
+is quick 320,420,40 front paused | expanded | quick-close | - | -
+do 2122 keep none
+is quick 320,420,40 front paused | expanded | quick-close | - | -
+do 2172 move 40,400
+is quick 320,420,40 front | - | quick-close | - | -
+do 2289 wait 400
+is quick 320,420,40 front leaving | - | - | - | quick timeout
+do 2738 wait 800
+is - | - | - | - | -
+case changed while it shows
+set duration 1000
+do 970 show busy
+is busy 320,420,40 front | - | - | - | -
+do 1021 wait 1200
+is busy 320,420,40 front | - | - | Saving | -
+do 2254 update busy,saved
+is busy 320,420,40 front | - | - | - | true
+do 2304 wait 200
+is busy 320,420,40 front | - | - | Saved | -
+do 2553 update busy,title
+is busy 320,420,40 front | - | - | - | true
+do 2603 again busy
+is busy 320,400,60 front | - | - | - | -
+do 2653 wait 200
+is busy 320,400,60 front | - | - | New. More | -
+do 2903 show busy
+is busy 320,400,60 front | - | - | - | -
+do 2953 update busy,short
+is busy 320,400,60 front | - | - | - | true
+do 3003 wait 200
+is busy 320,400,60 front | - | - | Saving. More | -
+do 3253 update busy,short
+is busy 320,400,60 front | - | - | - | true
+do 3303 wait 250
+is busy 320,400,60 front | - | - | Saving. More | -
+do 3603 update busy,saved
+is busy 320,400,60 front | - | - | - | true
+do 3653 wait 600
+is busy 320,400,60 front | - | - | Saved. More | -
+do 4303 wait 550
+is busy 320,400,60 front leaving | - | - | - | busy timeout
+do 4903 wait 400
+is - | - | - | - | -
+do 5336 update busy,title
+is - | - | - | - | false
+case read out
+do 950 show one
+is one 320,420,40 front | - | - | - | -
+do 1001 show two
+is two 320,400,60 front; one 320,390,60 | - | - | - | -
+do 1050 show broken
+is broken 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | - | -
+do 1100 wait 200
+is broken 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | Broken; Two. More. One | -
+do 1352 wait 200
+is broken 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | - | -
+do 1601 show one
+is broken 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | - | -
+do 1650 wait 200
+is broken 320,420,40 front; two 320,410,40; one 320,400,40 | - | - | One | -
+case a bar runs out with its time
+set duration 4000
+set bar true
+do 901 show one
+is one 320,420,40 front; gone 0 | - | - | - | -
+do 951 wait 1500
+is one 320,420,40 front; gone 1 | - | - | One | -
+do 2498 move one
+is one 320,420,40 front paused; gone 1 | expanded | - | - | -
+do 2631 wait 1000
+is one 320,420,40 front paused; gone 1 | expanded | - | - | -
+do 3664 move 40,400
+is one 320,420,40 front; gone 1 | - | - | - | -
+do 3781 wait 1000
+is one 320,420,40 front; gone 2 | - | - | - | -

@@ -1,0 +1,178 @@
+namespace sinew
+
+@derive(Eq)
+priv enum CarouselMsg {
+    Slides(Carousel.Event)
+    Do { word: str, rest: str }
+}
+
+priv struct SlidesPage {
+    carousel: Carousel
+    slides: Vec<str>
+    widths: Vec<f32>
+    heights: Vec<f32>
+    room: f32
+    is_shown: bool = true
+    has_links: bool
+    is_rtl: bool
+    refuses: Vec<str>
+    log: Vec<str> = []
+}
+
+priv fn SlidesPage.open(settings: Settings) -> SlidesPage {
+    let is_vertical = settings.is_on("vertical")
+    let carousel = Carousel.new("photos")
+    carousel.gap = if settings.is_given("gap") { number(settings.text("gap")) } else { 10.0 }
+    carousel.interval = std.time.millis(2000)
+    carousel.wraps = settings.is_on("loop")
+    carousel.skips_pages = settings.is_on("skipSnaps")
+    carousel.stops_anywhere = settings.is_on("dragFree")
+    carousel.draggable = settings.text("drag") != "false"
+    carousel.playing = settings.is_on("playing")
+    if is_vertical { carousel.orientation = .Vertical }
+    if settings.is_given("page") { carousel.page = number(settings.text("page")).to_u64() }
+    if settings.is_given("view") { carousel.slides_in_view = number(settings.text("view")) }
+    if settings.is_given("slidesPerPage") { carousel.slides_per_page = if settings.text("slidesPerPage") == "auto" { .Auto } else { .Count { of: number(settings.text("slidesPerPage")).to_u64() } } }
+    carousel.align = match settings.text("align") {
+        "center" => .Center
+        "end" => .End
+        _ => .Start
+    }
+    let count: u64 = if settings.is_given("slides") { number(settings.text("slides")).to_u64() } else { 5 }
+    SlidesPage {
+        carousel, slides: ["$slide" for slide in 1..=count], widths: settings.numbers("widths"), heights: settings.numbers("heights"), room: if is_vertical { 200.0 } else { 300.0 }
+        has_links: settings.is_on("links"), is_rtl: settings.is_on("rtl"), refuses: settings.words("refuses")
+    }
+}
+
+priv fn numbered(slides: Vec<str>, slide: str) -> u64 { number(slide).to_u64() - 1 }
+
+impl TestPage<CarouselMsg> for SlidesPage {
+    fn part(p: SlidesPage, name: str) -> ui.Id {
+        let root = ui.key(LAYERS).child("page").child("place").child("root")
+        if name == "root" { return root }
+        let viewport = root.child("window").child("reach").child("room").child("photos")
+        if name == "viewport" { return viewport }
+        if name == "before" { return placed_id(ui.key(LAYERS).child("page"), name) }
+        for slide in p.slides { if name == "link$slide" { return placed_id(slide_id(viewport, slide).child("slide").child("inside"), name) } }
+        placed_id(root, name)
+    }
+
+    fn step(_p: SlidesPage, word: str, rest: str) -> Option<CarouselMsg> { .Some(.Do { word: word.clone(), rest: rest.clone() }) }
+}
+
+priv fn SlidesPage.draw(p: SlidesPage, mut v: ui.View<CarouselMsg>) needs { Places } {
+    layers(mut v, if p.is_rtl { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.stack("page", ui.Box.fill()) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 40.0, 20.0), .Do { word: "none", rest: "" })
+            let clip = v.style(ui.Style { clip_children: true, direction: .LeftToRight })
+            let inside = v.style(ui.Style { direction: if p.is_rtl { .RightToLeft } else { .LeftToRight } })
+            v.col("place", ui.Box { w: .Fill, h: .Fill, style: clip, pad: ui.Insets { left: if p.is_shown { 100.0 } else { 700.0 }, top: 100.0, right: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+                v.stack("root", ui.Box { style: inside, ..ui.Box.fixed(440.0, 250.0) }) { mut v => p.draw_carousel(mut v) }
+                p.carousel.root(mut v, "Photos")
+            }
+        }
+    }
+}
+
+priv fn SlidesPage.draw_carousel(p: SlidesPage, mut v: ui.View<CarouselMsg>) needs { Places } {
+    let c = p.carousel.clone()
+    let is_vertical = c.orientation is .Vertical
+    place(mut v, "toggle", "", ui.Rect.new(0.0, 210.0, 40.0, 20.0)) { mut v => c.play_button(mut v) { move event => .Slides(event) } }
+    placed(mut v, "window", ui.Rect.new(50.0, 0.0, if is_vertical { 300.0 } else { p.room }, if is_vertical { p.room } else { 200.0 })) { mut v =>
+        let slide = if !p.widths.is_empty() { ui.Box { w: .Hug, h: .Fill } } else if p.heights.is_empty() { ui.Box.fill() } else { ui.Box { w: .Fill, h: .Hug } }
+        c.viewport(mut v, ui.Box.fill(), p.slides, slide, { move event => .Slides(event) }) { mut v, slide =>
+            let at = numbered(p.slides, slide)
+            let size = ui.Box { w: if p.widths.is_empty() { .Fill } else { .Fixed { pt: p.widths[at] } }, h: if p.heights.is_empty() { .Fill } else { .Fixed { pt: p.heights[at] } } }
+            v.stack("inside", size) { mut v =>
+                if p.has_links { place(mut v, "link$slide", "", ui.Rect.new(10.0, 10.0, 60.0, 30.0)) { mut v => c.link(mut v, slide) { move event => .Slides(event) } } }
+            }
+        }
+    }
+    place(mut v, "previous", "", ui.Rect.new(0.0, 80.0, 40.0, 20.0)) { mut v => c.previous_button(mut v) { move event => .Slides(event) } }
+    place(mut v, "next", "", ui.Rect.new(400.0, 80.0, 40.0, 20.0)) { mut v => c.next_button(mut v) { move event => .Slides(event) } }
+    for page in 1..=c.page_count() {
+        place(mut v, "dot$page", "", ui.Rect.new(70.0 + page.to_f32() * 30.0, 210.0, 20.0, 20.0)) { mut v => c.indicator(mut v, page) { move event => .Slides(event) } }
+    }
+}
+
+priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmds<CarouselMsg>) needs { Places } {
+    match move msg {
+        .Slides(event) => {
+            let change = p.carousel.propose(move event)
+            let reason = reason_word(change.reason)
+            let why = "$reason ${source_word(change.source)}"
+            let is_refused = p.refuses.contains(reason)
+            if change.pressed is .Some(slide) { p.log.push("link $slide ${source_word(change.source)}") }
+            if change.playing is .Some(plays) { p.log.push("${if plays { "play" } else { "stop" }} $why") }
+            if change.page is .Some(page) { p.log.push("page $page $why") }
+            if change.rested_on is .Some(page) { p.log.push("rest $page") }
+            if is_refused {
+                change.page = .None
+                change.playing = .None
+            }
+            p.carousel.apply(change, mut cmds) { move event => .Slides(event) }
+        }
+        .Do { word, rest } => {
+            let before = p.carousel.page
+            match word {
+                "page" => p.carousel.set_page(number(rest).to_u64())
+                "next" => p.carousel.next()
+                "play" => {
+                    if !p.carousel.playing { p.log.push("play imperative programmatic") }
+                    p.carousel.playing = true
+                }
+                "names" => p.slides = rest.split(",")
+                "room" => p.room = number(rest)
+                "away" => p.is_shown = false
+                "return" => p.is_shown = true
+                _ => ()
+            }
+            if p.carousel.page != before { p.log.push("page ${p.carousel.page} imperative programmatic") }
+        }
+    }
+}
+
+priv fn hundredths(share: f32) -> str { "${whole(share * 100.0)}" }
+
+priv fn SlidesPage.snapshot(mut p: SlidesPage, scene: ui.Scene<CarouselMsg>) -> str needs { Places } {
+    let c = p.carousel.clone()
+    let v = scene.slab.v
+    let id = p.part("viewport")
+    let window = scene.rect_of(id) ?? ui.Rect.zero()
+    let seen: Vec<str> = []
+    let label = "-"
+    for slide in p.slides {
+        let one = slide_id(id, slide)
+        if label == "-" && c.is_active(slide) { label = "${numbered(p.slides, slide) + 1} of ${p.slides.len()}" }
+        let .Some(rect) = scene.rect_of(one) else { continue }
+        if rect.right() <= window.x + 5.0 || rect.x >= window.right() - 5.0 || rect.bottom() <= window.y + 5.0 || rect.y >= window.bottom() - 5.0 { continue }
+        let marks = "${if c.is_active(slide) { "*" } else { "" }}${if !c.is_in_view(v, slide) && !Places.holds_focus(one) { "-" } else { "" }}"
+        seen.push("$slide$marks ${whole(rect.x - window.x)},${whole(rect.y - window.y)} ${hundredths(c.slide_progress(v, slide))}")
+    }
+    let can: Vec<str> = []
+    if c.can_previous() { can.push("previous") }
+    if c.can_next() { can.push("next") }
+    let state: Vec<str> = []
+    if c.playing { state.push("playing") }
+    if c.is_paused() { state.push("paused") }
+    if c.is_dragging() { state.push("dragging") }
+    let focus = name_among(p, scene, ["before", "toggle", "viewport", "previous", "next", "dot1", "dot2", "dot3", "dot4", "dot5", "link1", "link2", "link3", "link4", "link5"])
+    for slide in p.slides { if scene.focused() == slide_id(id, slide).child(START) { focus = "slide$slide" } }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${c.page} of ${c.page_count()} ${joined(can, "+")} | ${joined(seen, " / ")} | ${hundredths(c.progress(v))} | ${joined(state, " ")} | $label | ${whole(c.page_height())} | ${c.page_count()} ${c.page} | $focus | $events"
+}
+
+test "a carousel does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("carousel")? {
+            provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
+                found.push(first_difference(one, SlidesPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

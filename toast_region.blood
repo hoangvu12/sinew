@@ -1,0 +1,306 @@
+namespace sinew
+
+/// A toast as it is drawn now, for the app's own look. With [[Toasts.token]] the numbers are on
+/// their way to where they belong.
+@derive(Eq)
+pub struct ToastItem {
+    pub toast: Toast
+    /// Its place in the stack, 0 for the newest. One that goes away keeps the place it had.
+    pub index: u64
+    /// Whether it goes away, closed or pushed out by newer ones.
+    pub is_leaving: bool
+    /// Whether its time stands still.
+    pub is_paused: bool
+    /// Whether the mouse moves it now.
+    pub is_swiping: bool
+    /// Where it was swiped to when that closed it, so it can go on that way.
+    pub swiped_to: Direction
+    /// `index` as a number between two places while the stack moves.
+    pub depth: f32
+    /// How high the toasts in front of it are together, without gaps.
+    pub offset: f32
+    /// How high it is with all it shows.
+    pub height: f32
+    /// How high the newest one is, to cut the ones behind it to.
+    pub front_height: f32
+    /// How far the stack is open, from 0 to 1.
+    pub open: f32
+    /// How far it has come in, from 0 to 1, and back to 0 while it goes.
+    pub shown: f32
+    /// How far the mouse has moved it.
+    pub swipe_x: f32
+    pub swipe_y: f32
+}
+
+/// What the window knows of a stack of toasts.
+@derive(Eq)
+pub struct ToastsDrawn {
+    priv name: ui.Id
+    priv stack: ui.Id
+    priv shortcut: str
+    priv toasts: Vec<ui.Id>
+    priv turn: u64
+    priv look: ToastsLook = ToastsLook {}
+    priv newest: ui.Id = ui.Id.none()
+    priv arrived_ns: u64 = 0
+    priv focus_before: ui.Id = ui.Id.none()
+    priv is_by_shortcut: bool = false
+    priv first_stop: ui.Id = ui.Id.none()
+    priv last_stop: ui.Id = ui.Id.none()
+}
+
+@derive(Copy, Eq)
+priv struct ToastsLook {
+    turn: u64 = 0
+    now_ns: u64 = 0
+    is_hovered: bool = false
+    pointed: ui.Id = ui.Id.none()
+    is_focused: bool = false
+    is_away: bool = false
+    heights: f32 = 0.0
+}
+
+fn ToastsDrawn.is_same(d: ToastsDrawn, other: ToastsDrawn) -> bool { d.name == other.name }
+
+fn ToastsDrawn.redrawn(d: ToastsDrawn, next: ToastsDrawn) -> ToastsDrawn {
+    ToastsDrawn { shortcut: next.shortcut.clone(), toasts: next.toasts.clone(), turn: next.turn, ..d.clone() }
+}
+
+/// How many toasts show, without the ones going away.
+pub fn Toasts.count(t: Toasts) -> u64 {
+    let count: u64 = 0
+    for entry in t.entries { if entry.is_shown { count += 1 } }
+    count
+}
+
+/// How high the newest toast is, for the size of a stack that is closed.
+pub fn Toasts.front_height(t: Toasts) -> f32 needs { Places } {
+    for entry in t.entries { if entry.is_shown && t.height_of(entry) is .Some(height) { return height } }
+    0.0
+}
+
+/// How high all toasts that show are together, without gaps, for the size of a stack that is open.
+pub fn Toasts.stack_height(t: Toasts) -> f32 needs { Places } {
+    t.height_before(t.entries.len())
+}
+
+/// Draws the stack in its corner, `margin` from the window's edges and above every popup. Call it
+/// last in [[layers]]. `size` is the room it takes: the mouse in it opens the stack. `draw` draws
+/// one toast with [[Toasts.toast]], the newest one last.
+pub fn Toasts.stack<Msg: std.Storable>(t: Toasts, mut v: ui.View<Msg>, size: ui.Size, margin: f32, wrap: (move Toasts.Event) -> Msg, draw: (mut ui.View<Msg>, move ToastItem) -> ()) -> () needs { Places } {
+    if t.entries.is_empty() { return }
+    persistent_layer(mut v, t.name) { mut v =>
+        let justify: ui.Justify = if t.side is .Top { .Start } else { .End }
+        let align: ui.Align = match t.align {
+            .Start => .Start
+            .Center => .Center
+            .End => .End
+        }
+        v.col("corner", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(margin), justify, align }) { mut v =>
+            v.stack("stack", ui.Box.fixed(size.w, size.h)) { mut v =>
+                t.bind_keys(mut v, wrap)
+                for i in 1..=t.entries.len() {
+                    let entry = t.entries[t.entries.len() - i].clone()
+                    if !entry.is_shown && !entry.is_leaving { continue }
+                    let item = t.item(mut v, entry)
+                    draw(mut v, move item)
+                }
+            }
+            v.describe_label(t.label)
+            Places.pass_over(last_part(v), .Always)
+            v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take }
+        }
+    }
+    let toasts = [toast_part_id(t.name, entry.toast.id) for entry in t.entries if entry.is_shown]
+    Places.draw_toasts(ToastsDrawn { name: ui.key(t.name), stack: toasts_stack_id(t.name), shortcut: t.shortcut.clone(), toasts, turn: t.turn })
+}
+
+/// Draws a toast at `rect`, counted from the stack's top left corner. `box` is the box around what
+/// `body` draws, and `style` the toast's own, which has to clip what sticks out.
+pub fn Toasts.toast<Msg: std.Storable>(t: Toasts, mut v: ui.View<Msg>, item: ToastItem, rect: ui.Rect, style: ui.StyleId, box: ui.Box, wrap: (move Toasts.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_right_to_left = v.rtl()
+    let direction: ui.Direction = if is_right_to_left { .RightToLeft } else { .LeftToRight }
+    let id = item.toast.id.clone()
+    let is_out = for entry in t.entries { if entry.toast.id == id && entry.is_let_go { break true } } else { false }
+    let across = v.style(ui.Style { direction: .LeftToRight })
+    let inside = v.style(ui.Style { direction })
+    v.col(id, ui.Box { w: .Fill, h: .Fill, style: across }) { mut v =>
+        v.col("reach", ui.Box { w: .Fixed { pt: std.num.max(rect.right(), 0.0) }, h: .Fixed { pt: std.num.max(rect.bottom(), 0.0) }, align: .End, justify: .End }) { mut v =>
+            v.col("lift", ui.Box { w: .Fixed { pt: rect.w + std.num.max(-rect.right(), 0.0) }, h: .Fixed { pt: rect.h + std.num.max(-rect.bottom(), 0.0) } }) { mut v =>
+                v.stack("toast", ui.Box { w: .Fixed { pt: rect.w }, h: .Fixed { pt: rect.h }, style }) { mut v =>
+                    v.col("read", ui.Box { style: inside }) { mut v =>
+                        watch(v.scope_id().child("content"))
+                        v.col("content", ui.Box { w: .Fill, h: .Hug, ..box }) { mut v => body(mut v) }
+                    }
+                }
+                v.describe_label(item.toast.title)
+                v.describe(if is_out { ui.DISABLED } else { 0u8 }, item.toast.description)
+                v.on_input { move input => if item.toast.dismissible && t.drag.wants(input) { .Send(wrap(.Swipe { id: id.clone(), input, is_right_to_left })) } else { .Pass } }
+            }
+        }
+    }
+}
+
+/// Makes the part drawn last a button of the toast. A press on `.Action` comes back in
+/// [[Toasts.Change.pressed]].
+pub fn Toasts.button<Msg>(t: Toasts, mut v: ui.View<Msg>, id: str, button: ToastButton, wrap: (move Toasts.Event) -> Msg) {
+    v.on_click(wrap(.Pressed { id: id.clone(), button, source: .Mouse }))
+    v.on_input { move input => if is_press(input) { .Send(wrap(.Pressed { id: id.clone(), button, source: .Keyboard })) } else { .Pass } }
+}
+
+/// How much of a toast's time is gone, from 0 to 1, for a bar that runs out with it. `.None` for
+/// one that stays. The window keeps drawing while the time runs.
+pub fn Toasts.progress<Msg>(t: Toasts, v: ui.View<Msg>, id: str) -> Option<f32> needs { Places } {
+    let entry = t.entries.find { entry => entry.toast.id == id }?
+    let left = entry.left_ns?
+    let whole = t.time_of(entry.toast)?
+    if entry.since_ns is .Some(since) {
+        left -= std.num.min(left, v.now_ns - since)
+        Places.keep_drawing()
+    }
+    .Some(1.0 - left.to_f32() / std.num.max(whole, 1).to_f32())
+}
+
+priv fn toasts_stack_id(name: str) -> ui.Id {
+    ui.key(LAYERS).child(name).child("corner").child("stack")
+}
+
+priv fn toast_part_id(name: str, id: str) -> ui.Id {
+    toasts_stack_id(name).child(id).child("reach").child("lift").child("toast")
+}
+
+priv fn Toasts.height_of(t: Toasts, entry: ToastEntry) -> Option<f32> needs { Places } {
+    let rect = Places.of(toast_part_id(t.name, entry.toast.id).child("read").child("content"))?
+    .Some(rect.h)
+}
+
+fn Toasts.height_before(t: Toasts, at: u64) -> f32 needs { Places } {
+    let sum = 0.0f32
+    for i in 0..at { if t.entries[i].is_shown { sum += t.height_of(t.entries[i]) ?? 0.0 } }
+    sum
+}
+
+priv fn Toasts.sprung<Msg>(t: Toasts, mut v: ui.View<Msg>, name: str, target: f32, moves: bool) -> f32 {
+    let .Some(token) = t.token else { return target }
+    v.spring(name, target, if moves { token } else { AT_ONCE })
+}
+
+priv fn Toasts.item<Msg: std.Storable>(t: Toasts, mut v: ui.View<Msg>, entry: ToastEntry) -> ToastItem needs { Places } {
+    let id = entry.toast.id.clone()
+    let at = t.entries.find_index { other => other.toast.id == id } ?? 0
+    let is_swiping = t.is_swiping(id)
+    let height = t.height_of(entry)
+    let moves = height is .Some(_)
+    let offset = if entry.is_leaving { entry.offset } else { t.height_before(at) }
+    ToastItem {
+        toast: entry.toast.clone(), index: entry.index, is_leaving: entry.is_leaving, is_swiping, swiped_to: entry.swiped_to
+        is_paused: !entry.is_leaving && entry.left_ns is .Some(_) && (t.is_paused() || entry.action.pending || entry.close.pending)
+        depth: t.sprung(mut v, "$id depth", entry.index.to_f32(), moves)
+        offset: t.sprung(mut v, "$id offset", offset, moves)
+        height: t.sprung(mut v, "$id height", height ?? 0.0, moves)
+        front_height: t.sprung(mut v, "$id front", t.front_height(), moves)
+        open: t.sprung(mut v, "$id open", if t.is_expanded() { 1.0 } else { 0.0 }, moves)
+        shown: t.sprung(mut v, "$id shown", if entry.is_leaving || !moves { 0.0 } else { 1.0 }, true)
+        swipe_x: t.sprung(mut v, "$id x", entry.swiped_x, !is_swiping)
+        swipe_y: t.sprung(mut v, "$id y", entry.swiped_y, !is_swiping)
+    }
+}
+
+priv fn toasts_key(stack: ui.Id) -> ui.KeyIn {
+    .Hotkey { id: (stack.child("noticed").bits & 0x7fff_ffff).to_u32() }
+}
+
+priv fn Toasts.bind_keys<Msg: std.Storable>(t: Toasts, mut v: ui.View<Msg>, wrap: (move Toasts.Event) -> Msg) needs { Places } {
+    let stack = toasts_stack_id(t.name)
+    v.key(toasts_key(stack), ui.Mods {}, wrap(.Noticed))
+    if t.count() == 0 { return }
+    for steps in each_shortcut(t.shortcut) { for step in steps { for chord in chords_of(step) { v.key(chord.key, chord.mods, wrap(.Shortcut)) } } }
+    for entry in t.entries {
+        if entry.is_shown && entry.toast.dismissible && Places.holds_focus(toast_part_id(t.name, entry.toast.id)) { v.key(.Escape, ui.Mods {}, wrap(.Escape { id: entry.toast.id.clone() })) }
+    }
+    let is_popup_open = for popup in Places.popups() { if popup.is_open() { break true } } else { false }
+    if is_popup_open && !Places.holds_focus(stack) { return }
+    v.key(.Tab, ui.Mods {}, wrap(.Tab { way: .Forward }))
+    v.key(.Tab, ui.Mods { shift: true }, wrap(.Tab { way: .Back }))
+}
+
+priv fn toasts_drawn(name: ui.Id) -> Option<ToastsDrawn> needs { Places } {
+    Places.toasts_drawn().find { drawn => drawn.name == name }
+}
+
+priv fn toasts_look(name: ui.Id) -> ToastsLook needs { Places } {
+    if toasts_drawn(name) is .Some(drawn) { drawn.look } else { ToastsLook {} }
+}
+
+priv fn toasts_focus_before(name: ui.Id) -> ui.Id needs { Places } {
+    if toasts_drawn(name) is .Some(drawn) { drawn.focus_before } else { ui.Id.none() }
+}
+
+priv fn toasts_focus(name: ui.Id) -> ui.Id needs { Places } {
+    let .Some(best) = toasts_drawn(name) else { return ui.Id.none() }
+    for drawn in Places.toasts_drawn() {
+        if drawn.shortcut != best.shortcut || drawn.toasts.is_empty() { continue }
+        if Places.holds_focus(drawn.stack) { return drawn.focus_before }
+        if drawn.arrived_ns > best.arrived_ns { best = drawn.clone() }
+    }
+    Places.see_toasts([ToastsDrawn { is_by_shortcut: drawn.is_by_shortcut || drawn.name == best.name, ..drawn.clone() } for drawn in Places.toasts_drawn()])
+    best.toasts[0]
+}
+
+priv fn toasts_way_back(name: ui.Id, way: TabWay) -> Option<ui.Id> needs { Places } {
+    let drawn = toasts_drawn(name)?
+    let edge = if way is .Forward { drawn.last_stop } else { drawn.first_stop }
+    if drawn.is_by_shortcut && edge == Places.followed_focus() && !drawn.focus_before.is_none() { .Some(drawn.focus_before) } else { .None }
+}
+
+priv fn newest_first<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>) -> Vec<Stop> needs { Places } {
+    let rest = stops.clone()
+    let sorted: Vec<Stop> = []
+    for drawn in Places.toasts_drawn() {
+        for toast in drawn.toasts { sorted.append_move(rest.filter { stop => path_to(scene, stop.id).contains(toast) }) }
+    }
+    rest.retain { stop => !(for one in sorted { if one.id == stop.id { break true } } else { false }) }
+    rest.append_move(move sorted)
+    rest
+}
+
+priv fn look_at_toasts<Msg>(scene: ui.Scene<Msg>, is_active: bool) -> Vec<ui.Input> needs { Places } {
+    let told: Vec<ui.Input> = []
+    let kept: Vec<ToastsDrawn> = []
+    let (x, y) = (scene.eph.pointer_x, scene.eph.pointer_y)
+    let path = path_to(scene, scene.focused())
+    let stops = Places.seen().tabs
+    for drawn in Places.toasts_drawn() {
+        let .Some(rect) = scene.rect_of(drawn.stack) else { continue }
+        let next = drawn.clone()
+        let look = ToastsLook { turn: drawn.turn, now_ns: scene.now_ns, is_away: !is_active }
+        let is_here = scene.eph.pointer is .Hovers
+        for toast in drawn.toasts {
+            let .Some(place) = scene.rect_of(toast) else { continue }
+            if is_here && look.pointed.is_none() && place.contains(x, y) { look.pointed = toast }
+            look.heights += (scene.rect_of(toast.child("read").child("content")) ?? ui.Rect.zero()).h
+        }
+        look.is_hovered = is_here && (rect.contains(x, y) || !look.pointed.is_none())
+        let has_focus = path.contains(drawn.stack)
+        if scene.rect_of(drawn.focus_before) is .None { next.focus_before = ui.Id.none() }
+        if !has_focus && is_active {
+            next.focus_before = scene.focused()
+            next.is_by_shortcut = false
+        }
+        look.is_focused = has_focus && (next.is_by_shortcut || Places.is_focus_from_keyboard())
+        let inside = stops.filter { stop => path_to(scene, stop).contains(drawn.stack) }
+        if !inside.is_empty() {
+            next.first_stop = inside[0]
+            next.last_stop = inside[inside.len() - 1]
+        }
+        if !drawn.toasts.is_empty() && drawn.toasts[0] != drawn.newest {
+            next.newest = drawn.toasts[0]
+            next.arrived_ns = scene.now_ns
+        }
+        if look != (ToastsLook { now_ns: look.now_ns, ..drawn.look }) { told.push(.Key { key: toasts_key(drawn.stack) }) }
+        next.look = look
+        kept.push(next)
+    }
+    Places.see_toasts(kept)
+    told
+}

@@ -215,7 +215,7 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
         }
         if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
-        for priority in [Priority.Polite, Priority.Assertive] {
+        for priority in [Priority.Assertive, Priority.Polite] {
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }
         }
