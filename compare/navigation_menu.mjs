@@ -15,7 +15,7 @@ const cases = [
   ["a press keeps what the pointer opened", waits, ["move guides", "wait 450", "press guides", away, "wait 450", "press guides", "press guides", "press parts", "press docs", "press more", "press 40,300", "press off"]],
   ["keys while the pointer rests", waits, ["move guides", "wait 450", "key Escape", "wait 450", "key Enter", "key Escape", away, "wait 700", "move guides", "wait 450", "key Enter"]],
   ["focus leaves the menu", {}, [tab, tab, "key Enter", "key End", tab, "press before", tab, "key Enter", back, "press more", tab, tab, tab]],
-  ["arrows along the triggers and in a panel", {}, [tab, tab, left, right, right, right, right, left, "key Home", "key End", "key Home", "key Shift+ArrowDown", down, down, down, up, right, left, "key End", "key Home", "key Shift+End", "key Escape", down]],
+  ["arrows along the triggers and in a panel", {}, [tab, tab, left, right, right, right, right, left, "key Home", "key End", "key Home", "key Shift+ArrowDown", down, down, down, up, right, left, "key End", "key Home", "key Shift+End", "key Escape", down, "key Enter"]],
   ["arrows in a field stay there", {}, [tab, tab, "key End", down, down, tab, up]],
   ["a link that stays", { closeOnSelect: false }, ["press parts", "press menu", "press tabs"]],
   ["a link opened elsewhere", {}, ["press guides", "hold Control", "press intro", "release Control"]],

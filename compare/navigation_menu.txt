@@ -1,419 +1,421 @@
 case the pointer opens one and leaves
 set delay 300
 set closeDelay 300
-do 516 move guides
+do 532 move guides
 is - | - | - | -
-do 719 move 40,300
+do 703 move 40,300
 is - | - | - | -
-do 835 wait 600
+do 816 wait 600
 is - | - | - | -
-do 1466 move guides
+do 1448 move guides
 is - | - | - | -
-do 1583 wait 450
+do 1565 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 2067 move intro
+do 2048 move intro
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 2184 wait 450
+do 2165 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 2666 move 40,300
+do 2648 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 2783 move guides
+do 2765 move guides
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 2899 wait 450
+do 2882 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 3384 move 40,300
+do 3365 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 3500 wait 300
+do 3482 wait 300
 is - | - | - | - trigger-hover mouse
-do 3834 move guides
+do 3816 move guides
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 3950 move 40,300
+do 3932 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | - | -
-do 4066 wait 900
+do 4048 wait 900
 is - | - | - | - trigger-hover mouse
-do 5000 move guides
+do 4982 move guides
 is - | - | - | -
 case the pointer goes along the triggers
 set delay 300
 set closeDelay 300
 set follow true
-do 497 move guides
+do 558 move guides
 is - | 100,60,60,24 | - | -
-do 715 wait 450
+do 731 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 1196 move parts
+do 1213 move parts
 is parts 220,88,260,74 from-end | 220,60,60,24 | - | parts trigger-hover mouse
-do 1313 move off
+do 1329 move off
 is parts 220,88,260,74 from-end | 220,60,60,24 | - | -
-do 1429 wait 450
+do 1445 wait 450
 is parts 220,88,260,74 from-end | 220,60,60,24 | - | -
-do 1912 move more
+do 1928 move more
 is more 340,88,120,74 from-end | 340,60,60,24 | - | more trigger-hover mouse
-do 2028 move docs
+do 2045 move docs
 is parts 220,88,260,74 from-start | 160,60,60,24 | - | parts trigger-hover mouse
-do 2146 wait 450
+do 2161 wait 450
 is - | 160,60,60,24 | - | - trigger-hover mouse
-do 2629 move 40,300
+do 2645 move 40,300
 is - | - | - | -
 case the pointer crosses a trigger to its panel
 set delay 300
 set closeDelay 300
 set tall true
-do 551 move 150,62
+do 556 move 150,62
 is - | - | - | -
-do 683 wait 450
+do 669 wait 450
 is guides 100,104,200,80 | 100,60,60,40 | - | guides trigger-hover mouse
-do 1162 move 290,125
+do 1143 move 290,125
 is guides 100,104,200,80 | 100,60,60,40 | - | -
-do 1277 wait 450
+do 1260 wait 450
 is guides 100,104,200,80 | 100,60,60,40 | - | -
-do 1761 key Escape
+do 1743 key Escape
 is - | - | guides | - escape-key keyboard
-do 1811 move 150,62
+do 1793 move 150,62
 is guides 100,104,200,80 from-start | 100,60,60,40 | guides | parts trigger-hover mouse; guides trigger-hover mouse
-do 1927 wait 450
+do 1909 wait 450
 is guides 100,104,200,80 from-start | 100,60,60,40 | guides | -
-do 2411 move 230,98
+do 2393 move 230,98
 is guides 100,104,200,80 from-start | 100,60,60,40 | guides | -
-do 2527 wait 150
+do 2509 wait 150
 is parts 220,104,260,74 from-end | 220,60,60,40 | guides | parts trigger-hover mouse
 case a press keeps what the pointer opened
 set delay 300
 set closeDelay 300
-do 509 move guides
+do 567 move guides
 is - | - | - | -
-do 728 wait 450
+do 686 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 1210 press guides
+do 1166 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 1260 move 40,300
+do 1216 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 1376 wait 450
+do 1332 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 1859 press guides
+do 1815 press guides
 is - | - | guides | - trigger-press mouse
-do 1910 press guides
+do 1866 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 1959 press parts
+do 1916 press parts
 is parts 220,88,260,74 from-end | 220,60,60,24 | parts | parts trigger-hover mouse
-do 2009 press docs
+do 1966 press docs
 is - | - | parts | - link-press mouse
-do 2060 press more
+do 2015 press more
 is more 340,88,120,74 | 340,60,60,24 | more | more trigger-hover mouse
-do 2109 press 40,300
+do 2065 press 40,300
 is - | - | - | - outside-press mouse
-do 2159 press off
+do 2115 press off
 is - | - | - | -
 case keys while the pointer rests
 set delay 300
 set closeDelay 300
-do 533 move guides
+do 494 move guides
 is - | - | - | -
-do 678 wait 450
+do 666 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 1161 key Escape
+do 1149 key Escape
 is - | - | guides | - escape-key keyboard
-do 1210 wait 450
+do 1197 wait 450
 is - | - | guides | -
-do 1693 key Enter
+do 1681 key Enter
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press keyboard
-do 1743 key Escape
+do 1730 key Escape
 is - | - | guides | - escape-key keyboard
-do 1793 move 40,300
+do 1780 move 40,300
 is - | - | guides | -
-do 1909 wait 700
+do 1897 wait 700
 is - | - | guides | -
-do 2643 move guides
+do 2630 move guides
 is - | - | guides | -
-do 2759 wait 450
+do 2747 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-hover mouse
-do 3243 key Enter
+do 3231 key Enter
 is - | - | guides | - trigger-press keyboard
 case focus leaves the menu
-do 592 key Tab
+do 492 key Tab
 is - | - | before | -
-do 644 key Tab
+do 560 key Tab
 is - | - | guides | -
-do 693 key Enter
+do 616 key Enter
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press keyboard
-do 743 key End
+do 682 key End
 is guides 100,88,200,80 | 100,60,60,24 | more | -
-do 792 key Tab
+do 732 key Tab
 is - | - | after | - focus-out keyboard
-do 842 press before
+do 779 press before
 is - | - | before | -
-do 908 key Tab
+do 848 key Tab
 is - | - | guides | -
-do 958 key Enter
+do 896 key Enter
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press keyboard
-do 1009 key Shift+Tab
+do 946 key Shift+Tab
 is - | - | before | - focus-out keyboard
-do 1058 press more
+do 997 press more
 is more 340,88,120,74 | 340,60,60,24 | more | more trigger-hover mouse
-do 1109 key Tab
+do 1046 key Tab
 is more 340,88,120,74 | 340,60,60,24 | find | -
-do 1159 key Tab
+do 1095 key Tab
 is more 340,88,120,74 | 340,60,60,24 | blog | -
-do 1209 key Tab
+do 1147 key Tab
 is - | - | after | - focus-out keyboard
 case arrows along the triggers and in a panel
-do 489 key Tab
+do 490 key Tab
 is - | - | before | -
-do 567 key Tab
+do 560 key Tab
 is - | - | guides | -
-do 608 key ArrowLeft
+do 615 key ArrowLeft
 is - | - | guides | -
-do 657 key ArrowRight
+do 663 key ArrowRight
 is - | - | docs | -
-do 707 key ArrowRight
+do 712 key ArrowRight
 is - | - | parts | -
-do 757 key ArrowRight
+do 761 key ArrowRight
 is - | - | more | -
-do 807 key ArrowRight
+do 811 key ArrowRight
 is - | - | more | -
-do 857 key ArrowLeft
+do 862 key ArrowLeft
 is - | - | parts | -
-do 907 key Home
+do 913 key Home
 is - | - | guides | -
-do 957 key End
+do 961 key End
 is - | - | more | -
-do 1007 key Home
+do 1011 key Home
 is - | - | guides | -
-do 1056 key Shift+ArrowDown
+do 1061 key Shift+ArrowDown
 is - | - | guides | -
-do 1107 key ArrowDown
+do 1111 key ArrowDown
 is guides 100,88,200,80 | 100,60,60,24 | intro | guides trigger-press keyboard
-do 1157 key ArrowDown
+do 1161 key ArrowDown
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1207 key ArrowDown
+do 1211 key ArrowDown
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1257 key ArrowUp
+do 1261 key ArrowUp
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 1307 key ArrowRight
+do 1311 key ArrowRight
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1356 key ArrowLeft
+do 1361 key ArrowLeft
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 1406 key End
+do 1411 key End
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1456 key Home
+do 1461 key Home
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 1507 key Shift+End
+do 1511 key Shift+End
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 1556 key Escape
+do 1561 key Escape
 is - | - | guides | - escape-key keyboard
-do 1606 key ArrowDown
+do 1611 key ArrowDown
 is guides 100,88,200,80 | 100,60,60,24 | intro | guides trigger-press keyboard
+do 1662 key Enter
+is - | - | guides | - link-press keyboard
 case arrows in a field stay there
-do 522 key Tab
+do 561 key Tab
 is - | - | before | -
-do 580 key Tab
+do 612 key Tab
 is - | - | guides | -
-do 623 key End
+do 661 key End
 is - | - | more | -
-do 672 key ArrowDown
+do 710 key ArrowDown
 is more 340,88,120,74 | 340,60,60,24 | find | more trigger-press keyboard
-do 723 key ArrowDown
+do 760 key ArrowDown
 is more 340,88,120,74 | 340,60,60,24 | find | -
-do 772 key Tab
+do 810 key Tab
 is more 340,88,120,74 | 340,60,60,24 | blog | -
-do 822 key ArrowUp
+do 860 key ArrowUp
 is more 340,88,120,74 | 340,60,60,24 | find | -
 case a link that stays
 set closeOnSelect false
-do 519 press parts
+do 531 press parts
 is parts 220,88,260,74 | 220,60,60,24 | parts | parts trigger-press mouse
-do 605 press menu
+do 629 press menu
 is parts 220,88,260,74 | 220,60,60,24 | menu | -
-do 654 press tabs
+do 691 press tabs
 is - | - | parts | - link-press mouse
 case a link opened elsewhere
-do 568 press guides
+do 605 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 651 hold Control
+do 688 hold Control
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 702 press intro
+do 738 press intro
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 751 release Control
+do 788 release Control
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
 case the pointer takes the panel focus is in
 set delay 300
 set closeDelay 300
-do 565 press guides
+do 511 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 648 key Tab
+do 624 key Tab
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 698 move 40,300
+do 671 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 814 wait 450
+do 785 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | intro | -
-do 1297 move parts
+do 1268 move parts
 is parts 220,88,260,74 from-end | 220,60,60,24 | guides | parts trigger-hover mouse
 case focus in the panel keeps it
 set delay 300
 set closeDelay 300
-do 516 move guides
+do 550 move guides
 is - | - | - | -
-do 661 wait 450
+do 668 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | - | guides trigger-hover mouse
-do 1144 press setup
+do 1149 press setup
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1194 move 40,300
+do 1198 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
-do 1310 wait 450
+do 1315 wait 450
 is guides 100,88,200,80 | 100,60,60,24 | setup | -
 case only presses open
 set openOnHover false
-do 470 move guides
+do 579 move guides
 is - | - | - | -
-do 624 wait 150
+do 697 wait 150
 is - | - | - | -
-do 806 press guides
+do 879 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 856 move parts
+do 929 move parts
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 972 wait 150
+do 1045 wait 150
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 1155 move 40,300
+do 1229 move 40,300
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 1272 wait 150
+do 1345 wait 150
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
 case from right to left
 set rtl true
 set delay 300
 set closeDelay 300
-do 554 key Tab
+do 534 key Tab
 is - | - | before | -
-do 604 key Tab
+do 599 key Tab
 is - | - | guides | -
-do 654 key ArrowLeft
+do 644 key ArrowLeft
 is - | - | docs | -
-do 704 key ArrowRight
+do 693 key ArrowRight
 is - | - | guides | -
-do 753 key ArrowLeft
+do 743 key ArrowLeft
 is - | - | docs | -
-do 803 key ArrowLeft
+do 791 key ArrowLeft
 is - | - | parts | -
-do 853 key ArrowDown
+do 842 key ArrowDown
 is parts 160,88,260,74 | 360,60,60,24 | menu | parts trigger-press keyboard
-do 903 key ArrowLeft
+do 894 key ArrowLeft
 is parts 160,88,260,74 | 360,60,60,24 | tabs | -
-do 953 key ArrowRight
+do 942 key ArrowRight
 is parts 160,88,260,74 | 360,60,60,24 | menu | -
-do 1002 key Escape
+do 992 key Escape
 is - | - | parts | - escape-key keyboard
-do 1053 move guides
+do 1042 move guides
 is guides 340,88,200,80 | 480,60,60,24 | parts | guides trigger-hover mouse
-do 1169 wait 450
+do 1158 wait 450
 is guides 340,88,200,80 | 480,60,60,24 | parts | -
 case the current page
 set current true
 set follow true
 set delay 300
 set closeDelay 300
-do 535 press guides
+do 573 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 618 press guides
+do 659 press guides
 is - | 100,60,60,24 | guides | - trigger-press mouse
-do 667 move docs
+do 709 move docs
 is - | 160,60,60,24 | guides | -
-do 784 move 40,300
+do 823 move 40,300
 is - | 160,60,60,24 | guides | -
-do 900 wait 450
+do 940 wait 450
 is - | 160,60,60,24 | guides | -
-do 1383 move more
+do 1423 move more
 is - | 340,60,60,24 | guides | -
-do 1500 wait 450
+do 1540 wait 450
 is more 340,88,120,74 | 340,60,60,24 | guides | more trigger-hover mouse
-do 1983 move docs
+do 2023 move docs
 is parts 220,88,260,74 from-start | 160,60,60,24 | guides | parts trigger-hover mouse
-do 2101 wait 450
+do 2140 wait 450
 is - | 160,60,60,24 | guides | - trigger-hover mouse
-do 2583 move 40,300
+do 2623 move 40,300
 is - | 160,60,60,24 | guides | -
 case from code
-do 550 focus
+do 571 focus
 is - | - | guides | -
-do 601 open parts
+do 621 open parts
 is parts 220,88,260,74 | 220,60,60,24 | guides | parts imperative programmatic
-do 650 focus
+do 672 focus
 is parts 220,88,260,74 | 220,60,60,24 | parts | -
-do 700 open docs
+do 723 open docs
 is parts 220,88,260,74 | 220,60,60,24 | parts | -
-do 749 open nothing
+do 771 open nothing
 is parts 220,88,260,74 | 220,60,60,24 | parts | -
-do 798 open guides
+do 823 open guides
 is guides 100,88,200,80 from-start | 100,60,60,24 | parts | guides imperative programmatic
-do 849 shut
+do 871 shut
 is - | - | guides | - imperative programmatic
-do 899 focus more
+do 921 focus more
 is - | - | more | -
 case the window loses focus
-do 531 press guides
+do 496 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 616 window away
+do 606 window away
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 664 window active
+do 654 window active
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
 case one inside another
 set nested true
 set delay 300
 set closeDelay 300
-do 528 press parts
+do 563 press parts
 is parts 220,88,260,134 | 220,60,60,24 | parts | parts trigger-press mouse
-do 611 press overlays
+do 650 press overlays
 is parts 220,88,260,134; overlays 314,158,100,44 | 220,60,60,24 | overlays | inner overlays trigger-press
-do 661 press forms
+do 700 press forms
 is parts 220,88,260,134; forms 314,188,100,44 from-end | 220,60,60,24 | forms | inner forms trigger-hover
-do 711 press field
+do 747 press field
 is - | - | parts | inner - link-press; - link-press mouse
-do 760 wait 400
+do 796 wait 400
 is - | - | parts | -
-do 1193 press parts
+do 1230 press parts
 is parts 220,88,260,134 | 220,60,60,24 | parts | parts trigger-press mouse
-do 1243 press overlays
+do 1280 press overlays
 is parts 220,88,260,134; overlays 314,158,100,44 | 220,60,60,24 | overlays | inner overlays trigger-press
-do 1293 key Tab
+do 1331 key Tab
 is parts 220,88,260,134; overlays 314,158,100,44 | 220,60,60,24 | dialog | -
-do 1343 key Escape
+do 1380 key Escape
 is parts 220,88,260,134 | 220,60,60,24 | overlays | inner - escape-key
-do 1393 key ArrowDown
+do 1430 key ArrowDown
 is parts 220,88,260,134 | 220,60,60,24 | forms | -
-do 1443 key Escape
+do 1480 key Escape
 is - | - | parts | - escape-key keyboard
-do 1493 wait 400
+do 1530 wait 400
 is - | - | parts | -
-do 1926 press parts
+do 1963 press parts
 is parts 220,88,260,134 | 220,60,60,24 | parts | parts trigger-press mouse
-do 1977 move forms
+do 2013 move forms
 is parts 220,88,260,134 | 220,60,60,24 | parts | -
-do 2094 wait 450
+do 2130 wait 450
 is parts 220,88,260,134; forms 314,188,100,44 | 220,60,60,24 | parts | inner forms trigger-hover
-do 2576 move guides
+do 2614 move guides
 is guides 100,88,200,80 from-start | 100,60,60,24 | parts | guides trigger-hover mouse; inner - parent-close
 case panels that slide
 set slides true
 set animated true
-do 559 press guides
+do 562 press guides
 is guides 100,88,200,80 | 100,60,60,24 | guides | guides trigger-press mouse
-do 643 wait 20
+do 647 wait 20
 is guides 100,88,200,80 | 100,60,60,24 | guides | -
-do 693 press parts
+do 697 press parts
 is guides 220,88,200,80 to-start; parts 220,88,260,74 from-end | 220,60,60,24 | parts | parts trigger-hover mouse
-do 743 wait 20
+do 746 wait 20
 is guides 220,88,200,80 to-start; parts 220,88,260,74 from-end | 220,60,60,24 | parts | -
-do 808 press guides
+do 814 press guides
 is guides 100,88,200,80 from-start; parts 100,88,260,74 to-end | 100,60,60,24 | guides | guides trigger-hover mouse
-do 858 wait 20
+do 862 wait 20
 is guides 100,88,200,80 from-start; parts 100,88,260,74 to-end | 100,60,60,24 | guides | -
-do 925 press more
+do 929 press more
 is guides 340,88,200,80 to-start; parts 340,88,260,74; more 340,88,120,74 from-end | 340,60,60,24 | more | more trigger-hover mouse
-do 975 wait 20
+do 979 wait 20
 is guides 340,88,200,80 to-start; parts 340,88,260,74; more 340,88,120,74 from-end | 340,60,60,24 | more | -
-do 1042 wait 400
+do 1045 wait 400
 is more 340,88,120,74 from-end | 340,60,60,24 | more | -
-do 1475 key Escape
+do 1478 key Escape
 is more 340,88,120,74 | - | more | - escape-key keyboard
-do 1524 wait 60
+do 1529 wait 60
 is more 340,88,120,74 | - | more | -
-do 1624 wait 400
+do 1628 wait 400
 is - | - | more | -
