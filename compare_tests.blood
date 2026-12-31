@@ -70,7 +70,7 @@ priv fn first_difference<P: TestPage<Msg>, Msg: std.Clone + std.Storable>(
 ) -> str needs { Places } {
     let window = test_window<P, Msg>(move page)
     let is_animated = one.settings.is_on("animated")
-    run_acts(mut window, [.Settle], draw, on)
+    run_acts(mut window, [.Pass { ms: 0 }], draw, on)
     for recorded in one.steps {
         let late = std.num.max(window.now_ns, 1_000_000_000 + recorded.at_ms * 1_000_000) - window.now_ns
         run_acts(mut window, [.Pass { ms: late / 1_000_000 }], draw, on)

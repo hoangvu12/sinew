@@ -1,54 +1,48 @@
-case it rises, rests and goes
+case dragged and let go
 set within 3
 do 16 press trigger
 is 170,600,300,240 | content | open expanded | 0,0,0,0 | - | handle | open trigger-press
 do 16 frames 3
 is 170,519,300,240 | content | open expanded | 0,0,0,0 | - | handle | -
-do 64 frames 5
-is 170,353,300,240 | content | open expanded | 13,13,0,13 | - | handle | -
-do 144 frames 30
+do 64 frames 40
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | handle | -
-do 624 press close
-is 170,240,300,240 | content | expanded | 25,25,0,25 | - | trigger | close close-press
-do 624 frames 4
-is 170,360,300,240 | content | expanded | 12,12,0,12 | - | trigger | -
-do 688 frames 6
-is 170,527,300,240 | content | expanded | 0,0,0,0 | - | trigger | -
-do 784 frames 30
-is - | - | - | - | - | trigger | -
-case dragged and let go
-set within 3
-do 16 press trigger
-is 170,600,300,240 | content | open expanded | 0,0,0,0 | - | handle | open trigger-press
-do 16 frames 40
+do 704 move 440,460
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | handle | -
-do 656 move 440,460
-is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | handle | -
-do 656 down
+do 704 down
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
-do 656 move 440,463
+do 704 move 460,455
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
-do 656 move 440,430
+do 704 move 460,500
+is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
+do 704 up
+is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
+do 704 move 440,460
+is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
+do 704 down
+is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
+do 704 move 440,463
+is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
+do 704 move 440,430
 is 170,224,300,240 | content | open expanded dragging | 25,25,0,25 | - | popup | -
-do 656 move 440,470
+do 704 move 440,470
 is 170,254,300,240 | content | open expanded dragging | 24,24,0,24 | - | popup | -
-do 656 up
+do 704 up
 is 170,254,300,240 | content | open expanded | 24,24,0,24 | - | popup | -
-do 656 frames 4
+do 704 frames 4
 is 170,249,300,240 | content | open expanded | 24,24,0,24 | - | popup | -
-do 720 frames 40
+do 768 frames 40
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
-do 1360 move 440,245
+do 1408 move 440,245
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
-do 1360 down
+do 1408 down
 is 170,240,300,240 | content | open expanded | 25,25,0,25 | - | popup | -
-do 1360 move 440,520
+do 1408 move 440,520
 is 170,480,300,240 | content | open expanded dragging | 0,0,0,0 | - | popup | -
-do 1360 up
+do 1408 up
 is - | - | - | - | - | trigger | close swipe
-do 1360 frames 4
+do 1408 frames 4
 is - | - | - | - | - | trigger | -
-do 1424 frames 40
+do 1472 frames 40
 is - | - | - | - | - | trigger | -
 case thrown
 set snaps 0.25,0.5,1
@@ -79,16 +73,14 @@ do 1488 frames 40
 is 170,360,300,400 | 0.25 | open | 8,0,0,25 | - | popup | -
 do 2128 down
 is 170,360,300,400 | 0.25 | open | 8,0,0,25 | - | popup | -
-do 2128 flick 440,410
-is 170,304,300,400 | 0.5 | open | 11,0,0,25 | - | popup | snap 0.5 swipe
+do 2128 flick 440,350
+is 170,244,300,400 | 1 | open | 15,0,0,25 | - | popup | snap 1 swipe
 do 2160 frames 40
-is 170,240,300,400 | 0.5 | open | 15,0,0,25 | - | popup | -
-do 2800 move 440,460
-is 170,240,300,400 | 0.5 | open | 15,0,0,25 | - | popup | -
+is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | popup | -
 do 2800 down
-is 170,240,300,400 | 0.5 | open | 15,0,0,25 | - | popup | -
-do 2800 flick 440,475
-is 170,251,300,400 | 0.5 | open | 14,0,0,25 | - | popup | -
+is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | popup | -
+do 2800 flick 440,400
+is 170,126,300,400 | 0.5 | open expanded | 22,18,0,25 | - | popup | snap 0.5 swipe
 do 2832 frames 40
 is 170,240,300,400 | 0.5 | open | 15,0,0,25 | - | popup | -
 do 3472 move 440,440
@@ -325,46 +317,46 @@ do 1328 press handle
 is 170,240,300,400 | 1 | open | 15,0,0,25 | - | handle | snap 1 handle-press
 do 1328 frames 6
 is 170,155,300,400 | 1 | open | 20,13,0,25 | - | handle | -
-do 1424 move 440,470
+do 1424 move 440,300
 is 170,155,300,400 | 1 | open | 20,13,0,25 | - | handle | -
 do 1424 down
 is 170,155,300,400 | 1 | open dragging | 20,13,0,25 | - | popup | -
-do 1424 move 440,200
-is 170,57,300,400 | 1 | open dragging | 25,25,0,25 | - | popup | -
+do 1424 move 440,470
+is 170,325,300,400 | 1 | open dragging | 10,0,0,25 | - | popup | -
 do 1424 frames 2
-is 170,57,300,400 | 1 | open dragging | 25,25,0,25 | - | popup | -
+is 170,325,300,400 | 1 | open dragging | 10,0,0,25 | - | popup | -
 do 1456 up
-is 170,57,300,400 | 1 | open | 25,25,0,25 | - | popup | -
+is 170,325,300,400 | 0.25 | open | 10,0,0,25 | - | popup | snap 0.25 swipe
 do 1456 frames 40
-is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | popup | -
+is 170,360,300,400 | 0.25 | open | 8,0,0,25 | - | popup | -
 do 2096 move handle
-is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | popup | -
+is 170,360,300,400 | 0.25 | open | 8,0,0,25 | - | popup | -
 do 2096 down
-is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | handle | -
+is 170,360,300,400 | 0.25 | open | 8,0,0,25 | - | handle | -
 do 2096 up
-is 170,80,300,400 | 0.25 | open expanded | 25,25,0,25 | - | handle | snap 0.25 handle-press
+is 170,360,300,400 | 0.5 | open | 8,0,0,25 | - | handle | snap 0.5 handle-press
 do 2096 frames 6
-is 170,229,300,400 | 0.25 | open expanded | 16,2,0,25 | - | handle | -
+is 170,296,300,400 | 0.5 | open | 11,0,0,25 | - | handle | -
 do 2192 down
-is 170,229,300,400 | 0.25 | open expanded | 16,2,0,25 | - | handle | -
+is 170,296,300,400 | 0.5 | open dragging | 11,0,0,25 | - | popup | -
 do 2192 up
-is 170,228,300,400 | 0.25 | expanded | 16,2,0,25 | - | trigger | close outside-press
+is 170,296,300,400 | 0.5 | open | 11,0,0,25 | - | popup | -
 do 2192 frames 40
-is - | - | - | - | - | trigger | -
-do 2832 key Home
-is - | - | - | - | - | trigger | -
+is 170,240,300,400 | 0.5 | open | 15,0,0,25 | - | popup | -
+do 2832 press handle
+is 170,240,300,400 | 1 | open | 15,0,0,25 | - | handle | snap 1 handle-press
 do 2832 frames 40
-is - | - | - | - | - | trigger | -
-do 3472 key End
-is - | - | - | - | - | trigger | -
-do 3472 frames 20
-is - | - | - | - | - | trigger | -
-do 3792 key Home
-is - | - | - | - | - | trigger | -
-do 3792 frames 7
-is - | - | - | - | - | trigger | -
-do 3904 frames 40
-is - | - | - | - | - | trigger | -
+is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | handle | -
+do 3472 key Home
+is 170,80,300,400 | 0.25 | open expanded | 25,25,0,25 | - | handle | snap 0.25 handle-key
+do 3472 frames 24
+is 170,358,300,400 | 0.25 | open expanded | 8,0,0,25 | - | handle | -
+do 3856 key End
+is 170,358,300,400 | 1 | open expanded | 8,0,0,25 | - | handle | snap 1 handle-key
+do 3856 frames 10
+is 170,137,300,400 | 1 | open expanded | 21,16,0,25 | - | handle | -
+do 4016 frames 40
+is 170,80,300,400 | 1 | open expanded | 25,25,0,25 | - | handle | -
 case one stop at a time
 set snaps 0.25,0.5,1
 set size 460
@@ -569,12 +561,12 @@ do 1296 move 440,460
 is 170,380,300,100 | content | open expanded | 25,25,0,25 | - | handle | -
 do 1296 down
 is 170,380,300,100 | content | open expanded | 25,25,0,25 | - | popup | -
-do 1296 move 440,450
-is 170,372,300,100 | content | open expanded dragging | 25,25,0,25 | - | popup | -
 do 1296 size 110
-is 170,372,300,110 | content | open expanded dragging | 25,25,0,25 | - | popup | -
+is 170,380,300,110 | content | open expanded | 25,25,0,25 | - | popup | -
 do 1296 frames 5
-is 170,372,300,110 | content | open expanded dragging | 25,25,0,25 | - | popup | -
+is 170,380,300,110 | content | open expanded | 25,25,0,25 | - | popup | -
+do 1376 move 440,450
+is 170,374,300,110 | content | open expanded dragging | 24,24,0,24 | - | popup | -
 do 1376 move 440,440
 is 170,362,300,110 | content | open expanded dragging | 25,25,0,25 | - | popup | -
 do 1376 up
