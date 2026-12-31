@@ -28,25 +28,38 @@ const NEW: u64 = 5
 const SAVE: u64 = 6
 const COPY: u64 = 7
 const ADA: u64 = 8
+const FEEDBACK: u64 = 9
+const DRAFT: u64 = 10
 const ARROW: f32 = 7.0
 
 pub fn start() -> State {
     let popups: Vec<sinew.Popup> = [
         sinew.popover("share"), sinew.popover("access"), sinew.dialog("rename"), sinew.alert_dialog("discard"), sinew.alert_dialog("remove")
         sinew.tooltip("new"), sinew.tooltip("save"), sinew.tooltip("copy"), sinew.hover_card("ada")
+        sinew.popover("feedback"), sinew.dialog("draft")
     ]
+    popups[FEEDBACK].inline = true
+    popups[DRAFT].inline = true
+    popups[DRAFT].modal = .TrapFocus
+    popups[DRAFT].closes_on_outside_press = .Some(false)
     for popup in mut popups { popup.exit = std.time.millis(150) }
     State { popups, delete: sinew.Button.new(), name: sinew.Input.new("file name", "Budget 2027") }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
-            share(s, mut v)
-            rename(s, mut v)
-            remove(s, mut v)
-            tools(s, mut v)
-            author(s, mut v)
+        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 40.0, style: look.page(mut v) }) { mut v =>
+            v.col("above", ui.Box { w: .Fill, gap: 24.0 }) { mut v =>
+                share(s, mut v)
+                rename(s, mut v)
+                remove(s, mut v)
+                tools(s, mut v)
+                author(s, mut v)
+            }
+            v.col("inside", ui.Box { w: .Hug, gap: 24.0 }) { mut v =>
+                look.example(mut v, "A panel that belongs to a corner of the page") { mut v => feedback(s, mut v) }
+                look.example(mut v, "While this one is open, the rest of the page still works") { mut v => draft(s, mut v) }
+            }
         }
         above(s, mut v)
     }
@@ -97,6 +110,64 @@ pub fn author(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.popups[ADA].trigger(mut v) { move event => .Popup { at: ADA, event } }
         look.words(mut v, "when", "from Monday", look.MUTED)
     }
+}
+
+pub fn feedback(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let p = s.popups[FEEDBACK]
+    preview(mut v, "corner") { mut v =>
+        v.col("corner", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .End, justify: .End, pad: ui.Insets.all(16.0) }) { mut v =>
+            p.content(mut v, { move event => .Popup { at: FEEDBACK, event } }) { mut v =>
+                let shown = p.progress(mut v, motion.SWIFT)
+                let style = v.style(ui.Style { opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x: 1.0, anchor_y: 1.0 })
+                v.row("whole", ui.Box { w: .Hug, h: .Hug, style }) { mut v =>
+                    card(mut v) { mut v =>
+                        heading(mut v, p, "Send feedback", "The panel sits in the corner, above its button.")
+                        look.button(mut v, "Close", "Close")
+                        p.close(mut v) { move event => .Popup { at: FEEDBACK, event } }
+                    }
+                }
+            }
+            look.button(mut v, "Feedback", "Feedback")
+            p.trigger(mut v) { move event => .Popup { at: FEEDBACK, event } }
+        }
+    }
+}
+
+pub fn draft(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let p = s.popups[DRAFT]
+    preview(mut v, "app") { mut v =>
+        centered(mut v, "page") { mut v =>
+            look.button(mut v, "Delete draft", "Delete draft")
+            p.trigger(mut v) { move event => .Popup { at: DRAFT, event } }
+        }
+        let shown = p.progress(mut v, motion.SWIFT)
+        p.backdrop(mut v, look.dim(shown))
+        centered(mut v, "front") { mut v =>
+            p.content(mut v, { move event => .Popup { at: DRAFT, event } }) { mut v =>
+                let style = surface(mut v, p)
+                v.row("whole", ui.Box { w: .Hug, h: .Hug, style }) { mut v =>
+                    card(mut v) { mut v =>
+                        heading(mut v, p, "Delete this draft?", "The preview keeps its dialog inside the frame.")
+                        v.row("buttons", ui.Box { w: .Fill, gap: 8.0, justify: .End }) { mut v =>
+                            look.button(mut v, "Cancel", "Cancel")
+                            p.close(mut v) { move event => .Popup { at: DRAFT, event } }
+                            look.button(mut v, "Delete", "Delete", .Danger)
+                            p.close(mut v, "delete") { move event => .Popup { at: DRAFT, event } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn preview(mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    let style = v.style(ui.Style { border: look.color(look.LINE), border_w: 1.0, radius: 12.0, clip_children: true })
+    v.stack(name, ui.Box { style, ..ui.Box.fixed(448.0, 240.0) }) { mut v => body(mut v) }
+}
+
+fn centered(mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col(name, ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => body(mut v) }
 }
 
 pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -264,6 +335,6 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew popups", 520.0, 420.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew popups", 960.0, 640.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

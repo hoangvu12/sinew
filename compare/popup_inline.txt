@@ -1,0 +1,93 @@
+case its trigger goes away
+do 373 press feedback
+is - | - | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
+do 440 gone now
+is - | - | - | 10,380,80,60 | dialog | write | - | -
+do 490 key Tab
+is - | - | - | 10,380,80,60 | dialog | send | - | -
+do 540 key Escape
+is - | - | - | - | - | trigger | - | panel close escape-key
+case the page around the frame stays usable
+set modal trap-focus
+set stays true
+do 369 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 453 key Shift+Tab
+is 300,160,200,120 | 100,60,440,320 | - | - | - | close | - | -
+do 503 key Tab
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
+do 553 press under
+is 300,160,200,120 | 100,60,440,320 | - | - | - | - | - | -
+do 603 key Tab
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
+do 653 press after
+is 300,160,200,120 | 100,60,440,320 | - | - | - | after | after | -
+do 703 key Escape
+is - | - | - | - | - | after | - | close escape-key
+case modal
+do 334 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 419 press after
+is - | - | - | - | - | trigger | - | close outside-press
+do 468 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 518 press under
+is - | - | - | - | - | trigger | - | close outside-press
+do 568 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 618 press first
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
+do 668 press feedback
+is - | - | - | - | - | trigger | - | close outside-press
+do 718 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 768 press close
+is - | - | - | - | - | trigger | - | close close-press
+case another popup opens from it, over the page it blocks
+do 253 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 337 press nest
+is 300,160,200,120 | 100,60,440,320 | open | - | - | deep | - | inner open trigger-press
+do 387 press deep
+is 300,160,200,120 | 100,60,440,320 | open | - | - | deep | - | -
+do 437 key Escape
+is 300,160,200,120 | 100,60,440,320 | - | - | - | nest | - | inner close escape-key
+do 489 key Escape
+is - | - | - | - | - | trigger | - | close escape-key
+case escape closes the one opened last
+set modal trap-focus
+set stays true
+do 251 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 335 press feedback
+is 300,160,200,120 | 100,60,440,320 | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
+do 385 key Escape
+is 300,160,200,120 | 100,60,440,320 | - | - | - | feedback | - | panel close escape-key
+do 435 key Escape
+is - | - | - | - | - | feedback | - | close escape-key
+do 487 key Escape
+is - | - | - | - | - | feedback | - | page escape
+case it scrolls with its frame
+set modal trap-focus
+set scrolls true
+do 266 press trigger
+is 300,160,200,120 | 100,60,440,600 | - | - | - | first | - | open trigger-press
+do 351 move first
+is 300,160,200,120 | 100,60,440,600 | - | - | - | first | - | -
+do 467 wheel 100
+is 300,60,200,120 | 100,-40,440,600 | - | - | - | first | - | -
+do 1017 key Escape
+is - | - | - | - | - | trigger | - | close escape-key
+case it leaves with an animation
+set modal trap-focus
+set exits true
+do 281 press trigger
+is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
+do 350 key Escape
+is 300,160,200,120 leaving | 100,60,440,320 leaving | - | - | - | trigger | - | close escape-key
+do 399 press under
+is 300,160,200,120 leaving | 100,60,440,320 leaving | - | - | - | under | under | -
+do 449 wait 500
+is - | - | - | - | - | under | - | -
+do 983 press under
+is - | - | - | - | - | under | under | -
