@@ -69,6 +69,7 @@ pub struct Drawer {
     priv is_chosen: bool = false
     priv is_interactive: bool = false
     priv is_rising: bool = false
+    priv rests_at: Option<u64> = .None
     priv motion: Snapper = Snapper {}
     priv drag: Drag = Drag {}
     priv has_dragged: bool = false
@@ -107,6 +108,10 @@ pub struct DrawerDrawn {
     priv now_ns: u64 = 0
 }
 
+fn DrawerDrawn.redrawn(d: DrawerDrawn, next: DrawerDrawn) -> DrawerDrawn {
+    DrawerDrawn { parent: d.parent, now_ns: d.now_ns, layout: DrawerLayout { size: d.layout.size, room: d.layout.room, ..next.layout.clone() }, ..next.clone() }
+}
+
 priv const CLOSED_BELOW: f32 = -120.0
 priv const CLOSED_BESIDE: f32 = -32.0
 
@@ -127,12 +132,12 @@ pub fn Drawer.set_snap(mut d: Drawer, point: SnapPoint) needs { Places } {
 
 pub fn Drawer.is_dragging(d: Drawer) -> bool { d.motion.is_dragging() }
 
-/// Whether it rests at its largest place or is on its way there.
-pub fn Drawer.is_expanded(d: Drawer) -> bool { d.place_now() is .Some(at) && at + 1 == d.places.len() }
+/// Whether it rests at its largest place.
+pub fn Drawer.is_expanded(d: Drawer) -> bool { d.rests_at is .Some(at) && at + 1 == d.places.len() }
 
-pub fn Drawer.can_expand(d: Drawer) -> bool { d.place_now() is .Some(at) && at + 1 < d.places.len() }
+pub fn Drawer.can_expand(d: Drawer) -> bool { d.rests_at is .Some(at) && at + 1 < d.places.len() }
 
-pub fn Drawer.can_collapse(d: Drawer) -> bool { d.place_now() is .Some(at) && at > 0 }
+pub fn Drawer.can_collapse(d: Drawer) -> bool { d.rests_at is .Some(at) && at > 0 }
 
 /// Whether the page beside it is usable, because it rests at `modal_above` or lower.
 pub fn Drawer.is_interactive(d: Drawer) -> bool { d.is_interactive }
@@ -149,7 +154,7 @@ pub fn Drawer.overshoot<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
 
 /// How far it is out, from 0 to 1 at its largest place.
 pub fn Drawer.progress<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
-    share_between(d.extent(v), 0.0, d.extent_of(d.places.len() - 1))
+    share_between(d.extent(v), 0.0, d.largest())
 }
 
 /// How dark the page behind it is, from 0 to 1 at its smallest place, or at the one after
@@ -161,8 +166,8 @@ pub fn Drawer.dim<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
 
 /// How far it is between its last two places, from 0 to 1, for a page that steps back behind it.
 pub fn Drawer.expansion<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
-    let last = d.places.len() - 1
-    share_between(d.extent(v), if last == 0 { 0.0 } else { d.extent_of(last - 1) }, d.extent_of(last))
+    let count = d.places.len()
+    share_between(d.extent(v), if count > 1 { d.extent_of(count - 2) } else { 0.0 }, d.largest())
 }
 
 /// How far the drawers opened from inside this one are out, together, for one that steps back.
@@ -210,7 +215,7 @@ pub fn Drawer.propose(d: Drawer, move event: Drawer.Event) -> Drawer.Change need
 /// Carries out what [[Drawer.propose]] returned, and queues the timers it needs.
 pub fn Drawer.apply<Msg: std.Storable>(mut d: Drawer, move change: Drawer.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Drawer.Event) -> Msg) needs { Places } {
     let Drawer.Change { popup, snap, next, asks_to_move, settles_in, .. } = move change
-    let was_open = d.is_open()
+    let (was_open, was_modal) = (d.is_open(), d.popup.modal)
     let is_swiped = popup.reason is .Swipe
     d = next
     if snap is .Some(_) { d.snap = snap }
@@ -221,6 +226,7 @@ pub fn Drawer.apply<Msg: std.Storable>(mut d: Drawer, move change: Drawer.Change
     popup.next.modal = d.modal_now()
     d.popup.apply(popup, mut cmds) { move event => wrap(.Popup(event)) }
     if d.popup.phase is .Closed { d.forget() }
+    if was_open && d.popup.modal != was_modal && holds_focus(d.popup) { popup_focus(mut cmds, Places.seen().focus) }
     if settles_in is .Some(time) { cmds.after(time, wrap(.Settled { turn: d.turn })) }
 }
 
@@ -255,20 +261,20 @@ pub fn Drawer.content<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, box: ui
     Places.draw_popup(p)
     let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
     let side = physical_side(d.side, v.rtl())
-    let extent = d.extent(v)
+    let (extent, away) = (d.motion.pose(v.now_ns).x, std.num.max(0.0, -d.motion.pose(v.now_ns).x))
     let (x, y): (ui.Justify, ui.Align) = if p.anchor is .Window { x, y } { (x, y) } else { (.Center, .Center) }
     let window = v.open_col(p.name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full, direction: .LeftToRight }) })
     p.bind_keys(mut v) { move event => wrap(.Popup(event)) }
     v.key(drawer_key(popup_content_id(p)), ui.Mods {}, wrap(.Noticed))
     if side is .Bottom { v.spacer("beside", .Fill, .Fixed { pt: v.height() - extent }) }
     let frame = match side {
-        .Top => v.open_col(FRAME, ui.Box { w: .Fill, h: .Fixed { pt: extent }, justify: .End })
-        .Left => v.open_col(FRAME, ui.Box { w: .Fixed { pt: extent }, h: .Fill, align: .End })
-        .Right => v.open_row(FRAME, ui.Box { w: .Fill, h: .Fill })
+        .Top => v.open_col(FRAME, ui.Box { w: .Fill, h: .Fixed { pt: d.extent(v) }, justify: .End })
+        .Left => v.open_col(FRAME, ui.Box { w: .Fixed { pt: d.extent(v) }, h: .Fill, align: .End })
+        .Right => v.open_row(FRAME, ui.Box { w: .Fixed { pt: v.width() * 2.0 - extent }, h: .Fill })
         _ => v.open_col(FRAME, ui.Box { w: .Fill })
     }
     if side is .Right { v.spacer("beside", .Fixed { pt: v.width() - extent }, .Fill) }
-    let line = v.open_row(LINE, if is_vertical(side) { ui.Box { w: .Fill, justify: x } } else { ui.Box { h: .Fill, align: y } })
+    let line = v.open_row(LINE, if is_vertical(side) { ui.Box { w: .Fill, justify: x } } else { ui.Box { w: .Fixed { pt: v.width() }, h: .Fill, justify: if side is .Left { .End } else { .Start }, align: y } })
     v.col(CONTENT, ui.Box { w: if box.w is .Fill { .Fill } else { .Hug }, h: if box.h is .Fill { .Fill } else { .Hug }, style: v.style(ui.Style { direction }) }) { mut v =>
         p.name_after_trigger(mut v)
         v.col("surface", box) { mut v => body(mut v) }
@@ -277,12 +283,14 @@ pub fn Drawer.content<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, box: ui
         if p.kind is .Popover | .Dialog { v.describe_dialog() }
         v.on_input { move input => if d.drag.wants(input) { .Send(wrap(.Drag { input, is_handle: false, is_content_at_start: .None })) } else if input.kind is .Down { .. } { .Take } else { .Pass } }
     }
+    if side is .Left { v.spacer("away", .Fixed { pt: away }, .Fill) }
     v.end(move line)
+    if side is .Top { v.spacer("away", .Fill, .Fixed { pt: away }) }
     v.end(move frame)
     v.end(move window)
     if p.is_open() && keeps_press(p) { v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take } }
     let layout = DrawerLayout { side, points: d.snap_points.clone() }
-    Places.draw_drawer(DrawerDrawn { popup: popup_content_id(p), window: popup_cover_id(p), known: d.layout.clone(), layout, motion: d.motion.clone(), largest: d.extent_of(d.places.len() - 1) })
+    Places.draw_drawer(DrawerDrawn { popup: popup_content_id(p), window: popup_cover_id(p), known: d.layout.clone(), layout, motion: d.motion.clone(), largest: d.largest() })
     if d.motion.is_settling() { Places.keep_drawing() }
 }
 
@@ -304,6 +312,7 @@ pub fn Drawer.scrolls<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, area: S
     let (before, after) = area.hidden(axis)
     let is_forward = side is .Bottom || (!is_vertical(side) && (side is .Right) != v.rtl())
     let is_content_at_start: Option<bool> = if area.overflows(axis) { .Some((if is_forward { before } else { after }) <= 0.5) } else { .None }
+    Places.pass_over(last_part(v), .Always)
     v.on_input { move input => if d.drag.wants(input) { .Send(wrap(.Drag { input, is_handle: false, is_content_at_start })) } else { .Pass } }
 }
 
@@ -359,11 +368,11 @@ priv fn snap_places(layout: DrawerLayout) -> Vec<SnapPlace> {
     let places: Vec<SnapPlace> = []
     written.sort_by { (a: SnapPlace, b: SnapPlace) -> Ordering => a.extent.cmp(b.extent) }
     for place in written {
-        let last = places.len() - 1
-        if places.is_empty() || place.extent - places[last].extent >= 1.0 {
+        if places.is_empty() || place.extent - places[places.len() - 1].extent >= 1.0 {
             places.push(SnapPlace { extent: std.f32.floor(place.extent * 100.0 + 0.5) / 100.0, ..place.clone() })
             continue
         }
+        let last = places.len() - 1
         places[last].points.push(place.name)
         places[last].extent = std.num.max(places[last].extent, place.extent)
         if place.order > places[last].order {
@@ -397,6 +406,8 @@ priv fn Drawer.place_now(d: Drawer) -> Option<u64> { d.place_of(d.snap) }
 
 priv fn Drawer.extent_of(d: Drawer, place: u64) -> f32 { if place < d.places.len() { d.places[place].extent } else { 0.0 } }
 
+priv fn Drawer.largest(d: Drawer) -> f32 { if d.places.is_empty() { 0.0 } else { d.places[d.places.len() - 1].extent } }
+
 priv fn Drawer.modal_now(d: Drawer) -> Modal { if d.is_interactive { .None } else { d.modal } }
 
 priv fn Drawer.first_snap(d: Drawer) -> SnapPoint {
@@ -428,11 +439,13 @@ priv fn Drawer.sink(mut d: Drawer) -> std.time.Duration needs { Places } {
 
 priv fn Drawer.forget(mut d: Drawer) {
     if !d.is_chosen { d.snap = .None }
+    d.rests_at = .None
     d.is_interactive = false
 }
 
 priv fn Drawer.rest(mut d: Drawer) {
-    d.is_interactive = d.place_of(d.modal_above) is .Some(above) && d.motion.target() is .Some(at) && at <= above
+    d.rests_at = d.motion.target()
+    d.is_interactive = d.place_of(d.modal_above) is .Some(above) && d.rests_at is .Some(at) && at <= above
 }
 
 priv fn Drawer.Change.move_to(mut c: Drawer.Change, place: u64, reason: Reason) {
@@ -514,6 +527,7 @@ priv fn Drawer.Change.lay_out(mut c: Drawer.Change, layout: DrawerLayout) needs 
     c.next.layout = layout.clone()
     if !c.next.is_open() { return }
     if c.next.snap is .None || (was_measured && c.next.snap is .Some(point) && !layout.points.contains(point)) { c.next.snap = .Some(c.next.first_snap()) }
+    c.next.rests_at = c.next.place_now()
     let room = c.next.room()
     let shown = c.next.motion.pose(c.next.now_ns()).x
     let place = c.next.place_now() ?? (if was_measured { nearest_place(room.extents, shown) } else { 0 })

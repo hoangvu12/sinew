@@ -598,7 +598,7 @@ pub layer Places.Live: Places, System {
     fn draw_drawer(drawn: DrawerDrawn) {
         known.with { mut k =>
             let at = k.drawers.find_index { other => other.popup == drawn.popup }
-            if at is .Some(i) { k.drawers[i] = DrawerDrawn { parent: k.drawers[i].parent, now_ns: k.drawers[i].now_ns, ..drawn.clone() } } else { k.drawers.push(drawn.clone()) }
+            if at is .Some(i) { k.drawers[i] = k.drawers[i].redrawn(drawn) } else { k.drawers.push(drawn.clone()) }
         }
     }
     fn drawers_drawn() -> Vec<DrawerDrawn> {
