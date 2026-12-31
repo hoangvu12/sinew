@@ -4,6 +4,7 @@ import {
   TriggerMenuInput, TriggerMenuItem, TriggerMenuList, TriggerMenuStatus,
 } from "@ui-sdk/react/trigger-menu"
 import { createTokenInputController, fromText, TokenInput, TokenInputEditor } from "./ui-sdk/packages/react/src/token-input"
+import { Textarea } from "./ui-sdk/packages/react/src/textarea"
 import { partOf, report, show, takeReports, takeSaid } from "./page.jsx"
 
 const item = (value, more) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...more })
@@ -21,7 +22,7 @@ const tokens = createTokenInputController()
 const said = []
 const waiting = {}
 
-function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, slow, loads, many, animated, ...options }) {
+function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, slow, loads, many, animated, lines, sends, ...options }) {
   const names = grouped ? team : many ? Array.from({ length: 30 }, (_, at) => item(`person${at}`)) : people
   window.steps = {
     results: (list) => waiting.done(list.split(",").filter(Boolean).map((name) => item(name))),
@@ -36,14 +37,15 @@ function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, s
   const row = (one) => (
     <TriggerMenuItem key={one.value} value={one.value} label={one.label} keywords={one.keywords} disabled={one.disabled} data-part={`item:${one.value}`}>{one.label}</TriggerMenuItem>
   )
-  const field = hasTokens ? <TokenInputEditor aria-label="Message" data-part="input" /> : <TriggerMenuInput render={<input defaultValue={text} />} aria-label="Message" data-part="input" />
+  const editor = lines ? <Textarea defaultValue={text} submitShortcut={sends} className="lines" /> : <input defaultValue={text} />
+  const field = hasTokens ? <TokenInputEditor aria-label="Message" data-part="input" /> : <TriggerMenuInput render={editor} aria-label="Message" data-part="input" />
   const list = (
     <TriggerMenu
       {...options} controller={menu}
       triggers={[
         { char: "@", items: loads ? (query) => { report(`load ${query || "-"}`); return new Promise((done, fail) => Object.assign(waiting, { late: waiting.done, done, fail })) } : names },
         { char: "#", boundary: "anywhere", spaces: 2, maxVisible: 2, type: "tag", items: [item("next week"), item("next month"), item("news")] },
-        { char: "/", boundary: "start", items: commands },
+        { char: "/", boundary: lines ? "line" : "start", items: commands },
         { char: "[[", spaces: true, pattern: /[\p{L}:]/u, maxLength: 6, items: [item("plan:a"), item("plan:b")], insert: (one) => `[[${one.label}]]` },
       ]}
       onOpenChange={(open, details) => {
@@ -94,6 +96,7 @@ new MutationObserver((changes) => {
 }).observe(document.getElementById("app"), { childList: true, characterData: true, subtree: true })
 
 const letter = () => {
+  if (part("input").className === "lines") return 7
   const ruler = document.createElement("canvas").getContext("2d")
   ruler.font = "20px monospace"
   return ruler.measureText("m").width
@@ -113,7 +116,7 @@ window.snapshot = () => {
     open: isOpen ? "open" : "closed",
     focus: partOf(document.activeElement),
     highlighted: isOpen ? nameOf(document.querySelector("[data-highlighted]")) : "-",
-    text: parts.map((one) => (typeof one === "string" ? one : `<${one.type} ${one.label}${one.status === "pending" ? "…" : ""}>`)).join("") || "-",
+    text: parts.map((one) => (typeof one === "string" ? one : `<${one.type} ${one.label}${one.status === "pending" ? "…" : ""}>`)).join("").replaceAll("\n", "\\") || "-",
     caret: isFocused && caret ? `${caret.start},${caret.end}` : "-",
     rows: rows.join(",") || (isOpen && part("empty")?.textContent || "-"),
     scroll: isOpen ? Math.round(part("rows").scrollTop) : 0,

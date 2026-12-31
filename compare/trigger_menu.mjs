@@ -26,6 +26,9 @@ const cases = [
   ["tokens", { tokens: true }, ["press input", "type hi @an", "key Enter", "type @b", "key Enter", "type #n", "key Enter", "key Backspace", "key Backspace", "type @", "key Enter", "key ArrowLeft", "key ArrowLeft", "key ArrowRight"]],
   ["a token that takes time", { tokens: true, slow: "ana" }, ["press input", "type @an", "key Enter", "wait 1100", "finish Ana Lee", "type @an", "key Enter", "fail"]],
   ["the closing list keeps its rows", { animated: true }, ["press input", "type @a", "wait 600", "key Enter", "wait 100", "wait 700"]],
+  ["several lines", { lines: true, sends: "enter" }, ["press input", "type hello", "key Shift+Enter", "type @an", "key ArrowDown", "key Enter", "type /", "key Shift+Enter", "type @", "key ArrowUp", "key Escape", "key ArrowUp", "key Home", "type @b", "key Home", "key ArrowDown", "key ArrowDown", "type @", "key Shift+Enter", "key Enter"]],
+  ["a list on a wrapped line", { lines: true, sends: "mod+enter" }, ["press input", "type alpha beta gamma delta epsilon @b", "wait 500", "key Control+Enter", "key ArrowLeft", "key ArrowRight", "type e", "key Enter", "key Enter", "type @", "key End", "key Control+Enter"]],
+  ["arguments over several lines", { lines: true, sends: "enter" }, ["press input", "type /note", "key Enter", "type buy", "key Shift+Enter", "type milk", "key ArrowUp", "key ArrowDown", "key Shift+Enter", "type /", "wait 500", "key Shift+Enter", "key Enter"]],
   ["the keys of a Mac", { platform: "apple" }, ["press input", "type @", "key Control+n", "key Control+n", "key Control+p", "key Meta+ArrowDown"]],
 ]
 
@@ -35,6 +38,7 @@ const style = `
   [data-part=after] { position: absolute; left: 600px; top: 440px; width: 20px; height: 20px; padding: 0; border: 0; }
   [data-part=line] { position: absolute; left: 40px; top: 100px; margin: 0; }
   [data-part=input] { height: 32px; width: 400px; padding: 0; border: 0; outline: 0; font: 20px monospace; line-height: 32px; white-space: pre; }
+  .lines[data-part=input] { height: 96px; width: 200px; resize: none; font: 14px/16px monospace; letter-spacing: calc(7px - 1ch); white-space: pre-wrap; }
   [data-part=list] { margin: 0; padding: 0; border: 0; width: 160px; display: flex; flex-direction: column; max-height: var(--available-height); overflow: hidden; outline: 0; }
   [data-part=rows] { padding: 4px; min-height: 0; overflow-y: auto; scroll-padding-block: 4px; }
   [data-part^=heading] { height: 24px; }

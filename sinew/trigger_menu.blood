@@ -10,6 +10,8 @@ priv const OPENERS: str = "([{\"'\u{1f}"
 pub enum TriggerBoundary {
     /// Only before all other text, so with a space in front of it, it is plain text.
     Start
+    /// At the start of a line.
+    Line
     /// At the start, and after a space, an opening bracket, a quote or a token.
     Word
     Anywhere
@@ -78,6 +80,8 @@ pub struct Trigger {
 /// The field a [[TriggerMenu]] belongs to.
 pub enum TriggerField {
     Text(Input)
+    /// A field for several lines.
+    Area(Textarea)
     Tokens(TokenInput)
 }
 
@@ -112,6 +116,7 @@ pub struct TriggerChoice {
 pub enum TriggerMenu.Event {
     Popup(Popup.Event)
     Input(Input.Event)
+    Area(Textarea.Event)
     Tokens(TokenInput.Event)
     Key { key: ui.KeyIn, mods: ui.Mods }
     Reopen
@@ -156,10 +161,11 @@ pub struct TriggerMenu.Change {
     priv next: TriggerMenu
     priv popup: Popup.Change
     priv input: Option<Input.Change> = .None
+    priv area: Option<Textarea.Change> = .None
     priv tokens: Option<TokenInput.Change> = .None
     priv writes: Vec<TriggerWrite> = []
     priv completes: Option<TriggerCompletion> = .None
-    priv caret: Option<Caret> = .None
+    priv steps: Option<(ui.KeyIn, ui.Mods)> = .None
     priv focus: Option<ui.Id> = .None
     priv has_settled: bool = false
     priv enters: bool = false
@@ -247,6 +253,12 @@ pub fn TriggerMenu.new(name: str, triggers: [Trigger], text: str = "") -> Trigge
     trigger_menu(name, triggers, .Text(Input.new(name, text)))
 }
 
+/// A menu for a field of several lines, like a message box: draw it with [[TriggerMenu.text_area]].
+/// Its [[Textarea.submit_shortcut]] says which keys send the text, once the list is closed.
+pub fn TriggerMenu.with_textarea(name: str, triggers: [Trigger], move text: Textarea) -> TriggerMenu {
+    trigger_menu(name, triggers, .Area(text))
+}
+
 /// A menu for a field with tokens, where a choice becomes one.
 pub fn TriggerMenu.with_tokens(name: str, triggers: [Trigger], parts: [TokenPart] = []) -> TriggerMenu {
     trigger_menu(name, triggers, .Tokens(TokenInput.new(name, parts)))
@@ -314,6 +326,17 @@ pub fn TriggerMenu.propose(m: TriggerMenu, move event: TriggerMenu.Event) -> Tri
             change.on_text(trigger_text(m.field), edit.next.value, edit.next.selection.caret)
             change.input = .Some(move edit)
         }
+        .Area(e) => if m.field is .Area(text) {
+            let edit = text.propose(move e)
+            if edit.key is .Some((key, mods)) && m.takes_key(key, mods) {
+                change.on_key(key, mods)
+            } else if edit.submits && text.submit_shortcut is .Some(shortcut) {
+                change.on_key(.Enter, shortcut.mods())
+            } else {
+                change.on_text(trigger_text(m.field), edit.next.doc.text().to_owned(), edit.next.caret())
+                change.area = .Some(move edit)
+            }
+        }
         .Tokens(e) => if m.field is .Tokens(input) {
             let edit = input.propose(move e)
             change.on_text(trigger_text(m.field), text_of_parts(edit.next.parts), edit.next.selection.head)
@@ -376,6 +399,11 @@ pub fn TriggerMenu.apply<Msg>(mut m: TriggerMenu, move change: TriggerMenu.Chang
         input.apply(edit, mut cmds) { move e => wrap(.Input(e)) }
         m.field = .Text(input)
     }
+    if change.area is .Some(edit) && m.field.clone() is .Area(held) {
+        let text = held.clone()
+        text.apply(edit, mut cmds) { move e => wrap(.Area(move e)) }
+        m.field = .Area(text)
+    }
     if change.tokens is .Some(edit) && m.field.clone() is .Tokens(held) {
         let input = held.clone()
         input.apply(edit)
@@ -387,7 +415,7 @@ pub fn TriggerMenu.apply<Msg>(mut m: TriggerMenu, move change: TriggerMenu.Chang
         m.pending.push(choice.item.value.clone())
         cmds.after(std.time.millis(LOADING_WAIT), wrap(.WaitDue { value: choice.item.value.clone() }))
     }
-    if change.caret is .Some(caret) { m.field.select(caret) }
+    if change.steps is .Some((key, mods)) && m.field.part() is .Some(field) { step_by_key(field, key, mods, 0.0) }
     change.popup.open = change.open
     m.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
     m.popup.trigger = .Some(m.mark_id())
@@ -414,8 +442,22 @@ pub fn TriggerMenu.on<Msg>(mut m: TriggerMenu, move event: TriggerMenu.Event, mu
 pub fn TriggerMenu.text_field<Msg>(m: TriggerMenu, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move TriggerMenu.Event) -> Msg) needs { Places } {
     match m.field {
         .Text(input) => bare_field(input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
+        .Area(_) => return
         .Tokens(input) => bare_token_field(input, mut v, key, label, spec) { move e => wrap(.Tokens(e)) }
     }
+    m.listen(mut v, wrap)
+}
+
+/// Draws the field of a menu made with [[TriggerMenu.with_textarea]].
+pub fn TriggerMenu.text_area<Msg: std.Storable>(m: TriggerMenu, mut v: ui.View<Msg>, key: str, label: str, spec: TextareaSpec, wrap: (move TriggerMenu.Event) -> Msg) needs { Places } {
+    let .Area(text) = m.field else { return }
+    let opened = text.open_box(mut v, key, spec)
+    text.editor(mut v, label, spec) { move e => wrap(.Area(move e)) }
+    m.listen(mut v, wrap)
+    text.close_box(mut v, move opened, spec) { move e => wrap(.Area(move e)) }
+}
+
+priv fn TriggerMenu.listen<Msg>(m: TriggerMenu, mut v: ui.View<Msg>, wrap: (move TriggerMenu.Event) -> Msg) needs { Places } {
     describe_opener(mut v, m.is_open(), popup_content_id(m.popup))
     Places.draw_part(PopupPart { id: v.last_id(), popup: popup_content_id(m.popup), role: .Listener })
     m.mark(v.last_id())
@@ -425,6 +467,7 @@ pub fn TriggerMenu.text_field<Msg>(m: TriggerMenu, mut v: ui.View<Msg>, key: str
         if input.kind is .Key { key: pressed, .. } && m.takes_key(pressed, input.mods) { return .Send(wrap(.Key { key: pressed, mods: input.mods })) }
         match m.field {
             .Text(_) => if input.kind is .Focus { .Send(wrap(.Input(.Focused))) } else { .Pass }
+            .Area(_) => .Pass
             .Tokens(held) => if token_field_event(held, input, is_rtl) is .Some(event) { .Send(wrap(.Tokens(event.clone()))) } else { .Pass }
         }
     }
@@ -542,7 +585,7 @@ priv fn TriggerMenu.takes_key(m: TriggerMenu, key: ui.KeyIn, mods: ui.Mods) -> b
     let level = m.live_level()
     let is_plain = !mods.shift && !mods.opt && !mods.ctrl && !mods.cmd
     match key {
-        .Enter => true
+        .Enter => if m.field is .Area(_) { is_plain && has_arguments(level) || m.is_open() && !mods.shift && !mods.opt } else { true }
         .Up | .Down => m.is_open() && !mods.opt && !mods.cmd
         .Tab => is_plain && level is .Some(held) && (held.item is .Some(_) || m.is_open() && m.highlighted(m.items()) is .Some(_))
         .Escape => level is .Some(_) && !m.is_open()
@@ -550,6 +593,8 @@ priv fn TriggerMenu.takes_key(m: TriggerMenu, key: ui.KeyIn, mods: ui.Mods) -> b
         _ => m.is_open() && list_step(key, mods) is .Some(_)
     }
 }
+
+priv fn has_arguments(level: Option<TriggerLevel>) -> bool { level is .Some(held) && held.item is .Some(_) }
 
 priv fn pointed_row(m: TriggerMenu, input: ui.InputEvent) -> Option<str> needs { Places } {
     let items: Vec<Item> = [Item { disabled: false, ..item.clone() } for item in m.items()]
@@ -567,39 +612,23 @@ priv fn text_of_parts(parts: [TokenPart]) -> str {
 }
 
 priv fn TriggerField.part(f: TriggerField) -> Option<ui.Id> needs { Places } {
-    Places.part_named(field_name(match f { .Text(input) => input.name.clone(), .Tokens(input) => input.name.clone() }))
+    Places.part_named(field_name(match f { .Text(input) => input.name.clone(), .Area(text) => text.name.clone(), .Tokens(input) => input.name.clone() }))
 }
 
 priv fn trigger_text(f: TriggerField) -> str {
-    match f { .Text(input) => input.field.value.clone(), .Tokens(input) => text_of_parts(input.parts) }
+    match f { .Text(input) => input.field.value.clone(), .Area(text) => text.text(), .Tokens(input) => text_of_parts(input.parts) }
 }
 
 priv fn TriggerField.last_caret(f: TriggerField) -> u64 {
-    match f { .Text(input) => input.field.selection.caret, .Tokens(input) => input.selection.head }
+    match f { .Text(input) => input.field.selection.caret, .Area(text) => text.body.caret(), .Tokens(input) => input.selection.head }
 }
 
 priv fn TriggerField.shown_place(f: TriggerField, place: u64) -> u64 {
-    match f { .Text(_) => place, .Tokens(input) => token_label(slice_parts(input.parts, 0, place)).len() }
+    match f { .Text(_) | .Area(_) => place, .Tokens(input) => token_label(slice_parts(input.parts, 0, place)).len() }
 }
 
 priv fn TriggerField.place_of(f: TriggerField, shown: u64) -> u64 {
-    match f { .Text(_) => shown, .Tokens(input) => place_at_byte(input.parts, shown) }
-}
-
-priv fn TriggerField.select(mut f: TriggerField, caret: Caret) {
-    match f {
-        .Text(held) => {
-            let input = held.clone()
-            input.field.select(caret.anchor, caret.head)
-            f = .Text(input)
-        }
-        .Tokens(held) => {
-            let input = held.clone()
-            input.selection = caret
-            input.rev += 1
-            f = .Tokens(input)
-        }
-    }
+    match f { .Text(_) | .Area(_) => shown, .Tokens(input) => place_at_byte(input.parts, shown) }
 }
 
 priv fn TriggerField.replace(mut f: TriggerField, from: u64, to: u64, content: TriggerInsert) needs { Places } {
@@ -609,6 +638,11 @@ priv fn TriggerField.replace(mut f: TriggerField, from: u64, to: u64, content: T
             input.field.select(from, to)
             let _ = input.field.paste(match content { .Text(text) => text.clone(), .Token(token) => token.label.clone() })
             f = .Text(input)
+        }
+        .Area(held) => {
+            let text = held.clone()
+            let _ = text.body.edit(.Paste, ui.doc.Selection { anchor: from, caret: to }, match content { .Text(one) => one.clone(), .Token(token) => token.label.clone() })
+            f = .Area(text)
         }
         .Tokens(held) => {
             let input = held.clone()
@@ -745,7 +779,7 @@ priv fn TriggerMenu.Change.follow(mut c: TriggerMenu.Change, level: TriggerLevel
         return
     }
     let query = text[level.query_start..caret].clone()
-    if level.is_continued && !accepts_query(c.next.triggers[level.rule], letters_in(query)) {
+    if query.contains("\n") || level.is_continued && !accepts_query(c.next.triggers[level.rule], letters_in(query)) {
         c.end(.InputChange, .Keyboard, false)
         return
     }
@@ -792,10 +826,9 @@ priv fn TriggerMenu.finds(m: TriggerMenu, text: str, trigger: str) -> bool {
 priv fn TriggerMenu.Change.on_key(mut c: TriggerMenu.Change, key: ui.KeyIn, mods: ui.Mods) needs { Places } {
     let items = c.next.items()
     let is_open = c.next.is_open()
-    let has_arguments = c.next.level is .Some(level) && level.item is .Some(_)
     match key {
         .Enter if mods.shift || mods.opt || mods.ctrl || mods.cmd => c.submits = !is_open || mods.shift || mods.opt
-        .Enter | .Tab => if has_arguments {
+        .Enter | .Tab => if has_arguments(c.next.level) {
             c.accept(if is_open && c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }, .Keyboard, key is .Tab)
         } else if !is_open {
             c.submits = true
@@ -804,8 +837,7 @@ priv fn TriggerMenu.Change.on_key(mut c: TriggerMenu.Change, key: ui.KeyIn, mods
         }
         .Escape => c.end(.EscapeKey, .Keyboard, true)
         .Home | .End => {
-            let to = if key is .Home { 0u64 } else { trigger_text(c.next.field).len() }
-            c.caret = .Some(Caret { anchor: if mods.shift { c.next.caret() ?? to } else { to }, head: to })
+            c.steps = .Some((key, mods))
             c.end(.CaretMove, .Keyboard, false)
         }
         _ => if list_step(key, mods) is .Some(step) {
@@ -869,7 +901,7 @@ priv fn TriggerMenu.Change.finish(mut c: TriggerMenu.Change, chosen: TriggerItem
     for held in level.values { words.push(held.value.clone()) }
     let label = std.text.join(words, " ")
     let content: TriggerInsert = match c.next.field {
-        .Text(_) => .Text("$mark$label ")
+        .Text(_) | .Area(_) => .Text("$mark$label ")
         .Tokens(_) => .Token(Token { kind: trigger.kind.clone(), value: chosen.item.value.clone(), label, trigger: mark })
     }
     c.chosen = .Some(TriggerChoice { trigger: trigger.text.clone(), item: chosen.item.clone(), query: level.typed.clone(), start: level.start, end: at, arguments: level.values.clone() })
@@ -956,6 +988,7 @@ priv fn may_start(trigger: Trigger, before: [str]) -> bool {
     let last = before[before.len - 1]
     match trigger.boundary {
         .Start => false
+        .Line => last == "\n"
         .Word => is_space(last) || OPENERS.contains(last)
         .Anywhere => true
     }

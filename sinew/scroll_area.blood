@@ -194,6 +194,12 @@ fn ScrollArea.close_area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, move opened: u
 /// Draws the content, moved to where it is scrolled. Call it in [[ScrollArea.area]], before the
 /// scrollbars.
 pub fn ScrollArea.content<Msg>(s: ScrollArea, mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let opened = s.open_content(mut v)
+    body(mut v)
+    close_all(mut v, move opened)
+}
+
+fn ScrollArea.open_content<Msg>(s: ScrollArea, mut v: ui.View<Msg>) -> Vec<ui.Group> needs { Places } {
     let (down, across) = (s.room(.Vertical), s.room(.Horizontal))
     let clip = v.style(ui.Style { clip_children: true, direction: .LeftToRight })
     let is_rtl = v.rtl()
@@ -202,14 +208,17 @@ pub fn ScrollArea.content<Msg>(s: ScrollArea, mut v: ui.View<Msg>, body: (mut ui
     let right = if is_rtl { across.visible + s.offset(.Horizontal) } else { space - s.offset(.Horizontal) }
     let bottom = if s.is_following() { down.visible } else { std.num.max(down.full, down.visible) - s.offset(.Vertical) }
     Places.add_scroller(Scroller { name: ui.key(s.name), window: v.scope_id().child("window") })
-    v.stack("window", ui.Box { w: .Fill, h: .Fill, style: clip }) { mut v =>
-        v.col("reach", ui.Box { w: .Fixed { pt: right }, h: .Fixed { pt: bottom }, align: .End, justify: if s.overflows(.Vertical) { .End } else { .Start } }) { mut v =>
-            v.col("space", ui.Box { w: .Fixed { pt: space }, h: .Hug, align: if is_rtl { .End } else { .Start } }) { mut v =>
-                Places.name_part(ui.key(s.name).child("content"), v.scope_id().child("content"))
-                v.col("content", ui.Box { w: .Hug, min_w: across.visible, h: .Hug, style: inside }) { mut v => body(mut v) }
-            }
-        }
-    }
+    let opened: Vec<ui.Group> = [v.open_stack("window", ui.Box { w: .Fill, h: .Fill, style: clip })]
+    opened.push(v.open_col("reach", ui.Box { w: .Fixed { pt: right }, h: .Fixed { pt: bottom }, align: .End, justify: if s.overflows(.Vertical) { .End } else { .Start } }))
+    opened.push(v.open_col("space", ui.Box { w: .Fixed { pt: space }, h: .Hug, align: if is_rtl { .End } else { .Start } }))
+    Places.name_part(ui.key(s.name).child("content"), v.scope_id().child("content"))
+    opened.push(v.open_col("content", ui.Box { w: .Hug, min_w: across.visible, h: .Hug, style: inside }))
+    opened
+}
+
+priv fn close_all<Msg>(mut v: ui.View<Msg>, move opened: Vec<ui.Group>) {
+    opened.reverse()
+    for group in move opened { v.end(move group) }
 }
 
 /// Draws a scrollbar over the edge of the area, with its thumb in `thumb`, once there is more

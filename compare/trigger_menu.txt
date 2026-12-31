@@ -725,6 +725,105 @@ do 2388 wait 100
 is closed | input | - | @Ana  | 5,5 | ana,andrew,antonx,ben | 0 | - | - | - | -
 do 2539 wait 700
 is closed | input | - | @Ana  | 5,5 | - | 0 | - | - | - | -
+case several lines
+set lines true
+set sends enter
+do 1571 press input
+is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
+do 1779 type hello
+is closed | input | - | hello | 5,5 | - | 0 | - | - | - | -
+do 1887 key Shift+Enter
+is closed | input | - | hello\ | 6,6 | - | 0 | - | - | - | -
+do 1950 type @an
+is open | input | ana | hello\@an | 9,9 | ana,andrew,antonx | 0 | 0,136,160,92 | - | - | open input-change; query a input-change; query an input-change
+do 2036 key ArrowDown
+is open | input | andrew | hello\@an | 9,9 | ana,andrew,antonx | 0 | 0,136,160,92 | - | - | -
+do 2087 key Enter
+is closed | input | - | hello\@Andrew  | 14,14 | - | 0 | - | - | - | choose @ andrew an 6-9; close item-press
+do 2137 type /
+is closed | input | - | hello\@Andrew / | 15,15 | - | 0 | - | - | - | -
+do 2184 key Shift+Enter
+is closed | input | - | hello\@Andrew /\ | 16,16 | - | 0 | - | - | - | -
+do 2235 type @
+is open | input | ana | hello\@Andrew /\@ | 17,17 | ana,andrew,antonx,ben | 0 | 0,152,160,120 | - | - | open input-change
+do 2285 key ArrowUp
+is open | input | ben | hello\@Andrew /\@ | 17,17 | ana,andrew,antonx,ben | 0 | 0,152,160,120 | - | - | -
+do 2334 key Escape
+is closed | input | - | hello\@Andrew /\@ | 17,17 | - | 0 | - | - | - | close escape-key
+do 2386 key ArrowUp
+is closed | input | - | hello\@Andrew /\@ | 7,7 | - | 0 | - | - | - | -
+do 2433 key Home
+is closed | input | - | hello\@Andrew /\@ | 6,6 | - | 0 | - | - | - | -
+do 2484 type @b
+is open | input | ben | hello\@b@Andrew /\@ | 8,8 | ben | 0 | 0,136,160,36 | - | - | open input-change; query b input-change
+do 2533 key Home
+is closed | input | - | hello\@b@Andrew /\@ | 6,6 | - | 0 | - | - | - | close caret-move
+do 2583 key ArrowDown
+is closed | input | - | hello\@b@Andrew /\@ | 18,18 | - | 0 | - | - | - | -
+do 2634 key ArrowDown
+is closed | input | - | hello\@b@Andrew /\@ | 19,19 | - | 0 | - | - | - | -
+do 2686 type @
+is closed | input | - | hello\@b@Andrew /\@@ | 20,20 | - | 0 | - | - | - | -
+do 2734 key Shift+Enter
+is closed | input | - | hello\@b@Andrew /\@@\ | 21,21 | - | 0 | - | - | - | -
+do 2784 key Enter
+is closed | input | - | hello\@b@Andrew /\@@\ | 21,21 | - | 0 | - | - | - | submit
+case a list on a wrapped line
+set lines true
+set sends mod+enter
+do 1625 press input
+is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
+do 1778 type alpha beta gamma delta epsilon @b
+is open | input | ben | alpha beta gamma delta epsilon @b | 33,33 | ben | 0 | 8,136,160,36 | - | - | open input-change; query b input-change
+do 2033 wait 500
+is open | input | ben | alpha beta gamma delta epsilon @b | 33,33 | ben | 0 | 8,136,160,36 | - | 1 suggestion. Up and Down to choose, Enter to insert | -
+do 2580 key Control+Enter
+is open | input | ben | alpha beta gamma delta epsilon @b | 33,33 | ben | 0 | 8,136,160,36 | - | - | -
+do 2631 key ArrowLeft
+is open | input | ben | alpha beta gamma delta epsilon @b | 32,32 | ben | 0 | 8,136,160,36 | - | - | -
+do 2680 key ArrowRight
+is open | input | ben | alpha beta gamma delta epsilon @b | 33,33 | ben | 0 | 8,136,160,36 | - | - | -
+do 2733 type e
+is open | input | ben | alpha beta gamma delta epsilon @be | 34,34 | ben | 0 | 8,136,160,36 | - | - | query be input-change
+do 2780 key Enter
+is closed | input | - | alpha beta gamma delta epsilon @Ben  | 36,36 | - | 0 | - | - | - | choose @ ben be 31-34; close item-press
+do 2830 key Enter
+is closed | input | - | alpha beta gamma delta epsilon @Ben \ | 37,37 | - | 0 | - | - | - | -
+do 2883 type @
+is open | input | ana | alpha beta gamma delta epsilon @Ben \@ | 38,38 | ana,andrew,antonx,ben | 0 | 0,152,160,120 | - | - | open input-change
+do 2929 key End
+is closed | input | - | alpha beta gamma delta epsilon @Ben \@ | 38,38 | - | 0 | - | - | - | close caret-move
+do 2979 key Control+Enter
+is closed | input | - | alpha beta gamma delta epsilon @Ben \@ | 38,38 | - | 0 | - | - | - | submit
+case arguments over several lines
+set lines true
+set sends enter
+do 1622 press input
+is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
+do 1775 type /note
+is open | input | note | /note | 5,5 | note | 0 | 0,120,160,36 | - | - | open input-change; query n input-change; query no input-change; query not input-change; query note input-change
+do 1933 key Enter
+is closed | input | - | /Note  | 6,6 | - | 0 | - | <text> at 6 | - | query - item-press text; close
+do 2001 type buy
+is closed | input | - | /Note buy | 9,9 | - | 0 | - | - | - | query b input-change text; query bu input-change text; query buy input-change text
+do 2063 key Shift+Enter
+is closed | input | - | /Note buy\ | 10,10 | - | 0 | - | - | - | -
+do 2120 type milk
+is closed | input | - | /Note buy\milk | 14,14 | - | 0 | - | - | - | -
+do 2177 key ArrowUp
+is closed | input | - | /Note buy\milk | 4,4 | - | 0 | - | - | - | -
+do 2227 key ArrowDown
+is closed | input | - | /Note buy\milk | 14,14 | - | 0 | - | - | - | -
+do 2277 key Shift+Enter
+is closed | input | - | /Note buy\milk\ | 15,15 | - | 0 | - | - | - | -
+do 2329 type /
+is open | input | clear | /Note buy\milk\/ | 16,16 | clear,model,note,go,ask | 0 | 0,152,160,148 | - | - | open input-change
+do 2381 wait 500
+is open | input | clear | /Note buy\milk\/ | 16,16 | clear,model,note,go,ask | 0 | 0,152,160,148 | - | 5 suggestions. Up and Down to choose, Enter to insert | -
+do 2926 key Shift+Enter
+is closed | input | - | /Note buy\milk\/\ | 17,17 | - | 0 | - | - | - | close input-change
+do 2977 key Enter
+is closed | input | - | /Note buy\milk\/\ | 17,17 | - | 0 | - | - | - | submit
 case the keys of a Mac
 set platform apple
 do 1723 press input

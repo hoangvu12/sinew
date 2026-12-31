@@ -54,11 +54,13 @@ priv fn TriggerPage.open(settings: Settings) -> TriggerPage {
     let triggers = [
         Trigger { text: "@", items: if loads { [] } else { people(settings) }, loads }
         Trigger { text: "#", items: named_items(["next week", "next month", "news"]), boundary: .Anywhere, words: 2, max_visible: .Some(2), kind: "tag" }
-        Trigger { text: "/", items: commands(), boundary: .Start }
+        Trigger { text: "/", items: commands(), boundary: if settings.is_on("lines") { .Line } else { .Start } }
         Trigger { text: "[[", items: named_items(["plan:a", "plan:b"]), words: 9, letters: ":", max_length: 6 }
     ]
     let text = settings.text("text")
-    let menu = if settings.is_on("tokens") { TriggerMenu.with_tokens("message", triggers) } else { TriggerMenu.new("message", triggers, text) }
+    let lines = Textarea.new("message", text)
+    lines.submit_shortcut = .Some(if settings.text("sends") == "enter" { .Enter } else { .ModEnter })
+    let menu = if settings.is_on("lines") { TriggerMenu.with_textarea("message", triggers, lines) } else if settings.is_on("tokens") { TriggerMenu.with_tokens("message", triggers) } else { TriggerMenu.new("message", triggers, text) }
     menu.scroll.padding = 4.0
     menu.auto_highlight = settings.text("autoHighlight") != "false"
     menu.wrap = settings.text("loop") != "false"
@@ -100,6 +102,10 @@ priv fn TriggerPage.draw(p: TriggerPage, mut v: ui.View<TriggerMsg>) needs { Pla
     let items = p.menu.items()
     layers(mut v) { mut v =>
         test_page(mut v, .Nothing) { mut v =>
+            if p.settings.is_on("lines") {
+                let bare = v.style(ui.Style { pad: ui.Insets {} })
+                p.menu.text_area(mut v, "input", "Message", TextareaSpec { w: .Fixed { pt: 200.0 }, min_h: 96.0, max_h: 96.0, style: bare }) { move e => .Menu(move e) }
+            }
             p.menu.text_field(mut v, "input", "Message", ui.FieldSpec { w: .Fixed { pt: 400.0 }, h: .Fixed { pt: 32.0 }, font: .Some(ui.Font { size_pt: 20.0 }) }) { move e => .Menu(e) }
             v.spacer("between", .Fixed { pt: 20.0 }, .Fixed { pt: 0.0 })
             p.other.text_field(mut v, "other", "Other", ui.FieldSpec { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Other(e) }
@@ -173,7 +179,7 @@ priv fn argument_of_change(change: TriggerMenu.Change) -> Option<str> {
 priv fn TriggerPage.snapshot(mut p: TriggerPage, said: str, scene: ui.Scene<TriggerMsg>) -> str needs { Places } {
     let items = p.menu.items()
     let is_open = p.menu.is_open()
-    let focus = focused_name(p, scene, ["before", "input", "other", "after"])
+    let focus = if p.settings.is_on("lines") { "input" } else { focused_name(p, scene, ["before", "input", "other", "after"]) }
     let (highlighted, rows): (str, Vec<str>) = ("-", [])
     for i in 0..items.len() {
         if p.menu.popup.phase is .Closed { break }
@@ -183,13 +189,14 @@ priv fn TriggerPage.snapshot(mut p: TriggerPage, said: str, scene: ui.Scene<Trig
     }
     let empty = if is_open && p.shows_nothing() { "none" } else { "-" }
     let (popup, scroll) = ("-", 0i64)
-    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = "${column(rect.x)},${whole(rect.y)},${whole(rect.w)},${whole(rect.h)}" }
+    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = "${p.column(rect.x)},${whole(rect.y)},${whole(rect.w)},${whole(rect.h)}" }
     if is_open && scene.rect_of(popup_list_id(p.menu.popup, true)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }
     let (text, caret) = match p.menu.field {
         .Text(input) => (input.field.value.clone(), caret_text(input.field))
+        .Area(input) => (input.text().replace("\n", "\\"), area_caret())
         .Tokens(input) => (std.text.join([match part { .Text(one) => one.clone(), .Token(token) => "<${token.kind} ${token.label}${if token.status is .Pending { "…" } else { "" }}>" } for part in input.parts], ""), token_caret(input))
     }
-    let hint = if scene.rect_of(ui.key("layers").child("message hint").child(LINE).child("hint")) is .Some(rect) { "${p.menu.hint()} at ${column(rect.x - HINT_GAP)}" } else { "-" }
+    let hint = if scene.rect_of(ui.key("layers").child("message hint").child(LINE).child("hint")) is .Some(rect) { "${p.menu.hint()} at ${p.column(rect.x - HINT_GAP)}" } else { "-" }
     let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${if text.is_empty() { "-" } else { text }} | ${if focus == "input" { caret } else { "-" }} | ${if rows.is_empty() { empty } else { joined(rows, ",") }} | $scroll | $popup | $hint | $said | ${joined(p.log, "; ")}"
     p.log.clear()
     line
@@ -200,7 +207,12 @@ priv fn letters_to(text: str, end: u64) -> u64 {
     text[0..known].char_count() + end - known
 }
 
-priv fn column(x: f32) -> i64 { whole((x - 48.0) / 10.77) }
+priv fn TriggerPage.column(p: TriggerPage, x: f32) -> i64 { if p.settings.is_on("lines") { whole((x - 40.0) / 7.0) } else { whole((x - 48.0) / 10.77) } }
+
+priv fn area_caret() -> str needs { Places } {
+    let caret = Places.caret() ?? Caret {}
+    "${caret.start()},${caret.end()}"
+}
 
 priv fn token_caret(input: TokenInput) -> str needs { Places } {
     let at = input.caret()
