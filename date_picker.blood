@@ -72,7 +72,7 @@ pub fn DatePicker.new(name: str, today: std.time.Date) -> DatePicker {
 
 /// How to type a date, like "MM/DD/YYYY", for a text beside the field.
 pub fn DatePicker.hint(p: DatePicker) -> str {
-    date_placeholder(p.calendar.pattern)
+    date_placeholder(p.calendar.locale)
 }
 
 /// Whether nothing is selected, not even the first date of a range.
@@ -204,7 +204,7 @@ pub fn DatePicker.text_field<Msg>(p: DatePicker, mut v: ui.View<Msg>, key: str, 
 /// Makes the part drawn last the button that opens the calendar. A screen reader hears "Choose date"
 /// and the date, until you call `View.describe_label` after it.
 pub fn DatePicker.trigger<Msg>(p: DatePicker, mut v: ui.View<Msg>, wrap: (move DatePicker.Event) -> Msg) needs { Places } {
-    let dates = [format_date(date, .Long, p.calendar.pattern) for date in p.calendar.values]
+    let dates = [format_date(date, .Long, p.calendar.locale) for date in p.calendar.values]
     v.describe_label(if dates.is_empty() { p.title() } else { "${p.title()}, ${std.text.join(dates, " to ")}" })
     let popup = Popup { disabled: p.calendar.disabled, ..p.popup.clone() }
     popup.trigger(mut v) { move event => wrap(.Popup(event)) }
@@ -273,7 +273,7 @@ priv fn DatePicker.date_at(p: DatePicker, is_end: bool) -> Option<std.time.Date>
 priv fn DatePicker.field(p: DatePicker, is_end: bool) -> ui.TextField {
     let typed = p.typed[field_index(is_end)].clone()
     typed.field.read_only = p.calendar.read_only
-    let text = if p.date_at(is_end) is .Some(date) { format_date(date, .Numeric, p.calendar.pattern) } else { "" }
+    let text = if p.date_at(is_end) is .Some(date) { format_date(date, .Numeric, p.calendar.locale) } else { "" }
     if !(p.is_typing() && typed.is_typed) && typed.field.value != text { typed.field.set(text) }
     typed.field
 }
@@ -282,7 +282,7 @@ priv fn DatePicker.read(p: DatePicker, is_end: bool) -> Option<Option<std.time.D
     if !p.typed[field_index(is_end)].is_typed { return .Some(p.date_at(is_end)) }
     let text = p.typed[field_index(is_end)].field.value.clone()
     if text.trim().is_empty() { return .Some(.None) }
-    let date = parse_date(text, p.calendar.today, p.calendar.pattern)
+    let date = parse_date(text, p.calendar.today, p.calendar.locale)
     if date is .None { .None } else { .Some(date) }
 }
 
@@ -380,7 +380,7 @@ priv fn DatePicker.Change.keep_text(mut c: DatePicker.Change, is_end: bool, read
     let typed = c.next.typed[field_index(is_end)].clone()
     typed.is_typed = true
     if read is .Some(date) {
-        let text = if date is .Some(found) { format_date(found, .Numeric, c.next.calendar.pattern) } else { "" }
+        let text = if date is .Some(found) { format_date(found, .Numeric, c.next.calendar.locale) } else { "" }
         if typed.field.value != text { typed.field.set(text) }
     }
     c.next.typed[field_index(is_end)] = typed

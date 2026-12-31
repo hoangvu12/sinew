@@ -125,12 +125,10 @@ pub struct Calendar {
     /// How many months it shows.
     pub months: u64 = 1
     pub page_by: CalendarPage = .Month
-    /// See [[first_day_of_week]].
-    pub week_starts_on: std.time.Weekday = .Sun
     pub weekday_format: WeekdayFormat = .Short
     pub month_format: MonthFormat = .Long
-    /// How a screen reader hears a date.
-    pub pattern: DatePattern = DatePattern {}
+    /// The language of its names and dates, and the day its weeks start on.
+    pub locale: Locale = Locale {}
     /// Whether every month has six weeks, so that the calendar keeps its height.
     pub has_fixed_weeks: bool = false
     /// Whether the days before the first month and after the last one show.
@@ -192,31 +190,39 @@ pub fn Calendar.new(name: str, today: std.time.Date) -> Calendar {
 
 /// The months shown, like "October 2026" or "October – November 2026".
 pub fn Calendar.heading(c: Calendar) -> str {
-    let first = calendar_month(c)
-    let last = std.time.add_months(first, c.months.to_i64() - 1)
-    if first == last { return month_and_year(first, c.month_format) }
-    let from = if first.year == last.year { month_name(first, c.month_format) } else { month_and_year(first, c.month_format) }
-    "$from – ${month_and_year(last, c.month_format)}"
+    c.months_named(0, c.months - 1)
 }
 
 /// One of the months shown, counted from 0, like "October 2026".
 pub fn Calendar.month_label(c: Calendar, offset: u64) -> str {
-    month_and_year(std.time.add_months(calendar_month(c), offset.to_i64()), c.month_format)
+    c.months_named(offset, offset)
+}
+
+priv fn Calendar.months_named(c: Calendar, from: u64, to: u64) -> str {
+    let pieces = pieces_of(c.locale.year_and_month)
+    for at in 0..pieces.len() {
+        if pieces[at].letter == 'M' && pieces[at].width > 3 { pieces[at].width = month_width(c.month_format) }
+    }
+    let first = calendar_month(c)
+    range_in(std.time.add_months(first, from.to_i64()), std.time.add_months(first, to.to_i64()), pieces, c.locale)
 }
 
 /// The heads of a grid's columns.
 pub fn Calendar.weekdays(c: Calendar) -> Vec<CalendarWeekday> {
-    let first = start_of_week(c.today, c.week_starts_on)
+    let first = start_of_week(c.today, c.locale.week_starts_on)
     let days = [std.time.weekday(std.time.add_days(first, at)) for at in 0i64..7]
-    [CalendarWeekday { weekday: day, label: weekday_name(day, c.weekday_format), name: std.time.weekday_long(day) } for day in days]
+    [CalendarWeekday { weekday: day, label: weekday_named(day, c.weekday_format, c.locale), name: weekday_named(day, .Long, c.locale) } for day in days]
 }
 
 /// The weeks of one of the months shown, counted from 0. No date shows twice: only the first month
 /// has days of the month before it, and only the last one days of the month after it.
 pub fn Calendar.weeks(c: Calendar, offset: u64) -> Vec<Vec<CalendarCell>> {
     let month = std.time.add_months(calendar_month(c), offset.to_i64())
-    [[c.cell(date, month, offset) for date in week] for week in month_grid(month, c.week_starts_on, c.has_fixed_weeks)]
+    [[c.cell(date, month, offset) for date in week] for week in month_grid(month, c.locale.week_starts_on, c.has_fixed_weeks)]
 }
+
+/// The number of a day, in the digits of its `locale`.
+pub fn Calendar.day_label(c: Calendar, date: std.time.Date) -> str { written_digits_of(date.day.to_i64(), 1, c.locale) }
 
 pub fn Calendar.day_state(c: Calendar, date: std.time.Date) -> CalendarDay {
     let range = c.shown_range()
@@ -247,7 +253,7 @@ pub fn Calendar.can_step(c: Calendar, step: CalendarStep) -> bool {
 pub fn Calendar.month_choices(c: Calendar) -> Vec<Item> {
     let january = std.time.add_months(calendar_month(c), 1 - calendar_month(c).month.to_i64())
     let months = [std.time.add_months(january, at) for at in 0i64..12]
-    [Item { value: "${month.month.to_i64()}", label: month_name(month, c.month_format), disabled: c.kept_month(month) != month } for month in months]
+    [Item { value: "${month.month.to_i64()}", label: month_in(month, month_width(c.month_format), false, c.locale), disabled: c.kept_month(month) != month } for month in months]
 }
 
 /// The years from `min` to `max`, for a [[Select]]. Without them, ten on either side of the year shown.
@@ -255,7 +261,7 @@ pub fn Calendar.year_choices(c: Calendar) -> Vec<Item> {
     let year = calendar_month(c).year
     let from = std.num.min(year, if c.min is .Some(min) { min.year } else { year - 10 })
     let to = std.num.max(year, if c.max is .Some(max) { max.year } else { year + 10 })
-    [Item { value: "$one", label: "$one" } for one in from..=to]
+    [Item { value: "$one", label: written_digits_of(one.to_i64(), 1, c.locale) } for one in from..=to]
 }
 
 /// The `value` of the month shown first in [[Calendar.month_choices]].
@@ -279,8 +285,8 @@ pub fn Calendar.focused(c: Calendar) -> Option<std.time.Date> needs { Places } {
 /// Makes the part drawn last the grid of one of the months shown, counted from 0. Its days are
 /// drawn inside it.
 pub fn Calendar.grid<Msg>(c: Calendar, mut v: ui.View<Msg>, offset: u64, wrap: (move Calendar.Event) -> Msg) needs { Places } {
-    v.describe_label(format_date(std.time.add_months(calendar_month(c), offset.to_i64()), .Month))
-    let held = std.text.join([format_date(date, .Long, c.pattern) for date in c.values], ", ")
+    v.describe_label(format_date(std.time.add_months(calendar_month(c), offset.to_i64()), .Month, c.locale))
+    let held = std.text.join([format_date(date, .Long, c.locale) for date in c.values], ", ")
     note_part(last_part(v)) { mut note => note.held = .Some(HeldNote { words: held.clone(), is_range: c.mode is .Range }) }
     if c.disabled { return }
     c.roving().join(mut v, RovingItem { key: "grid $offset", focusable: false })
@@ -291,7 +297,7 @@ pub fn Calendar.grid<Msg>(c: Calendar, mut v: ui.View<Msg>, offset: u64, wrap: (
 pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, wrap: (move Calendar.Event) -> Msg) needs { Places } {
     let date = cell.date
     let selected = if c.day_state(date).selected && !cell.outside { ui.SELECTED } else { 0u8 }
-    v.describe_label(format_date(date, .Long, c.pattern))
+    v.describe_label(format_date(date, .Long, c.locale))
     v.describe(ui.SELECTABLE | selected | (if c.disabled { ui.DISABLED } else { 0u8 }), "")
     if c.disabled { return }
     c.roving().join(mut v, RovingItem {
@@ -421,7 +427,7 @@ priv fn Calendar.Change.on_day(mut change: Calendar.Change, cell: CalendarCell, 
             change.source = .Keyboard
         }
         .Key { key, .. } => {
-            let to = calendar_kept(change.next, date_for_key(date, key, input.mods.shift, is_right_to_left, change.next.week_starts_on))
+            let to = calendar_kept(change.next, date_for_key(date, key, input.mods.shift, is_right_to_left, change.next.locale.week_starts_on))
             change.reason = .ListNavigation
             change.source = .Keyboard
             change.move_to(to)
@@ -633,23 +639,6 @@ priv fn in_date_order(dates: [std.time.Date]) -> Vec<std.time.Date> {
     sorted
 }
 
-priv fn month_and_year(month: std.time.Date, format: MonthFormat) -> str {
-    "${month_name(month, format)} ${month.year}"
-}
-
-priv fn month_name(date: std.time.Date, format: MonthFormat) -> str {
-    match format {
-        .Narrow => std.time.month_short(date.month)[0..1].clone()
-        .Short => std.time.month_short(date.month)
-        .Long => std.time.month_long(date.month)
-    }
-}
-
-priv fn weekday_name(day: std.time.Weekday, format: WeekdayFormat) -> str {
-    match format {
-        .Narrow => std.time.weekday_short(day)[0..1].clone()
-        .TwoLetter => std.time.weekday_short(day)[0..2].clone()
-        .Short => std.time.weekday_short(day)
-        .Long => std.time.weekday_long(day)
-    }
+priv fn month_width(format: MonthFormat) -> u64 {
+    match format { .Short => 3, .Long => 4, .Narrow => NARROW }
 }
