@@ -32,7 +32,7 @@ grants: [
 ]
 ```
 
-While the repository has no tag, `branch: "main"` takes its place. Then `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
+Then run `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
 
 `sinew.system` (light or dark, the person's language, files) is a second package of the same repository. An app that needs it adds a dep and a grant, with the same tag:
 
