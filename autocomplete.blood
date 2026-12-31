@@ -11,8 +11,8 @@ pub enum Autocomplete.Event {
     Item { value: str, input: ui.InputEvent }
     Chosen { value: str }
     Glide { turn: u64 }
-    /// The list shows what was found.
-    Listed
+    /// The list shows what was found. Its best match was `before` until then.
+    Listed { before: Option<str> }
     /// Nobody typed for half a second.
     Paused { turn: u64, has_said_loading: bool }
 }
@@ -36,6 +36,7 @@ pub struct Autocomplete.Change {
     priv popup: Popup.Change
     priv input: Option<Input.Change> = .None
     priv edits: bool = false
+    priv best_before: Option<str> = .None
     priv start: Option<str> = .None
     priv focus: Option<ui.Id> = .None
     priv highlights: bool = false
@@ -115,7 +116,10 @@ pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, ite
         .Input(e) => change.on_text(move e, items)
         .Key { key, mods } => change.on_key(key, mods, items)
         .FieldPressed => if a.opens_on_focus && !a.is_open() && a.can_edit() { change.open_list(.TriggerPress, .Mouse) }
-        .Clear { source } => change.edit(a.input.propose(.Clear { source }), .None)
+        .Clear { source } => {
+            change.edit(a.input.propose(.Clear { source }))
+            change.next.typed = .None
+        }
         .Item { value, input } => if input.kind is .Focus {
             change.focus = Places.part_named(field_name(a.input.name))
         } else {
@@ -124,9 +128,9 @@ pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, ite
         }
         .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items[at], if Places.seen().is_held { .Mouse } else { .Virtual }) }
         .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
-        .Listed => {
+        .Listed { before } => {
             if a.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
-            if a.highlighted(items) is .Some(at) && a.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
+            if a.highlighted(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.show_row(items, at) }
         }
         .Paused { turn, has_said_loading } => if turn == a.typing_turn && a.is_open() && !a.query().trim().is_empty() {
             change.waits_for_results = a.more.status is .Loading
@@ -135,6 +139,7 @@ pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, ite
     }
     let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.highlighted(items) }
     if drawn is .Some(list) && settles_at_end(a.scroll, mut change.next.scroll, list) { has_scrolled = true }
+    if a.highlighted(items) is .Some(at) { change.best_before = .Some(items[at].value.clone()) }
     if has_scrolled || change.highlights && is_last_choice(items, highlighted) { change.loads_more = reached_end(mut change.next.more, result_count(items), a.query()) }
     change
 }
@@ -159,7 +164,7 @@ pub fn Autocomplete.apply<Msg>(mut a: Autocomplete, move change: Autocomplete.Ch
         if a.highlights_by_itself() { a.list.highlighted = .None }
         start_over(mut a.more)
         a.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed))
+        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
         if a.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: true })) }
@@ -250,6 +255,12 @@ priv fn rest_after(label: str, typed: str) -> str {
     rest
 }
 
+priv fn one_further(text: str, caret: Caret) -> u64 {
+    if !caret.is_empty() { return caret.end() }
+    for letter in text[caret.head..text.len()].chars() { return caret.head + std.text.from_scalar(letter).len() }
+    caret.head
+}
+
 priv fn Autocomplete.takes_key(a: Autocomplete, key: ui.KeyIn, mods: ui.Mods) -> bool {
     if !a.can_edit() { return false }
     match key {
@@ -260,13 +271,12 @@ priv fn Autocomplete.takes_key(a: Autocomplete, key: ui.KeyIn, mods: ui.Mods) ->
     }
 }
 
-priv fn Autocomplete.Change.edit(mut c: Autocomplete.Change, move edit: Input.Change, move typed: Option<str>) {
+priv fn Autocomplete.Change.edit(mut c: Autocomplete.Change, move edit: Input.Change) {
     if edit.value is .Some(text) {
         c.edits = true
         c.text = .Some(text.clone())
         c.reason = edit.reason
         c.source = edit.source
-        c.next.typed = typed
     }
     c.input = .Some(move edit)
 }
@@ -279,8 +289,8 @@ priv fn Autocomplete.Change.write(mut c: Autocomplete.Change, text: str, from: u
         let _ = field.paste(text)
     }
     field.select(from, field.value.len())
-    c.next.typed = typed.clone()
-    c.edit(Input.Change { value: if is_new { .Some(text.clone()) } else { .None }, reason, source, next: field }, typed)
+    c.next.typed = typed
+    c.edit(Input.Change { value: if is_new { .Some(text.clone()) } else { .None }, reason, source, next: field })
 }
 
 priv fn Autocomplete.Change.on_popup(mut c: Autocomplete.Change, move event: Popup.Event) needs { Places } {
@@ -358,8 +368,8 @@ priv fn Autocomplete.Change.on_text(mut c: Autocomplete.Change, move event: Inpu
         edit.value = if edit.next.value == before.value { .None } else { .Some(edit.next.value.clone()) }
         if !c.next.is_open() { c.open_list(.InputChange, .Keyboard) }
         c.next.is_typed = true
-        c.next.typed = typed.clone()
-        c.edit(move edit, typed)
+        c.next.typed = typed
+        c.edit(move edit)
         return
     }
     c.input = .Some(move edit)
@@ -383,8 +393,8 @@ priv fn Autocomplete.Change.on_key(mut c: Autocomplete.Change, key: ui.KeyIn, mo
             c.source = .Keyboard
         }
         .Right | .End => {
-            let end = c.next.input.field.value.len()
-            c.next.input.field.select(end, end)
+            let to = if key is .End { c.next.input.field.value.len() } else { one_further(c.next.input.field.value, Places.caret() ?? Caret {}) }
+            c.next.input.field.select(to, to)
             c.next.typed = .None
         }
         _ => if list_step(key) is .Some(step) {

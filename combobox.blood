@@ -27,8 +27,8 @@ pub enum Combobox.Event {
     ChipPressed
     ChipKey { value: str, key: ui.KeyIn, is_rtl: bool }
     Remove { value: str }
-    /// The list shows what was found.
-    Listed
+    /// The list shows what was found. Its best match was `before` until then.
+    Listed { before: Option<str> }
     Closed
     TextKept
     /// Nobody typed for half a second.
@@ -63,6 +63,7 @@ pub struct Combobox.Change {
     priv highlights: bool = false
     priv focus: Option<ui.Id> = .None
     priv is_from_typing: bool = false
+    priv best_before: Option<str> = .None
     priv needs_values: bool = false
     priv closes_next: bool = false
     priv waits: bool = false
@@ -230,9 +231,9 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
             change.remove(value, .Mouse)
             change.focus = Places.part_named(field_name(c.input.name))
         }
-        .Listed => {
+        .Listed { before } => {
             if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
-            if c.highlighted(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
+            if c.highlighted(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.show_row(items, at) }
         }
         .Closed => change.put_text_back()
         .TextKept => if c.is_open() { change.close(.ItemPress, .Keyboard) }
@@ -246,6 +247,7 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
     }
     let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.highlighted(items) }
     if drawn is .Some(list) && settles_at_end(c.scroll, mut change.next.scroll, list) { has_scrolled = true }
+    if c.highlighted(items) is .Some(at) { change.best_before = .Some(items[at].value.clone()) }
     if has_scrolled || change.highlights && is_last_choice(items, highlighted) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
     change
 }
@@ -279,7 +281,7 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     if query is .Some(_) { start_over(mut c.more) }
     if change.is_from_typing && query is .Some(_) {
         c.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed))
+        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
         if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }

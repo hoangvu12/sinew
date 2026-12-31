@@ -11,8 +11,8 @@ pub enum Command.Event {
     Wheel { input: ui.InputEvent }
     Glide { turn: u64 }
     Shortcut(Shortcuts.Event)
-    /// The list shows what was found.
-    Listed
+    /// The list shows what was found. Its best match was `before` until then.
+    Listed { before: Option<str> }
     /// Nobody typed for half a second.
     Paused { turn: u64, has_said_loading: bool }
     WaitDue { turn: u64 }
@@ -35,6 +35,7 @@ pub struct Command.Change {
     priv input: Option<Input.Change> = .None
     priv below: Option<Vec<str>> = .None
     priv highlights: bool = false
+    priv best_before: Option<str> = .None
     priv takes_focus: bool = false
     priv heard: Option<Shortcuts.Event> = .None
     priv shortcuts: Vec<Shortcut<str>> = []
@@ -152,9 +153,9 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
             change.heard = .Some(move e)
             change.shortcuts = shortcuts_of(commands)
         }
-        .Listed => {
+        .Listed { before } => {
             if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
-            if c.list.index(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.reveal(items[at].value) }
+            if c.list.index(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.reveal(items[at].value) }
         }
         .Paused { turn, has_said_loading } => if turn == c.typing_turn && !c.input.field.value.trim().is_empty() {
             change.waits_for_results = c.more.status is .Loading
@@ -163,6 +164,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
         .WaitDue { turn } => if turn == c.wait_turn && !c.pending.is_empty() { change.says = "Loading" }
     }
     if drawn is .Some(list) && settles_at_end(c.scroll, mut change.next.scroll, list) { has_scrolled = true }
+    if c.list.index(items) is .Some(at) { change.best_before = .Some(items[at].value.clone()) }
     if has_scrolled || change.highlights && is_last_choice(items, change.next.list.index(items)) {
         change.loads_more = reached_end(mut change.next.more, result_count(items), c.input.field.value)
     }
@@ -190,7 +192,7 @@ pub fn Command.apply<Msg>(mut c: Command, move change: Command.Change, mut cmds:
         if c.list.picks_first { c.list.highlighted = .None }
         start_over(mut c.more)
         c.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed))
+        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
         if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }
