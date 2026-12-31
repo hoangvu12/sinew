@@ -1,0 +1,198 @@
+namespace sinew
+
+priv enum DatePickerMsg {
+    Picker(DatePicker.Event)
+    Give(Vec<std.time.Date>)
+    Send
+    Gone
+    Nothing
+}
+
+priv struct DatePickerPage {
+    picker: DatePicker
+    refuse: Vec<str>
+    has_trigger: bool
+    is_gone: bool = false
+    first_values: Vec<std.time.Date>
+    log: Vec<str> = []
+}
+
+priv fn DatePickerPage.open(settings: Settings) -> DatePickerPage {
+    let picker = DatePicker.new("due", date_in("2026-10-16"))
+    if settings.text("mode") == "range" { picker.calendar.mode = .Range }
+    picker.calendar.values = [date_in(word) for word in settings.words("values")]
+    if settings.is_given("defaultMonth") { picker.opens_on = .Some(date_in("${settings.text("defaultMonth")}-01")) }
+    picker.calendar.min = date_given(settings, "min")
+    picker.calendar.max = date_given(settings, "max")
+    picker.calendar.max_days = number_given(settings, "maxDays")
+    picker.calendar.disabled = settings.is_on("disabled")
+    picker.calendar.read_only = settings.is_on("readOnly")
+    picker.calendar.months = number_given(settings, "months") ?? 1
+    if settings.is_given("closeOnSelect") { picker.closes_on_select = false }
+    let first_values = picker.calendar.values.clone()
+    DatePickerPage { picker, refuse: settings.words("refuse"), has_trigger: !settings.is_on("untriggered"), first_values }
+}
+
+priv fn DatePickerPage.is_range(p: DatePickerPage) -> bool { p.picker.calendar.mode is .Range }
+
+priv fn DatePickerPage.preset(p: DatePickerPage) -> Vec<std.time.Date> {
+    if p.is_range() { [date_in("2026-10-10"), date_in("2026-10-16")] } else { [date_in("2026-12-25")] }
+}
+
+priv fn DatePickerPage.cells(p: DatePickerPage) -> Vec<(u64, u64, CalendarCell)> {
+    let found: Vec<(u64, u64, CalendarCell)> = []
+    for offset in 0..p.picker.calendar.months {
+        let weeks = p.picker.calendar.weeks(offset)
+        for week in 0..weeks.len() { for cell in weeks[week] { found.push((offset, week, cell)) } }
+    }
+    found
+}
+
+impl TestPage<DatePickerMsg> for DatePickerPage {
+    fn part(p: DatePickerPage, name: str) -> ui.Id {
+        let popup = popup_content_id(p.picker.popup)
+        for (offset, week, cell) in p.cells() {
+            if !cell.hidden && name == "day:${short_date(cell.date)}" { return popup.child("box").child("days").child("grids").child("$offset").child("$week").child(name) }
+        }
+        match name {
+            "popup" => popup
+            "previous" | "next" | "preset" => placed_id(popup.child("box"), name)
+            _ => placed_id(ui.key(LAYERS).child("page"), name)
+        }
+    }
+
+    fn step(p: DatePickerPage, word: str, rest: str) -> Option<DatePickerMsg> {
+        match word {
+            "select" => .Some(.Picker(.Select { values: if rest.is_empty() { [] } else { [date_in(date) for date in rest.split(",")] } }))
+            "give" => .Some(.Give([date_in(date) for date in rest.split(",")]))
+            "reset" => .Some(.Picker(.Reset { values: p.first_values.clone() }))
+            "send" => .Some(.Send)
+            "gone" => .Some(.Gone)
+            _ => .None
+        }
+    }
+}
+
+priv fn DatePickerPage.draw(p: DatePickerPage, mut v: ui.View<DatePickerMsg>) needs { Places } {
+    let picker = p.picker.clone()
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            if !p.is_gone { p.draw_field(mut v, "field", 40.0, false) }
+            if p.is_range() { p.draw_field(mut v, "end", 180.0, true) }
+            place(mut v, "clear", "", ui.Rect.new(320.0, 60.0, 20.0, 20.0)) { mut v => picker.clear(mut v) { move event => .Picker(event) } }
+            if p.has_trigger { place(mut v, "trigger", "", ui.Rect.new(360.0, 60.0, 20.0, 20.0)) { mut v => picker.trigger(mut v) { move event => .Picker(event) } } }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        picker.content(mut v, { move event => .Picker(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(420.0, 270.0)) { mut v =>
+                v.col("days", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.spacer("above", .Fill, .Fixed { pt: 40.0 })
+                    v.row("grids", ui.Box {}) { mut v => for offset in 0..picker.calendar.months { draw_picker_month(picker.calendar, mut v, offset) } }
+                }
+                place(mut v, "previous", "", ui.Rect.new(0.0, 0.0, 20.0, 20.0)) { mut v => picker.calendar.step(mut v, .Previous) { move event => .Picker(.Calendar(event)) } }
+                place(mut v, "next", "", ui.Rect.new(40.0, 0.0, 20.0, 20.0)) { mut v => picker.calendar.step(mut v, .Next) { move event => .Picker(.Calendar(event)) } }
+                place(mut v, "preset", "", ui.Rect.new(80.0, 0.0, 20.0, 20.0)) { mut v => picker.preset(mut v, p.preset()) { move event => .Picker(event) } }
+            }
+        }
+    }
+}
+
+priv fn DatePickerPage.draw_field(p: DatePickerPage, mut v: ui.View<DatePickerMsg>, name: str, x: f32, is_end: bool) needs { Places } {
+    v.col("$name at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fill, .Fixed { pt: 60.0 })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: x }, .Fixed { pt: 0.0 })
+            p.picker.text_field(mut v, name, "Due", ui.FieldSpec { w: .Fixed { pt: 120.0 }, h: .Fixed { pt: 24.0 } }, is_end) { move event => .Picker(event) }
+        }
+    }
+}
+
+priv fn draw_picker_month(c: Calendar, mut v: ui.View<DatePickerMsg>, offset: u64) needs { Places } {
+    v.col("$offset", ui.Box { w: .Fixed { pt: 210.0 }, h: .Hug }) { mut v =>
+        v.spacer("weekdays", .Fill, .Fixed { pt: 30.0 })
+        let weeks = c.weeks(offset)
+        for week in 0..weeks.len() {
+            v.row("$week", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                for cell in weeks[week] {
+                    let name = "day:${short_date(cell.date)}"
+                    v.row(if cell.hidden { "none:$name" } else { name }, ui.Box.fixed(30.0, 30.0)) { mut v => v.space() }
+                    if !cell.hidden { c.day(mut v, cell) { move event => .Picker(.Calendar(event)) } }
+                }
+            }
+        }
+    }
+    c.grid(mut v, offset) { move event => .Picker(.Calendar(event)) }
+}
+
+priv fn DatePickerPage.on(mut p: DatePickerPage, move msg: DatePickerMsg, mut cmds: ui.Cmds<DatePickerMsg>) needs { Places } {
+    match move msg {
+        .Picker(event) => {
+            let change = p.picker.propose(move event)
+            let reason = reason_word(change.reason)
+            let opens = change.open == .Some(true)
+            if opens { p.log.push("open $reason") }
+            if change.values.clone() is .Some(values) { p.log.push("value ${short_dates(values)} $reason") }
+            if change.month is .Some(month) { p.log.push("month ${short_date(month)[0..5]} ${if opens { "imperative" } else { reason }}") }
+            let is_kept = change.values is .Some(_) && change.reason is .ItemPress && p.refuse.contains("value")
+            if change.open == .Some(false) && !is_kept { p.log.push("close $reason") }
+            if p.refuse.contains("value") { change.values = .None }
+            if p.refuse.contains("month") { change.month = .None }
+            if p.refuse.contains(if opens { "open" } else { "close" }) { change.open = .None }
+            p.picker.apply(move change, mut cmds) { move event => .Picker(event) }
+        }
+        .Give(dates) => p.picker.calendar.values = dates
+        .Send => p.picker.focus(mut cmds)
+        .Gone => p.is_gone = true
+        .Nothing => ()
+    }
+}
+
+priv fn DatePickerPage.field_word(p: DatePickerPage, scene: ui.Scene<DatePickerMsg>, name: str, is_end: bool) -> str {
+    if scene.rect_of(p.part(name)) is .None { return "-" }
+    let heard = after(scene.a11y.speak(p.part(name)), "Due, MM/DD/YYYY, text field").split(", ")
+    let text = if heard.len() > 1 { heard[1].clone() } else { "empty" }
+    let is_wrong = !p.picker.problem(is_end).is_empty()
+    "$text${if is_wrong { " wrong" } else { "" }}${disabled_word(scene, p.part(name))}"
+}
+
+priv fn DatePickerPage.marked(p: DatePickerPage) -> str {
+    let found = [short_date(cell.date) for (_, _, cell) in p.cells() if !cell.outside && p.picker.calendar.day_state(cell.date).selected]
+    match found.len() {
+        0 => "none"
+        1 => found[0].clone()
+        _ => "${found[0]}..${found[found.len() - 1]}"
+    }
+}
+
+priv fn disabled_word(scene: ui.Scene<DatePickerMsg>, id: ui.Id) -> str {
+    if part_says(scene, id, ui.DISABLED) { " disabled" } else { "" }
+}
+
+priv fn DatePickerPage.snapshot(mut p: DatePickerPage, scene: ui.Scene<DatePickerMsg>) -> str needs { Places } {
+    let names: Vec<str> = ["before", "field", "end", "clear", "trigger", "after", "popup", "previous", "next", "preset"]
+    for (_, _, cell) in p.cells() { if !cell.hidden { names.push("day:${short_date(cell.date)}") } }
+    let focus = name_among(p, scene, names)
+    if scene.focus_visible() && (focus.starts_with("day") || focus == "trigger" || focus == "clear") { focus.push(" ring") }
+    let trigger = if p.has_trigger { "${scene.a11y.speak(p.part("trigger")).split(", button")[0].split(", group")[0]}${disabled_word(scene, p.part("trigger"))}" } else { "-" }
+    let rect = shown_rect(p.picker.popup, scene)
+    let popup = if rect is .Some(shown) { "${scene.a11y.speak(p.part("popup")).split(", ")[0]} ${rect_text(shown)}" } else { "-" }
+    let preset = if rect is .Some(_) { "${if part_says(scene, p.part("preset"), ui.CHECKED) { "chosen" } else { "not chosen" }}${disabled_word(scene, p.part("preset"))}" } else { "-" }
+    let clear = "${if p.picker.is_empty() { "nothing to clear" } else { "can clear" }}${disabled_word(scene, p.part("clear"))}"
+    let (month, marked) = if rect is .Some(_) { (p.picker.calendar.heading(), p.marked()) } else { ("-", "-") }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$focus | ${p.field_word(scene, "field", false)} | ${p.field_word(scene, "end", true)} | ${p.picker.hint()} | $trigger | $popup | $month | $marked | $preset | $clear | $events"
+}
+
+test "a date picker does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("date_picker")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, DatePickerPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
