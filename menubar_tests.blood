@@ -1,0 +1,108 @@
+namespace sinew
+
+@derive(Eq)
+priv enum MenubarMsg {
+    Bar(Menubar.Event)
+    Focus
+    Nothing
+}
+
+priv struct MenubarPage {
+    bar: Menubar
+    menus: Vec<BarMenu>
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn MenubarPage.open(settings: Settings) -> MenubarPage {
+    let bar = Menubar.new("bar", if settings.text("orientation") == "vertical" { .Vertical } else { .Horizontal })
+    bar.roving.wrap = settings.text("loop") != "false"
+    bar.disabled = settings.is_on("disabled")
+    if settings.is_on("modal") { bar.menu.popup.modal = .Full }
+    let recent: Vec<MenuItem> = [MenuItem { value: "alpha", label: "Alpha" }, MenuItem { value: "beta", label: "Beta" }]
+    let menus: Vec<BarMenu> = [
+        BarMenu { value: "file", label: "File", items: [MenuItem { value: "new", label: "New" }, MenuItem { value: "recent", label: "Recent", kind: .Submenu, items: recent }, MenuItem { value: "quit", label: "Quit" }] }
+        BarMenu { value: "edit", label: "Edit", items: [MenuItem { value: "undo", label: "Undo" }, MenuItem { value: "redo", label: "Redo" }] }
+        BarMenu { value: "view", label: "View", disabled: true, items: [MenuItem { value: "zoom", label: "Zoom" }] }
+        BarMenu { value: "help", label: "Help", items: [MenuItem { value: "about", label: "About" }] }
+    ]
+    MenubarPage { bar, menus, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<MenubarMsg> for MenubarPage {
+    fn part(p: MenubarPage, name: str) -> ui.Id {
+        if name == "menu" { return popup_content_id(p.bar.menu.popup) }
+        if name == "before" || name == "after" || index_of_menu(p.menus, name) is .Some(_) { return placed_id(ui.key(LAYERS).child("page"), name) }
+        let items = bar_items(p.menus, p.bar.menu.popup.payload)
+        for at in 0..p.bar.menu.levels.len() {
+            if index_of_choice(items_of(items, p.bar.menu.levels[at].value), name) is .Some(_) { return row_id(level_popup(p.bar.menu, at), name) }
+        }
+        ui.key("closed")
+    }
+
+    fn step(_p: MenubarPage, word: str, _rest: str) -> Option<MenubarMsg> {
+        if word == "focus" { .Some(.Focus) } else { .None }
+    }
+}
+
+priv fn MenubarPage.draw(p: MenubarPage, mut v: ui.View<MenubarMsg>) needs { Places } {
+    layers(mut v, p.direction) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            for at in 0..p.menus.len() {
+                let along = at.to_f32()
+                let left = 100.0 + along * 60.0
+                let rect = if p.bar.roving.orientation is .Vertical { ui.Rect.new(100.0, 60.0 + along * 24.0, 60.0, 24.0) } else { ui.Rect.new(if p.direction is .RightToLeft { 580.0 - left } else { left }, 60.0, 60.0, 24.0) }
+                place(mut v, p.menus[at].value, p.menus[at].label, rect) { mut v => p.bar.trigger(mut v, p.menus[at]) { move event => .Bar(event) } }
+            }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
+        }
+        for list in p.bar.menu.lists(p.bar.open_items(p.menus)) {
+            p.bar.menu.content(mut v, list, ui.Box { w: .Fixed { pt: 140.0 }, pad: ui.Insets.all(4.0) }, { move event => .Bar(.Menu(event)) }) { mut v =>
+                for item in list.items { p.bar.menu.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 } }, { move event => .Bar(.Menu(event)) }) { mut v => v.space() } }
+            }
+        }
+    }
+}
+
+priv fn MenubarPage.on(mut p: MenubarPage, move msg: MenubarMsg, mut cmds: ui.Cmds<MenubarMsg>) needs { Places } {
+    match move msg {
+        .Bar(event) => {
+            let before = p.bar.open_menu()
+            let shown = p.bar.menu.popup.payload.clone()
+            let change = p.bar.on(move event, p.menus, mut cmds) { move event => .Bar(event) }.menu
+            let reason = reason_word(change.reason)
+            if change.chosen is .Some(value) { p.log.push("act $value ${source_word(change.source)}") }
+            for submenu in change.submenus { p.log.push("${submenu.value} ${open_word(submenu.open)} ${reason_word(submenu.reason)}") }
+            if change.open == .Some(false) { p.log.push("$shown close $reason") }
+            if before is .Some(value) && change.payload is .Some(_) { p.log.push("$value close submenu-switch") }
+            if change.open == .Some(true) || (before is .Some(_) && change.payload is .Some(_)) { p.log.push("${p.bar.menu.popup.payload} open $reason") }
+        }
+        .Focus => p.bar.focus(mut cmds)
+        .Nothing => ()
+    }
+}
+
+priv fn MenubarPage.snapshot(mut p: MenubarPage, scene: ui.Scene<MenubarMsg>) -> str needs { Places } {
+    let open: Vec<str> = []
+    for at in 0..p.bar.menu.levels.len() {
+        let name = if at == 0 { "${p.bar.menu.popup.payload} menu" } else { "${p.bar.menu.levels[at].value}s" }
+        if shown_rect(level_popup(p.bar.menu, at), scene) is .Some(rect) { open.push("$name ${rect_text(rect)} ${p.bar.menu.levels[at].highlighted ?? "-"}") }
+    }
+    let focus = name_among(p, scene, ["before", "file", "edit", "view", "help", "after", "menu", "new", "recent", "quit", "undo", "redo", "about", "alpha", "beta"])
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${joined(open, " > ")} | ${if focus == "menu" { "${p.bar.menu.popup.payload} menu" } else { focus }} | $events"
+}
+
+test "a menu bar does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("menubar")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, MenubarPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

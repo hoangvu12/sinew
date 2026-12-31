@@ -114,7 +114,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []
-    w.button = if rest == "middle" { .Middle } else { .Left }
+    w.button = if word == "context" { .Right } else if rest == "middle" { .Middle } else { .Left }
     w.is_repeating = false
     match word {
         "key" => { let _ = add_key(mut acts, w.held, rest) }
@@ -132,12 +132,12 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
         "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
-        "move" | "press" | "double" => {
+        "move" | "press" | "context" | "double" => {
             let (x, y) = point_of(w, rest)
             add_move(mut acts, (from_x, from_y), (x, y), if word == "move" { 4 } else { 1 })
             let presses: u64 = match word {
                 "move" => 0
-                "press" => 1
+                "press" | "context" => 1
                 _ => 2
             }
             for _ in 0..presses { add_press(mut acts, x, y) }
