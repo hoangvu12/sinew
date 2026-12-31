@@ -1,0 +1,325 @@
+namespace sinew
+
+/// What happened to a file input. Hand it to [[FileInput.on]] or [[FileInput.propose]]. The last
+/// four are for code.
+pub enum FileInput.Event {
+    /// Opens the file window and waits for the files.
+    Open
+    Dropped { turn: u64 }
+    Paste
+    Item { key: str, input: ui.InputEvent, is_right_to_left: bool }
+    Remove { key: str, source: Source }
+    /// Files that go through the checks, like dropped ones.
+    Add { files: Vec<File> }
+    /// Files that take the place of all others, without the checks, like the same ones in another
+    /// order.
+    Set { files: Vec<File> }
+    Take { key: str }
+    /// Back to the files it started with.
+    Reset
+}
+
+/// What a file input wants to change. Set `files` to `.None` to refuse it.
+pub struct FileInput.Change {
+    pub files: Option<Vec<File>> = .None
+    pub added: Vec<File> = []
+    pub removed: Vec<File> = []
+    /// The files that didn't pass the checks. They never join the others.
+    pub rejected: Vec<FileRejection> = []
+    pub reason: Reason
+    pub source: Source
+    /// What a screen reader says about it. Set it to another text, or to `.None`.
+    pub announcement: Option<str> = .None
+    priv is_edit: bool = false
+    priv last_key: u64
+    priv focus: Option<ItemFocus> = .None
+}
+
+@derive(Eq)
+priv struct ItemFocus {
+    key: Option<str>
+}
+
+/// Whether the files dragged over a zone would be taken.
+@derive(Copy, Eq, Hash, Show)
+pub enum DragStatus {
+    Accept
+    Reject
+}
+
+/// Holds files that a person chooses in the file window, drops or pastes, checks them, and lists
+/// them. Every part is optional. `name` tells it from the window's others.
+@derive(Eq)
+pub struct FileInput {
+    pub name: str
+    pub files: Vec<File> = []
+    /// Types like "image/png" and "image/*", and extensions like ".pdf". Empty for any file.
+    pub accept: Vec<str> = []
+    /// Holds more than one file, and new ones join them. Without it a new file replaces the old one.
+    pub multiple: bool = false
+    /// Chooses a whole folder with every file in it, and holds more than one file.
+    pub directory: bool = false
+    /// The most files it holds. The first ones that pass the other checks are taken.
+    pub max_files: Option<u64> = .None
+    /// The largest size of a file, in bytes.
+    pub max_size: Option<u64> = .None
+    pub min_size: Option<u64> = .None
+    pub disabled: bool = false
+    priv initial: Vec<File> = []
+    priv last_key: u64 = 0
+}
+
+pub fn FileInput.new(name: str, files: [File] = []) -> FileInput {
+    let last_key: u64 = 0
+    let keyed = with_keys(files, mut last_key)
+    FileInput { name: name.clone(), files: keyed.clone(), initial: keyed, last_key }
+}
+
+/// Whether files are dragged over one of its zones.
+pub fn FileInput.is_dragging(f: FileInput) -> bool needs { Places } {
+    let drops = Places.file_drops()
+    !f.disabled && drops.drag is .Some(drag) && drops.zones.any { zone => zone.input == f.name && is_dragged_over(zone, drag) }
+}
+
+/// Whether files are dragged over a zone of this input, and whether it would take them.
+pub fn FileInput.drag_over(f: FileInput, zone: str) -> Option<DragStatus> needs { Places } {
+    let drops = Places.file_drops()
+    let drag = drops.drag?
+    let id = Places.part_named(zone_name(f, zone))?
+    let is_here = drops.zones.any { held => held.id == id && is_dragged_over(held, drag) }
+    if f.disabled || !is_here { return .None }
+    let is_rejected = f.room() == .Some(0) || !f.check(drag.files, { _, _ => .None }).rejected.is_empty()
+    .Some(if is_rejected { .Reject } else { .Accept })
+}
+
+priv fn is_dragged_over(zone: DropZone, drag: FileDrag) -> bool { zone.is_window || zone.rect.contains(drag.x, drag.y) }
+
+/// What `event` would change, without changing it. A press on the trigger opens the file window
+/// first.
+pub fn FileInput.propose(f: FileInput, move event: FileInput.Event) -> FileInput.Change needs { Places, Files } {
+    f.propose_checked(move event) { _, _ => .None }
+}
+
+/// [[FileInput.propose]] with a check of your own, which returns why a file is rejected, like
+/// "duplicate". It also gets the files of the same drop that were accepted before.
+pub fn FileInput.propose_checked(f: FileInput, move event: FileInput.Event, check: (File, [File]) -> Option<str>) -> FileInput.Change needs { Places, Files } {
+    let change = FileInput.Change { reason: .Imperative, source: .Programmatic, last_key: f.last_key }
+    match move event {
+        .Open => {
+            change.reason = .Picker
+            if !f.disabled { change.receive(f, Files.choose(FileRequest { accept: f.accept.clone(), multiple: f.holds_many(), directory: f.directory }), check) }
+        }
+        .Dropped { turn } => {
+            change.reason = .Drop
+            change.receive(f, take_drop(turn), check)
+        }
+        .Paste => {
+            change.reason = .Paste
+            change.receive(f, Files.copied(), check)
+        }
+        .Add { files } => change.receive(f, files, check)
+        .Item { key, input, is_right_to_left } => change.on_item(f, key, input, is_right_to_left)
+        .Remove { key, source } => change.remove_item(f, key, source)
+        .Take { key } => change.remove(f, key)
+        .Set { files } => change.replace(f, files)
+        .Reset => {
+            change.reason = .Reset
+            change.replace(f, f.initial)
+            change.announcement = .None
+        }
+    }
+    change
+}
+
+/// Carries out what [[FileInput.propose]] returned. A refused change is not read out.
+pub fn FileInput.apply<Msg>(mut f: FileInput, move change: FileInput.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.is_edit && change.files is .None { return }
+    if change.files is .Some(files) {
+        f.files = files
+        f.last_key = change.last_key
+        report(change.reason, change.source)
+    }
+    if change.announcement is .Some(text) { Places.announce(text, .Polite) }
+    let .Some(focus) = change.focus else { return }
+    let is_from_pointer = change.source is .Mouse
+    if focus.key is .Some(key) {
+        focus_member(f.group(), key, mut cmds, is_from_pointer)
+    } else {
+        f.focus(mut cmds, is_from_pointer)
+    }
+}
+
+/// [[FileInput.propose]] and [[FileInput.apply]] in one, for an app that refuses nothing.
+pub fn FileInput.on<Msg>(mut f: FileInput, move event: FileInput.Event, mut cmds: ui.Cmds<Msg>) -> FileInput.Change needs { Places, Files } {
+    let change = f.propose(move event)
+    f.apply(change.clone(), mut cmds)
+    change
+}
+
+/// Moves focus to the trigger.
+pub fn FileInput.focus<Msg>(f: FileInput, mut cmds: ui.Cmds<Msg>, is_from_pointer: bool = false) needs { Places } {
+    let .Some(trigger) = Places.part_named(trigger_name(f)) else { return }
+    if is_from_pointer { Places.move_focus(trigger) }
+    cmds.focus(trigger)
+}
+
+/// Makes the part drawn last the button that opens the file window. An input can have several.
+pub fn FileInput.trigger<Msg>(f: FileInput, mut v: ui.View<Msg>, wrap: (move FileInput.Event) -> Msg) needs { Places } {
+    Places.name_part(trigger_name(f), last_part(v))
+    if f.disabled { v.describe(ui.DISABLED, "") }
+    press_part(mut v, { _ => FileInput.Event.Open }, wrap)
+}
+
+/// Makes the part drawn last take the files that are dropped on it, and those that are pasted while
+/// focus is inside it. Draw the trigger too, for people who use a keyboard. `zone` tells the input's
+/// zones apart. With `whole_window` it takes what is dropped anywhere no other zone is.
+pub fn FileInput.dropzone<Msg>(f: FileInput, mut v: ui.View<Msg>, zone: str, wrap: (move FileInput.Event) -> Msg, whole_window: bool = false) needs { Places } {
+    let id = last_part(v)
+    Places.name_part(zone_name(f, zone), id)
+    add_drop_zone(DropZone { id, input: f.name.clone(), is_window: whole_window, disabled: f.disabled })
+    if drop_on(id) is .Some(turn) {
+        let key: ui.KeyIn = .Hotkey { id: (id.child("drop").bits & 0x7fff_ffff).to_u32() }
+        v.key(key, ui.Mods {}, wrap(.Dropped { turn }))
+        Places.wake(key)
+    }
+    let drops = Places.file_drops()
+    if !(drops.clipboard is .None) && zone_with_focus(drops.zones) == .Some(id) { v.key(PASTE_KEY, PASTE_MODS, wrap(.Paste)) }
+}
+
+/// Takes the files that are pasted anywhere in the window. Call it while you draw the window.
+pub fn FileInput.paste_anywhere<Msg>(_f: FileInput, mut v: ui.View<Msg>, wrap: (move FileInput.Event) -> Msg) needs { Places } {
+    let drops = Places.file_drops()
+    if !(drops.clipboard is .None) && zone_with_focus(drops.zones) is .None { v.key(PASTE_KEY, PASTE_MODS, wrap(.Paste)) }
+}
+
+/// Takes the files that are pasted into the text field drawn last. Text is pasted as always, even
+/// with a picture of it beside it.
+pub fn FileInput.paste_target<Msg>(_f: FileInput, mut v: ui.View<Msg>, wrap: (move FileInput.Event) -> Msg) needs { Places } {
+    if Places.file_drops().clipboard is .Files { v.on_key(PASTE_KEY, PASTE_MODS, wrap(.Paste)) }
+}
+
+priv const PASTE_KEY: ui.KeyIn = .Char { ch: 118 }
+priv const PASTE_MODS: ui.Mods = ui.Mods { cmd: true }
+
+/// Makes the part drawn last a file of the list. Tab goes to one of them, arrow keys, Home and End
+/// move between them, and Backspace and Delete remove the one that has focus.
+pub fn FileInput.item<Msg>(f: FileInput, mut v: ui.View<Msg>, file: File, wrap: (move FileInput.Event) -> Msg) needs { Places } {
+    f.roving().join(mut v, RovingItem { key: file.key.clone() })
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } => .Take
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key, .. } => if is_item_key(key, input.mods) { .Send(wrap(.Item { key: file.key.clone(), input, is_right_to_left })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Makes the part drawn last the button that removes a file. Tab passes it by, since Backspace on the
+/// file does the same.
+pub fn FileInput.remove_part<Msg>(f: FileInput, mut v: ui.View<Msg>, file: File, wrap: (move FileInput.Event) -> Msg) needs { Places } {
+    v.describe_label("Remove ${file.name}")
+    if f.disabled { v.describe(ui.DISABLED, "") }
+    v.on_click(wrap(.Remove { key: file.key.clone(), source: .Mouse }))
+    Places.pass_over(last_part(v), .Always)
+}
+
+priv fn trigger_name(f: FileInput) -> ui.Id { ui.key("file trigger").child(f.name) }
+
+priv fn zone_name(f: FileInput, zone: str) -> ui.Id { ui.key("file zone").child(f.name).child(zone) }
+
+priv fn FileInput.roving(f: FileInput) -> RovingFocus { RovingFocus { name: "file items ${f.name}", orientation: .Both } }
+
+priv fn FileInput.group(f: FileInput) -> ui.Id { ui.key(f.roving().name) }
+
+priv fn is_item_key(key: ui.KeyIn, mods: ui.Mods) -> bool {
+    !mods.cmd && !mods.opt && !mods.ctrl && (key is .Backspace | .Delete || roving_step(key, mods, .Both, false) is .Some(_))
+}
+
+priv fn FileInput.holds_many(f: FileInput) -> bool { f.multiple || f.directory }
+
+priv fn FileInput.room(f: FileInput) -> Option<u64> {
+    if !f.holds_many() { return .Some(std.num.min(1, f.max_files ?? 1)) }
+    let most = f.max_files?
+    .Some(most - std.num.min(most, f.files.len()))
+}
+
+priv fn FileInput.check(f: FileInput, files: [File], check: (File, [File]) -> Option<str>) -> CheckedFiles {
+    check_files(FileLimits { accept: f.accept.clone(), count: f.room(), max_size: f.max_size, min_size: f.min_size }, files, check)
+}
+
+priv fn with_keys(files: [File], mut last_key: u64) -> Vec<File> {
+    let keyed: Vec<File> = []
+    for file in files {
+        let own = file.clone()
+        if own.key.is_empty() {
+            last_key += 1
+            own.key = "file-$last_key"
+        }
+        if own.relative_path.is_empty() { own.relative_path = own.name.clone() }
+        keyed.push(own)
+    }
+    keyed
+}
+
+priv fn files_without(files: [File], others: [File]) -> Vec<File> {
+    [file.clone() for file in files if !others.any { other => other.key == file.key }]
+}
+
+priv fn FileInput.Change.receive(mut c: FileInput.Change, f: FileInput, files: [File], check: (File, [File]) -> Option<str>) {
+    if f.disabled { return }
+    let checked = f.check(files, check)
+    c.rejected = checked.rejected
+    let next = if f.holds_many() || checked.accepted.is_empty() { f.files.clone() } else { [] }
+    for file in with_keys(checked.accepted, mut c.last_key) { next.push(file.clone()) }
+    c.replace(f, next)
+}
+
+priv fn FileInput.Change.remove(mut c: FileInput.Change, f: FileInput, key: str) {
+    if !f.disabled { c.replace(f, f.files.filter { file => file.key != key }) }
+}
+
+priv fn FileInput.Change.replace(mut c: FileInput.Change, f: FileInput, files: [File]) {
+    let next = with_keys(files, mut c.last_key)
+    c.added = files_without(next, f.files)
+    c.removed = files_without(f.files, next)
+    c.is_edit = next != f.files
+    if c.is_edit { c.files = .Some(next) }
+    c.announcement = c.summary()
+}
+
+priv fn FileInput.Change.remove_item(mut c: FileInput.Change, f: FileInput, key: str, source: Source) needs { Places } {
+    c.reason = .RemovePress
+    c.source = source
+    c.remove(f, key)
+    let members = Places.members(f.group())
+    let .Some(at) = members.find_index { member => member.key == key } else { return }
+    if !c.is_edit || !Places.holds_focus(members[at].id) { return }
+    let heir: Option<str> = if at + 1 < members.len() { .Some(members[at + 1].key.clone()) } else if at > 0 { .Some(members[at - 1].key.clone()) } else { .None }
+    c.focus = .Some(ItemFocus { key: heir })
+}
+
+priv fn FileInput.Change.on_item(mut c: FileInput.Change, f: FileInput, key: str, input: ui.InputEvent, is_right_to_left: bool) needs { Places } {
+    if input.kind is .Key { key: .Backspace | .Delete, .. } {
+        c.remove_item(f, key, .Keyboard)
+        return
+    }
+    let step = f.roving().propose(RovingFocus.Event { key: key.clone(), input: input.clone(), is_right_to_left })
+    if step.to is .Some(to) && to != key {
+        c.source = .Keyboard
+        c.focus = .Some(ItemFocus { key: .Some(to) })
+    }
+}
+
+priv fn FileInput.Change.summary(c: FileInput.Change) -> Option<str> {
+    let parts: Vec<str> = []
+    if !c.added.is_empty() { parts.push("${file_count(c.added.len())} accepted.") }
+    if !c.rejected.is_empty() { parts.push("${file_count(c.rejected.len())} rejected.") }
+    if !c.removed.is_empty() && c.added.is_empty() {
+        parts.push("${if c.removed.len() == 1 { c.removed[0].name.clone() } else { file_count(c.removed.len()) }} removed.")
+    }
+    if parts.is_empty() { .None } else { .Some(std.text.join(parts, " ")) }
+}
+
+priv fn file_count(count: u64) -> str { "$count ${if count == 1 { "file" } else { "files" }}" }

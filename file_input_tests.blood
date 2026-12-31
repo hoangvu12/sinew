@@ -1,0 +1,225 @@
+namespace sinew
+
+priv enum FileInputMsg {
+    Files(FileInput.Event)
+    Inner(FileInput.Event)
+    Note(Input.Event)
+    Choose { files: str }
+    Copy { files: str }
+    Drag { zone: str, files: str }
+    Leave
+    Drop
+    Pressed
+}
+
+priv struct FileInputPage {
+    input: FileInput
+    inner: FileInput
+    note: Input
+    settings: Settings
+    log: Vec<str> = []
+}
+
+priv service FileDesk {
+    fn lay(files: Vec<File>)
+    fn copy(files: Vec<File>)
+    fn take_asked() -> Option<FileRequest>
+}
+
+priv struct LaidFiles {
+    chosen: Vec<File> = []
+    copied: Vec<File> = []
+    asked: Option<FileRequest> = .None
+}
+
+priv layer Desk: Files, FileDesk {
+    let laid: std.sync.Mutex<LaidFiles> = std.sync.Mutex.new<LaidFiles>(LaidFiles {})
+    fn choose(request: FileRequest) -> Vec<File> {
+        laid.with { mut l =>
+            l.asked = .Some(request.clone())
+            l.chosen.clone()
+        }
+    }
+    fn clipboard() -> CopiedFiles { .None }
+    fn copied() -> Vec<File> { laid.with { mut l => l.copied.clone() } }
+    fn drag(_window: u64, _zones: [DropZone]) -> Option<FileDrag> { .None }
+    fn lay(files: Vec<File>) { laid.with { mut l => l.chosen = files.clone() } }
+    fn copy(files: Vec<File>) { laid.with { mut l => l.copied = files.clone() } }
+    fn take_asked() -> Option<FileRequest> { laid.with { mut l => std.mem.replace(mut l.asked, .None) } }
+}
+
+priv fn test_files(text: str) -> Vec<File> {
+    if text.is_empty() { return [] }
+    let files: Vec<File> = []
+    for one in text.split(",") {
+        let sides = one.split(":")
+        files.push(File { name: sides[0].clone(), mime: std.mime.from_path(sides[0]) ?? "", size: if sides.len() > 1 { number(sides[1]).to_u64() } else { 10 } })
+    }
+    files
+}
+
+priv fn file_names(files: [File]) -> str { std.text.join([file.name.clone() for file in files], ",") }
+
+priv fn FileInputPage.open(settings: Settings) -> FileInputPage {
+    let input = FileInput.new("files", test_files(settings.text("files")))
+    input.multiple = settings.is_on("multiple")
+    input.directory = settings.is_on("directory")
+    input.disabled = settings.is_on("disabled")
+    input.accept = settings.words("accept")
+    if settings.is_given("minSize") { input.min_size = .Some(number(settings.text("minSize")).to_u64()) }
+    if settings.is_given("maxSize") { input.max_size = .Some(number(settings.text("maxSize")).to_u64()) }
+    if settings.is_given("maxFiles") { input.max_files = .Some(number(settings.text("maxFiles")).to_u64()) }
+    let inner = FileInput.new("inner")
+    inner.disabled = settings.text("nested") == "disabled"
+    FileInputPage { input, inner, note: Input.new("note"), settings: settings.clone() }
+}
+
+impl TestPage<FileInputMsg> for FileInputPage {
+    fn part(p: FileInputPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "trigger" { return page.child("zone").child("trigger") }
+        for at in 0..p.input.files.len() {
+            let row = page.child("list").child(p.input.files[at].key)
+            if name == "item$at" { return row }
+            if name == "remove$at" { return row.child("remove") }
+        }
+        page.child(name)
+    }
+
+    fn step(p: FileInputPage, word: str, rest: str) -> Option<FileInputMsg> {
+        let (first, others) = first_word(rest)
+        .Some(match word {
+            "chooses" => .Choose { files: rest.clone() }
+            "copy" => .Copy { files: rest.clone() }
+            "drag" => .Drag { zone: first, files: others }
+            "leave" => .Leave
+            "drop" => .Drop
+            "add" => .Files(.Add { files: test_files(rest) })
+            "set" => .Files(.Set { files: test_files(rest) })
+            "turn" => .Files(.Set { files: [p.input.files[p.input.files.len() - 1 - at].clone() for at in 0..p.input.files.len()] })
+            "take" => .Files(.Take { key: p.input.files[0].key.clone() })
+            _ => .Files(.Open)
+        })
+    }
+}
+
+priv fn FileInputPage.draw(p: FileInputPage, mut v: ui.View<FileInputMsg>) needs { Places } {
+    layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.rect("before", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Pressed)
+            v.row("zone", ui.Box { w: .Fixed { pt: 300.0 }, h: .Fixed { pt: 120.0 }, gap: 60.0 }) { mut v =>
+                v.rect("trigger", ui.Box.fixed(100.0, 30.0))
+                p.input.trigger(mut v) { move e => .Files(e) }
+                if p.settings.is_given("nested") {
+                    v.rect("inner", ui.Box.fixed(100.0, 80.0))
+                    p.inner.dropzone(mut v, "inner", { move e => .Inner(e) })
+                }
+            }
+            p.input.dropzone(mut v, "zone", { move e => .Files(e) }, p.settings.is_on("whole"))
+            v.col("list", ui.Box.fixed(300.0, 120.0)) { mut v =>
+                for file in p.input.files {
+                    v.row(file.key, ui.Box.fixed(300.0, 30.0)) { mut v =>
+                        v.space()
+                        v.rect("remove", ui.Box.fixed(24.0, 24.0))
+                        p.input.remove_part(mut v, file) { move e => .Files(e) }
+                    }
+                    p.input.item(mut v, file) { move e => .Files(e) }
+                }
+            }
+            p.note.text_field(mut v, "field", "Note", ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 30.0 } }) { move e => .Note(e) }
+            if p.settings.is_on("paste") { p.input.paste_target(mut v) { move e => .Files(e) } }
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Pressed)
+        }
+    }
+}
+
+priv fn drag_files(zone: str, files: str) needs { Places } {
+    let drops = Places.file_drops()
+    let place = if zone == "nowhere" { ui.Rect { x: 600.0, y: 450.0, w: 0.0, h: 0.0 } } else { drops.zones[if zone == "inner" { drops.zones.len() - 1 } else { 0 }].rect }
+    drops.drag = .Some(FileDrag { files: test_files(files), x: place.x + place.w / 10.0, y: place.y + place.h / 2.0 })
+    Places.note_file_drops(drops)
+}
+
+priv fn FileInputPage.on(mut p: FileInputPage, move msg: FileInputMsg, mut cmds: ui.Cmds<FileInputMsg>) needs { Places, Files, FileDesk } {
+    let drops = Places.file_drops()
+    match move msg {
+        .Files(event) => p.receive(move event, mut cmds)
+        .Inner(event) => {
+            let change = p.inner.on(move event, mut cmds)
+            if change.files is .Some(files) { p.log.push("inner ${file_names(files)}") }
+        }
+        .Note(event) => { let _ = p.note.on(move event, mut cmds) { move e => .Note(e) } }
+        .Choose { files } => FileDesk.lay(test_files(files))
+        .Copy { files } => {
+            let (kind, names) = first_word(files)
+            FileDesk.copy(test_files(names))
+            drops.clipboard = if kind == "cells" { .FilesAndText } else { .Files }
+            Places.note_file_drops(drops)
+        }
+        .Drag { zone, files } => drag_files(zone, files)
+        .Leave => {
+            drops.drag = .None
+            Places.note_file_drops(drops)
+        }
+        .Drop => if drops.drag.clone() is .Some(drag) {
+            drops.drag = .Some(FileDrag { is_dropped: true, ..drag })
+            Places.note_file_drops(drops)
+        }
+        .Pressed => ()
+    }
+}
+
+priv fn FileInputPage.receive(mut p: FileInputPage, move event: FileInput.Event, mut cmds: ui.Cmds<FileInputMsg>) needs { Places, Files, FileDesk } {
+    let is_unique = p.settings.is_on("unique")
+    let held = [file.name.clone() for file in p.input.files]
+    let change = p.input.propose_checked(move event) { file, accepted =>
+        if is_unique && (held.contains(file.name) || accepted.any { other => other.name == file.name }) { .Some("duplicate") } else { .None }
+    }
+    if FileDesk.take_asked() is .Some(asked) {
+        let many = if asked.directory { "a folder" } else if asked.multiple { "for many" } else { "for one" }
+        p.log.push("opens $many ${if asked.accept.is_empty() { "any" } else { std.text.join(accepted_tokens(asked.accept), ",") }}")
+    }
+    if change.files.clone() is .Some(files) {
+        let added = std.text.join([" +${file.name}" for file in change.added], "")
+        let removed = std.text.join([" -${file.name}" for file in change.removed], "")
+        p.log.push("${reason_word(change.reason)} ${source_word(change.source)}$added$removed")
+        if p.settings.is_given("refuse") && file_names(files) == p.settings.text("refuse") { change.files = .None }
+    }
+    if !change.rejected.is_empty() { p.log.push(std.text.join([rejection_words(one) for one in change.rejected], ", ")) }
+    if p.settings.is_on("quiet") { change.announcement = if change.added.is_empty() { .None } else { .Some("Thanks") } }
+    p.input.apply(move change, mut cmds)
+}
+
+priv fn rejection_words(rejection: FileRejection) -> str {
+    let words = [match reason { .Other(own) => own.clone(), .FileType => "file-type", .FileTooLarge => "file-too-large", .FileTooSmall => "file-too-small", .TooManyFiles => "too-many-files" } for reason in rejection.reasons]
+    "no ${rejection.file.name} ${std.text.join(words, "+")}"
+}
+
+priv fn drag_word(status: Option<DragStatus>) -> str {
+    match status {
+        .None => "-"
+        .Some(.Accept) => "accept"
+        .Some(.Reject) => "reject"
+    }
+}
+
+test "a file input does what UI SDK's does" {
+    let cases = provide { std.sys.Host } { recorded_cases("file_input")? }
+    let found = ""
+    for one in cases {
+        provide { Places.Live } {
+            provide { Desk } {
+                found.push(first_difference(one, FileInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let focus = focused_name(w.page, w.scene, ["before", "trigger", "item0", "item1", "item2", "field", "after"])
+                    let names = file_names(w.page.input.files)
+                    let events = joined(w.page.log, "; ")
+                    w.page.log.clear()
+                    "${if names.is_empty() { "-" } else { names }} | $focus | ${drag_word(w.page.input.drag_over("zone"))},${drag_word(w.page.inner.drag_over("inner"))} | $events | ${take_said(mut w)}"
+                })
+            }
+        }
+    }
+    std.test.assert_msg(found.is_empty(), found)
+}
