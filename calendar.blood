@@ -178,6 +178,7 @@ pub struct Calendar.Change {
     pub reason: Reason
     pub source: Source
     priv next: Calendar
+    priv completes: bool = false
     priv turns_to_focus: bool = false
     priv has_focus: bool = false
     priv lands_on: Option<std.time.Date> = .None
@@ -191,7 +192,7 @@ pub fn Calendar.new(name: str, today: std.time.Date) -> Calendar {
 
 /// The months shown, like "October 2026" or "October – November 2026".
 pub fn Calendar.heading(c: Calendar) -> str {
-    let first = c.first_month()
+    let first = calendar_month(c)
     let last = std.time.add_months(first, c.months.to_i64() - 1)
     if first == last { return month_and_year(first, c.month_format) }
     let from = if first.year == last.year { month_name(first, c.month_format) } else { month_and_year(first, c.month_format) }
@@ -200,7 +201,7 @@ pub fn Calendar.heading(c: Calendar) -> str {
 
 /// One of the months shown, counted from 0, like "October 2026".
 pub fn Calendar.month_label(c: Calendar, offset: u64) -> str {
-    month_and_year(std.time.add_months(c.first_month(), offset.to_i64()), c.month_format)
+    month_and_year(std.time.add_months(calendar_month(c), offset.to_i64()), c.month_format)
 }
 
 /// The heads of a grid's columns.
@@ -213,7 +214,7 @@ pub fn Calendar.weekdays(c: Calendar) -> Vec<CalendarWeekday> {
 /// The weeks of one of the months shown, counted from 0. No date shows twice: only the first month
 /// has days of the month before it, and only the last one days of the month after it.
 pub fn Calendar.weeks(c: Calendar, offset: u64) -> Vec<Vec<CalendarCell>> {
-    let month = std.time.add_months(c.first_month(), offset.to_i64())
+    let month = std.time.add_months(calendar_month(c), offset.to_i64())
     [[c.cell(date, month, offset) for date in week] for week in month_grid(month, c.week_starts_on, c.has_fixed_weeks)]
 }
 
@@ -223,7 +224,7 @@ pub fn Calendar.day_state(c: Calendar, date: std.time.Date) -> CalendarDay {
     CalendarDay {
         selected: if range is .Some(_) { is_inside } else { !(c.mode is .Range) && c.values.contains(date) }
         today: date == c.today
-        disabled: c.disabled || c.is_blocked(date) || c.is_refused_end(date)
+        disabled: c.disabled || calendar_blocks(c, date) || c.is_refused_end(date)
         unavailable: c.is_unavailable(date)
         range_start: is_first
         range_end: is_last
@@ -234,7 +235,7 @@ pub fn Calendar.day_state(c: Calendar, date: std.time.Date) -> CalendarDay {
 
 /// Whether there are months to turn to, to draw a step as disabled while there are none.
 pub fn Calendar.can_step(c: Calendar, step: CalendarStep) -> bool {
-    let first = c.first_month()
+    let first = calendar_month(c)
     let is_at_end = match step {
         .Previous => c.min is .Some(min) && months_between(first, min) >= 0
         .Next => c.max is .Some(max) && months_between(first, max) < c.months.to_i64()
@@ -244,14 +245,14 @@ pub fn Calendar.can_step(c: Calendar, step: CalendarStep) -> bool {
 
 /// The twelve months, for a [[Select]]. The one shown is `month_choice`.
 pub fn Calendar.month_choices(c: Calendar) -> Vec<Item> {
-    let january = std.time.add_months(c.first_month(), 1 - c.first_month().month.to_i64())
+    let january = std.time.add_months(calendar_month(c), 1 - calendar_month(c).month.to_i64())
     let months = [std.time.add_months(january, at) for at in 0i64..12]
     [Item { value: "${month.month.to_i64()}", label: month_name(month, c.month_format), disabled: c.kept_month(month) != month } for month in months]
 }
 
 /// The years from `min` to `max`, for a [[Select]]. Without them, ten on either side of the year shown.
 pub fn Calendar.year_choices(c: Calendar) -> Vec<Item> {
-    let year = c.first_month().year
+    let year = calendar_month(c).year
     let from = std.num.min(year, if c.min is .Some(min) { min.year } else { year - 10 })
     let to = std.num.max(year, if c.max is .Some(max) { max.year } else { year + 10 })
     [Item { value: "$one", label: "$one" } for one in from..=to]
@@ -259,12 +260,12 @@ pub fn Calendar.year_choices(c: Calendar) -> Vec<Item> {
 
 /// The `value` of the month shown first in [[Calendar.month_choices]].
 pub fn Calendar.month_choice(c: Calendar) -> str {
-    "${c.first_month().month.to_i64()}"
+    "${calendar_month(c).month.to_i64()}"
 }
 
 /// The `value` of the year shown first in [[Calendar.year_choices]].
 pub fn Calendar.year_choice(c: Calendar) -> str {
-    "${c.first_month().year}"
+    "${calendar_month(c).year}"
 }
 
 /// The date that Tab goes to, once the calendar is drawn.
@@ -278,7 +279,7 @@ pub fn Calendar.focused(c: Calendar) -> Option<std.time.Date> needs { Places } {
 /// Makes the part drawn last the grid of one of the months shown, counted from 0. Its days are
 /// drawn inside it.
 pub fn Calendar.grid<Msg>(c: Calendar, mut v: ui.View<Msg>, offset: u64, wrap: (move Calendar.Event) -> Msg) needs { Places } {
-    v.describe_label(format_date(std.time.add_months(c.first_month(), offset.to_i64()), .Month))
+    v.describe_label(format_date(std.time.add_months(calendar_month(c), offset.to_i64()), .Month))
     let held = std.text.join([format_date(date, .Long, c.pattern) for date in c.values], ", ")
     note_part(last_part(v)) { mut note => note.held = .Some(HeldNote { words: held.clone(), is_range: c.mode is .Range }) }
     if c.disabled { return }
@@ -294,7 +295,7 @@ pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, w
     v.describe(ui.SELECTABLE | selected | (if c.disabled { ui.DISABLED } else { 0u8 }), "")
     if c.disabled { return }
     c.roving().join(mut v, RovingItem {
-        key: std.time.format_date(date), focusable: !cell.outside, preferred: date == c.preferred()
+        key: std.time.format_date(date), focusable: !cell.outside, preferred: date == calendar_stop(c)
     })
     v.on_click(wrap(.Activated { cell }))
     let is_right_to_left = v.rtl()
@@ -335,7 +336,7 @@ pub fn Calendar.propose(c: Calendar, move event: Calendar.Event) -> Calendar.Cha
         }
         .Step { step, source } => {
             let by = if c.page_by is .Page { c.months.to_i64() } else { 1 }
-            if c.can_step(step) { change.month = .Some(std.time.add_months(c.first_month(), if step is .Next { by } else { -by })) }
+            if c.can_step(step) { change.month = .Some(std.time.add_months(calendar_month(c), if step is .Next { by } else { -by })) }
             change.source = source
             if !(source is .Programmatic) { change.reason = if step is .Next { .NextPress } else { .PreviousPress } }
         }
@@ -343,16 +344,16 @@ pub fn Calendar.propose(c: Calendar, move event: Calendar.Event) -> Calendar.Cha
         .Year { value } => change.choose_month(value, c.year_choice(), 12)
         .Select { values } => {
             let dates = in_date_order(values)
-            if c.can_pick(dates) && dates != c.values { change.values = .Some(dates) }
+            if calendar_can_pick(c, dates) && dates != c.values { change.values = .Some(dates) }
         }
-        .Focus { date } => change.move_to(c.kept(date))
+        .Focus { date } => change.move_to(calendar_kept(c, date))
     }
     change
 }
 
 /// Carries out what [[Calendar.propose]] returned.
 pub fn Calendar.apply<Msg>(mut c: Calendar, change: Calendar.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    let (before, focused) = (c.first_month(), c.focused())
+    let (before, focused) = (calendar_month(c), c.focused())
     let is_refused = change.turns_to_focus && change.focused is .None
     let is_unfinished = change.reason is .ItemPress && c.anchor is .Some(_) && change.anchor is .None
     c = change.next.clone()
@@ -367,7 +368,7 @@ pub fn Calendar.apply<Msg>(mut c: Calendar, change: Calendar.Change, mut cmds: u
         c.pointed = if change.source is .Mouse { anchor } else { .None }
     }
     if change.reason is .ListNavigation && c.anchor is .Some(_) && change.focused is .Some(date) { c.range_goal = .Some(date) }
-    let has_turned = c.first_month() != before
+    let has_turned = calendar_month(c) != before
     if has_turned { Places.announce(c.heading(), .Polite) }
     let was_inside = Places.focused_group() == .Some(ui.key(c.name))
     let kept: Option<std.time.Date> = if has_turned && was_inside && focused is .Some(date) && c.shows(date) { focused } else { change.lands_on }
@@ -420,7 +421,7 @@ priv fn Calendar.Change.on_day(mut change: Calendar.Change, cell: CalendarCell, 
             change.source = .Keyboard
         }
         .Key { key, .. } => {
-            let to = change.next.kept(date_for_key(date, key, input.mods.shift, is_right_to_left, change.next.week_starts_on))
+            let to = calendar_kept(change.next, date_for_key(date, key, input.mods.shift, is_right_to_left, change.next.week_starts_on))
             change.reason = .ListNavigation
             change.source = .Keyboard
             change.move_to(to)
@@ -438,7 +439,7 @@ priv fn Calendar.Change.pick(mut change: Calendar.Change, date: std.time.Date, s
     change.reason = .ItemPress
     change.source = source
     let c = change.next.clone()
-    if c.read_only || c.is_blocked(date) { return }
+    if c.read_only || calendar_blocks(c, date) { return }
     let next = c.values.clone()
     match c.mode {
         .Single => next = if c.deselectable && next.contains(date) { [] } else { [date] }
@@ -451,7 +452,7 @@ priv fn Calendar.Change.pick(mut change: Calendar.Change, date: std.time.Date, s
                 change.anchor = .Some(.Some(date))
                 return
             }
-            let .Some((first, last)) = c.range_to(anchor, date) else {
+            let .Some((first, last)) = calendar_range_to(c, anchor, date) else {
                 change.next.range_goal = .Some(date)
                 return
             }
@@ -459,6 +460,7 @@ priv fn Calendar.Change.pick(mut change: Calendar.Change, date: std.time.Date, s
             next = [first, last]
         }
     }
+    change.completes = true
     if next != c.values { change.values = .Some(next) }
 }
 
@@ -469,13 +471,13 @@ priv fn Calendar.Change.move_to(mut change: Calendar.Change, date: std.time.Date
     }
     change.focused = .Some(date)
     change.turns_to_focus = true
-    let month = change.next.month_showing(date)
-    if month != change.next.first_month() { change.month = .Some(month) }
+    let month = calendar_month_showing(change.next, date)
+    if month != calendar_month(change.next) { change.month = .Some(month) }
 }
 
 priv fn Calendar.Change.choose_month(mut change: Calendar.Change, chosen: str, shown: str, months: i64) {
     change.reason = .SelectChange
-    let first = change.next.first_month()
+    let first = calendar_month(change.next)
     let by = (std.num.parse_i64(chosen) ?? 0) - (std.num.parse_i64(shown) ?? 0)
     let month = change.next.kept_month(std.time.add_months(first, by * months))
     if month != first { change.month = .Some(month) }
@@ -485,25 +487,25 @@ priv fn Calendar.roving(c: Calendar) -> RovingFocus {
     RovingFocus { name: c.name.clone() }
 }
 
-priv fn Calendar.first_month(c: Calendar) -> std.time.Date {
-    let selected = if c.values.is_empty() { c.kept(c.today) } else { c.values[0] }
+priv fn calendar_month(c: Calendar) -> std.time.Date {
+    let selected = if c.values.is_empty() { calendar_kept(c, c.today) } else { c.values[0] }
     start_of_month(c.month ?? selected)
 }
 
 priv fn Calendar.last_date(c: Calendar) -> std.time.Date {
-    std.time.add_days(std.time.add_months(c.first_month(), c.months.to_i64()), -1)
+    std.time.add_days(std.time.add_months(calendar_month(c), c.months.to_i64()), -1)
 }
 
 priv fn Calendar.shows(c: Calendar, date: std.time.Date) -> bool {
-    date >= c.first_month() && date <= c.last_date()
+    date >= calendar_month(c) && date <= c.last_date()
 }
 
 priv fn Calendar.offers(c: Calendar, date: std.time.Date) -> bool {
-    c.shows(date) && !c.is_blocked(date)
+    c.shows(date) && !calendar_blocks(c, date)
 }
 
-priv fn Calendar.month_showing(c: Calendar, date: std.time.Date) -> std.time.Date {
-    let (first, count) = (c.first_month(), c.months.to_i64())
+priv fn calendar_month_showing(c: Calendar, date: std.time.Date) -> std.time.Date {
+    let (first, count) = (calendar_month(c), c.months.to_i64())
     let offset = months_between(first, date)
     if c.shows(date) { return first }
     std.time.add_months(first, if c.page_by is .Page { std.i64.div_floor(offset, count) * count } else if offset < 0 { offset } else { offset - count + 1 })
@@ -524,18 +526,18 @@ priv fn Calendar.takes(c: Calendar, key: ui.KeyIn, mods: ui.Mods) -> bool {
     }
 }
 
-priv fn Calendar.preferred(c: Calendar) -> std.time.Date {
+priv fn calendar_stop(c: Calendar) -> std.time.Date {
     for date in c.values { if c.offers(date) { return date } }
     if c.offers(c.today) { return c.today }
-    let date = c.kept(c.first_month())
+    let date = calendar_kept(c, calendar_month(c))
     while date <= c.last_date() {
         if c.offers(date) { return date }
         date = std.time.add_days(date, 1)
     }
-    c.kept(c.first_month())
+    calendar_kept(c, calendar_month(c))
 }
 
-priv fn Calendar.kept(c: Calendar, date: std.time.Date) -> std.time.Date {
+priv fn calendar_kept(c: Calendar, date: std.time.Date) -> std.time.Date {
     if c.min is .Some(min) && date < min { min } else if c.max is .Some(max) && date > max { max } else { date }
 }
 
@@ -544,10 +546,10 @@ priv fn Calendar.kept_month(c: Calendar, month: std.time.Date) -> std.time.Date 
 }
 
 priv fn Calendar.is_within(c: Calendar, date: std.time.Date) -> bool {
-    c.kept(date) == date
+    calendar_kept(c, date) == date
 }
 
-priv fn Calendar.is_blocked(c: Calendar, date: std.time.Date) -> bool {
+priv fn calendar_blocks(c: Calendar, date: std.time.Date) -> bool {
     !c.is_within(date) || c.is_unavailable(date)
 }
 
@@ -566,29 +568,29 @@ priv fn DateMatcher.matches(m: DateMatcher, date: std.time.Date) -> bool {
     }
 }
 
-priv fn Calendar.can_pick(c: Calendar, dates: [std.time.Date]) -> bool {
+priv fn calendar_can_pick(c: Calendar, dates: [std.time.Date]) -> bool {
     if c.read_only { return false }
-    for date in dates { if c.is_blocked(date) { return false } }
+    for date in dates { if calendar_blocks(c, date) { return false } }
     match c.mode {
         .Single => dates.len() <= 1
         .Multiple => true
-        .Range => dates.is_empty() || (dates.len() == 2 && c.range_to(dates[0], dates[1]) is .Some(_))
+        .Range => dates.is_empty() || (dates.len() == 2 && calendar_range_to(c, dates[0], dates[1]) is .Some(_))
     }
 }
 
 priv fn Calendar.shown_range(c: Calendar) -> Option<(std.time.Date, std.time.Date)> {
     if c.anchor is .Some(anchor) {
-        let goal = c.range_to(anchor, c.range_goal ?? anchor)
+        let goal = calendar_range_to(c, anchor, c.range_goal ?? anchor)
         return .Some(goal ?? (anchor, anchor))
     }
     if c.mode is .Range && c.values.len() == 2 { .Some((c.values[0], c.values[1])) } else { .None }
 }
 
 priv fn Calendar.is_refused_end(c: Calendar, date: std.time.Date) -> bool {
-    c.anchor is .Some(anchor) && date != anchor && c.range_to(anchor, date) is .None
+    c.anchor is .Some(anchor) && date != anchor && calendar_range_to(c, anchor, date) is .None
 }
 
-priv fn Calendar.range_to(c: Calendar, anchor: std.time.Date, date: std.time.Date) -> Option<(std.time.Date, std.time.Date)> {
+priv fn calendar_range_to(c: Calendar, anchor: std.time.Date, date: std.time.Date) -> Option<(std.time.Date, std.time.Date)> {
     let (first, last) = if date < anchor { (date, anchor) } else { (anchor, date) }
     let length = (std.time.days_from_civil(last) - std.time.days_from_civil(first) + 1).to_u64()
     if c.min_days is .Some(fewest) && length < fewest { return .None }
