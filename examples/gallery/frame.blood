@@ -17,7 +17,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
 
 fn here(s: State) -> Page { page_named(s.at) ?? PAGES[0].clone() }
 
-fn side(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+fn side(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.col("side", ui.Box { w: .Fixed { pt: SIDE_WIDTH }, h: .Fill, style: v.style(ui.Style { bg: look.color(0x161618) }) }) { mut v =>
         v.col("top", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: 12.0, top: 12.0 + sinew.Places.title_bar_height(), right: 12.0, bottom: 8.0 } }) { mut v =>
             let field = look.field(mut v)
@@ -46,7 +46,7 @@ fn heading(mut v: ui.View<Msg>, group: str) {
     v.describe_heading()
 }
 
-fn entry(s: State, mut v: ui.View<Msg>, item: sinew.Item) needs { sinew.Places, sinew.System } {
+fn entry(s: State, mut v: ui.View<Msg>, item: sinew.Item) needs { sinew.Places } {
     let is_here = s.at == item.value
     let face = v.style(ui.Style { bg: if is_here { look.color(look.LIT) } else { .None }, hover_bg: look.color(if is_here { look.LIT } else { look.BUTTON }), radius: 6.0, pad: look.sides(10.0), focus_for: v.scope_id().child(item.value) })
     s.list.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, style: face }, { move event => .List(event) }) { mut v =>

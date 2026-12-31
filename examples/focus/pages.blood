@@ -169,7 +169,7 @@ pub fn steps(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
 }
 
-pub fn results(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn results(s: State, mut v: ui.View<Msg>) {
     let square: ui.Sizing = .Fixed { pt: 46.0 }
     v.row("results", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 4.0 }) { mut v =>
         look.button(mut v, "previous", "‹", step_fill(false, s.results.can_step(.Previous)), square)

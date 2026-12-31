@@ -63,7 +63,7 @@ pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     toasts(mut v, s)
 }
 
-pub fn messages(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn messages(s: State, mut v: ui.View<Msg>) {
     v.row("toasts", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
         tell_button(mut v, "Save", .Tell { kind: "Saved" })
         tell_button(mut v, "Delete a mail", .Tell { kind: "Deleted" })

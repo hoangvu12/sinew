@@ -112,7 +112,7 @@ pub fn read(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.terms.trigger(mut v) { move event => .Terms(event) }
 }
 
-pub fn calm(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { choice(mut v, "calm", "Less motion", s.calm) { move event => .Calm(event) } }
+pub fn calm(s: State, mut v: ui.View<Msg>) { choice(mut v, "calm", "Less motion", s.calm) { move event => .Calm(event) } }
 
 pub fn months(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     scrolling(s, mut v, .Months, ui.Box.fixed(520.0, 44.0)) { mut v =>

@@ -173,7 +173,7 @@ pub fn mail_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     last(s, mut v)
 }
 
-pub fn board_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { boxed(mut v, 460.0, 280.0) { mut v => board(s, mut v) } }
+pub fn board_box(s: State, mut v: ui.View<Msg>) { boxed(mut v, 460.0, 280.0) { mut v => board(s, mut v) } }
 
 pub fn notes_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { boxed(mut v, 400.0, 240.0) { mut v => notes(s, mut v) } }
 
@@ -205,7 +205,7 @@ fn action(mut v: ui.View<Msg>, s: State, name: str, side: sinew.SwipeSide, index
     s.swipe.action(mut v, name, side, index)
 }
 
-fn board(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+fn board(s: State, mut v: ui.View<Msg>) {
     v.stack("board", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(0x151517), clip_children: true }) }) { mut v =>
         for photo in s.photos {
             let box = s.resize.shown(photo)
@@ -296,7 +296,7 @@ pub fn lamp(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
 }
 
-pub fn guests(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn guests(s: State, mut v: ui.View<Msg>) {
     let square: ui.Sizing = .Fixed { pt: look.HEIGHT }
     v.row("guests", ui.Box { w: .Hug, align: .Center, gap: 10.0 }) { mut v =>
         look.button(mut v, "fewer", "−", if s.guests == 1 { .Off } else { .Plain }, square)
@@ -309,7 +309,7 @@ pub fn guests(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
 }
 
-pub fn clear(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn clear(s: State, mut v: ui.View<Msg>) {
     let is_held = s.clear.is_pressed()
     look.button(mut v, "clear", if is_held { "Keep holding…" } else { "Hold to clear the plan" }, if is_held { .Danger } else { .Plain }, .Fixed { pt: 180.0 })
     s.clear.bind(mut v) { move e => .Clear(e) }
