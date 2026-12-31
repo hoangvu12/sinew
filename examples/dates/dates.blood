@@ -192,7 +192,7 @@ fn month(mut v: ui.View<Msg>, calendar: sinew.Calendar, offset: u64, wrap: (move
     v.col("month $offset", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>
         v.row("weekdays", ui.Box { w: .Hug, h: .Hug }) { mut v =>
             for head in calendar.weekdays() {
-                v.row(head.name, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center }) { mut v => look.words(mut v, "name", head.label, look.MUTED, 12.0) }
+                v.row(head.name, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center }) { mut v => v.text_box("name", head.label, .Hug, .Fixed { pt: 24.0 }, look.ink(mut v, look.MUTED, 12.0)) }
                 v.describe_label(head.name)
             }
         }

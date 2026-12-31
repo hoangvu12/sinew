@@ -347,7 +347,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left.
-- On Linux, Arabic and Hebrew text that wraps shows its lines from bottom to top, and the feet of some Arabic letters are cut off.
+- On Linux, Arabic and Hebrew text that wraps shows its lines from bottom to top. Blood also cuts the feet of Arabic letters off when their box is as low as the line. Give the box more height, as the weekdays in [the dates page](../examples/dates/dates.blood) do.
 - A read-only text field can't be selected or copied.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken. As a pasted picture only PNG is read, on a Mac also TIFF.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
