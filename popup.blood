@@ -408,7 +408,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
     if p.phase is .Closed { return }
     Places.draw_popup(p)
     let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
-    let cover = ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full, direction: .LeftToRight }) }
+    let cover = ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full && !has_holes(p), direction: .LeftToRight }) }
     let shown = ui.Style { direction, opacity: if p.anchor is .Window { .. } || popup_is_placed(p) { 1.0 } else { FAINTEST_FOCUSABLE } }
     let place = popup_place(p, mut v)
     let is_beside = !(p.anchor is .Window { .. })
@@ -455,7 +455,7 @@ priv fn has_command_key(mods: ui.Mods) -> bool {
 }
 
 priv fn has_holes(p: Popup) -> bool {
-    p.kind is .Menu && p.modal is .Pointer
+    p.kind is .Menu && keeps_press(p)
 }
 
 priv fn Popup.cover_page<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
