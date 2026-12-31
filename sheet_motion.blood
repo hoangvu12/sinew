@@ -1,0 +1,279 @@
+namespace sinew
+
+/// How a sheet moves. The numbers it starts with are fitted to the sheets of iOS.
+@derive(Copy, Eq)
+pub struct SheetPhysics {
+    /// The spring that takes it to its place.
+    pub spring: motion.Spring = motion.Spring { duration: 0.34, bounce: 0.0 }
+    /// The spring after a throw, which goes a little too far.
+    pub throw_spring: motion.Spring = motion.Spring { duration: 0.34, bounce: 0.12 }
+    /// How much speed a throw keeps every millisecond, which tells where it would stop.
+    pub projection_rate: f64 = 0.99
+    /// Let go slower than this, in points per millisecond, it goes to the nearest place.
+    pub min_fling_velocity: f32 = 0.5
+    /// Whether a throw can pass a place to rest.
+    pub skip_snap_points: bool = true
+    /// How much it gives past its last place, as the coefficient of [[rubber_band]].
+    pub rubber_band: f32 = 1.9
+    /// The most it gives. `.None` for the size of what it moves in.
+    pub rubber_band_dimension: Option<f32> = .Some(24.0)
+    /// How far the mouse goes before it moves the sheet.
+    pub slop: f32 = 4.0
+    /// How far back moves count for the speed it is let go at.
+    pub velocity_horizon: std.time.Duration = std.time.millis(70)
+}
+
+@derive(Eq)
+struct Snapper {
+    phase: SnapPhase = .Idle
+    extent: f32 = 0.0
+    resting: Option<u64> = .None
+}
+
+@derive(Copy, Eq)
+enum SnapPhase {
+    Idle
+    Pending { across: f32, along: f32 }
+    Dragging(SnapDrag)
+    Scrolling { last: f32 }
+    Settling(SnapSettle)
+}
+
+@derive(Copy, Eq)
+struct SnapDrag {
+    anchor: f32
+    anchor_extent: f32
+    last: f32
+    caught: Option<SnapCaught> = .None
+}
+
+@derive(Copy, Eq)
+struct SnapCaught {
+    index: u64
+    across: f32
+    along: f32
+}
+
+@derive(Copy, Eq)
+struct SnapSettle {
+    target: Option<u64>
+    to: f32
+    velocity: f32
+    spring: motion.Spring
+    start_ns: Option<u64> = .None
+}
+
+@derive(Eq)
+struct SnapRoom {
+    extents: Vec<f32>
+    dimension: f32
+    closed: f32 = 0.0
+    is_dismissible: bool = false
+    expands_on_scroll: bool = false
+    physics: SheetPhysics
+}
+
+@derive(Copy, Eq)
+struct SnapRelease {
+    index: Option<u64> = .None
+    is_dismissed: bool = false
+    is_refused: bool = false
+}
+
+priv const NUDGE_VELOCITY: f32 = 1.0
+
+fn Snapper.resting_at(index: u64, extent: f32) -> Snapper {
+    Snapper { extent, resting: .Some(index) }
+}
+
+fn Snapper.is_dragging(s: Snapper) -> bool { s.phase is .Dragging(_) }
+
+fn Snapper.is_settling(s: Snapper) -> bool { s.phase is .Settling(_) }
+
+fn Snapper.is_held(s: Snapper) -> bool { s.phase is .Pending { .. } | .Dragging(_) | .Scrolling { .. } }
+
+fn Snapper.is_waiting(s: Snapper) -> bool { s.phase is .Settling(settle) && settle.start_ns is .None }
+
+fn Snapper.target(s: Snapper) -> Option<u64> {
+    if s.phase is .Settling(settle) { settle.target } else { s.resting }
+}
+
+fn Snapper.pose(s: Snapper, now_ns: u64) -> motion.Pose {
+    let .Settling(settle) = s.phase else { return motion.Pose { x: s.extent, v: 0.0 } }
+    let start = settle.start_ns ?? now_ns
+    let elapsed = (std.num.max(now_ns, start) - start).to_f32() / 1.0e9
+    if elapsed >= s.settle_time() { return motion.Pose { x: settle.to, v: 0.0 } }
+    motion.pose(s.segment(settle), elapsed)
+}
+
+priv fn Snapper.segment(s: Snapper, settle: SnapSettle) -> motion.Segment {
+    motion.segment(settle.spring, s.extent, settle.velocity * 1000.0, settle.to)
+}
+
+fn Snapper.settle_time(s: Snapper) -> f32 {
+    let .Settling(settle) = s.phase else { return 0.0 }
+    if std.f32.abs(settle.to - s.extent) < 0.5 && settle.velocity == 0.0 { return 0.0 }
+    motion.settle_within(s.segment(settle), 0.5, 20.0)
+}
+
+fn Snapper.start(mut s: Snapper, now_ns: u64) {
+    if s.phase is .Settling(settle) { s.phase = .Settling(SnapSettle { start_ns: .Some(now_ns), ..settle }) }
+}
+
+fn Snapper.settled(mut s: Snapper) {
+    if s.phase is .Settling(settle) { s = Snapper { extent: settle.to, resting: settle.target } }
+}
+
+fn Snapper.down(mut s: Snapper, across: f32, along: f32, now_ns: u64, room: SnapRoom) {
+    match s.phase {
+        .Idle => if s.resting is .Some(_) { s.phase = .Pending { across, along } }
+        .Settling(settle) => if settle.target is .Some(index) {
+            s.extent = s.pose(now_ns).x
+            s.phase = .Dragging(SnapDrag { anchor: along, anchor_extent: room.finger_at(s.extent), last: along, caught: .Some(SnapCaught { index, across, along }) })
+        }
+        _ => ()
+    }
+}
+
+fn Snapper.move_to(mut s: Snapper, across: f32, along: f32, is_content_at_start: Option<bool>, room: SnapRoom) {
+    match s.phase {
+        .Pending { across: from_across, along: from_along } => {
+            let (dx, dy) = (across - from_across, along - from_along)
+            if std.num.max(std.f32.abs(dx), std.f32.abs(dy)) < room.physics.slop { return }
+            if std.f32.abs(dx) > std.f32.abs(dy) {
+                s.phase = .Idle
+                return
+            }
+            if is_content_at_start is .Some(is_at_start) && !(if dy < 0.0 { s.extent < room.largest() - 0.5 && room.expands_on_scroll } else { is_at_start }) {
+                s.phase = .Scrolling { last: along }
+                return
+            }
+            let anchor = from_along + (if dy < 0.0 { -room.physics.slop } else { room.physics.slop })
+            s.phase = .Dragging(SnapDrag { anchor, anchor_extent: s.extent, last: along })
+            s.extent = room.shown_at(s.extent + anchor - along)
+        }
+        .Scrolling { last } => s.phase = if along > last && is_content_at_start == .Some(true) { .Dragging(SnapDrag { anchor: along, anchor_extent: s.extent, last: along }) } else { .Scrolling { last: along } }
+        .Dragging(drag) => {
+            let is_let_go = drag.caught is .Some(caught) && std.num.max(std.f32.abs(across - caught.across), std.f32.abs(along - caught.along)) >= room.physics.slop
+            s.extent = room.shown_at(drag.anchor_extent + drag.anchor - along)
+            s.phase = .Dragging(SnapDrag { last: along, caught: if is_let_go { .None } else { drag.caught }, ..drag })
+        }
+        _ => ()
+    }
+}
+
+fn Snapper.up(mut s: Snapper, velocity: f32, room: SnapRoom) -> SnapRelease {
+    let .Dragging(drag) = s.phase else {
+        if s.phase is .Pending { .. } | .Scrolling { .. } { s.phase = .Idle }
+        return SnapRelease {}
+    }
+    if drag.caught is .Some(caught) {
+        s.resting = .Some(caught.index)
+        s.settle_to(.Some(caught.index), 0.0, room)
+        return SnapRelease {}
+    }
+    let speed = -velocity * room.slope_at(s.extent)
+    let places: Vec<f32> = [0.0]
+    for extent in room.extents { places.push(extent) }
+    let chosen = room.physics.choose(places, s.extent, speed)
+    if chosen == 0 && room.is_dismissible {
+        s.settle_to(.None, speed, room)
+        return SnapRelease { is_dismissed: true }
+    }
+    let is_refused = !room.is_dismissible && room.physics.choose(places, drag.anchor_extent + drag.anchor - drag.last, -velocity) == 0
+    let index = if is_refused { 0 } else { std.num.max(chosen, 1) - 1 }
+    s.settle_to(.Some(index), speed, room)
+    SnapRelease { index: .Some(index), is_refused }
+}
+
+fn Snapper.go(mut s: Snapper, target: Option<u64>, now_ns: u64, room: SnapRoom) {
+    if s.is_dragging() && target is .Some(_) { return }
+    let pose = s.pose(now_ns)
+    s.extent = pose.x
+    s.settle_to(target, pose.v / 1000.0, room)
+}
+
+fn Snapper.fit(mut s: Snapper, target: u64, size: f32, now_ns: u64, room: SnapRoom) {
+    if !s.is_settling() {
+        s.extent = std.num.min(s.extent, size)
+        if std.f32.abs(room.extents[target] - s.extent) < 0.5 {
+            s = Snapper.resting_at(target, room.extents[target])
+            return
+        }
+    }
+    s.go(.Some(target), now_ns, room)
+}
+
+fn Snapper.nudge(mut s: Snapper, room: SnapRoom) {
+    if s.phase is .Idle && s.resting is .Some(index) { s.settle_to(.Some(index), -NUDGE_VELOCITY, room) }
+}
+
+priv fn Snapper.settle_to(mut s: Snapper, target: Option<u64>, velocity: f32, room: SnapRoom) {
+    let physics = room.physics
+    if s.extent <= 0.0 { s.extent = room.closed }
+    s.phase = .Settling(SnapSettle {
+        target, velocity
+        to: if target is .Some(index) { room.extents[index] } else { room.closed }
+        spring: if std.f32.abs(velocity) >= physics.min_fling_velocity { physics.throw_spring } else { physics.spring }
+    })
+}
+
+fn SnapRoom.largest(r: SnapRoom) -> f32 { r.extents[r.extents.len() - 1] }
+
+priv fn SnapRoom.shown_at(r: SnapRoom, finger: f32) -> f32 {
+    let (largest, smallest) = (r.largest(), r.extents[0])
+    if finger > largest { return largest + r.band(finger - largest) }
+    if r.is_dismissible { return std.num.max(0.0, finger) }
+    if finger < smallest { smallest - r.band(smallest - finger) } else { finger }
+}
+
+priv fn SnapRoom.band(r: SnapRoom, overshoot: f32) -> f32 {
+    rubber_band(overshoot, r.band_size(), r.physics.rubber_band)
+}
+
+priv fn SnapRoom.band_size(r: SnapRoom) -> f32 { r.physics.rubber_band_dimension ?? r.dimension }
+
+priv fn SnapRoom.stretch_at(r: SnapRoom, extent: f32) -> f32 {
+    let (largest, smallest) = (r.largest(), r.extents[0])
+    if extent > largest { extent - largest } else if !r.is_dismissible && extent < smallest { extent - smallest } else { 0.0 }
+}
+
+priv fn SnapRoom.pull_of(r: SnapRoom, stretch: f32) -> f32 {
+    let size = r.band_size()
+    (1.0 / (1.0 - std.num.min(stretch / size, 0.999999)) - 1.0) * size / r.physics.rubber_band
+}
+
+priv fn SnapRoom.finger_at(r: SnapRoom, extent: f32) -> f32 {
+    let stretch = r.stretch_at(extent)
+    if stretch == 0.0 { return extent }
+    extent - stretch + (if stretch > 0.0 { r.pull_of(stretch) } else { -r.pull_of(-stretch) })
+}
+
+priv fn SnapRoom.slope_at(r: SnapRoom, extent: f32) -> f32 {
+    let stretch = std.f32.abs(r.stretch_at(extent))
+    if stretch == 0.0 { return 1.0 }
+    let base = r.pull_of(stretch) * r.physics.rubber_band / r.band_size() + 1.0
+    r.physics.rubber_band / (base * base)
+}
+
+priv fn SheetPhysics.choose(p: SheetPhysics, places: Vec<f32>, extent: f32, velocity: f32) -> u64 {
+    if std.f32.abs(velocity) < p.min_fling_velocity { return nearest_place(places, extent) }
+    let next = place_beyond(places, extent, velocity > 0.0)
+    let chosen = nearest_place(places, extent + project_distance(velocity, p.projection_rate))
+    let is_behind = if velocity > 0.0 { places[chosen] <= extent + 0.5 } else { places[chosen] >= extent - 0.5 }
+    let .Some(first) = next else { return chosen }
+    if is_behind || !p.skip_snap_points { first } else { chosen }
+}
+
+fn nearest_place(places: Vec<f32>, extent: f32) -> u64 {
+    let best: u64 = 0
+    for i in 1..places.len() { if std.f32.abs(places[i] - extent) < std.f32.abs(places[best] - extent) { best = i } }
+    best
+}
+
+priv fn place_beyond(places: Vec<f32>, extent: f32, is_up: bool) -> Option<u64> {
+    if is_up { return places.find_index { place => place > extent + 0.5 } }
+    let found: Option<u64> = .None
+    for i in 0..places.len() { if places[i] < extent - 0.5 { found = .Some(i) } }
+    found
+}

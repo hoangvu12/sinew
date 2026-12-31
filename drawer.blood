@@ -1,0 +1,560 @@
+namespace sinew
+
+/// Where a drawer can rest, counted from the edge it comes from. None is larger than the drawer.
+@derive(Copy, Eq, Show)
+pub enum SnapPoint {
+    /// As large as it is.
+    Content
+    /// A share of the window, up to 1.
+    Share { of: f32 }
+    Points { pt: f32 }
+}
+
+/// What a press or a key on a drawer's handle does.
+@derive(Copy, Eq, Hash, Show)
+pub enum DrawerStep {
+    /// To the next larger place to rest, and from the largest to the smallest.
+    Cycle
+    Expand
+    Collapse
+    First
+    Last
+}
+
+/// What happened to a drawer. Hand it to [[Drawer.on]].
+@derive(Eq)
+pub enum Drawer.Event {
+    Popup(Popup.Event)
+    /// The mouse on the drawer. `is_content_at_start` is given on content that scrolls.
+    Drag { input: ui.InputEvent, is_handle: bool, is_content_at_start: Option<bool> }
+    Step { step: DrawerStep }
+    Noticed
+    Settled { turn: u64 }
+}
+
+/// What a drawer wants to change. Set `snap` to `.None` to keep it where it rests, and
+/// `popup.open` to keep it open or closed.
+@derive(Eq)
+pub struct Drawer.Change {
+    /// Whether it opens or closes, with `.Swipe` as a reason too, and which closing was refused.
+    pub popup: Popup.Change
+    /// The place it goes to.
+    pub snap: Option<SnapPoint> = .None
+    /// `.Swipe`, `.HandlePress`, `.HandleKey` or `.ContentResize`.
+    pub snap_reason: Reason = .Imperative
+    priv next: Drawer
+    priv asks_to_move: bool = false
+    priv settles_in: Option<std.time.Duration> = .None
+}
+
+/// A sheet that slides in from an edge of the window. The mouse drags it between the places it can
+/// rest at, and out again.
+@derive(Eq)
+pub struct Drawer {
+    /// What makes it a dialog: its triggers, what closes it and where focus goes. Another kind of
+    /// popup shows as a sheet when it is put here.
+    pub popup: Popup
+    pub side: Side = .Bottom
+    pub snap_points: Vec<SnapPoint> = [.Content]
+    /// Where it opens, the first of `snap_points` by default.
+    pub default_snap: Option<SnapPoint> = .None
+    /// What it keeps the person from doing beside it.
+    pub modal: Modal = .Full
+    /// Resting here or lower, the page beside it stays usable and [[Drawer.dim]] is 0.
+    pub modal_above: Option<SnapPoint> = .None
+    /// Whether dragging content that scrolls makes the drawer larger first.
+    pub expand_on_scroll: bool = true
+    pub physics: SheetPhysics = SheetPhysics {}
+    priv snap: Option<SnapPoint> = .None
+    priv is_chosen: bool = false
+    priv is_interactive: bool = false
+    priv is_rising: bool = false
+    priv motion: Snapper = Snapper {}
+    priv drag: Drag = Drag {}
+    priv has_dragged: bool = false
+    priv speed: VelocityTracker = VelocityTracker {}
+    priv places: Vec<SnapPlace> = []
+    priv layout: DrawerLayout = DrawerLayout {}
+    priv turn: u64 = 0
+}
+
+@derive(Eq)
+priv struct SnapPlace {
+    name: SnapPoint
+    order: u64
+    points: Vec<SnapPoint>
+    extent: f32
+}
+
+@derive(Eq)
+priv struct DrawerLayout {
+    side: Side = .Bottom
+    points: Vec<SnapPoint> = []
+    size: f32 = 0.0
+    room: f32 = 0.0
+}
+
+/// What the window knows of a drawer that is drawn.
+@derive(Eq)
+pub struct DrawerDrawn {
+    priv popup: ui.Id
+    priv window: ui.Id
+    priv known: DrawerLayout
+    priv layout: DrawerLayout
+    priv motion: Snapper
+    priv largest: f32
+    priv parent: ui.Id = ui.Id.none()
+    priv now_ns: u64 = 0
+}
+
+priv const CLOSED_BELOW: f32 = -120.0
+priv const CLOSED_BESIDE: f32 = -32.0
+
+pub fn Drawer.new(name: str) -> Drawer {
+    Drawer { popup: dialog(name) }
+}
+
+pub fn Drawer.is_open(d: Drawer) -> bool { d.popup.is_open() }
+
+/// The place it rests at or is on its way to. Closed, the place it was told to open at next.
+pub fn Drawer.snap_point(d: Drawer) -> Option<SnapPoint> { d.snap }
+
+/// Moves it to one of its `snap_points`. Closed, it opens there the next time.
+pub fn Drawer.set_snap(mut d: Drawer, point: SnapPoint) needs { Places } {
+    d.snap = .Some(point)
+    if d.is_open() { d.go_to_snap() } else { d.is_chosen = true }
+}
+
+pub fn Drawer.is_dragging(d: Drawer) -> bool { d.motion.is_dragging() }
+
+/// Whether it rests at its largest place or is on its way there.
+pub fn Drawer.is_expanded(d: Drawer) -> bool { d.place_now() is .Some(at) && at + 1 == d.places.len() }
+
+pub fn Drawer.can_expand(d: Drawer) -> bool { d.place_now() is .Some(at) && at + 1 < d.places.len() }
+
+pub fn Drawer.can_collapse(d: Drawer) -> bool { d.place_now() is .Some(at) && at > 0 }
+
+/// Whether the page beside it is usable, because it rests at `modal_above` or lower.
+pub fn Drawer.is_interactive(d: Drawer) -> bool { d.is_interactive }
+
+/// How far it reaches into the window now.
+pub fn Drawer.extent<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
+    std.num.max(0.0, d.motion.pose(v.now_ns).x)
+}
+
+/// How far it is pulled past its own size now: the gap at the edge, for a style that fills it.
+pub fn Drawer.overshoot<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
+    std.num.max(0.0, d.extent(v) - d.layout.size)
+}
+
+/// How far it is out, from 0 to 1 at its largest place.
+pub fn Drawer.progress<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
+    share_between(d.extent(v), 0.0, d.extent_of(d.places.len() - 1))
+}
+
+/// How dark the page behind it is, from 0 to 1 at its smallest place, or at the one after
+/// `modal_above`.
+pub fn Drawer.dim<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
+    let .Some(below) = d.place_of(d.modal_above) else { return share_between(d.extent(v), 0.0, d.extent_of(0)) }
+    share_between(d.extent(v), d.extent_of(below), d.extent_of(below + 1))
+}
+
+/// How far it is between its last two places, from 0 to 1, for a page that steps back behind it.
+pub fn Drawer.expansion<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 {
+    let last = d.places.len() - 1
+    share_between(d.extent(v), if last == 0 { 0.0 } else { d.extent_of(last - 1) }, d.extent_of(last))
+}
+
+/// How far the drawers opened from inside this one are out, together, for one that steps back.
+pub fn Drawer.stack<Msg>(d: Drawer, v: ui.View<Msg>) -> f32 needs { Places } {
+    drawers_above(Places.drawers_drawn(), popup_content_id(d.popup), v.now_ns)
+}
+
+/// Whether to show popups as sheets: in a small window that is used by touch.
+pub fn matches_sheet<Msg>(mut v: ui.View<Msg>) -> bool needs { System } {
+    v.width() <= 640.0 && System.pointer_kind().pointer is .Coarse
+}
+
+/// Opens it from code.
+pub fn Drawer.open<Msg>(mut d: Drawer, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if d.is_open() { return }
+    d.rise()
+    d.popup.modal = d.modal_now()
+    d.popup.open(.None, mut cmds)
+}
+
+/// Closes it from code.
+pub fn Drawer.shut<Msg: std.Storable>(mut d: Drawer, mut cmds: ui.Cmds<Msg>, reason: Reason = .Imperative, wrap: (move Drawer.Event) -> Msg) needs { Places } {
+    if !d.is_open() { return }
+    d.popup.exit = d.sink()
+    d.popup.shut(mut cmds, reason) { move event => wrap(.Popup(event)) }
+    if d.popup.phase is .Closed { d.forget() }
+}
+
+/// What `event` would change, without changing it.
+pub fn Drawer.propose(d: Drawer, move event: Drawer.Event) -> Drawer.Change needs { Places } {
+    let change = Drawer.Change { popup: popup_unchanged(d.popup), next: d.clone() }
+    match move event {
+        .Popup(told) => change.popup = d.popup.propose(told)
+        .Drag { input, is_handle, is_content_at_start } => if d.is_open() { change.follow(input, is_handle, is_content_at_start) }
+        .Step { step } => if d.is_open() { change.step(step) }
+        .Noticed => change.notice()
+        .Settled { turn } => if turn == d.turn && !d.motion.is_waiting() {
+            change.next.motion.settled()
+            change.next.rest()
+        }
+    }
+    change
+}
+
+/// Carries out what [[Drawer.propose]] returned, and queues the timers it needs.
+pub fn Drawer.apply<Msg: std.Storable>(mut d: Drawer, move change: Drawer.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Drawer.Event) -> Msg) needs { Places } {
+    let Drawer.Change { popup, snap, next, asks_to_move, settles_in, .. } = move change
+    let was_open = d.is_open()
+    let is_swiped = popup.reason is .Swipe
+    d = next
+    if snap is .Some(_) { d.snap = snap }
+    if asks_to_move || (is_swiped && popup.open is .None) { d.go_to_snap() }
+    if popup.refused is .Some(reason) && !(reason is .Swipe) { d.motion.nudge(d.room()) }
+    if was_open && popup.open == .Some(false) { popup.next.exit = if is_swiped { seconds(d.motion.settle_time()) } else { d.sink() } }
+    if !was_open && popup.open == .Some(true) { d.rise() }
+    popup.next.modal = d.modal_now()
+    d.popup.apply(popup, mut cmds) { move event => wrap(.Popup(event)) }
+    if d.popup.phase is .Closed { d.forget() }
+    if settles_in is .Some(time) { cmds.after(time, wrap(.Settled { turn: d.turn })) }
+}
+
+/// [[Drawer.propose]] and [[Drawer.apply]] in one, for an app that refuses nothing.
+pub fn Drawer.on<Msg: std.Storable>(mut d: Drawer, move event: Drawer.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Drawer.Event) -> Msg) -> Drawer.Change needs { Places } {
+    let change = d.propose(move event)
+    d.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Makes the part drawn last open and close it, like [[Popup.trigger]].
+pub fn Drawer.trigger<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, payload: str = "", wrap: (move Drawer.Event) -> Msg) needs { Places } {
+    d.popup.trigger(mut v, payload) { move event => wrap(.Popup(event)) }
+}
+
+/// Makes the part drawn last close it, like [[Popup.close]].
+pub fn Drawer.close<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, value: str = "", wrap: (move Drawer.Event) -> Msg) needs { Places } {
+    d.popup.close(mut v, value) { move event => wrap(.Popup(event)) }
+}
+
+/// Dims the window behind it in the app's own `style`, as much as [[Drawer.dim]] says. Call it just
+/// before [[Drawer.content]].
+pub fn Drawer.backdrop<Msg>(d: Drawer, mut v: ui.View<Msg>, style: ui.Style) {
+    d.popup.backdrop(mut v, ui.Style { opacity: style.opacity * d.dim(v), ..style })
+}
+
+/// Draws the drawer in `box`, its size, padding and style, while it is open or closing. Call it as
+/// a direct child of [[layers]], a drawer inside another one after that one.
+pub fn Drawer.content<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, box: ui.Box, wrap: (move Drawer.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let p = d.popup.clone()
+    if p.phase is .Closed { return }
+    Places.draw_popup(p)
+    let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
+    let side = physical_side(d.side, v.rtl())
+    let extent = d.extent(v)
+    let (x, y): (ui.Justify, ui.Align) = if p.anchor is .Window { x, y } { (x, y) } else { (.Center, .Center) }
+    let window = v.open_col(p.name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full, direction: .LeftToRight }) })
+    p.bind_keys(mut v) { move event => wrap(.Popup(event)) }
+    v.key(drawer_key(popup_content_id(p)), ui.Mods {}, wrap(.Noticed))
+    if side is .Bottom { v.spacer("beside", .Fill, .Fixed { pt: v.height() - extent }) }
+    let frame = match side {
+        .Top => v.open_col(FRAME, ui.Box { w: .Fill, h: .Fixed { pt: extent }, justify: .End })
+        .Left => v.open_col(FRAME, ui.Box { w: .Fixed { pt: extent }, h: .Fill, align: .End })
+        .Right => v.open_row(FRAME, ui.Box { w: .Fill, h: .Fill })
+        _ => v.open_col(FRAME, ui.Box { w: .Fill })
+    }
+    if side is .Right { v.spacer("beside", .Fixed { pt: v.width() - extent }, .Fill) }
+    let line = v.open_row(LINE, if is_vertical(side) { ui.Box { w: .Fill, justify: x } } else { ui.Box { h: .Fill, align: y } })
+    v.col(CONTENT, ui.Box { w: if box.w is .Fill { .Fill } else { .Hug }, h: if box.h is .Fill { .Fill } else { .Hug }, style: v.style(ui.Style { direction }) }) { mut v =>
+        p.name_after_trigger(mut v)
+        v.col("surface", box) { mut v => body(mut v) }
+    }
+    if p.is_open() {
+        if p.kind is .Popover | .Dialog { v.describe_dialog() }
+        v.on_input { move input => if d.drag.wants(input) { .Send(wrap(.Drag { input, is_handle: false, is_content_at_start: .None })) } else if input.kind is .Down { .. } { .Take } else { .Pass } }
+    }
+    v.end(move line)
+    v.end(move frame)
+    v.end(move window)
+    if p.is_open() && keeps_press(p) { v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take } }
+    let layout = DrawerLayout { side, points: d.snap_points.clone() }
+    Places.draw_drawer(DrawerDrawn { popup: popup_content_id(p), window: popup_cover_id(p), known: d.layout.clone(), layout, motion: d.motion.clone(), largest: d.extent_of(d.places.len() - 1) })
+    if d.motion.is_settling() { Places.keep_drawing() }
+}
+
+/// Makes the part drawn last the handle: it drags the drawer, a press moves it to its next place,
+/// and the arrow keys, Home and End move it too.
+pub fn Drawer.handle<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, wrap: (move Drawer.Event) -> Msg) {
+    let side = physical_side(d.side, v.rtl())
+    v.on_click(wrap(.Step { step: .Cycle }))
+    v.on_input { move input =>
+        if d.drag.wants(input) { .Send(wrap(.Drag { input, is_handle: true, is_content_at_start: .None })) } else if handle_step(input, side) is .Some(step) { .Send(wrap(.Step { step })) } else { .Pass }
+    }
+}
+
+/// Lets the part drawn last, the content of `area` in the drawer, drag the drawer too. Content that
+/// is scrolled stays where it is, until it is back at its start.
+pub fn Drawer.scrolls<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, area: ScrollArea, wrap: (move Drawer.Event) -> Msg) needs { Places } {
+    let side = physical_side(d.side, v.rtl())
+    let axis: ScrollArea.Axis = if is_vertical(side) { .Vertical } else { .Horizontal }
+    let (before, after) = area.hidden(axis)
+    let is_forward = side is .Bottom || (!is_vertical(side) && (side is .Right) != v.rtl())
+    let is_content_at_start: Option<bool> = if area.overflows(axis) { .Some((if is_forward { before } else { after }) <= 0.5) } else { .None }
+    v.on_input { move input => if d.drag.wants(input) { .Send(wrap(.Drag { input, is_handle: false, is_content_at_start })) } else { .Pass } }
+}
+
+priv fn seconds(time: f32) -> std.time.Duration { std.time.millis(std.f32.ceil(time * 1000.0).to_i64()) }
+
+priv fn share_between(extent: f32, lower: f32, upper: f32) -> f32 {
+    if upper <= lower { return if extent > lower { 1.0 } else { 0.0 } }
+    std.num.clamp((extent - lower) / (upper - lower), 0.0, 1.0)
+}
+
+priv fn handle_step(input: ui.InputEvent, side: Side) -> Option<DrawerStep> {
+    let .Key { key, .. } = input.kind else { return .None }
+    let (more, less): (ui.KeyIn, ui.KeyIn) = match side {
+        .Top => (.Down, .Up)
+        .Left => (.Right, .Left)
+        .Right => (.Left, .Right)
+        _ => (.Up, .Down)
+    }
+    if key == more { return .Some(.Expand) }
+    if key == less { return .Some(.Collapse) }
+    match key {
+        .Home => .Some(.First)
+        .End => .Some(.Last)
+        _ => .None
+    }
+}
+
+priv fn drawer_key(popup: ui.Id) -> ui.KeyIn {
+    .Hotkey { id: (popup.child("drawer").bits & 0x7fff_ffff).to_u32() }
+}
+
+priv fn drawers_above(drawn: Vec<DrawerDrawn>, popup: ui.Id, now_ns: u64) -> f32 {
+    let most = 0.0f32
+    for other in drawn {
+        if other.parent == popup { most = std.num.max(most, share_between(other.motion.pose(now_ns).x, 0.0, other.largest) + drawers_above(drawn, other.popup, now_ns)) }
+    }
+    most
+}
+
+priv fn snap_places(layout: DrawerLayout) -> Vec<SnapPlace> {
+    let written: Vec<SnapPlace> = []
+    for order in 0..layout.points.len() {
+        let name = layout.points[order]
+        let wanted = match name {
+            .Content => layout.size
+            .Share { of } => of * layout.room
+            .Points { pt } => pt
+        }
+        let extent = std.num.min(wanted, layout.size)
+        if extent <= 0.0 { continue }
+        written.push(SnapPlace { name, order, points: [name], extent })
+    }
+    let places: Vec<SnapPlace> = []
+    written.sort_by { (a: SnapPlace, b: SnapPlace) -> Ordering => a.extent.cmp(b.extent) }
+    for place in written {
+        let last = places.len() - 1
+        if places.is_empty() || place.extent - places[last].extent >= 1.0 {
+            places.push(SnapPlace { extent: std.f32.floor(place.extent * 100.0 + 0.5) / 100.0, ..place.clone() })
+            continue
+        }
+        places[last].points.push(place.name)
+        places[last].extent = std.num.max(places[last].extent, place.extent)
+        if place.order > places[last].order {
+            places[last].name = place.name
+            places[last].order = place.order
+        }
+    }
+    if places.is_empty() { [SnapPlace { name: .Content, order: 0, points: [.Content], extent: layout.size }] } else { places }
+}
+
+priv fn Drawer.drawn(d: Drawer) -> Option<DrawerDrawn> needs { Places } {
+    Places.drawers_drawn().find { drawn => drawn.popup == popup_content_id(d.popup) }
+}
+
+priv fn Drawer.now_ns(d: Drawer) -> u64 needs { Places } { if d.drawn() is .Some(drawn) { drawn.now_ns } else { 0 } }
+
+priv fn Drawer.room(d: Drawer) -> SnapRoom {
+    SnapRoom {
+        extents: [place.extent for place in d.places], dimension: d.layout.room, physics: d.physics
+        closed: if d.layout.side is .Bottom { CLOSED_BELOW } else { CLOSED_BESIDE }
+        is_dismissible: d.popup.dismissible && !d.popup.pending, expands_on_scroll: d.expand_on_scroll
+    }
+}
+
+priv fn Drawer.place_of(d: Drawer, point: Option<SnapPoint>) -> Option<u64> {
+    let wanted = point?
+    d.places.find_index { place => place.points.contains(wanted) }
+}
+
+priv fn Drawer.place_now(d: Drawer) -> Option<u64> { d.place_of(d.snap) }
+
+priv fn Drawer.extent_of(d: Drawer, place: u64) -> f32 { if place < d.places.len() { d.places[place].extent } else { 0.0 } }
+
+priv fn Drawer.modal_now(d: Drawer) -> Modal { if d.is_interactive { .None } else { d.modal } }
+
+priv fn Drawer.first_snap(d: Drawer) -> SnapPoint {
+    let first: SnapPoint = if d.snap_points.is_empty() { .Content } else { d.snap_points[0] }
+    if d.default_snap is .Some(point) && d.snap_points.contains(point) { point } else { first }
+}
+
+priv fn Drawer.go_to_snap(mut d: Drawer) needs { Places } {
+    let place = d.place_now()
+    if place is .Some(_) && d.motion.target() != place { d.motion.go(place, d.now_ns(), d.room()) }
+}
+
+priv fn Drawer.rise(mut d: Drawer) {
+    let snap = d.snap ?? d.first_snap()
+    d.snap = .Some(snap)
+    d.is_chosen = false
+    d.is_rising = true
+    d.motion = Snapper {}
+    d.layout = DrawerLayout {}
+    let above = d.snap_points.find_index { point => d.modal_above == .Some(point) }
+    let at = d.snap_points.find_index { point => point == snap }
+    d.is_interactive = above is .Some(highest) && at is .Some(here) && here <= highest
+}
+
+priv fn Drawer.sink(mut d: Drawer) -> std.time.Duration needs { Places } {
+    d.motion.go(.None, d.now_ns(), d.room())
+    seconds(d.motion.settle_time())
+}
+
+priv fn Drawer.forget(mut d: Drawer) {
+    if !d.is_chosen { d.snap = .None }
+    d.is_interactive = false
+}
+
+priv fn Drawer.rest(mut d: Drawer) {
+    d.is_interactive = d.place_of(d.modal_above) is .Some(above) && d.motion.target() is .Some(at) && at <= above
+}
+
+priv fn Drawer.Change.move_to(mut c: Drawer.Change, place: u64, reason: Reason) {
+    let point = c.next.places[place].name
+    c.asks_to_move = true
+    if c.next.snap == .Some(point) { return }
+    c.snap = .Some(point)
+    c.snap_reason = reason
+}
+
+priv fn Drawer.Change.step(mut c: Drawer.Change, step: DrawerStep) {
+    let count = c.next.places.len()
+    if count == 0 { return }
+    let at = c.next.place_now() ?? 0
+    let place = match step {
+        .Cycle => (at + 1) % count
+        .Expand => std.num.min(at + 1, count - 1)
+        .Collapse => if at == 0 { 0 } else { at - 1 }
+        .First => 0
+        .Last => count - 1
+    }
+    c.move_to(place, if step is .Cycle { .HandlePress } else { .HandleKey })
+}
+
+priv fn Drawer.Change.follow(mut c: Drawer.Change, input: ui.InputEvent, is_handle: bool, is_content_at_start: Option<bool>) needs { Places } {
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    let side = c.next.layout.side
+    let (across, down) = if is_vertical(side) { (x, y) } else { (y, x) }
+    let along = if side is .Top | .Left { -down } else { down }
+    let _ = c.next.drag.follow(input)
+    let room = c.next.room()
+    match input.kind {
+        .Down { .. } => {
+            c.next.has_dragged = false
+            c.next.speed = VelocityTracker { horizon: c.next.physics.velocity_horizon }
+            c.next.speed.add(input.time_ns, along)
+            c.next.motion.down(across, along, c.next.now_ns(), room)
+        }
+        .Move => {
+            c.next.speed.add(input.time_ns, along)
+            c.next.motion.move_to(across, along, is_content_at_start, room)
+            c.next.has_dragged = c.next.has_dragged || c.next.motion.is_dragging()
+        }
+        _ => {
+            let is_canceled = input.kind is .Cancel
+            c.release(c.next.motion.up(if is_canceled { 0.0 } else { c.next.speed.velocity(input.time_ns) }, room))
+            if is_handle && !is_canceled && !c.next.has_dragged && input.rect.contains(x, y) { c.step(.Cycle) }
+        }
+    }
+}
+
+priv fn Drawer.Change.release(mut c: Drawer.Change, release: SnapRelease) {
+    if release.is_dismissed {
+        c.popup.open = .Some(false)
+        c.popup.reason = .Swipe
+        c.popup.source = .Mouse
+    }
+    if release.is_refused {
+        c.popup.refused = .Some(.Swipe)
+        c.popup.source = .Mouse
+    }
+    if release.index is .Some(place) { c.move_to(place, .Swipe) }
+}
+
+priv fn Drawer.Change.notice(mut c: Drawer.Change) needs { Places } {
+    let .Some(drawn) = c.next.drawn() else { return }
+    if drawn.layout != c.next.layout && !c.next.motion.is_held() { c.lay_out(drawn.layout) }
+    if c.next.motion.is_waiting() {
+        c.next.motion.start(drawn.now_ns)
+        c.next.turn += 1
+        c.settles_in = .Some(seconds(c.next.motion.settle_time()))
+    }
+}
+
+priv fn Drawer.Change.lay_out(mut c: Drawer.Change, layout: DrawerLayout) needs { Places } {
+    let before = c.next.places.clone()
+    let was_measured = c.next.layout.room > 0.0
+    c.next.places = snap_places(layout)
+    c.next.layout = layout.clone()
+    if !c.next.is_open() { return }
+    if c.next.snap is .None || (was_measured && c.next.snap is .Some(point) && !layout.points.contains(point)) { c.next.snap = .Some(c.next.first_snap()) }
+    let room = c.next.room()
+    let shown = c.next.motion.pose(c.next.now_ns()).x
+    let place = c.next.place_now() ?? (if was_measured { nearest_place(room.extents, shown) } else { 0 })
+    if !was_measured {
+        if c.next.is_rising { c.next.motion.go(.Some(place), 0, room) } else {
+            c.next.motion = Snapper.resting_at(place, room.extents[place])
+            c.next.rest()
+        }
+        c.next.is_rising = false
+        return
+    }
+    if before == c.next.places { return }
+    if c.next.snap != .Some(c.next.places[place].name) {
+        c.snap = .Some(c.next.places[place].name)
+        c.snap_reason = .ContentResize
+    }
+    c.next.motion.fit(place, layout.size, c.next.now_ns(), room)
+    if !c.next.motion.is_settling() { c.next.rest() }
+}
+
+priv fn look_at_drawers<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Input> needs { Places } {
+    let told: Vec<ui.Input> = []
+    let kept: Vec<DrawerDrawn> = []
+    let drawn = Places.drawers_drawn()
+    let open = Places.seen().open
+    for drawer in drawn {
+        let .Some(rect) = scene.rect_of(drawer.popup) else { continue }
+        let window = scene.rect_of(drawer.window) ?? rect
+        let (size, room) = if is_vertical(drawer.layout.side) { (rect.h, window.h) } else { (rect.w, window.w) }
+        let next = DrawerDrawn { layout: DrawerLayout { size, room, ..drawer.layout.clone() }, now_ns: scene.now_ns, ..drawer.clone() }
+        let around = drawer.popup
+        while (open.find { opened => opened.popup == around }) is .Some(opened) {
+            around = opened.parent
+            if (drawn.any { other => other.popup == around }) {
+                next.parent = around
+                break
+            }
+        }
+        if next.layout != drawer.known || drawer.motion.is_waiting() { told.push(.Key { key: drawer_key(drawer.popup) }) }
+        kept.push(next)
+    }
+    Places.see_drawers(kept)
+    told
+}
