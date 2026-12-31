@@ -74,6 +74,7 @@ pub struct Autocomplete {
     priv typed: Option<str> = .None
     priv is_typed: bool = false
     priv typing_turn: u64 = 0
+    priv listing: Option<Option<str>> = .None
 }
 
 /// A closed autocomplete with `text` in its field. `name` tells it from the window's other fields
@@ -129,6 +130,7 @@ pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, ite
         .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items[at], if Places.seen().is_held { .Mouse } else { .Virtual }) }
         .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
         .Listed { before } => {
+            change.next.listing = .None
             if a.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
             if a.highlighted(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.show_row(items, at) }
         }
@@ -164,7 +166,7 @@ pub fn Autocomplete.apply<Msg>(mut a: Autocomplete, move change: Autocomplete.Ch
         if a.highlights_by_itself() { a.list.highlighted = .None }
         start_over(mut a.more)
         a.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
+        a.listing = .Some(change.best_before)
         if a.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: true })) }
@@ -191,6 +193,7 @@ pub fn Autocomplete.text_field<Msg>(a: Autocomplete, mut v: ui.View<Msg>, key: s
     input.field.read_only = a.read_only
     bare_field(input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
     popup_field(a.popup, mut v, wrap(.FieldPressed))
+    if a.listing is .Some(before) { tell_once_drawn(mut v, v.last_id(), wrap(.Listed { before: before.clone() })) }
     v.on_input { move input =>
         match input.kind {
             .Focus => .Send(wrap(.Input(.Focused)))

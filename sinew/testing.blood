@@ -80,8 +80,7 @@ pub fn TestWindow.rect_of<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> Opt
 /// The part that has focus, or `ui.Id.none()`.
 pub fn TestWindow.focused<Page, Msg>(w: TestWindow<Page, Msg>) -> ui.Id needs { Places } { focused_part(w.scene) }
 
-/// What a screen reader says on reaching a part, like "Flag, button, checked". Blood writes each
-/// byte of a letter outside ASCII as "?" here, and only here.
+/// What a screen reader says on reaching a part, like "Flag, button, checked".
 pub fn TestWindow.speak<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> str { w.scene.a11y.speak(id) }
 
 priv fn TestWindow.steps_of<Page, Msg>(w: TestWindow<Page, Msg>, move act: TestAct<Msg>, at: u64) -> Vec<Act<Msg>> needs { Places } fails { TestProblem } {
@@ -207,6 +206,7 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     let early = look_at(mut w.scene, w.is_active || is_agent_working(), w.now_ns)
     for input in early.inputs { route(mut w, input, draw, on) }
     if early.has_changed { w.scene.invalidate() }
+    if is_timer_due(w) { route(mut w, .Tick { now_ns: w.now_ns }, draw, on) }
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
         let is_due = is_timer_due(w)

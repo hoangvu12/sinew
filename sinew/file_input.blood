@@ -177,11 +177,7 @@ pub fn FileInput.dropzone<Msg>(f: FileInput, mut v: ui.View<Msg>, zone: str, wra
     let id = last_part(v)
     Places.name_part(zone_name(f, zone), id)
     add_drop_zone(DropZone { id, input: f.name.clone(), is_window: whole_window, disabled: f.disabled })
-    if drop_on(id) is .Some(turn) {
-        let key: ui.KeyIn = .Hotkey { id: (id.child("drop").bits & 0x7fff_ffff).to_u32() }
-        v.key(key, ui.Mods {}, wrap(.Dropped { turn }))
-        Places.wake(key)
-    }
+    if drop_on(id) is .Some(turn) { tell_once_drawn(mut v, id, wrap(.Dropped { turn })) }
     let drops = Places.file_drops()
     if !(drops.clipboard is .None) && zone_with_focus(drops.zones) == .Some(id) { v.key(PASTE_KEY, PASTE_MODS, wrap(.Paste)) }
 }

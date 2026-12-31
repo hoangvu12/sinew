@@ -72,6 +72,7 @@ pub struct Command {
     priv pending: Vec<str> = []
     priv failed: str = ""
     priv typing_turn: u64 = 0
+    priv listing: Option<Option<str>> = .None
     priv wait_turn: u64 = 0
 }
 
@@ -154,6 +155,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
             change.shortcuts = shortcuts_of(commands)
         }
         .Listed { before } => {
+            change.next.listing = .None
             if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
             if c.list.index(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.reveal(items[at].value) }
         }
@@ -192,7 +194,7 @@ pub fn Command.apply<Msg>(mut c: Command, move change: Command.Change, mut cmds:
         if c.list.picks_first { c.list.highlighted = .None }
         start_over(mut c.more)
         c.typing_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
+        c.listing = .Some(change.best_before)
         if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
     }
     if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }
@@ -228,6 +230,7 @@ pub fn Command.listen<Msg>(c: Command, mut v: ui.View<Msg>, commands: [Item], wr
 /// Draws the field. `label` names it for a screen reader, and shows while it is empty.
 pub fn Command.text_field<Msg>(c: Command, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, commands: [Item], wrap: (move Command.Event) -> Msg) needs { Places } {
     bare_field(c.input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
+    if c.listing is .Some(before) { tell_once_drawn(mut v, v.last_id(), wrap(.Listed { before: before.clone() })) }
     let shortcuts = shortcuts_of(commands)
     v.on_input { move input =>
         match input.kind {

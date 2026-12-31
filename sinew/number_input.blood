@@ -9,8 +9,10 @@ pub enum NumberInput.Event {
     /// Assistive technology pressed a button.
     Activated { is_up: bool }
     Scrub { input: ui.InputEvent, is_vertical: bool, points_per_step: f32 }
-    /// Focus came to the field or left it, and nothing sent it back.
+    /// Focus came to the field, and the mouse button that brought it was let go.
     Settled
+    /// Focus left the field, and nothing sent it back.
+    Left
     /// A held button steps again, or the wheel has come to rest.
     Due { turn: u64 }
     Set { value: Option<f64> }
@@ -34,7 +36,7 @@ pub struct NumberInput.Change {
 
 @derive(Copy)
 priv enum NumberInput.Later {
-    Settle
+    Leave
     Count { ms: i64 }
 }
 
@@ -55,7 +57,7 @@ pub struct NumberInput {
     pub field: ui.TextField = ui.TextField {}
     priv is_focused: bool = false
     priv is_leaving: bool = false
-    priv is_held: bool = false
+    priv is_settling: bool = false
     priv is_edited: bool = false
     priv started_from: Option<f64> = .None
     priv pending: Option<(Reason, Source)> = .None
@@ -93,15 +95,13 @@ pub fn NumberInput.propose(n: NumberInput, move event: NumberInput.Event) -> Num
             change.finish()
         }
         .Scrub { input, is_vertical, points_per_step } => change.on_scrub(input, is_vertical, points_per_step)
-        .Settled => if n.is_leaving {
+        .Left => if n.is_leaving {
             change.next.is_leaving = false
-            change.next.is_held = false
             change.next.is_focused = false
             change.finish_text()
-        } else if Places.part_named(field_name(n.name)) is .Some(field) && Places.is_pressed(field) {
-            change.next.is_held = true
-        } else {
-            change.next.is_held = false
+        }
+        .Settled => if n.is_settling {
+            change.next.is_settling = false
             change.next.join_groups(Places.caret())
             if Places.is_focus_from_keyboard() { change.next.field.select_all() }
         }
@@ -126,7 +126,7 @@ pub fn NumberInput.apply<Msg>(mut n: NumberInput, move change: NumberInput.Chang
     let value = change.value ?? n.value
     n = change.next
     match change.later {
-        .Some(.Settle) => cmds.after(std.time.millis(0), wrap(.Settled))
+        .Some(.Leave) => cmds.after(std.time.millis(0), wrap(.Left))
         .Some(.Count { ms }) => {
             n.turn += 1
             cmds.after(std.time.millis(ms), wrap(.Due { turn: n.turn }))
@@ -155,10 +155,10 @@ pub fn NumberInput.text_field<Msg>(n: NumberInput, mut v: ui.View<Msg>, key: str
     note_part(v.last_id()) { mut note => note.amount = .Some(Amount { now: n.value, min: n.range.min, max: n.range.max }) }
     v.on_input { move input => if n.wants(input) { .Send(wrap(.Control(input))) } else { .Pass } }
     if n.disabled { v.describe(ui.DISABLED, n.field.value) }
-    if n.is_held {
-        let key: ui.KeyIn = .Hotkey { id: (v.last_id().child("released").bits & 0x7fff_ffff).to_u32() }
+    if n.is_settling {
+        let key: ui.KeyIn = .Hotkey { id: (v.last_id().child("settled").bits & 0x7fff_ffff).to_u32() }
         v.key(key, ui.Mods {}, wrap(.Settled))
-        Places.wake_at_release(key)
+        Places.wake_at_release(key, v.last_id())
     }
 }
 
@@ -208,8 +208,7 @@ priv fn NumberInput.join_groups(mut n: NumberInput, caret: Option<Caret>) {
 }
 
 priv fn NumberInput.select_number(mut n: NumberInput) {
-    let text = n.field.value.clone()
-    let digits: Vec<u64> = [at for at in 0..text.len() if text[at..at + 1] >= "0" && text[at..at + 1] <= "9"]
+    let digits: Vec<u64> = [at for at in 0..n.field.value.len() if std.text.is_ascii_digit(n.field.value.byte(at))]
     if !digits.is_empty() { n.field.select(digits[0], digits[digits.len() - 1] + 1) }
 }
 
@@ -310,11 +309,12 @@ priv fn NumberInput.Change.on_input(mut c: NumberInput.Change, input: ui.InputEv
     match input.kind {
         .Focus => {
             c.next.is_leaving = false
-            c.later = .Some(.Settle)
+            c.next.is_settling = true
         }
         .Blur => {
             c.next.is_leaving = true
-            c.later = .Some(.Settle)
+            c.next.is_settling = false
+            c.later = .Some(.Leave)
         }
         .Down { clicks, .. } => if clicks == 2 { c.next.select_number() } else { c.next.field.select_all() }
         .Key { key: .Enter, .. } => c.finish_text()

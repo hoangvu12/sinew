@@ -168,11 +168,7 @@ pub fn Virtualizer.rows<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str], f
     v.list(r.name, frame, ui.ListAt { first, end, anchor: shown.at, top: shown.top, sticky, count: keys.len }) { mut v => body(mut v, move drawn) }
     Places.name_part(ui.key(r.name), list)
     r.listen(mut v, keys, before, wrap)
-    if r.wants_more(keys) {
-        let key: ui.KeyIn = .Hotkey { id: (list.child("shown").bits & 0x7fff_ffff).to_u32() }
-        v.key(key, ui.Mods {}, wrap(.Shown))
-        Places.wake(key)
-    }
+    if r.wants_more(keys) { tell_once_drawn(mut v, list, wrap(.Shown)) }
 }
 
 priv fn Virtualizer.kept(r: Virtualizer, keys: [str], first: u64, end: u64) -> Option<u64> {

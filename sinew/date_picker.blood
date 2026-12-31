@@ -36,7 +36,6 @@ pub struct DatePicker.Change {
     priv closes_with_values: bool = false
     priv keeps_typed: bool = false
     priv takes_focus: bool = false
-    priv settles: Option<bool> = .None
 }
 
 priv struct TypedDate {
@@ -60,6 +59,7 @@ pub struct DatePicker {
     pub opens_on: Option<std.time.Date> = .None
     priv typed: [TypedDate; 2] = [TypedDate {}, TypedDate {}]
     priv typed_over: Vec<std.time.Date> = []
+    priv settling: Option<bool> = .None
 }
 
 /// A date picker with nothing selected. The date in [[std.time.local]] is today's.
@@ -103,7 +103,7 @@ pub fn DatePicker.propose(p: DatePicker, move event: DatePicker.Event) -> DatePi
         .Calendar(event) => change.pick(p.calendar.propose(move event))
         .Field { is_end, edit } => change.type_text(is_end, edit)
         .Control { is_end, input } => match input.kind {
-            .Focus => change.settles = .Some(is_end)
+            .Focus => change.next.settling = .Some(is_end)
             .Key { key: .Down, .. } => {
                 change.popup = p.popup.propose(.Shortcut { id: popup_first_trigger(p.popup) })
                 change.popup.reason = .TriggerPress
@@ -111,10 +111,13 @@ pub fn DatePicker.propose(p: DatePicker, move event: DatePicker.Event) -> DatePi
             }
             _ => change.commit(is_end)
         }
-        .Settled { is_end } => if Places.is_focus_from_keyboard() {
-            let field = p.field(is_end)
-            field.select_all()
-            change.next.typed[field_index(is_end)].field = field
+        .Settled { is_end } => {
+            change.next.settling = .None
+            if Places.is_focus_from_keyboard() {
+                let field = p.field(is_end)
+                field.select_all()
+                change.next.typed[field_index(is_end)].field = field
+            }
         }
         .Clear { source } => {
             change.take([], .ClearPress, source)
@@ -161,7 +164,6 @@ pub fn DatePicker.apply<Msg>(mut p: DatePicker, move change: DatePicker.Change, 
     p.popup.apply(change.popup, mut cmds) { move event => wrap(.Popup(event)) }
     if change.open == .Some(true) { focus_member(ui.key(p.calendar.name), std.time.format_date(calendar_stop(p.calendar)), mut cmds, source is .Mouse) }
     if change.takes_focus { focus_field(field_of(p.name, false), mut cmds) }
-    if change.settles is .Some(is_end) { cmds.after(std.time.millis(0), wrap(.Settled { is_end })) }
     if is_seen { report(reason, source) }
 }
 
@@ -199,6 +201,7 @@ pub fn DatePicker.text_field<Msg>(p: DatePicker, mut v: ui.View<Msg>, key: str, 
         }
         if is_ours { .Send(wrap(.Control { is_end, input })) } else { .Pass }
     }
+    if p.settling == .Some(is_end) { tell_once_drawn(mut v, v.last_id(), wrap(.Settled { is_end })) }
 }
 
 /// Makes the part drawn last the button that opens the calendar. A screen reader hears "Choose date"
