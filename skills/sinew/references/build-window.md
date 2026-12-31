@@ -111,6 +111,19 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 - **A light page** calls `sinew.Places.set_light(true)` while it draws. Until then the title bar, the focus outline, and words without a color of their own are made for a dark page.
 - **Fields**: leave `color` out of a field's style, and Blood draws the typed text and the paler hint itself.
 
+### Components of your own look
+
+To use one styled control in several places or windows, write it once, in a file per component, for any `Msg`. [starter/dropdown.blood](../starter/dropdown.blood) is the pattern: `dropdown` draws the button on the page, `dropdown_list` the popup among the layers. The state stays with the window, which holds the `sinew.Select` and calls its `on`.
+
+```blood
+fn dropdown_list<Msg: std.Storable>(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], wrap: fn(move sinew.Select.Event) -> Msg) needs { sinew.Places }
+```
+
+- **`wrap` is a stored function**, `fn(move …) -> Msg`. Inside, hand it on as `{ move event => wrap(event) }`, as often as you need. Written `(move …) -> Msg`, it can't go to `content` and to `item` inside it.
+- The window calls it as usual: `dropdown_list(mut v, s.shelf, shelves()) { move event => .Shelf(event) }`.
+- **That block can't use a local of the caller.** When several controls share one `Msg` case, let the component take the key too: `at: u64, wrap: fn(u64, move sinew.Select.Event) -> Msg`, handed on as `{ move event => wrap(at, event) }`. The window writes `dropdown_list(mut v, s.all[at], items, at) { at, move event => .Picked { at, event } }`.
+- For several apps, put these files in a package of their own and make the functions `pub`.
+
 ## 6. What Windows knows
 
 These need `sinew.windows` (see SKILL.md, Set up):

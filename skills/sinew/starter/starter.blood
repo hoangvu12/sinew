@@ -64,7 +64,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             form(s, mut v)
             books(s, mut v)
         }
-        shelf_list(mut v, s.shelf, shelves())
+        dropdown_list(mut v, s.shelf, shelves()) { move event => .Shelf(event) }
         over_page(mut v, s.clear, { move event => .Clear(event) }) { mut v => question(s, mut v) }
         toast_stack(mut v, s.toasts)
     }
@@ -76,9 +76,7 @@ fn form(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.title.text_field(mut v, "title", "Title of a book", spec) { move event => .Title(event) }
         v.on_key(.Enter, ui.Mods {}, .Add)
         s.problem.control(mut v)
-        button(mut v, "shelf", std.text.join(s.shelf.labels(shelves()), ""), SURFACE, TEXT, .Fixed { pt: 120.0 })
-        s.shelf.trigger(mut v) { move event => .Shelf(event) }
-        v.describe_label("Shelf")
+        dropdown(mut v, "shelf", "Shelf", s.shelf, shelves(), .Fixed { pt: 120.0 }) { move event => .Shelf(event) }
         palette(s, mut v)
         button(mut v, "add", "Add", ACCENT, ON_ACCENT)
         v.on_click(.Add)
@@ -140,20 +138,6 @@ fn question(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.clear.close(mut v) { move event => .Clear(event) }
         button(mut v, "clear", "Clear", DANGER, ON_ACCENT)
         s.clear.close(mut v, "clear") { move event => .Clear(event) }
-    }
-}
-
-fn shelf_list(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item]) needs { sinew.Places } {
-    let face = popup_face(mut v, select.popup, 5.0)
-    select.content(mut v, items, ui.Box { w: .Fixed { pt: select.popup.anchor_width() }, style: face }, { move event => .Shelf(event) }) { mut v =>
-        for item in items {
-            let lit: Option<ui.Color> = if select.list.is_highlighted(items, item.value) { color(RAISED) } else { .None }
-            let row = v.style(ui.Style { bg: lit, radius: 6.0, pad: sides(10.0) })
-            select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => .Shelf(event) }) { mut v =>
-                words(mut v, "label", item.label, if item.disabled { EDGE } else { TEXT }, 14.0, .Fill)
-                if select.selection.contains(item.value) { words(mut v, "mark", "✓") }
-            }
-        }
     }
 }
 

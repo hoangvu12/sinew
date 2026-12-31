@@ -1,0 +1,21 @@
+namespace starter
+
+fn dropdown<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, label: str, select: sinew.Select, items: [sinew.Item], w: ui.Sizing, wrap: fn(move sinew.Select.Event) -> Msg) needs { sinew.Places } {
+    button(mut v, key, std.text.join(select.labels(items), ", "), SURFACE, TEXT, w)
+    select.trigger(mut v) { move event => wrap(event) }
+    v.describe_label(label)
+}
+
+fn dropdown_list<Msg: std.Storable>(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], wrap: fn(move sinew.Select.Event) -> Msg) needs { sinew.Places } {
+    let face = popup_face(mut v, select.popup, 5.0)
+    select.content(mut v, items, ui.Box { w: .Fixed { pt: select.popup.anchor_width() }, style: face }, { move event => wrap(event) }) { mut v =>
+        for item in items {
+            let lit: Option<ui.Color> = if select.list.is_highlighted(items, item.value) { color(RAISED) } else { .None }
+            let row = v.style(ui.Style { bg: lit, radius: 6.0, pad: sides(10.0) })
+            select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => wrap(event) }) { mut v =>
+                words(mut v, "label", item.label, if item.disabled { EDGE } else { TEXT }, 14.0, .Fill)
+                if select.selection.contains(item.value) { words(mut v, "mark", "✓") }
+            }
+        }
+    }
+}
