@@ -108,6 +108,11 @@ pub service Places {
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
     fn is_light() -> Option<bool>
+    fn draw_toasts(drawn: ToastsDrawn)
+    fn toasts_drawn() -> Vec<ToastsDrawn>
+    fn see_toasts(drawn: Vec<ToastsDrawn>)
+    /// Has the window draw another frame after this one, for something that moves with the time.
+    fn keep_drawing()
 }
 
 /// How soon a screen reader says a text.
@@ -245,6 +250,7 @@ priv struct Known {
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
     is_light: Option<bool> = .None
+    toasts: Vec<ToastsDrawn> = []
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -573,6 +579,21 @@ pub layer Places.Live: Places, System {
     fn is_light() -> Option<bool> {
         known.with { mut k => k.is_light }
     }
+    fn draw_toasts(drawn: ToastsDrawn) {
+        known.with { mut k =>
+            let at = k.toasts.find_index { other => other.is_same(drawn) }
+            if at is .Some(i) { k.toasts[i] = k.toasts[i].redrawn(drawn) } else { k.toasts.push(drawn.clone()) }
+        }
+    }
+    fn toasts_drawn() -> Vec<ToastsDrawn> {
+        known.with { mut k => k.toasts.clone() }
+    }
+    fn see_toasts(drawn: Vec<ToastsDrawn>) {
+        known.with { mut k => k.toasts = drawn.clone() }
+    }
+    fn keep_drawing() {
+        known.with { mut k => k.has_changed = true }
+    }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
 }
@@ -596,6 +617,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     let has_left_range = leave_ranges(mut scene)
+    inputs.append_move(look_at_toasts(scene, is_active))
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene)
     Places.note_focus_path(path_to(scene, scene.focused()))

@@ -447,7 +447,7 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { 
         if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
-    stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) }
+    newest_first(scene, stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) })
 }
 
 priv fn holds_stop<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>, id: ui.Id) -> bool {
