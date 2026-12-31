@@ -228,7 +228,10 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
             change.remove(value, .Mouse)
             change.focus = Places.part_named(field_name(c.input.name))
         }
-        .Listed => if c.highlighted(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
+        .Listed => {
+            if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
+            if c.highlighted(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
+        }
         .Closed => change.put_text_back()
         .TextKept => if c.is_open() { change.close(.ItemPress, .Keyboard) }
         .CountDue { turn } => if turn == c.typing_turn { change.say_count(result_count(items)) }
