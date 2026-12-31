@@ -19,12 +19,11 @@ const towns = Array.from({ length: 60 }, (_, at) => ({
 const bare = { position: "absolute", padding: 0, border: 0, width: 20, height: 20 }
 let chosen
 
-function Page({ items: list = "fruits", values: start = [], trigger = [40, 100, 160, 32], multiple, readOnly, disabled, loop, side, align, scrollPadding, refuse }) {
+function Page({ items: list = "fruits", values: start = [], trigger = [40, 100, 160, 32], multiple, readOnly, disabled, loop, side, align, refuse }) {
   const [items, setItems] = useState(list === "fruits" ? fruits : towns)
   const [values, setValues] = useState(multiple ? start : (start[0] ?? null))
   chosen = [].concat(values ?? [])
   window.steps = {
-    remove: (value) => setItems(items.filter((item) => item.value !== value)),
     disable: (value) => setItems(items.map((item) => (item.value === value ? { ...item, disabled: true } : item))),
   }
   return (
@@ -41,7 +40,7 @@ function Page({ items: list = "fruits", values: start = [], trigger = [40, 100, 
         <SelectTrigger aria-label="Fruit" data-part="trigger" style={{ left: trigger[0], top: trigger[1], width: trigger[2], height: trigger[3] }}>
           <SelectValue placeholder="Pick" />
         </SelectTrigger>
-        <SelectContent data-part="list" side={side} align={align} style={{ scrollPaddingBlock: scrollPadding }}>
+        <SelectContent data-part="list" side={side} align={align}>
           {items.map((item, at) => (
             <SelectItem key={item.value} value={item.value} disabled={item.disabled} data-part={`item:${item.value}`} style={{ height: list === "uneven" && at % 4 === 1 ? 61 : 28 }}>
               {item.label}

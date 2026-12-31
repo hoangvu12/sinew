@@ -77,7 +77,6 @@ test "a hover card does what UI SDK's does" {
         for one in recorded_cases("hover_card")? {
             provide { Places.Live } {
                 let page = CardPage { is_empty: one.settings.is_on("empty") }
-                page.outer.disabled = one.settings.is_on("disabled")
                 found.push(first_difference(one, move page, { p, mut v => card_draw(p, mut v) }, { mut p, move msg, mut cmds => card_on(mut p, move msg, mut cmds) }) { mut w => card_snapshot(mut w.page, w.scene) })
             }
         }

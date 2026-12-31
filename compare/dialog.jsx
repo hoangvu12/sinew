@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment } from "react"
 import { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogTrigger, createAlertDialogController } from "@ui-sdk/react/alert-dialog"
 import { Dialog, createDialogController, DialogClose, DialogContent, DialogTrigger, DialogViewport } from "@ui-sdk/react/dialog"
 import { partOf, report, rounded, show, takeReports } from "./page.jsx"
@@ -7,21 +7,17 @@ const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason, returnValue }) => report(`${name}${open ? "open" : "close"} ${reason}${returnValue ? ` ${returnValue}` : ""}`)
 const asked = (name) => ({ reason }) => report(`${name}refused ${reason}`)
 
-const { focus } = HTMLElement.prototype
 const controllers = [createDialogController(), createAlertDialogController()]
 
-function Page({ follows, modal, alert, dismissible, slow, tall, toast }) {
-  if (follows) HTMLElement.prototype.focus = function () { focus.call(this) }
+function Page({ modal, alert, slow, tall, toast }) {
   const Frame = tall ? DialogViewport : Fragment
   const [Root, Trigger, Content, Close] = alert ? [AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogClose] : [Dialog, DialogTrigger, DialogContent, DialogClose]
-  const [isGone, setIsGone] = useState(false)
   const save = () => new Promise((finish) => Object.assign(window.steps, { finish }))
-  window.steps = { ...window.steps, gone: () => setIsGone(true) }
   return (
     <>
       <button data-part="before" onPointerDown={() => controllers[alert ? 1 : 0].open()} style={at([0, 0, 20, 20])} />
-      <Root controller={controllers[alert ? 1 : 0]} modal={modal} dismissible={dismissible} persistentElements={toast && ["[data-part=toast]"]} onOpenChange={said("")} onDismissAttempt={asked("")}>
-        <Trigger data-part="trigger" hidden={isGone} style={at([40, 0, 60, 20])}>Edit</Trigger>
+      <Root controller={controllers[alert ? 1 : 0]} modal={modal} persistentElements={toast && ["[data-part=toast]"]} onOpenChange={said("")} onDismissAttempt={asked("")}>
+        <Trigger data-part="trigger" style={at([40, 0, 60, 20])}>Edit</Trigger>
         <Frame {...(tall && { "data-frame": "" })}>
           <Content data-part="popup">
           <button data-part="first" style={at([10, 10, 60, 24])} />
@@ -56,4 +52,5 @@ window.snapshot = () => {
   }
 }
 
+window.steps = {}
 show(Page)

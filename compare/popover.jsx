@@ -6,7 +6,7 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name}${open ? "open" : "close"} ${reason}`)
 
-function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, grouped, untitled, dismissible, initialFocus, ring }) {
+function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160, 100, 32], empty, grouped, initialFocus, ring }) {
   const [payload, setPayload] = useState("one")
   const [isGone, setIsGone] = useState(false)
   window.steps = { gone: () => setIsGone(true) }
@@ -15,15 +15,15 @@ function Page({ modal, openOnHover, closeDelay, side, align, trigger = [200, 160
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
       <Popover
-        modal={modal} openOnHover={openOnHover} closeDelay={closeDelay} dismissible={dismissible}
-        onOpenChange={said("")} onDismissAttempt={({ reason }) => report(`refused ${reason}`)}
+        modal={modal} openOnHover={openOnHover} closeDelay={closeDelay}
+        onOpenChange={said("")}
         onPayloadChange={(next) => setPayload(next)}
       >
         <PopoverTrigger data-part="trigger" payload="one" shortcut="mod+i" hidden={isGone} style={at(trigger)}>One</PopoverTrigger>
         <PopoverTrigger data-part="other" payload="two" style={at([400, 160, 100, 32])}>Two</PopoverTrigger>
         <PopoverContent data-part="popup" side={side} align={align} initialFocus={initialFocus}>
-          {!untitled && <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>}
-          {!untitled && <PopoverDescription data-part="description" style={at([80, 72, 60, 24])}>More</PopoverDescription>}
+          <PopoverTitle data-part="title" style={at([80, 44, 60, 24])}>Title</PopoverTitle>
+          <PopoverDescription data-part="description" style={at([80, 72, 60, 24])}>More</PopoverDescription>
           <PopoverArrow data-part="arrow" style={{ width: 10, height: 10 }} />
           {grouped && (
             <ToggleGroup aria-label="Align">

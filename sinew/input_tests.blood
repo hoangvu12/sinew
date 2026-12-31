@@ -9,7 +9,6 @@ priv enum InputMsg {
 priv struct InputPage {
     input: Input
     is_bare: bool
-    refuse: str
     log: Vec<str> = []
 }
 
@@ -18,7 +17,7 @@ priv fn InputPage.open(settings: Settings) -> InputPage {
     input.disabled = settings.is_on("disabled")
     input.field.read_only = settings.is_on("readOnly")
     input.escape_clears = !settings.is_on("bare")
-    InputPage { input, is_bare: settings.is_on("bare"), refuse: settings.text("refuse") }
+    InputPage { input, is_bare: settings.is_on("bare") }
 }
 
 impl TestPage<InputMsg> for InputPage {
@@ -62,7 +61,6 @@ priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<Inp
             let change = p.input.propose(move event)
             if change.value.clone() is .Some(value) {
                 p.log.push("value ${if value.is_empty() { "-" } else { value.clone() }} ${reason_word(change.reason)}")
-                if !p.refuse.is_empty() && (value.contains(p.refuse) || value.is_empty()) { change.value = .None }
             }
             p.input.apply(move change, mut cmds) { move e => .Field(e) }
         }

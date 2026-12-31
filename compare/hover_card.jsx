@@ -4,11 +4,11 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason }) => report(`${name}${open ? "open" : "close"} ${reason}`)
 
-function Page({ empty, disabled }) {
+function Page({ empty }) {
   return (
     <>
       <button data-part="before" style={at([0, 0, 20, 20])} />
-      <HoverCard onOpenChange={said("")} disabled={disabled}>
+      <HoverCard onOpenChange={said("")}>
         <HoverCardTrigger data-part="link" href="#" style={at([200, 160, 100, 32])}>Ada</HoverCardTrigger>
         <HoverCardContent data-part="popup">
           {!empty && <button data-part="follow" style={at([10, 10, 60, 24])} />}

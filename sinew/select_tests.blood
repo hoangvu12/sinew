@@ -3,7 +3,6 @@ namespace sinew
 @derive(Eq)
 priv enum SelectMsg {
     Fruit(Select.Event)
-    Remove { value: str }
     Disable { value: str }
     Nothing
 }
@@ -25,7 +24,6 @@ priv fn SelectPage.open(settings: Settings) -> SelectPage {
     fruit.selection.multiple = settings.is_on("multiple")
     fruit.read_only = settings.is_on("readOnly")
     fruit.disabled = settings.is_on("disabled")
-    fruit.scroll.padding = number(settings.text("scrollPadding"))
     fruit.wrap = settings.text("loop") != "false"
     fruit.popup.position.side = match settings.text("side") {
         "top" => .Top
@@ -63,7 +61,6 @@ impl TestPage<SelectMsg> for SelectPage {
 
     fn step(_p: SelectPage, word: str, rest: str) -> Option<SelectMsg> {
         match word {
-            "remove" => .Some(.Remove { value: rest.clone() })
             "disable" => .Some(.Disable { value: rest.clone() })
             _ => .None
         }
@@ -111,7 +108,6 @@ priv fn SelectPage.on(mut p: SelectPage, move msg: SelectMsg, mut cmds: ui.Cmds<
             if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} ${reason_word(change.reason)}") }
             p.fruit.apply(change, mut cmds) { move e => .Fruit(e) }
         }
-        .Remove { value } => p.items = p.items.filter { item => item.value != value }
         .Disable { value } => for item in mut p.items { if item.value == value { item.disabled = true } }
         .Nothing => ()
     }

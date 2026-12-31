@@ -15,7 +15,6 @@ priv struct TransferPage {
     hidden: Vec<str>
     refuses: bool
     is_scrolling: bool
-    shows_ring: bool
     direction: ui.Direction
     said: str = "-"
     log: Vec<str> = []
@@ -35,7 +34,6 @@ priv fn TransferPage.open(settings: Settings) -> TransferPage {
         hidden: settings.words("hidden")
         refuses: settings.is_on("refuse")
         is_scrolling: settings.is_on("scroll")
-        shows_ring: settings.is_on("ring")
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }
@@ -139,7 +137,6 @@ priv fn TransferPage.snapshot(mut p: TransferPage, scene: ui.Scene<TransferMsg>)
     let parts: Vec<str> = ["before", "after"]
     parts.append_cloned(all)
     for name in parts { if copy == "-" && focused_part(scene) == p.part(name) { focus = name.clone() } }
-    if copy == "-" && p.shows_ring && scene.focus_visible() { focus.push(" ring") }
     let orders = std.text.join([joined(values_of(list.items), "+") for list in shown], " | ")
     let moving = all.filter { value => p.board.is_moving(value) }
     let seen = "$orders | ${joined(moving, "+")} | $copy | $focus | ${p.said} | ${joined(p.log, "; ")}${scrolled_to(scene, ui.key("layers").child("page").child("columns").child("todo"))}"

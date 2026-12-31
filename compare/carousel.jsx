@@ -8,9 +8,8 @@ const controller = createCarouselController()
 let isMoved = false
 for (const type of ["pointermove", "keydown"]) window.addEventListener(type, () => (isMoved = true), true)
 
-function Page({ slides = 5, view = 1, widths, heights, vertical, links, page, playing, reduces, ring, ...options }) {
+function Page({ slides = 5, view = 1, widths, heights, vertical, links, page, playing, reduces, ...options }) {
   window.hasLessMotion = reduces
-  window.showsRing = ring
   const [names, setNames] = useState(Array.from({ length: slides }, (_, index) => `${index + 1}`))
   const [room, setRoom] = useState(vertical ? 200 : 300)
   const [shown, setShown] = useState(true)
@@ -82,7 +81,7 @@ window.snapshot = () => {
     label: slides.length ? (slides.find((slide) => slide.hasAttribute("data-active"))?.getAttribute("aria-label") ?? "-") : "-",
     height: parseFloat(root.style.getPropertyValue("--carousel-page-height")) || 0,
     dots: `${dots.filter((dot) => !dot.hidden).length} ${dots.findIndex((dot) => dot.hasAttribute("data-selected")) + 1}`,
-    focus: partOf(document.activeElement) === "viewport" && held ? `slide${held.dataset.slide}` : partOf(document.activeElement) + (window.showsRing && document.activeElement.matches(":focus-visible") ? " ring" : ""),
+    focus: partOf(document.activeElement) === "viewport" && held ? `slide${held.dataset.slide}` : partOf(document.activeElement),
     events: takeReports(),
   }
 }

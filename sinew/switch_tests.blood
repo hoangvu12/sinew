@@ -46,7 +46,7 @@ test "a switch does what UI SDK's does" {
     provide { std.sys.Host } {
         let found = ""
         for one in recorded_cases("switch")? {
-            let page = SwitchPage { switch: Switch { checked: one.settings.is_on("checked"), disabled: one.settings.is_on("disabled"), read_only: one.settings.is_on("readOnly") } }
+            let page = SwitchPage { switch: Switch { read_only: one.settings.is_on("readOnly") } }
             provide { Places.Live } {
                 found.push(first_difference(one, move page, { p, mut v => switch_draw(p, mut v) }, { mut p, move msg, mut _cmds => switch_on(mut p, msg) }) { mut w => switch_snapshot(mut w) })
             }

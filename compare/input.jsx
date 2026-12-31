@@ -2,17 +2,14 @@ import { useState } from "react"
 import { Input, InputClear, InputGroup } from "./ui-sdk/packages/react/src/input"
 import { partOf, report, show, takeReports } from "./page"
 
-function Page({ value = "", refuse, disabled, readOnly, bare }) {
+function Page({ value = "", disabled, readOnly, bare }) {
   const field = (
     <Input
       data-part="field"
       defaultValue={value}
       disabled={disabled}
       readOnly={readOnly}
-      onValueChange={(value, details) => {
-        report(`value ${value || "-"} ${details.reason}`)
-        if (refuse && (value.includes(refuse) || !value)) details.cancel()
-      }}
+      onValueChange={(value, { reason }) => report(`value ${value || "-"} ${reason}`)}
     />
   )
   return (

@@ -11,7 +11,7 @@ const regions = ["Europe", "Asia", "America"].map((name) => ({ value: name, labe
 const wifi = createSwitchController()
 const volume = createSliderController()
 
-function Page({ secret }) {
+function Page() {
   return (
     <>
       <section data-part="sound">
@@ -31,7 +31,7 @@ function Page({ secret }) {
       <RadioGroup aria-label="Plan" defaultValue="Free" data-part="plan" onValueChange={(plan) => plan === "Large" && volume.setValue(10)}>
         {["Free", "Team", "Large"].map((plan) => <Radio key={plan} value={plan} data-part={plan}>{plan}</Radio>)}
       </RadioGroup>
-      <Input aria-label="Name" defaultValue="Ana" data-part="name" data-agent-secret={secret ? "" : undefined} />
+      <Input aria-label="Name" defaultValue="Ana" data-part="name" />
       <Button data-part="reset" onClick={() => wifi.setChecked(false)}>Reset</Button>
     </>
   )

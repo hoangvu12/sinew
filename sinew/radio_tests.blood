@@ -18,7 +18,6 @@ priv fn RadioPage.open(settings: Settings) -> RadioPage {
     let group = RadioGroup.new("size")
     for name in ["value", "defaultValue"] { if !settings.text(name).is_empty() { group.value = .Some(settings.text(name)) } }
     group.read_only = settings.is_on("readOnly")
-    group.disabled = settings.is_on("disabled")
     if settings.text("loop") == "false" { group.roving.wrap = false }
     RadioPage {
         group, is_segmented: settings.is_on("segmented")

@@ -16,7 +16,6 @@ priv struct WatchedPage {
     area: Select
     plan: RadioGroup
     name: str = "Ana"
-    is_secret: bool
     within: str
 }
 
@@ -28,7 +27,7 @@ priv fn WatchedPage.open(settings: Settings) -> WatchedPage {
     area.selection.values = ["Europe"]
     let plan = RadioGroup.new("plan")
     plan.value = .Some("Free")
-    WatchedPage { area, plan, is_secret: settings.is_on("secret"), within: settings.text("within") }
+    WatchedPage { area, plan, within: settings.text("within") }
 }
 
 impl TestPage<WatchedMsg> for WatchedPage {
@@ -74,7 +73,6 @@ priv fn watched_draw(p: WatchedPage, mut v: ui.View<WatchedMsg>) needs { Places 
                 }
             }
             v.field("name", "Name", p.name, ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 24.0 } }) { move text => .Name { text } }
-            agent_mark(v, AgentMark { secret: p.is_secret })
             v.row("reset", ui.Box.fixed(60.0, 24.0)) { mut v => v.text("label", "Reset", words) }
             v.on_click(.Reset)
         }

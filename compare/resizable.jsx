@@ -12,7 +12,6 @@ const panelOf = (text) => {
     id,
     defaultSize: given.start && sizeOf(given.start),
     minSize: given.min && sizeOf(given.min),
-    maxSize: given.max && sizeOf(given.max),
     collapsible: "folds" in given,
     collapsedSize: given.folds && sizeOf(given.folds),
   }

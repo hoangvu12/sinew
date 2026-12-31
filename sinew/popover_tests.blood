@@ -17,7 +17,6 @@ priv struct PopoverPage {
     sides: Vec<Item> = [Item { value: "left", label: "" }, Item { value: "right", label: "" }]
     is_empty: bool
     is_grouped: bool
-    is_untitled: bool
     shows_ring: bool
     is_gone: bool = false
     log: Vec<str> = []
@@ -31,9 +30,8 @@ priv fn PopoverPage.open(settings: Settings) -> PopoverPage {
     outer.close_delay = std.time.millis(number(settings.text("closeDelay")).to_i64())
     outer.position.side = side_named(settings.text("side"))
     if settings.text("align") == "end" { outer.position.align = .End }
-    outer.dismissible = settings.text("dismissible") != "false"
     if settings.text("initialFocus") == "none" { outer.initial_focus = .None }
-    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_grouped: settings.is_on("grouped"), is_untitled: settings.is_on("untitled"), shows_ring: settings.is_on("ring") }
+    PopoverPage { outer, trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 160.0, 100.0, 32.0)), is_empty: settings.is_on("empty"), is_grouped: settings.is_on("grouped"), shows_ring: settings.is_on("ring") }
 }
 
 impl TestPage<PopoverMsg> for PopoverPage {
@@ -43,7 +41,7 @@ impl TestPage<PopoverMsg> for PopoverPage {
             "inner" => popup_content_id(p.inner)
             "deep" => placed_id(popup_content_id(p.inner).child("box"), name)
             "arrow" => popup_content_id(p.outer).child("box").child("arrow").child("line").child("tip")
-            "left" | "right" | "first" | "nest" | "close" | "title" => placed_id(popup_content_id(p.outer).child("box"), name)
+            "left" | "right" | "first" | "nest" | "close" => placed_id(popup_content_id(p.outer).child("box"), name)
             _ => placed_id(ui.key(LAYERS).child("page"), name)
         }
     }
@@ -65,10 +63,8 @@ priv fn PopoverPage.draw(p: PopoverPage, mut v: ui.View<PopoverMsg>) needs { Pla
         v.scope("own messages", |move m: PopoverMsg| -> PopoverMsg { move m }) { mut v =>
             p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
                 v.stack("box", ui.Box.fixed(150.0, 110.0)) { mut v =>
-                    if !p.is_untitled {
-                        place(mut v, "title", "Title", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v => p.outer.title(mut v) }
-                        place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
-                    }
+                    place(mut v, "title", "Title", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v => p.outer.title(mut v) }
+                    place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
                     p.outer.arrow(mut v, ui.Size { w: 10.0, h: 10.0 }) { mut v, _ => v.space() }
                     if p.is_grouped {
                         place(mut v, "left", "", ui.Rect.new(10.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[0]) { move event => .Align(event) } }

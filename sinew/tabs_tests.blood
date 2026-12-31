@@ -22,7 +22,6 @@ priv fn TabsPage.open(settings: Settings) -> TabsPage {
     let tabs = Tabs.new("mail", items)
     if settings.text("orientation") == "vertical" { tabs.roving.orientation = .Vertical }
     if settings.text("activation") == "manual" { tabs.activation = .Manual }
-    if settings.text("loop") == "false" { tabs.roving.wrap = false }
     if settings.is_given("starts") { tabs.value = .Some(settings.text("starts")) }
     TabsPage {
         tabs, items, is_narrow: settings.is_on("narrow"), list: ScrollArea { scrolls_sideways: true, ..ScrollArea.new("list") }

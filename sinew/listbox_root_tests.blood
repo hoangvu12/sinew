@@ -80,7 +80,6 @@ priv fn ListboxPage.on(mut p: ListboxPage, move msg: ListboxMsg, mut cmds: ui.Cm
         .List(event) => {
             let change = p.list.propose(move event, p.items)
             if change.values is .Some(values) { p.log.push("${if values.is_empty() { "none" } else { std.text.join(values, "+") }} ${reason_word(change.reason)} ${source_word(change.source)}") }
-            if p.settings.is_on("refuses") { change.values = .None }
             p.list.apply(move change, mut cmds) { move event => .List(event) }
         }
         .Take { name } => p.items = p.items.filter { item => item.value != name }

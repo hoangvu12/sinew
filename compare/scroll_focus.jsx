@@ -19,7 +19,6 @@ function Page({ area, wide, folded, tall }) {
   const button = (name) => <button key={name} data-part={name} disabled={name === "b7"} style={{ height: name === "b4" && tall ? 300 : undefined }} />
   window.steps = {
     focus: (name) => document.querySelector(`[data-part=${name}]`).focus(),
-    show: (name) => document.querySelector(`[data-part=${name}]`).scrollIntoView({ block: "nearest", inline: "nearest" }),
     scroll: (top) => (document.querySelector("[data-part=frame]").scrollTop = Number(top)),
   }
   return (
