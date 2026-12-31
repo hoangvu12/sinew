@@ -1,0 +1,136 @@
+namespace sinew
+
+/// How the caret stands in the focused text field.
+@derive(Copy, Eq)
+pub struct TextStand {
+    pub is_composing: bool = false
+    pub is_selecting: bool = false
+    pub is_in_first_row: bool = true
+    pub is_in_last_row: bool = true
+    priv field: ui.Id = ui.Id.none()
+    priv rev: u64 = 0
+    priv caret: Option<Caret> = .None
+}
+
+@derive(Copy, Eq)
+priv struct CaretStep {
+    field: ui.Id
+    way: CaretWay
+    extends: bool
+}
+
+@derive(Copy, Eq)
+priv enum CaretWay {
+    RowStart
+    RowEnd
+    Page { by: f32 }
+    Row { at: u64, x: f32 }
+}
+
+priv struct CaretProbe {
+    shown: ui.engine.Shown
+    eph: ui.engine.Ephemera
+}
+
+priv fn probe_carets<Msg>(scene: ui.Scene<Msg>) -> CaretProbe {
+    let probe = CaretProbe { shown: scene.slab.shown.clone(), eph: scene.eph.clone() }
+    let _ = probe.eph.clear_preedit()
+    probe.shown.field_slides.reserve(scene.slab.v.fields.len())
+    probe.shown.field_paints.reserve(2)
+    probe
+}
+
+fn CaretProbe.rect_at<Msg>(mut p: CaretProbe, scene: ui.Scene<Msg>, field: ui.Id, at: u64) -> ui.Rect {
+    let _ = p.eph.caret_to(field, at.to_u32())
+    ui.engine.refresh_field_chrome(scene.slab.v.decl, scene.slab.v.fields, scene.slab.v.field_stops, scene.slab.laid, ui.OutlineText {}, mut p.shown, p.eph)
+    let cursor = p.shown.ime_cursor
+    ui.Rect.new(cursor.x, cursor.y, cursor.w, cursor.h)
+}
+
+fn CaretProbe.first<Msg>(mut p: CaretProbe, scene: ui.Scene<Msg>, field: ui.Id, from: u64, to: u64, is_past: (ui.Rect) -> bool) -> u64 {
+    let (low, high) = (from, to)
+    while low < high {
+        let middle = (low + high) / 2
+        if is_past(p.rect_at(scene, field, middle)) { high = middle } else { low = middle + 1 }
+    }
+    low
+}
+
+priv fn drawn_field<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Option<ui.engine.FieldBinding> {
+    for field in scene.slab.v.fields { if field.id == id { return .Some(field) } }
+    .None
+}
+
+priv fn step_by_key(field: ui.Id, key: ui.KeyIn, mods: ui.Mods, page: f32) needs { Places } {
+    let way: CaretWay = match key {
+        .Home | .Left => .RowStart
+        .End | .Right => .RowEnd
+        .PageUp => .Page { by: -page }
+        _ => .Page { by: page }
+    }
+    Places.step_caret(.Some(CaretStep { field, way, extends: mods.shift }))
+}
+
+priv fn step_caret<Msg>(mut scene: ui.Scene<Msg>, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let .Some(step) = Places.caret_step() else { return false }
+    Places.step_caret(.None)
+    let .Some(field) = drawn_field(scene, step.field) else { return false }
+    let .Some(caret) = caret_in(scene) else { return false }
+    let probe = probe_carets(scene)
+    let len = field.value_len.to_u64()
+    let here = probe.rect_at(scene, field.id, caret.head)
+    let middle = here.y + here.h / 2.0
+    let y = match step.way {
+        .Page { by } => middle + by
+        .Row { at, .. } => probe.rect_at(scene, field.id, at).y + here.h / 2.0
+        _ => middle
+    }
+    let start = probe.first(scene, field.id, 0, len) { rect => rect.bottom() > y }
+    let row = probe.rect_at(scene, field.id, start)
+    let end = probe.first(scene, field.id, start, len + 1) { rect => rect.y > row.y } - 1
+    let way: CaretWay = if !(step.way is .Page { .. }) { step.way } else if row.y > y { .RowStart } else if row.bottom() <= y { .RowEnd } else { .Row { at: start, x: here.x } }
+    if way is .Row { .. } && scroll_to(mut scene, field.node.to_u64(), row, .Top, ui.Id.none(), mut inputs) {
+        Places.step_caret(.Some(CaretStep { way, ..step }))
+        return true
+    }
+    let at = match way {
+        .RowStart => start
+        .Row { x, .. } => probe.first(scene, field.id, start, end) { rect => rect.x >= x }
+        _ => end
+    }
+    let from = scene.slab.v.decl.text_at[field.node.to_u64()].to_u64()
+    let head = ui.field_boundary(std.text.from_utf8_lossy(scene.slab.v.decl.bytes.view_of()[from..from + len]), at, false).to_u32()
+    if step.extends { scene.eph.select(field.id, caret.anchor.to_u32(), head) } else { scene.eph.caret_to(field.id, head) }
+}
+
+priv fn follow_caret<Msg>(mut scene: ui.Scene<Msg>, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let before = Places.text_stand()
+    let is_composing = scene.eph.preedit is .Some(_)
+    let .Some(field) = drawn_field(scene, scene.focused()) else {
+        Places.note_text_stand(TextStand { is_composing })
+        return false
+    }
+    let caret = caret_in(scene)
+    let is_dragging = scene.eph.press == field.id
+    let has_moved = before.field != field.id || before.rev != field.text_rev || before.caret != caret
+    let stand = TextStand { is_composing, is_selecting: caret is .Some(now) && !now.is_empty(), field: field.id, rev: field.text_rev, caret, ..before }
+    if !has_moved && !is_dragging {
+        Places.note_text_stand(stand)
+        return false
+    }
+    let node = field.node.to_u64()
+    let probe = probe_carets(scene)
+    let here = if caret is .Some(now) { probe.rect_at(scene, field.id, now.head) } else { ui.Rect.zero() }
+    if has_moved {
+        stand.is_in_first_row = here.y <= probe.rect_at(scene, field.id, 0).y
+        stand.is_in_last_row = here.y >= probe.rect_at(scene, field.id, field.value_len.to_u64()).y
+    }
+    Places.note_text_stand(stand)
+    let has_all = caret is .Some(now) && now.start() == 0 && now.end() == field.value_len.to_u64() && before.caret is .Some(old) && old.anchor != now.anchor
+    if has_all && !is_dragging { return false }
+    let around = scene.slab.shown.presented[node]
+    let target = if is_dragging { ui.Rect.new(here.x, std.num.clamp(scene.eph.pointer_y, around.y, around.bottom() - 1.0), here.w, 1.0) } else { here }
+    let has_scrolled = scroll_to(mut scene, node, target, .Nearest, ui.Id.none(), mut inputs)
+    if has_scrolled && is_dragging { Places.repeat_move() }
+    has_scrolled
+}

@@ -27,6 +27,7 @@ pub struct Showing {
 priv enum ShowRule {
     Nearest
     Focus
+    Top
 }
 
 @derive(Copy)
@@ -73,7 +74,7 @@ priv fn add_hidden_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
 priv fn is_scrolled_away<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Places } {
     let shown = scene.slab.shown
     if !(shown.alpha[node] > 0.0) { return false }
-    shifts_to(scene, node, .Focus, ui.Id.none()) is .Some(shifts) && shifts.any { shift => shift.dx != 0.0 || shift.dy != 0.0 }
+    shifts_to(scene, node, shown.presented[node], .Focus, ui.Id.none()) is .Some(shifts) && shifts.any { shift => shift.dx != 0.0 || shift.dy != 0.0 }
 }
 
 priv fn scroll_to_shown<Msg>(mut scene: ui.Scene<Msg>, new_focus: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
@@ -88,15 +89,20 @@ priv fn scroll_to_shown<Msg>(mut scene: ui.Scene<Msg>, new_focus: ui.Id, mut inp
 
 priv fn show_part<Msg>(mut scene: ui.Scene<Msg>, showing: Showing, rule: ShowRule, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     let .Some(node) = scene.slab.v.decl.find(showing.part) else { return false }
-    let .Some(shifts) = shifts_to(scene, node.to_u64(), rule, showing.within) else { return false }
+    let rect = scene.slab.shown.presented[node.to_u64()]
+    scroll_to(mut scene, node.to_u64(), rect, rule, showing.within, mut inputs)
+}
+
+priv fn scroll_to<Msg>(mut scene: ui.Scene<Msg>, node: u64, rect: ui.Rect, rule: ShowRule, within: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let .Some(shifts) = shifts_to(scene, node, rect, rule, within) else { return false }
     let has_scrolled = false
     for shift in shifts { if scroll_node(mut scene, shift, true, mut inputs) { has_scrolled = true } }
     has_scrolled
 }
 
-priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64, rule: ShowRule, within: ui.Id) -> Option<Vec<ScrollShift>> needs { Places } {
+priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64, target: ui.Rect, rule: ShowRule, within: ui.Id) -> Option<Vec<ScrollShift>> needs { Places } {
     let decl = scene.slab.v.decl
-    let rect = scene.slab.shown.presented[node]
+    let rect = target
     let shifts: Vec<ScrollShift> = []
     let at = decl.parent[node]
     while at != ui.NO_NODE {
@@ -118,6 +124,7 @@ priv fn shifts_to<Msg>(scene: ui.Scene<Msg>, node: u64, rule: ShowRule, within: 
 
 priv fn ShowRule.shift(rule: ShowRule, start: f32, size: f32, view_start: f32, view_size: f32, enough: f32) -> f32 {
     let (before, after) = (start - view_start, start + size - view_start - view_size)
+    if rule is .Top { return if std.f32.abs(before) < 1.0 { 0.0 } else { before } }
     if rule is .Nearest { return if before < 0.0 { before } else { std.num.max(0.0, after) } }
     let seen = std.num.min(start + size, view_start + view_size) - std.num.max(start, view_start)
     if seen <= 0.0 { return (before + after) / 2.0 }
