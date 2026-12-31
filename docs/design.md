@@ -249,6 +249,15 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Shift and an arrow beside a token | Two presses to select it | One press | Chrome stops once at its edge |
 | The mouse is dragged into the middle of a token | All of it is selected at once | Half of it looks selected until you let go, then all of it | Moving the selection would end Blood's drag |
 | The mouse is dragged out below a field | Selects to the end | Selects as far as the mouse is to the side | That is how Blood does it |
+| Keys in a read-only text area | Scroll it | Move the caret, which isn't drawn, and select | That is how Blood does it |
+| Escape with text selected in a field | Leaves the selection | Drops it | That is how Blood does it |
+| Undo after a text area is cleared with its button | Nothing comes back | The text comes back | Clearing is an edit like any other |
+| End on a wrapped row of a text area | Stops after the space | Stops before it | Blood has no place for the end of the row above |
+| Up with the caret exactly where the first row wraps | Brings back an earlier text | Goes up a row first | The caret is drawn on the second row |
+| Page Up and Page Down in a text area | Go to the nearest letter | Go to the first letter at or past the old place | Blood doesn't tell which letter is at a point |
+| Text that an input method still composes | Part of the value | Part of it once it is chosen | Blood keeps it apart |
+| The height of a text area after an edit | Follows at once | Follows one frame later | It is known once the text is drawn |
+| `autoResize` of a text area | Off unless you ask for it | Always on, between `min_h` and `max_h`. The same number for both gives a fixed height | Two numbers say it all |
 | A third quick press on a value edited in place | Everything stays selected | Places the caret | The second press opened the field, so it is the field's first |
 | A replaced character of a code is refused | The caret moves on | The caret stays | The same as in the other fields |
 | Shift and arrows in a code | Selects several boxes | The boxes don't show it | Blood doesn't tell when the selection changes by itself |
@@ -352,7 +361,10 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left.
 - On Linux, Arabic and Hebrew text that wraps shows its lines from bottom to top. Blood also cuts the feet of Arabic letters off when their box is as low as the line. Give the box more height, as the weekdays in [the dates page](../examples/dates/dates.blood) do.
-- A read-only text field can't be selected or copied.
+- A read-only text field of one line can't be selected or copied. A read-only `Textarea` can.
+- Tokens in a field of several lines: `TokenInput` has one line, because Blood has one style for the whole text of its editor and doesn't tell where a part of it is.
+- Typing gets slow in very long texts: Blood lays out all of it again for every letter. With 5,000 lines a letter took about 40 ms on a computer without a graphics card. Blood draws at most 65,536 rows or 1 MB of text in a frame.
+- In Arabic and Hebrew lines of a text area, Home, End, Page Up and Page Down can be a few letters off, because Blood gives the places of letters there only roughly.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken. As a pasted picture only PNG is read, on a Mac also TIFF.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.
