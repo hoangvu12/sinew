@@ -735,11 +735,11 @@ priv fn goes_on(aim: Aim, to: (f32, f32), popup: ui.Rect, is_beside: bool) -> bo
 }
 
 priv fn in_triangle(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> bool {
-    let sides = [side_of(p, a, b), side_of(p, b, c), side_of(p, c, a)]
+    let sides = [winding(p, a, b), winding(p, b, c), winding(p, c, a)]
     !(sides.any { side => side < 0.0 } && sides.any { side => side > 0.0 })
 }
 
-priv fn side_of(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+priv fn winding(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     (p.0 - b.0) * (a.1 - b.1) - (a.0 - b.0) * (p.1 - b.1)
 }
 
