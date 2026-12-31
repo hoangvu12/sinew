@@ -123,7 +123,7 @@ priv fn ToastPage.draw(p: ToastPage, mut v: ui.View<ToastMsg>) needs { Places } 
     }
 }
 
-priv fn ToastPage.draw_inside(p: ToastPage, mut v: ui.View<ToastMsg>, toast: Toast) needs { Places } {
+priv fn ToastPage.draw_inside(p: ToastPage, mut v: ui.View<ToastMsg>, toast: Toast) {
     v.stack("box", ui.Box { w: .Fill, h: .Hug }) { mut v =>
         v.col("text", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets.all(10.0) }) { mut v =>
             v.spacer("title", .Fill, .Fixed { pt: 20.0 })

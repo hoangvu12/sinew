@@ -293,9 +293,9 @@ pub fn Toasts.propose(t: Toasts, move event: Toasts.Event) -> Toasts.Change need
         .Shortcut => change.focus = .Some(toasts_focus(ui.key(t.name)))
         .Tab { way } => if toasts_way_back(ui.key(t.name), way) is .Some(back) { change.focus = .Some(back) } else { change.tab = .Some(way) }
         .Noticed => change.is_noticed = true
-        .Waited { id, button, event } => if t.at(id) is .Some(at) {
+        .Waited { id, button, event: told } => if t.at(id) is .Some(at) {
             let waiting = t.entries[at].button(button)
-            let _ = waiting.on(event)
+            let _ = waiting.on(told)
             change.next.entries[at].put(button, waiting)
         }
         .Due { id, run } => if t.at(id) is .Some(at) && t.entries[at].run == run {
