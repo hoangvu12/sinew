@@ -99,8 +99,7 @@ priv fn SwipePage.snapshot(mut p: SwipePage, scene: ui.Scene<SwipeMsg>) -> str n
     for key in ["mail", "note", "locked", "plain"] {
         let content = p.part(key).child("across").child("reach").child("content")
         let at = scene.rect_of(if key == "mail" { content.child("mark") } else { content }) ?? ui.Rect.zero()
-        let is_moved = (scene.rect_of(content) ?? ui.Rect.zero()).x != 40.0
-        let side = if !is_moved { "" } else if is_seen(scene, p.part(key).child("start")) { " start" } else { " end" }
+        let side = if is_seen(scene, p.part(key).child("start")) { " start" } else if is_seen(scene, p.part(key).child("end")) { " end" } else { "" }
         places.push("${whole(at.x)}${if p.swipe.is_swiping(key) { " swiping" } else { "" }}${if p.swipe.is_full(key) { " full" } else { "" }}$side")
     }
     let open: Vec<str> = []
