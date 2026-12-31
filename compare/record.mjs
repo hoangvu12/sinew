@@ -42,6 +42,7 @@ const words = {
   up: (page, button) => page.mouse.up({ button: button || "left" }),
   window: (page, state) => page.evaluate(switchWindow, state === "active"),
   activate: (page, target) => page.locator(`[data-part="${target}"]`).evaluate((part) => part.click()),
+  jump: (page, target) => page.locator(`[data-part="${target}"]`).evaluate((part) => part.focus()),
   system: (page, colorScheme) => page.emulateMedia({ colorScheme }),
   async back(page, point) {
     await page.evaluate(switchWindow, true)

@@ -151,6 +151,10 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             }
             acts.push(.Input(.Up { x, y }))
         }
+        "jump" => {
+            let target = w.page.part(rest)
+            focus_part(mut w.scene, target)
+        }
         "activate" => acts.push(.Input(.Activate { id: w.page.part(rest) }))
         "window" => {
             w.is_active = rest == "active"

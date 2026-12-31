@@ -444,8 +444,9 @@ priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     for i in 0..stack.ids.len() {
         let was_inside = seen.focus_is_in.contains(stack.ids[i])
         let trigger = stack.popups[i].trigger ?? ui.Id.none()
-        let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
-        let is_here = around.contains(stack.ids[i]) || path.contains(trigger) || stack.is_in_list(i, path)
+        let has_field = stack.popups[i].kind is .Combobox
+        let was_on_trigger = if has_field { stack.is_on_trigger(i, before) } else { before.contains(trigger) && !(stack.popups[i].opened_by is .Hover) }
+        let is_here = around.contains(stack.ids[i]) || path.contains(trigger) || stack.is_in_list(i, path) || has_field && stack.is_on_trigger(i, path)
         if (was_inside || was_on_trigger || stack.popups[i].kind is .NavigationMenu) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
     }
     for opener in stack.openers {

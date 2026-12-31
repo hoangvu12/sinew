@@ -4,7 +4,7 @@ const cases = [
   ["letters and lengths", {}, ["press input", "type [", "type [", "type pla", "type n:a", "type b", "key Backspace", "key Enter", "type [[p1", "type  @an!", "type  ＠a", "key Enter"]],
   ["put away with Escape", {}, ["press input", "type @a", "key Escape", "type n", "key Control+Space", "type x", "key Escape", "key Backspace", "key Home", "type b", "key Space", "key End", "key Backspace", "key Backspace", "type a", "key Escape", "key Backspace", "key Backspace", "type @", "type  [[", "key Escape", "key Backspace", "type ["]],
   ["the caret leaves", {}, ["press input", "type hi @an", "key ArrowLeft", "key ArrowLeft", "key ArrowLeft", "key ArrowRight", "type a", "key Home", "key End", "type d", "key Shift+ArrowLeft", "key End", "type r", "press 45,116", "key End", "type  @a", "key End", "type n", "press 181,116", "key Shift+ArrowLeft", "key Control+Space"]],
-  ["focus leaves", {}, ["press input", "type @", "press 5,300", "press 240,116", "key End", "type a", "key Shift+Tab", "key Tab", "key End", "type n", "window inactive", "window active"]],
+  ["focus leaves", {}, ["press input", "type @", "press 5,300", "press 240,116", "key End", "type a", "key Shift+Tab", "key Tab", "key End", "type n", "window inactive", "window active", "type a", "jump after"]],
   ["pointing", {}, ["press input", "type @", "wait 500", "move item:ben", "move item:anton", "press item:anton", "type a", "press item:andrew", "type @", "activate item:ana"]],
   ["a command that is sent", {}, ["press input", "type /cl", "key Tab", "key Control+a", "type /cl", "press item:clear", "key Control+a", "type /cl", "key Enter"]],
   ["arguments one by one", {}, ["press input", "type /mo", "key Enter", "wait 500", "type s", "key Enter", "type low", "key Enter"]],

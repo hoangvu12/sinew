@@ -235,7 +235,7 @@ priv fn takes_focus(p: Popup) -> bool {
 }
 
 priv fn closes_without_focus(p: Popup) -> bool {
-    p.kind is .Tooltip || (tab_mode(p) is .Flow && !(p.kind is .Dialog))
+    p.kind is .Tooltip | .Combobox || (tab_mode(p) is .Flow && !(p.kind is .Dialog))
 }
 
 priv fn holds_focus(p: Popup) -> bool needs { Places } {
