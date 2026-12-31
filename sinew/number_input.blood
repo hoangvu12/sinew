@@ -55,6 +55,7 @@ pub struct NumberInput {
     pub field: ui.TextField = ui.TextField {}
     priv is_focused: bool = false
     priv is_leaving: bool = false
+    priv is_held: bool = false
     priv is_edited: bool = false
     priv started_from: Option<f64> = .None
     priv pending: Option<(Reason, Source)> = .None
@@ -94,9 +95,13 @@ pub fn NumberInput.propose(n: NumberInput, move event: NumberInput.Event) -> Num
         .Scrub { input, is_vertical, points_per_step } => change.on_scrub(input, is_vertical, points_per_step)
         .Settled => if n.is_leaving {
             change.next.is_leaving = false
+            change.next.is_held = false
             change.next.is_focused = false
             change.finish_text()
+        } else if Places.part_named(field_name(n.name)) is .Some(field) && Places.is_pressed(field) {
+            change.next.is_held = true
         } else {
+            change.next.is_held = false
             change.next.join_groups(Places.caret())
             if Places.is_focus_from_keyboard() { change.next.field.select_all() }
         }
@@ -150,6 +155,11 @@ pub fn NumberInput.text_field<Msg>(n: NumberInput, mut v: ui.View<Msg>, key: str
     note_part(v.last_id()) { mut note => note.amount = .Some(Amount { now: n.value, min: n.range.min, max: n.range.max }) }
     v.on_input { move input => if n.wants(input) { .Send(wrap(.Control(input))) } else { .Pass } }
     if n.disabled { v.describe(ui.DISABLED, n.field.value) }
+    if n.is_held {
+        let key: ui.KeyIn = .Hotkey { id: (v.last_id().child("released").bits & 0x7fff_ffff).to_u32() }
+        v.key(key, ui.Mods {}, wrap(.Settled))
+        Places.wake_at_release(key)
+    }
 }
 
 /// Attaches to the part drawn last, which raises or lowers the number at a press, and goes on while
@@ -197,6 +207,12 @@ priv fn NumberInput.join_groups(mut n: NumberInput, caret: Option<Caret>) {
     n.field.select(before.replace(n.format.signs.group, "").len(), through.replace(n.format.signs.group, "").len())
 }
 
+priv fn NumberInput.select_number(mut n: NumberInput) {
+    let text = n.field.value.clone()
+    let digits: Vec<u64> = [at for at in 0..text.len() if text[at..at + 1] >= "0" && text[at..at + 1] <= "9"]
+    if !digits.is_empty() { n.field.select(digits[0], digits[digits.len() - 1] + 1) }
+}
+
 priv fn NumberInput.typed(n: NumberInput) -> Option<f64> {
     if !n.is_edited { return n.value }
     if n.field.value.trim().is_empty() { return .None }
@@ -218,6 +234,7 @@ priv fn NumberInput.move_of(n: NumberInput, key: ui.KeyIn, mods: ui.Mods) -> Opt
 priv fn NumberInput.wants(n: NumberInput, input: ui.InputEvent) -> bool {
     match input.kind {
         .Focus | .Blur => true
+        .Down { button: .Left, clicks } => clicks > 1 && !n.field.read_only
         .Key { key: .Enter, .. } => n.is_edited || n.pending is .Some(_)
         .Key { key, .. } => n.move_of(key, input.mods) is .Some(_)
         .KeyUp { .. } => n.pending is .Some((.StepKey, _))
@@ -299,6 +316,7 @@ priv fn NumberInput.Change.on_input(mut c: NumberInput.Change, input: ui.InputEv
             c.next.is_leaving = true
             c.later = .Some(.Settle)
         }
+        .Down { clicks, .. } => if clicks == 2 { c.next.select_number() } else { c.next.field.select_all() }
         .Key { key: .Enter, .. } => c.finish_text()
         .KeyUp { .. } => c.finish()
         .Wheel { dy, .. } => {

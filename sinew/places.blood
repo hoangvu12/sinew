@@ -124,6 +124,10 @@ pub service Places {
     /// Sends `key` once a drawn part that listens to it is on the screen.
     fn wake(key: ui.KeyIn)
     fn take_woken() -> Vec<ui.KeyIn>
+    /// [[Places.wake]], once the mouse button is let go.
+    fn wake_at_release(key: ui.KeyIn)
+    fn is_pressed(id: ui.Id) -> bool
+    fn note_pressed(id: ui.Id)
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
@@ -351,6 +355,8 @@ priv struct Known {
     roll: Option<Roll> = .None
     repeats_move: bool = false
     woken: Vec<ui.KeyIn> = []
+    woken_at_release: Vec<ui.KeyIn> = []
+    pressed: ui.Id = ui.Id.none()
     caret: Option<Caret> = .None
     marks: Map<ui.Id, TextMark> = Map.new()
     seen_marks: Map<ui.Id, MarkCaret> = Map.new()
@@ -747,6 +753,18 @@ pub layer Places.Live: Places, System, Files {
     fn take_woken() -> Vec<ui.KeyIn> {
         known.with { mut k => std.mem.replace(mut k.woken, []) }
     }
+    fn wake_at_release(key: ui.KeyIn) {
+        known.with { mut k => if !k.woken_at_release.contains(key) { k.woken_at_release.push(key) } }
+    }
+    fn is_pressed(id: ui.Id) -> bool {
+        known.with { mut k => k.pressed == id }
+    }
+    fn note_pressed(id: ui.Id) {
+        known.with { mut k =>
+            k.pressed = id
+            if id.is_none() { k.woken.append_move(std.mem.replace(mut k.woken_at_release, [])) }
+        }
+    }
     fn take_repeat() -> bool {
         known.with { mut k =>
             let repeats = k.repeats_move
@@ -905,6 +923,7 @@ priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_acti
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
+    Places.note_pressed(scene.eph.press)
     for key in Places.take_woken() { inputs.push(.Key { key }) }
     for input in inputs { if input is .Key { key, .. } { tell_part(mut scene, key) } }
     inputs.retain { input => input is .Tick { .. } }

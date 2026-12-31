@@ -160,6 +160,7 @@ A component of Sinew also says why and by whom it changed, for [who watches](#wa
 | Step | Does |
 |---|---|
 | `press trigger`, `double item:a`, `move 5,40` | Presses, presses twice or points at a part or a place in the window |
+| `sweep 40,116 190,116` | Drags from one place to another |
 | `down`, `up` | Holds the mouse button and lets go, for dragging |
 | `key Control+ArrowDown`, `type apple` | One key, or text letter by letter |
 | `hold Shift`, `release Shift` | Keeps a key down during the next steps |
