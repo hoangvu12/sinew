@@ -16,6 +16,18 @@ pub extern service Api {
     fn metric(index: i32) -> i32 = "GetSystemMetrics"
     @target(os = "windows")
     fn rotation(mut state: u32) -> i32 = "GetAutoRotationState"
+    @target(os = "windows")
+    fn active_window() -> u64 = "GetActiveWindow"
+    @target(os = "windows")
+    fn enable(window: u64, is_enabled: i32) -> i32 = "EnableWindow"
+    @target(os = "windows")
+    fn to_front(window: u64) -> i32 = "SetForegroundWindow"
+    @target(os = "windows")
+    fn clipboard() -> u32 = "sinew_win_clipboard"
+    @target(os = "windows")
+    fn file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_win_file_drag"
+    @target(os = "windows")
+    fn file_drag_paths(mut out: [u8]) -> u64 = "sinew_win_file_drag_paths"
 }
 
 /// Answers [[sinew.System]] from the settings of Windows. Provide [[Api]] and this inside
