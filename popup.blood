@@ -347,7 +347,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
             p.show(mut cmds)
             if change.announces { Places.announce(p.payload, .Polite) }
         }
-        .Some(false) => p.hide(returns_focus, mut cmds, wrap)
+        .Some(false) => p.hide(returns_focus, if change.reason is .ParentClose { Places.moving_to() } else { ui.Id.none() }, mut cmds, wrap)
         .None => ()
     }
 }
@@ -542,7 +542,7 @@ priv fn area_at(p: Popup, x: f32, y: f32) -> Option<PopupPart> needs { Places } 
     if found is .Some(inner) { .Some(inner.0) } else { .None }
 }
 
-priv fn Popup.bind_keys<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
+fn Popup.bind_keys<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     if !p.is_open() { return }
     let id = popup_content_id(p)
     let notices: Vec<Notice> = [.PressOutside, .PressTrigger, .FocusLeft, .WindowLeft, .ParentClosed, .PointerEntered, .PointerLeft, .PointerMovedOn, .TriggerGone]
@@ -573,7 +573,7 @@ pub fn Popup.description<Msg>(p: Popup, mut v: ui.View<Msg>) {
     if ui.last_scoped_node(v) is .Some(node) { p.describe_with(mut v, 0u8, node) }
 }
 
-priv fn Popup.name_after_trigger<Msg>(p: Popup, mut v: ui.View<Msg>) {
+fn Popup.name_after_trigger<Msg>(p: Popup, mut v: ui.View<Msg>) {
     let .Some(trigger) = p.trigger else { return }
     if p.point is .Some(_) { return }
     for at in 0..v.decl.id.len() {
@@ -676,7 +676,7 @@ priv fn popup_focus<Msg>(mut cmds: ui.Cmds<Msg>, id: ui.Id) needs { Places } {
     cmds.focus(id)
 }
 
-priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
+priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, on_its_way: ui.Id, mut cmds: ui.Cmds<Msg>, wrap: (move Popup.Event) -> Msg) needs { Places } {
     p.wait += 1
     if p.exit > std.time.millis(0) {
         p.phase = .Closing
@@ -690,7 +690,7 @@ priv fn Popup.hide<Msg>(mut p: Popup, returns_focus: bool, mut cmds: ui.Cmds<Msg
         .Part { id } => id
         .None => return
     }
-    popup_focus(mut cmds, target)
+    popup_focus(mut cmds, if on_its_way.is_none() { target } else { on_its_way })
 }
 
 priv fn popup_first_trigger(p: Popup) -> ui.Id needs { Places } {
