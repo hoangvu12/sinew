@@ -248,7 +248,7 @@ pub fn Carousel.apply<Msg: std.Storable>(mut c: Carousel, move change: Carousel.
     if indicator is .Some(moved) { c.indicators().apply(moved, mut cmds) }
     if settles_in is .Some(time) { cmds.after(time, wrap(.Settled { turn: c.turn })) }
     if time_left is .Some(time) { cmds.after(time, wrap(.TimeUp { turn: c.time_turn })) }
-    if page is .Some(_) || playing is .Some(_) { report(reason, source) }
+    if page is .Some(_) { report(reason, source) }
 }
 
 /// [[Carousel.propose]] and [[Carousel.apply]] in one, for an app that refuses nothing.

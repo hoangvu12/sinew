@@ -1,0 +1,65 @@
+case a carousel's pages
+do 16 move 500,400
+is -
+do 16 frames 130
+is page 1>2 timeout programmatic
+do 2096 frames 40
+is -
+do 2736 press next
+is page 2>3 next-press mouse
+do 2736 frames 40
+is -
+do 3376 press dot2
+is page 3>2 item-press mouse
+do 3376 frames 40
+is -
+do 4016 key ArrowLeft
+is page 2>1 list-navigation keyboard
+do 4016 frames 40
+is -
+do 4656 move 250,50
+is -
+do 4656 down
+is -
+do 4656 move 50,50
+is -
+do 4656 frames 2
+is -
+do 4688 up
+is page 1>2 swipe mouse
+do 4688 frames 40
+is -
+do 5328 page 1
+is page 2>1 imperative programmatic
+do 5328 frames 40
+is -
+case a drawer
+do 16 press trigger
+is drawer false>true trigger-press mouse
+do 16 frames 40
+is -
+do 656 move 320,300
+is -
+do 656 down
+is -
+do 656 move 320,460
+is -
+do 656 frames 10
+is -
+do 816 up
+is drawer true>false swipe mouse
+do 816 frames 40
+is -
+case the app's answer to a toast
+do 16 press wifi
+is wifi true>false press mouse
+do 16 press wifi
+is wifi false>true press mouse
+do 16 tell
+is -
+do 16 frames 40
+is -
+do 656 press undo
+is wifi true>false imperative programmatic
+do 656 frames 40
+is -
