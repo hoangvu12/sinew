@@ -202,6 +202,9 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     draw: |P, mut ui.View<Msg>| -> () from { draw },
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
 ) needs { Places } {
+    let early = look_at(mut w.scene, w.is_active || is_agent_working(), w.now_ns)
+    for input in early.inputs { route(mut w, input, draw, on) }
+    if early.has_changed { w.scene.invalidate() }
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
         let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns

@@ -1,0 +1,137 @@
+namespace sinew
+
+/// Why an edit started or ended.
+@derive(Copy, Eq, Hash, Show)
+pub enum InlineEditReason {
+    /// Enter or F2 where the value shows.
+    EditKey
+    /// A character typed where the value shows, which starts over with it.
+    Type
+    DoubleClick
+    EnterKey
+    EscapeKey
+    /// Focus went somewhere else.
+    FocusOut
+    TabKey
+    /// Your code did it.
+    Imperative
+}
+
+/// What happened where a value shows, or in its field. Hand it to [[InlineEdit.on]] or
+/// [[InlineEdit.propose]].
+pub enum InlineEdit.Event {
+    Started { id: str, text: str, typed: Option<str>, reason: InlineEditReason }
+    Field(ui.FieldChange)
+    Ended(InlineEditReason)
+}
+
+/// What an edit wants to do. Set `is_refused` to keep editing, like when `save` isn't valid.
+pub struct InlineEdit.Change {
+    /// What is or was being edited.
+    pub id: Option<str>
+    /// The new text, once the person is done and it differs from the value.
+    pub save: Option<str> = .None
+    pub is_refused: bool = false
+    pub reason: InlineEditReason
+    priv next: InlineEdit
+    priv takes_focus: bool = false
+}
+
+/// Edits a value where it shows, like a file's name in a list. Enter or F2 starts and keeps the
+/// text, typing starts over, and a double press starts too. Enter, Tab and leaving save, Escape puts
+/// the text back, and focus goes back to where it was. `name` tells it from the window's others.
+pub struct InlineEdit {
+    pub name: str
+    priv id: Option<str> = .None
+    priv field: ui.TextField = ui.TextField {}
+    priv before: str = ""
+    priv origin: ui.Id = ui.Id.none()
+}
+
+pub fn InlineEdit.new(name: str) -> InlineEdit {
+    InlineEdit { name: name.clone() }
+}
+
+/// What is being edited. Draw [[InlineEdit.text_field]] there, inside the part that shows the value.
+pub fn InlineEdit.editing(e: InlineEdit) -> Option<str> { e.id.clone() }
+
+/// Makes the part drawn last start an edit of `id`, whose value is `text`. Leave it out where the
+/// value can't be changed. A part that listens to input itself hands it to [[InlineEdit.starts]].
+pub fn InlineEdit.value<Msg>(e: InlineEdit, mut v: ui.View<Msg>, id: str, text: str, wrap: (move InlineEdit.Event) -> Msg) {
+    v.on_input { move input => if e.starts(input, id, text) is .Some(event) { .Send(wrap(event)) } else { .Pass } }
+}
+
+/// The edit that `input` starts on a part that shows a value.
+pub fn InlineEdit.starts(e: InlineEdit, input: ui.InputEvent, id: str, text: str) -> Option<InlineEdit.Event> {
+    let is_free = e.id is .None
+    let (typed, reason): (Option<str>, InlineEditReason) = match input.kind {
+        .Down { button: .Left, clicks: 2 } => (.None, .DoubleClick)
+        .Key { key: .Enter | .F { n: 2 }, .. } if is_free && !input.mods.opt && !has_modifier(input.mods) => (.None, .EditKey)
+        .Text { text } if is_free => (.Some(text.clone()), .Type)
+        _ => return .None
+    }
+    .Some(.Started { id: id.clone(), text: text.clone(), typed, reason })
+}
+
+/// Draws the field that edits the value. `label` names it for a screen reader.
+pub fn InlineEdit.text_field<Msg>(e: InlineEdit, mut v: ui.View<Msg>, label: str, spec: ui.FieldSpec, wrap: (move InlineEdit.Event) -> Msg) needs { Places } {
+    let to: Vec<ui.Id> = [e.origin]
+    for at in 0..v.open.len() { to.push(v.decl.id[v.open[v.open.len() - 1 - at].to_u64()]) }
+    v.text_field(e.name, label, e.field, spec) { move edit => wrap(.Field(edit)) }
+    Places.join(Member { id: last_part(v), group: ui.key(e.name), key: e.name.clone(), disabled: false, focusable: true, preferred: false, remember: false })
+    recover_focus(v, to)
+    v.on_input { move input =>
+        match input.kind {
+            .Blur => .Send(wrap(.Ended(.FocusOut)))
+            .Key { key: .Enter, .. } => .Send(wrap(.Ended(.EnterKey)))
+            .Key { key: .Escape, .. } => .Send(wrap(.Ended(.EscapeKey)))
+            .Key { key: .Tab, .. } => .Send(wrap(.Ended(.TabKey)))
+            _ => .Pass
+        }
+    }
+}
+
+/// What `event` would do, without doing it.
+pub fn InlineEdit.propose(e: InlineEdit, move event: InlineEdit.Event) -> InlineEdit.Change needs { Places } {
+    let change = InlineEdit.Change { id: e.id.clone(), reason: .Imperative, next: e.clone() }
+    match move event {
+        .Started { id, text, typed, reason } => if e.id != .Some(id.clone()) {
+            change.id = .Some(id.clone())
+            change.reason = reason
+            change.takes_focus = true
+            change.next.begin(id, text, typed)
+        }
+        .Field(edit) => { let _ = change.next.field.apply_change(edit) }
+        .Ended(reason) => if e.id is .Some(_) {
+            change.reason = reason
+            change.next.id = .None
+            if !(reason is .EscapeKey) && e.field.value != e.before { change.save = .Some(e.field.value.clone()) }
+        }
+    }
+    change
+}
+
+/// Carries out what [[InlineEdit.propose]] returned. A refused edit goes on, with focus in its field
+/// unless the person left it.
+pub fn InlineEdit.apply<Msg>(mut e: InlineEdit, move change: InlineEdit.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.is_refused { return }
+    e = change.next
+    if change.takes_focus { focus_member(ui.key(e.name), e.name, mut cmds) }
+}
+
+/// [[InlineEdit.propose]] and [[InlineEdit.apply]] in one, for an app that refuses nothing.
+pub fn InlineEdit.on<Msg>(mut e: InlineEdit, move event: InlineEdit.Event, mut cmds: ui.Cmds<Msg>) -> InlineEdit.Change needs { Places } {
+    let change = e.propose(move event)
+    e.apply(change.clone(), mut cmds)
+    change
+}
+
+priv fn InlineEdit.begin(mut e: InlineEdit, id: str, text: str, typed: Option<str>) needs { Places } {
+    e.origin = Places.followed_focus()
+    e.id = .Some(id.clone())
+    e.before = text.clone()
+    e.field = ui.TextField {}
+    e.field.set(typed ?? text)
+    let end = e.field.value.len()
+    e.field.select(if typed is .Some(_) { end } else { 0 }, end)
+}

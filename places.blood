@@ -671,12 +671,13 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
     add_hidden_stops(mut scene)
     let before = Places.followed_focus()
-    let has_followed = is_active && follow_name(mut scene)
+    let can_move_focus = is_active && !scene.staged
+    let has_followed = can_move_focus && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
-    let has_recovered = is_active && recover_lost(mut scene)
+    let has_recovered = can_move_focus && recover_lost(mut scene)
     let has_passed = tab_past(mut scene)
     let (has_changed, inputs) = look_at_popups(mut scene, is_active, has_switched)
-    let has_moved = is_active && rove(mut scene)
+    let has_moved = can_move_focus && rove(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }

@@ -1,0 +1,102 @@
+namespace sinew
+
+/// Which nodes a tree's checked value lists, and whether checking a branch checks what is in it.
+@derive(Copy, Eq, Hash, Show)
+pub enum TreeCheckStrategy {
+    /// The checked nodes that hold nothing. A branch is checked when everything in it is.
+    Leaf
+    /// The outermost checked nodes, so a checked folder stands for everything in it.
+    Trunk
+    /// Every checked node.
+    Branch
+    /// Each node on its own.
+    Independent
+}
+
+/// The checkbox of every node of a tree.
+pub struct TreeCheckedStates {
+    priv states: Map<str, CheckedState> = Map.new()
+}
+
+pub fn TreeCheckedStates.of(s: TreeCheckedStates, key: str) -> CheckedState {
+    s.states.lookup(key) ?? .Unchecked
+}
+
+/// Every node's checkbox for the checked `value`. A branch in `value` stands for everything in it.
+pub fn tree_checked_states(tree: TreeCollection, value: [str], strategy: TreeCheckStrategy) -> TreeCheckedStates {
+    if strategy is .Independent {
+        let found = TreeCheckedStates {}
+        for key in value { found.states.insert(key.clone(), .Checked) }
+        return found
+    }
+    states_of(tree, checked_leaves(tree, value))
+}
+
+/// The checked value after the checkbox of `key` is pressed. A branch checks everything in it, or
+/// unchecks it once all of it is checked. A node that `can_check` refuses, like a disabled one,
+/// keeps what it is and holds.
+pub fn toggle_tree_checked(tree: TreeCollection, value: [str], key: str, strategy: TreeCheckStrategy, can_check: (str) -> bool) -> Vec<str> {
+    if !can_check(key) { return value.to_vec() }
+    if strategy is .Independent {
+        let others: Vec<str> = [held.clone() for held in value if held != key]
+        if others.len() == value.len() { others.push(key.clone()) }
+        return others
+    }
+    let leaves = checked_leaves(tree, value)
+    let affected: Vec<str> = []
+    add_checkable_leaves(tree, key, can_check, mut affected)
+    let is_checked = true
+    for leaf in affected { if !leaves.contains(leaf) { is_checked = false } }
+    for leaf in affected {
+        if is_checked { leaves.remove(leaf) } else { leaves.insert(leaf.clone()) }
+    }
+    reported(tree, leaves, strategy)
+}
+
+priv fn add_checkable_leaves(tree: TreeCollection, key: str, can_check: (str) -> bool, mut found: Vec<str>) {
+    if !can_check(key) { return }
+    let children = tree.children(.Some(key.clone()))
+    if children.is_empty() { found.push(key.clone()) }
+    for child in children { add_checkable_leaves(tree, child, can_check, mut found) }
+}
+
+priv fn checked_leaves(tree: TreeCollection, value: [str]) -> Set<str> {
+    let leaves: Set<str> = Set.new()
+    for key in value {
+        let under = tree.descendants(key)
+        if under.is_empty() { leaves.insert(key.clone()) }
+        for node in under { if is_leaf(tree, node) { leaves.insert(node.clone()) } }
+    }
+    leaves
+}
+
+priv fn is_leaf(tree: TreeCollection, key: str) -> bool {
+    tree.children(.Some(key.clone())).is_empty()
+}
+
+priv fn states_of(tree: TreeCollection, leaves: Set<str>) -> TreeCheckedStates {
+    let found = TreeCheckedStates {}
+    for root in tree.children(.None) { let _ = count_checked(tree, root, leaves, mut found) }
+    found
+}
+
+priv fn count_checked(tree: TreeCollection, key: str, leaves: Set<str>, mut found: TreeCheckedStates) -> (u64, u64) {
+    let children = tree.children(.Some(key.clone()))
+    let (total, checked): (u64, u64) = if children.is_empty() { (1, if leaves.contains(key) { 1 } else { 0 }) } else { (0, 0) }
+    for child in children {
+        let (more, more_checked) = count_checked(tree, child, leaves, mut found)
+        total += more
+        checked += more_checked
+    }
+    if checked > 0 { found.states.insert(key.clone(), if checked == total { .Checked } else { .Indeterminate }) }
+    (total, checked)
+}
+
+priv fn reported(tree: TreeCollection, leaves: Set<str>, strategy: TreeCheckStrategy) -> Vec<str> {
+    let states = states_of(tree, leaves)
+    [key.clone() for key in tree.keys() if states.of(key) is .Checked && match strategy {
+        .Leaf => is_leaf(tree, key)
+        .Trunk => !(tree.parent(key) is .Some(parent) && states.of(parent) is .Checked)
+        _ => true
+    }]
+}

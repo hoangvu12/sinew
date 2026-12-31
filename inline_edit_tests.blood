@@ -1,0 +1,111 @@
+namespace sinew
+
+priv enum EditMsg {
+    Edit(InlineEdit.Event)
+    Rename
+    Pressed
+}
+
+priv struct EditPage {
+    edit: InlineEdit
+    product: Vec<str> = ["Desk lamp", "49", "LMP-204"]
+    log: Vec<str> = []
+}
+
+priv const EDITED: [str; 3] = ["name", "price", "sku"]
+
+impl TestPage<EditMsg> for EditPage {
+    fn part(p: EditPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "input" { page.child(p.edit.editing() ?? "").child("edit") } else { page.child(name) }
+    }
+
+    fn step(_p: EditPage, word: str, _rest: str) -> Option<EditMsg> {
+        match word {
+            "save" => .Some(.Edit(.Ended(.Imperative)))
+            "stop" => .Some(.Edit(.Ended(.EscapeKey)))
+            _ => .None
+        }
+    }
+}
+
+priv fn EditPage.draw(p: EditPage, mut v: ui.View<EditMsg>) needs { Places } {
+    let line = ui.Box.fixed(200.0, 30.0)
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("rename", line) { mut v => v.space() }
+            v.on_click(.Rename)
+            for i in 0..EDITED.len {
+                let id = EDITED[i]
+                v.row(id, line) { mut v =>
+                    if p.edit.editing() == .Some(id.clone()) {
+                        p.edit.text_field(mut v, "Value", ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 30.0 } }) { move event => .Edit(event) }
+                    } else { v.space() }
+                }
+                if id == "sku" { v.on_click(.Pressed) } else { p.edit.value(mut v, id, p.product[i]) { move event => .Edit(event) } }
+            }
+            v.row("after", line) { mut v => v.space() }
+            v.on_click(.Pressed)
+        }
+    }
+}
+
+priv fn EditPage.on(mut p: EditPage, move msg: EditMsg, mut cmds: ui.Cmds<EditMsg>) needs { Places } {
+    match move msg {
+        .Edit(event) => {
+            let change = p.edit.propose(move event)
+            let at = EDITED.find_index { id => change.id == .Some(id.clone()) } ?? 0
+            if change.save is .Some(text) {
+                p.log.push("save ${EDITED[at]} ${if text.is_empty() { "-" } else { text.clone() }} ${edit_word(change.reason)}")
+                change.is_refused = text.contains("x")
+                if !change.is_refused { p.product[at] = text.clone() }
+            }
+            let goes_on = change.reason is .TabKey && !change.is_refused
+            p.edit.apply(move change, mut cmds)
+            if goes_on { cmds.focus(p.part(EDITED[at + 1])) }
+        }
+        .Rename => { let _ = p.edit.on(.Started { id: "name", text: p.product[0].clone(), typed: .None, reason: .Imperative }, mut cmds) }
+        .Pressed => ()
+    }
+}
+
+priv fn edit_word(reason: InlineEditReason) -> str {
+    match reason {
+        .EnterKey => "enter-key"
+        .TabKey => "tab-key"
+        .FocusOut => "focus-out"
+        .Imperative => "imperative"
+        _ => "another reason"
+    }
+}
+
+priv fn EditPage.snapshot(mut w: TestWindow<EditPage, EditMsg>) -> str needs { Places } {
+    let focus = name_of_focused(w, ["input", "name", "price", "sku", "rename", "after"])
+    let field = w.page.edit.field.clone()
+    let (from, to) = if w.scene.focused() == w.page.part("input") { drawn_caret(w.scene) } else { (field.selection.anchor, field.selection.caret) }
+    let editing = if w.page.edit.editing() is .Some(id) {
+        "$id | ${if field.value.is_empty() { "empty" } else { field.value.clone() }} | ${std.num.min(from, to)} to ${std.num.max(from, to)}"
+    } else { "- | - | -" }
+    let values = std.text.join([if text.is_empty() { "empty" } else { text.clone() } for text in w.page.product], ", ")
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    "$focus | $editing | $values | $events"
+}
+
+priv fn drawn_caret(scene: ui.Scene<EditMsg>) -> (u64, u64) {
+    if scene.eph.selection is .Some(range) { return (range.anchor.to_u64(), range.head.to_u64()) }
+    let at = if scene.eph.caret is .Some(caret) { caret.at.to_u64() } else { 0 }
+    (at, at)
+}
+
+test "a value edited in place does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("inline_edit")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, EditPage { edit: InlineEdit.new("edit") }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => EditPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

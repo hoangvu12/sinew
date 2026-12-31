@@ -201,5 +201,6 @@ test "Tab passes what is faded out of view, and stays in a dialog over it" {
         assert w.focused() == StorePage.inside(w.page.page).child("last")
         StorePage.does(mut w, [.Send(.Ask), .Key { name: "Tab" }])?
         assert w.focused() == popup_content_id(w.page.help).child("close")
+        assert w.page.list.is_at_end() && w.page.page.is_at_end()
     }
 }

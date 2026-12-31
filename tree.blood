@@ -1,0 +1,675 @@
+namespace sinew
+
+/// What happened on a tree's parts. Hand it to [[Tree.on]] or [[Tree.propose]].
+@derive(Eq)
+pub enum Tree.Event {
+    Item { value: str, input: ui.InputEvent, is_right_to_left: bool }
+    /// A screen reader pressed an item.
+    Activated { value: str }
+    /// A branch finished opening or closing.
+    Settled { value: str, event: Presence.Event }
+    /// Actions have been running for a second.
+    Waited { turn: u64 }
+    Wheel { dy: f32, is_precise: bool }
+    Glide { turn: u64 }
+}
+
+/// What a tree wants to change. Set `values`, `expanded` or `checked` to `.None` to refuse that
+/// part of it.
+@derive(Eq)
+pub struct Tree.Change {
+    /// The selected items after it.
+    pub values: Option<Vec<str>> = .None
+    /// The open branches after it.
+    pub expanded: Option<Vec<str>> = .None
+    /// The checked items after it, as `check_strategy` lists them.
+    pub checked: Option<Vec<str>> = .None
+    /// The item that was pressed, with the pointer or with Enter, to open what it stands for.
+    pub action: Option<str> = .None
+    /// The branch whose children the app has to load. Call [[Tree.finish_loading]] once they are in
+    /// the items, or when they didn't come.
+    pub loads: Option<str> = .None
+    /// The branch whose load can stop, because it was pressed again.
+    pub cancels_load: Option<str> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    priv next: Tree
+    priv focus: Option<str> = .None
+    priv around: Vec<str> = []
+    priv leaves: Option<TabWay> = .None
+    priv says: str = ""
+    priv glide_steps: u64 = 0
+}
+
+/// Items that open and close to show what is in them, with one Tab stop and arrow keys between
+/// them. Draw them nested, each branch followed by the panel of its [[Tree.group]], or as the plain
+/// rows of [[visible_tree_rows]].
+@derive(Eq)
+pub struct Tree {
+    pub roving: RovingFocus
+    /// Whether items can be selected. A tree of links or of checkboxes turns it off.
+    pub selects: bool = true
+    pub selection: Selection = Selection {}
+    /// Whether arrow keys select the item they move to, in a tree that selects one.
+    pub activation: Activation = .Manual
+    /// The open branches.
+    pub expanded: Vec<str> = []
+    /// Whether a press anywhere on a branch opens and closes it, and not only one on its
+    /// [[Tree.indicator]].
+    pub expands_on_press: bool = true
+    /// Whether every item has a checkbox. Space checks the focused item.
+    pub checkable: bool = false
+    /// The checked items. A branch stands for everything in it.
+    pub checked: Vec<str> = []
+    pub check_strategy: TreeCheckStrategy = .Leaf
+    /// The item for the page that shows now. Tab goes there first. [[Tree.set_current]] opens the
+    /// branches around it.
+    pub current: Option<str> = .None
+    pub disabled: bool = false
+    /// Whether disabled items can have focus, so a screen reader finds them.
+    pub focusable_when_disabled: bool = true
+    /// Whether a branch without children asks for them the first time it opens.
+    pub loads_children: bool = false
+    /// What a screen reader says while a branch loads, and once an action takes a second.
+    pub loading_text: str = "Loading"
+    /// What a screen reader says when a branch couldn't load. `{label}` is the branch's text.
+    pub failed_text: str = "Couldn't load {label}."
+    /// The springs its groups open and close on. Without them they do at once.
+    pub token: Option<motion.Token> = .None
+    pub scroll: Scroll = Scroll {}
+    priv typeahead: Typeahead = Typeahead {}
+    priv loading: Vec<LoadingBranch> = []
+    priv loaded: Vec<str> = []
+    priv failed: Vec<str> = []
+    priv pending: Vec<str> = []
+    priv reveals: Option<str> = .None
+    priv turn: u64 = 0
+    priv deep: Vec<str> = []
+    priv is_all_deep: bool = false
+    priv steps_into: Option<str> = .None
+    priv groups: Map<str, Panel> = Map.new()
+}
+
+@derive(Eq)
+priv struct LoadingBranch {
+    value: str
+    reason: Reason
+    source: Source
+}
+
+priv struct TreeShape {
+    tree: TreeCollection
+    labels: Map<str, str> = Map.new()
+    disabled: Set<str> = Set.new()
+    skips_disabled: bool
+    keys: Vec<str> = []
+}
+
+/// A tree with nothing selected and every branch closed. `name` tells it from the window's other
+/// groups.
+pub fn Tree.new(name: str) -> Tree {
+    Tree { roving: RovingFocus { name: name.clone() } }
+}
+
+pub fn Tree.is_expanded(t: Tree, value: str) -> bool {
+    t.expanded.contains(value)
+}
+
+/// Whether a branch's children are on their way.
+pub fn Tree.is_loading(t: Tree, value: str) -> bool {
+    t.loading.find_index { load => load.value == value } is .Some(_)
+}
+
+/// Whether the last load of a branch's children failed. Opening it again tries once more.
+pub fn Tree.has_failed(t: Tree, value: str) -> bool {
+    t.failed.contains(value)
+}
+
+/// Whether an item's action is still running.
+pub fn Tree.is_pending(t: Tree, value: str) -> bool {
+    t.pending.contains(value)
+}
+
+/// Every item's checkbox.
+pub fn Tree.checked_states(t: Tree, items: [TreeItem]) -> TreeCheckedStates {
+    tree_checked_states(TreeCollection.new(tree_nodes(items)), t.checked, t.check_strategy)
+}
+
+/// What `event` would change, without changing it.
+pub fn Tree.propose(t: Tree, move event: Tree.Event, items: [TreeItem]) -> Tree.Change needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    let drawn = t.drawn()
+    if drawn is .Some(rows) {
+        change.next.scroll = t.scroll_to_revealed()
+        change.next.reveals = .None
+        scroll_settle(mut change.next.scroll, rows)
+    }
+    match move event {
+        .Item { value, input, is_right_to_left } => {
+            if input.kind is .Focus && drawn is .Some(rows) && t.part(value) is .Some(row) { scroll_center_hidden(mut change.next.scroll, rows, row) }
+            change.on_item(shape, value, input, is_right_to_left)
+        }
+        .Activated { value } => {
+            change.focus = .Some(value.clone())
+            change.press(shape, value, ui.Mods {}, .Virtual)
+        }
+        .Settled { value, event } => {
+            let group = t.group(value)
+            let _ = group.presence.on(event)
+            change.next.groups.insert(value, group)
+        }
+        .Waited { turn } => if turn == t.turn && !t.pending.is_empty() { change.says = t.loading_text.clone() }
+        .Wheel { dy, is_precise } => if drawn is .Some(rows) { change.glide_steps = scroll_wheel(mut change.next.scroll, rows, dy, is_precise) }
+        .Glide { turn } => if drawn is .Some(rows) { change.glide_steps = scroll_glide(mut change.next.scroll, rows, turn) }
+    }
+    change
+}
+
+/// Carries out what [[Tree.propose]] returned.
+pub fn Tree.apply<Msg>(mut t: Tree, move change: Tree.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
+    let (focus, around, leaves, says, glide_steps) = (change.focus.clone(), change.around.clone(), change.leaves, change.says.clone(), change.glide_steps)
+    let selection = t.selection.clone()
+    if change.values is .Some(_) || change.expanded is .Some(_) || change.checked is .Some(_) { report(change.reason, change.source) }
+    t = change.next
+    if change.values is .Some(values) { t.selection.values = values } else if t.selection.values != selection.values { t.selection = selection }
+    if change.checked is .Some(checked) { t.checked = checked }
+    if change.expanded is .Some(open) {
+        let before = t.expanded.clone()
+        for value in before { if !open.contains(value) { t.show(value, false, mut cmds, wrap) } }
+        for value in open { if !before.contains(value) { t.show(value, true, mut cmds, wrap) } }
+        t.expanded = open
+    }
+    let closed = around.find_index { value => !t.is_expanded(value) }
+    if focus is .Some(key) { t.roving.focus(key, mut cmds) } else if closed is .Some(at) { t.roving.focus(around[at], mut cmds) }
+    if leaves is .Some(way) && t.part("") is .Some(list) {
+        cmds.focus(list)
+        Places.pass_tab(way)
+    }
+    if !says.is_empty() { Places.announce(says, .Polite) }
+    for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: t.scroll.turn })) }
+}
+
+/// [[Tree.propose]] and [[Tree.apply]] in one, for an app that refuses nothing.
+pub fn Tree.on<Msg>(mut t: Tree, move event: Tree.Event, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) -> Tree.Change needs { Places } {
+    let change = t.propose(move event, items)
+    t.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Opens or closes a branch from code. The change can ask for its children, like a press.
+pub fn Tree.set_open<Msg>(mut t: Tree, value: str, is_open: bool, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) -> Tree.Change needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    change.set_open(shape, value, is_open, .Imperative, .Programmatic)
+    t.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Opens every branch whose children are known, and those of branches that load later.
+pub fn Tree.expand_all<Msg>(mut t: Tree, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    change.next.is_all_deep = true
+    change.expand(with_all(t.expanded, t.openable(shape, shape.tree.keys())), .Imperative, .Programmatic)
+    t.apply(change, mut cmds, wrap)
+}
+
+pub fn Tree.collapse_all<Msg>(mut t: Tree, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
+    let change = t.unchanged(t.shape(items))
+    change.next.is_all_deep = false
+    change.next.deep = []
+    change.expand([], .Imperative, .Programmatic)
+    t.apply(change, mut cmds, wrap)
+}
+
+/// Sets `current`, and opens the branches around it.
+pub fn Tree.set_current<Msg>(mut t: Tree, value: str, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    change.next.current = .Some(value.clone())
+    change.expand(t.opened(shape, shape.tree.ancestors(value)), .Imperative, .Programmatic)
+    t.apply(change, mut cmds, wrap)
+}
+
+/// Opens the branches around an item, scrolls to it and gives it focus.
+pub fn Tree.reveal<Msg>(mut t: Tree, value: str, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    change.expand(t.opened(shape, shape.tree.ancestors(value)), .Imperative, .Programmatic)
+    change.move_to(value)
+    t.apply(change, mut cmds, wrap)
+}
+
+/// Ends the load of a branch: with its children in `items` it opens, and with `is_loaded` false it
+/// has failed. Does nothing for a load that was canceled.
+pub fn Tree.finish_loading<Msg>(mut t: Tree, value: str, is_loaded: bool, items: [TreeItem], mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) -> Tree.Change needs { Places } {
+    let shape = t.shape(items)
+    let change = t.unchanged(shape)
+    let found = t.loading.find_index { load => load.value == value }
+    if found is .Some(at) {
+        change.next.loading = t.loading.filter { load => load.value != value }
+        if is_loaded {
+            change.next.loaded.push(value.clone())
+            change.expand(with_all(t.expanded, [value.clone()]), t.loading[at].reason, t.loading[at].source)
+            change.step_into_loaded(shape, value)
+        } else {
+            change.next.failed.push(value.clone())
+            change.says = t.failed_text.replace("{label}", shape.label(value))
+        }
+    }
+    t.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Says that the action of an item goes on after the press, until [[Tree.finish_action]]. Presses
+/// on it do nothing meanwhile.
+pub fn Tree.start_action<Msg>(mut t: Tree, value: str, mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) {
+    if t.pending.is_empty() {
+        t.turn += 1
+        cmds.after(std.time.millis(1000), wrap(.Waited { turn: t.turn }))
+    }
+    t.pending.push(value.clone())
+}
+
+pub fn Tree.finish_action(mut t: Tree, value: str) {
+    t.pending = without(t.pending, value)
+}
+
+/// Draws the tree. Draw its items in `body` with [[Tree.item]]. It scrolls when `frame` is lower
+/// than what is in it.
+pub fn Tree.rows<Msg>(t: Tree, mut v: ui.View<Msg>, items: [TreeItem], frame: ui.Box, wrap: (move Tree.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(t.roving.name)
+    let shape = t.shape(items)
+    scrolling_rows(mut v, t.roving.name, frame, t.scroll_to_revealed(), shape.keys.len(), body)
+    note_chosen(list, t.selection.values) { value => shape.label(value) }
+    if Places.last_member(ui.key(t.roving.name)) is .Some(last) && shape.tree.contains(last) && t.part(last) is .Some(id) {
+        let near = shape.tree.ancestors(last)
+        near.reverse()
+        let to: Vec<ui.Id> = []
+        for key in with_all(near, shape.keys) { if key != last && t.part(key) is .Some(other) { to.push(other) } }
+        Places.recover(Recovery { id, to })
+    }
+    t.roving.join(mut v, RovingItem { key: "", focusable: false })
+    v.on_input_masked(ui.InputMask.of(.Wheel).with(.Key)) { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Wheel { dy, precise, .. } => if listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws one item, without what is in it.
+pub fn Tree.item<Msg>(t: Tree, mut v: ui.View<Msg>, item: TreeItem, row: ui.Box, wrap: (move Tree.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(item.value, row) { mut v => body(mut v) }
+    let id = last_part(v)
+    watch(id)
+    let is_selected = t.selects && t.selection.contains(item.value)
+    let is_disabled = t.disabled || item.disabled
+    let is_focusable = t.focusable_when_disabled || !is_disabled
+    v.describe((if t.selects { ui.SELECTABLE } else { 0u8 }) | (if is_selected { ui.SELECTED } else { 0u8 }) | (if t.is_expanded(item.value) { ui.EXPANDED } else { 0u8 }) | (if is_focusable { 0u8 } else { ui.DISABLED }), "")
+    t.roving.join(mut v, RovingItem { key: item.value.clone(), disabled: is_disabled, preferred: is_selected || t.current == .Some(item.value.clone()) })
+    v.on_click(wrap(.Activated { value: item.value.clone() }))
+    let (is_right_to_left, is_multiple, list) = (v.rtl(), t.is_multiple(), t.part(""))
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Down { button: .Left, .. } => return .Take
+            .Key { key: .Tab, .. } => if list is .Some(around) && is_hidden(around, id) { true } else { return leave_group(input) }
+            .Up { .. } | .Focus | .Text { .. } => true
+            .Key { key, .. } => is_tree_key(key, input.mods) || (is_multiple && is_select_all(input))
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Item { value: item.value.clone(), input, is_right_to_left })) } else { .Pass }
+    }
+}
+
+/// Makes the part drawn last the arrow of an item, inside of it. A press on it opens and closes the
+/// branch and does nothing else. With Alt it does so for every branch in it.
+pub fn Tree.indicator<Msg>(t: Tree, v: ui.View<Msg>, value: str) needs { Places } {
+    Places.name_part(t.name_of(.Indicator, value), last_part(v))
+}
+
+/// Makes the part drawn last the checkbox of an item, inside of it. A press on it checks the item
+/// and does nothing else.
+pub fn Tree.checkbox<Msg>(t: Tree, v: ui.View<Msg>, value: str) needs { Places } {
+    Places.name_part(t.name_of(.Checkbox, value), last_part(v))
+}
+
+/// The panel with what is in a branch, to draw with [[Panel.content]] under its item.
+pub fn Tree.group(t: Tree, value: str) -> Panel {
+    t.groups.lookup(value) ?? Panel { presence: Presence { token: t.token, phase: if t.is_expanded(value) { .Open } else { .Closed } } }
+}
+
+@derive(Copy, Eq)
+priv enum TreePart {
+    Indicator
+    Checkbox
+}
+
+priv fn Tree.name_of(t: Tree, part: TreePart, value: str) -> ui.Id {
+    ui.key(t.roving.name).child(if part is .Indicator { "indicator" } else { "checkbox" }).child(value)
+}
+
+priv fn Tree.part(t: Tree, key: str) -> Option<ui.Id> needs { Places } {
+    for member in Places.members(ui.key(t.roving.name)) { if member.key == key { return .Some(member.id) } }
+    .None
+}
+
+priv fn Tree.drawn(t: Tree) -> Option<DrawnList> needs { Places } {
+    listbox_drawn(t.part("")?)
+}
+
+priv fn Tree.scroll_to_revealed(t: Tree) -> Scroll needs { Places } {
+    let scroll = t.scroll.clone()
+    if t.reveals is .Some(key) && t.part(key) is .Some(row) { scroll_reveal(mut scroll, row, true) }
+    scroll
+}
+
+priv fn Tree.is_multiple(t: Tree) -> bool {
+    t.selects && t.selection.multiple
+}
+
+priv fn Tree.needs_load(t: Tree, shape: TreeShape, value: str) -> bool {
+    t.loads_children && !t.loaded.contains(value) && shape.tree.is_branch(value) && shape.tree.children(.Some(value.clone())).is_empty()
+}
+
+priv fn Tree.openable(t: Tree, shape: TreeShape, keys: [str]) -> Vec<str> {
+    [key.clone() for key in keys if shape.tree.is_branch(key) && !t.needs_load(shape, key)]
+}
+
+priv fn Tree.opened(t: Tree, shape: TreeShape, values: [str]) -> Vec<str> {
+    let open = with_all(t.expanded, values)
+    for value in values {
+        let around = shape.tree.ancestors(value)
+        around.push(value.clone())
+        let is_deep = t.is_all_deep || around.find_index { key => t.deep.contains(key) } is .Some(_)
+        if is_deep { open = with_all(open, t.openable(shape, shape.tree.descendants(value))) }
+    }
+    open
+}
+
+priv fn Tree.show<Msg>(mut t: Tree, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) {
+    let group = t.group(value)
+    if group.presence.turned(is_open) is .Some((delay, event)) { cmds.after(delay, wrap(.Settled { value: value.clone(), event })) }
+    t.groups.insert(value.clone(), group)
+}
+
+priv fn Tree.shape(t: Tree, items: [TreeItem]) -> TreeShape {
+    let shape = TreeShape { tree: TreeCollection.new(tree_nodes(items)), skips_disabled: !t.focusable_when_disabled }
+    shape.read(items, t.disabled)
+    shape.keys = [key.clone() for key in shape.tree.visible(t.expanded) if shape.is_focusable(key)]
+    shape
+}
+
+priv fn Tree.unchanged(t: Tree, shape: TreeShape) -> Tree.Change needs { Places } {
+    let change = Tree.Change { next: t.clone() }
+    if t.focused() is .Some(key) { change.around = shape.tree.ancestors(key) }
+    change
+}
+
+priv fn Tree.focused(t: Tree) -> Option<str> needs { Places } {
+    let group = ui.key(t.roving.name)
+    if Places.focused_group() == .Some(group) { Places.last_member(group) } else { .None }
+}
+
+priv fn TreeShape.read(mut s: TreeShape, items: [TreeItem], is_disabled: bool) {
+    for item in items {
+        s.labels.insert(item.value.clone(), item.label.clone())
+        if is_disabled || item.disabled { s.disabled.insert(item.value.clone()) }
+        if item.children is .Some(children) { s.read(children, is_disabled) }
+    }
+}
+
+priv fn TreeShape.is_focusable(s: TreeShape, key: str) -> bool {
+    !s.skips_disabled || !s.disabled.contains(key)
+}
+
+priv fn TreeShape.label(s: TreeShape, key: str) -> str {
+    s.labels.lookup(key) ?? key.clone()
+}
+
+priv fn TreeShape.rows(s: TreeShape) -> Vec<Item> {
+    [Item { value: key.clone(), label: s.label(key), disabled: s.disabled.contains(key) } for key in s.keys]
+}
+
+priv fn TreeShape.first_in(s: TreeShape, value: str) -> Option<str> {
+    for child in s.tree.children(.Some(value.clone())) { if s.is_focusable(child) { return .Some(child.clone()) } }
+    .None
+}
+
+priv fn is_tree_key(key: ui.KeyIn, mods: ui.Mods) -> bool {
+    match key {
+        .Up | .Down | .Home | .End | .Space => !mods.opt
+        .Left | .Right => !has_modifier(mods)
+        .Enter => !mods.opt && !has_modifier(mods)
+        _ => false
+    }
+}
+
+priv fn with_all(held: [str], more: [str]) -> Vec<str> {
+    let all = held.to_vec()
+    for key in more { if !all.contains(key) { all.push(key.clone()) } }
+    all
+}
+
+priv fn without(held: [str], value: str) -> Vec<str> {
+    [key.clone() for key in held if key != value]
+}
+
+priv fn Tree.Change.on_item(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent, is_right_to_left: bool) needs { Places } {
+    match input.kind {
+        .Up { .. } => {
+            if input.x < 0.0 || input.y < 0.0 || input.x >= input.rect.w || input.y >= input.rect.h { return }
+            if is_pressed_on(c.next.name_of(.Indicator, value), input) {
+                c.press_indicator(shape, value, input.mods)
+            } else if is_pressed_on(c.next.name_of(.Checkbox, value), input) {
+                c.check(shape, value, .Mouse)
+            } else {
+                c.press(shape, value, input.mods, .Mouse)
+            }
+        }
+        .Text { text } => if text == "*" { c.open_siblings(shape, value) } else { c.type_text(shape, value, text, input.time_ns) }
+        .Key { key: .Tab, .. } => c.leaves = .Some(if input.mods.shift { .Back } else { .Forward })
+        .Key { key, .. } => match key {
+            .Right | .Left => if (key is .Right) == is_right_to_left { c.step_out(shape, value, input.mods) } else { c.step_in(shape, value, input.mods) }
+            .Enter => c.press(shape, value, input.mods, .Keyboard)
+            .Space => c.press_space(shape, value, input)
+            .Char { .. } => {
+                let selection = c.next.selection.clone()
+                selection.toggle_all(shape.rows())
+                c.select(selection, .ListNavigation, .Keyboard)
+            }
+            _ => if roving_step(key, ui.Mods {}, .Vertical, false) is .Some(step) { c.navigate(shape, value, step, input.mods) }
+        }
+        _ => ()
+    }
+}
+
+priv fn is_pressed_on(name: ui.Id, input: ui.InputEvent) -> bool needs { Places } {
+    let .Some(id) = Places.part_named(name) else { return false }
+    let .Some(rect) = Places.of(id) else { return false }
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h
+}
+
+priv fn Tree.Change.navigate(mut c: Tree.Change, shape: TreeShape, from: str, step: Step, mods: ui.Mods) {
+    let found = shape.keys.find_index { key => key == from }
+    let .Some(at) = found else { return }
+    let to = shape.keys[moved_index(at, step, shape.keys.len(), false)]
+    if to == from { return }
+    c.move_to(to)
+    if !mods.shift {
+        c.follow(shape, to)
+    } else if c.next.is_multiple() && (step is .By(_) || has_modifier(mods)) {
+        c.extend(shape, to, from, .ListNavigation, .Keyboard)
+    }
+}
+
+priv fn Tree.Change.step_in(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+    if !shape.tree.is_branch(value) { return }
+    let is_disabled = shape.disabled.contains(value)
+    if mods.opt {
+        if !is_disabled { c.expand_deep(shape, value, .ListNavigation, .Keyboard) }
+    } else if c.next.is_expanded(value) {
+        if shape.first_in(value) is .Some(child) {
+            c.move_to(child)
+            c.follow(shape, child)
+        }
+    } else if c.next.is_loading(value) {
+        c.next.steps_into = .Some(value.clone())
+    } else if !is_disabled {
+        c.set_open(shape, value, true, .ListNavigation, .Keyboard)
+    }
+}
+
+priv fn Tree.Change.step_out(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+    let can_close = shape.tree.is_branch(value) && !shape.disabled.contains(value)
+    if can_close && mods.opt {
+        c.collapse_deep(shape, value, .ListNavigation, .Keyboard)
+    } else if can_close && c.next.is_expanded(value) {
+        c.set_open(shape, value, false, .ListNavigation, .Keyboard)
+    } else if shape.tree.parent(value) is .Some(parent) {
+        c.move_to(parent)
+        c.follow(shape, parent)
+    }
+}
+
+priv fn Tree.Change.step_into_loaded(mut c: Tree.Change, shape: TreeShape, value: str) needs { Places } {
+    if c.next.steps_into != .Some(value.clone()) { return }
+    c.next.steps_into = .None
+    let .Some(child) = shape.first_in(value) else { return }
+    c.move_to(child)
+    if c.next.focused() == .Some(value.clone()) { c.follow(shape, child) }
+}
+
+priv fn Tree.Change.open_siblings(mut c: Tree.Change, shape: TreeShape, value: str) {
+    let siblings = shape.tree.children(shape.tree.parent(value)).filter { key => !shape.disabled.contains(key) }
+    c.expand(c.next.opened(shape, c.next.openable(shape, siblings)), .ListNavigation, .Keyboard)
+}
+
+priv fn Tree.Change.type_text(mut c: Tree.Change, shape: TreeShape, value: str, typed: str, now_ns: u64) {
+    let labels: Vec<str> = [shape.label(key) for key in shape.keys]
+    let at = shape.keys.find_index { key => key == value }
+    if c.next.typeahead.search(typed, labels, at, now_ns) is .Some(found) {
+        c.move_to(shape.keys[found])
+        c.follow(shape, shape.keys[found])
+    }
+}
+
+priv fn Tree.Change.move_to(mut c: Tree.Change, to: str) {
+    c.focus = .Some(to.clone())
+    c.next.reveals = .Some(to.clone())
+}
+
+priv fn Tree.Change.follow(mut c: Tree.Change, shape: TreeShape, to: str) {
+    if c.next.selection.multiple || c.next.activation is .Manual { return }
+    c.choose(shape, to, false, .ListNavigation, .Keyboard)
+}
+
+priv fn Tree.Change.press(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods, source: Source) {
+    if shape.disabled.contains(value) || c.next.is_pending(value) { return }
+    if c.next.is_multiple() && mods.shift {
+        c.extend(shape, value, value, .ItemPress, source)
+    } else {
+        c.choose(shape, value, c.next.selection.multiple || has_modifier(mods), .ItemPress, source)
+    }
+    if c.next.expands_on_press { c.set_open(shape, value, !c.next.is_expanded(value), .ItemPress, source) }
+    c.action = .Some(value.clone())
+}
+
+priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent) {
+    if c.next.typeahead.is_typing(input.time_ns) {
+        c.type_text(shape, value, " ", input.time_ns)
+    } else if c.next.checkable {
+        c.check(shape, value, .Keyboard)
+    } else if c.next.is_multiple() && input.mods.shift {
+        c.extend(shape, value, value, .ItemPress, .Keyboard)
+    } else {
+        c.choose(shape, value, true, .ItemPress, .Keyboard)
+    }
+}
+
+priv fn Tree.Change.press_indicator(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+    if shape.disabled.contains(value) { return }
+    let is_open = c.next.is_expanded(value)
+    if !mods.opt {
+        c.set_open(shape, value, !is_open, .TriggerPress, .Mouse)
+    } else if is_open {
+        c.collapse_deep(shape, value, .TriggerPress, .Mouse)
+    } else {
+        c.expand_deep(shape, value, .TriggerPress, .Mouse)
+    }
+}
+
+priv fn Tree.Change.check(mut c: Tree.Change, shape: TreeShape, value: str, source: Source) {
+    let next = toggle_tree_checked(shape.tree, c.next.checked, value, c.next.check_strategy, { key => !shape.disabled.contains(key) })
+    if next == c.next.checked { return }
+    c.checked = .Some(next)
+    c.reason = .ItemPress
+    c.source = source
+}
+
+priv fn Tree.Change.choose(mut c: Tree.Change, shape: TreeShape, value: str, toggles: bool, reason: Reason, source: Source) {
+    if !c.next.selects || shape.disabled.contains(value) { return }
+    let selection = c.next.selection.clone()
+    if toggles { selection.toggle(value) } else { selection.choose(value) }
+    c.select(selection, reason, source)
+}
+
+priv fn Tree.Change.extend(mut c: Tree.Change, shape: TreeShape, to: str, from: str, reason: Reason, source: Source) {
+    let selection = c.next.selection.clone()
+    selection.extend(shape.rows(), to, .Some(from.clone()), true)
+    c.select(selection, reason, source)
+}
+
+priv fn Tree.Change.select(mut c: Tree.Change, move selection: Selection, reason: Reason, source: Source) {
+    if selection.values != c.next.selection.values {
+        c.values = .Some(selection.values.clone())
+        c.reason = reason
+        c.source = source
+    }
+    c.next.selection = selection
+}
+
+priv fn Tree.Change.set_open(mut c: Tree.Change, shape: TreeShape, value: str, is_open: bool, reason: Reason, source: Source) {
+    if !is_open { c.next.deep = without(c.next.deep, value) }
+    if c.next.is_expanded(value) == is_open || !shape.tree.is_branch(value) { return }
+    if is_open && c.next.needs_load(shape, value) {
+        c.load(value, reason, source)
+        return
+    }
+    c.expand(if is_open { c.next.opened(shape, [value.clone()]) } else { without(c.next.expanded, value) }, reason, source)
+}
+
+priv fn Tree.Change.expand_deep(mut c: Tree.Change, shape: TreeShape, value: str, reason: Reason, source: Source) {
+    c.next.deep = with_all(c.next.deep, [value.clone()])
+    c.expand(c.next.opened(shape, c.next.openable(shape, [value.clone()])), reason, source)
+    if c.next.needs_load(shape, value) { c.load(value, reason, source) }
+}
+
+priv fn Tree.Change.collapse_deep(mut c: Tree.Change, shape: TreeShape, value: str, reason: Reason, source: Source) {
+    let below = shape.tree.descendants(value)
+    below.push(value.clone())
+    c.next.deep = c.next.deep.filter { key => !below.contains(key) }
+    c.expand(c.next.expanded.filter { key => !below.contains(key) }, reason, source)
+}
+
+priv fn Tree.Change.expand(mut c: Tree.Change, move open: Vec<str>, reason: Reason, source: Source) {
+    if open == c.next.expanded { return }
+    c.expanded = .Some(open)
+    c.reason = reason
+    c.source = source
+}
+
+priv fn Tree.Change.load(mut c: Tree.Change, value: str, reason: Reason, source: Source) {
+    if c.next.is_loading(value) {
+        c.next.loading = c.next.loading.filter { load => load.value != value }
+        c.cancels_load = .Some(value.clone())
+        return
+    }
+    c.next.loading.push(LoadingBranch { value: value.clone(), reason, source })
+    c.next.failed = without(c.next.failed, value)
+    c.loads = .Some(value.clone())
+    c.says = c.next.loading_text.clone()
+}

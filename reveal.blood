@@ -67,7 +67,7 @@ priv fn add_hidden_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
 
 priv fn is_scrolled_away<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Places } {
     let shown = scene.slab.shown
-    if !(shown.alpha[node] > 0.0) || ui.engine.focus_occluded(scene.slab.v.decl, shown, scene.slab.v.decl.id[node]) { return false }
+    if !(shown.alpha[node] > 0.0) { return false }
     shifts_to(scene, node, .Focus, ui.Id.none()) is .Some(_)
 }
 

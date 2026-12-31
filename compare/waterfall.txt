@@ -1,0 +1,193 @@
+case keys
+do 298 key Tab
+is before | page+script+paint | - | 0 | -
+do 348 key Tab
+is page | page+script+paint | - | 0 | -
+do 398 key ArrowUp
+is page | page+script+paint | - | 0 | -
+do 448 key ArrowRight
+is page | page+dns+connect+reply+script+paint | - | 0 | open page list-navigation
+do 499 key ArrowDown
+is dns | page+dns+connect+reply+script+paint | - | 0 | -
+do 548 key ArrowDown
+is connect | page+dns+connect+reply+script+paint | - | 0 | -
+do 598 key ArrowRight
+is connect | page+dns+connect+tls+reply+script+paint | - | 0 | open page+connect list-navigation
+do 648 key ArrowDown
+is tls | page+dns+connect+tls+reply+script+paint | - | 0 | -
+do 698 key ArrowLeft
+is connect | page+dns+connect+tls+reply+script+paint | - | 0 | -
+do 748 key ArrowLeft
+is connect | page+dns+connect+reply+script+paint | - | 0 | open page list-navigation
+do 798 key ArrowLeft
+is page | page+dns+connect+reply+script+paint | - | 0 | -
+do 849 key End
+is paint | page+dns+connect+reply+script+paint | - | 30 | -
+do 898 key ArrowDown
+is paint | page+dns+connect+reply+script+paint | - | 30 | -
+do 948 key ArrowRight
+is paint>name | page+dns+connect+reply+script+paint | - | 30 | -
+do 998 key ArrowUp
+is script>name | page+dns+connect+reply+script+paint | - | 30 | -
+do 1048 key ArrowRight
+is script>size | page+dns+connect+reply+script+paint | - | 30 | -
+do 1098 key ArrowRight
+is script>bar | page+dns+connect+reply+script+paint | - | 30 | -
+do 1148 key ArrowRight
+is script>bar | page+dns+connect+reply+script+paint | - | 30 | -
+do 1198 key ArrowDown
+is paint>bar | page+dns+connect+reply+script+paint | - | 30 | -
+do 1248 key Home
+is paint>name | page+dns+connect+reply+script+paint | - | 30 | -
+do 1298 key End
+is paint>bar | page+dns+connect+reply+script+paint | - | 30 | -
+do 1348 key Control+Home
+is page>bar | page+dns+connect+reply+script+paint | - | 0 | -
+do 1399 key Tab
+is after | page+dns+connect+reply+script+paint | - | 0 | -
+do 1448 key Shift+Tab
+is page>bar | page+dns+connect+reply+script+paint | - | 0 | -
+do 1499 key Control+End
+is paint>bar | page+dns+connect+reply+script+paint | - | 30 | -
+do 1548 key Enter
+is paint>bar | page+dns+connect+reply+script+paint | paint | 30 | value paint item-press
+do 1599 key ArrowUp
+is script>bar | page+dns+connect+reply+script+paint | paint | 30 | -
+do 1648 key Control+Enter
+is script>bar | page+dns+connect+reply+script+paint | paint | 30 | -
+do 1699 key Space
+is script>bar | page+dns+connect+reply+script+paint | script | 30 | value script item-press
+case presses
+set expanded page
+do 295 press connect>arrow
+is connect | page+dns+connect+tls+reply+script+paint | - | 0 | open page+connect trigger-press
+do 364 press reply>size
+is reply>size | page+dns+connect+tls+reply+script+paint | reply | 0 | value reply item-press
+do 413 press connect>arrow
+is connect | page+dns+connect+reply+script+paint | reply | 0 | open page trigger-press
+do 463 press reply>size
+is reply>size | page+dns+connect+reply+script+paint | reply | 0 | -
+do 512 key ArrowLeft
+is reply>name | page+dns+connect+reply+script+paint | reply | 0 | -
+do 562 press script
+is script>name | page+dns+connect+reply+script+paint | script | 0 | value script item-press
+do 612 press dns>arrow
+is dns | page+dns+connect+reply+script+paint | script | 0 | -
+do 662 press page>arrow
+is page | page+script+paint | script | 0 | open none trigger-press
+do 712 activate paint
+is paint | page+script+paint | paint | 0 | value paint item-press
+case typing
+set expanded page,connect
+do 276 press page
+is page>name | page+dns+connect+tls+reply+script+paint | page | 0 | value page item-press
+do 364 type p
+is paint | page+dns+connect+tls+reply+script+paint | page | 60 | -
+do 414 type p
+is page | page+dns+connect+tls+reply+script+paint | page | 0 | -
+do 462 wait 600
+is page | page+dns+connect+tls+reply+script+paint | page | 0 | -
+do 1094 type s
+is script | page+dns+connect+tls+reply+script+paint | page | 60 | -
+do 1143 wait 600
+is script | page+dns+connect+tls+reply+script+paint | page | 60 | -
+do 1776 key ArrowRight
+is script | page+dns+connect+tls+reply+script+parse+paint | page | 60 | open page+connect+script list-navigation
+do 1827 type tl
+is tls | page+dns+connect+tls+reply+script+parse+paint | page | 60 | -
+do 1877 wait 600
+is tls | page+dns+connect+tls+reply+script+parse+paint | page | 60 | -
+do 2512 key Space
+is tls | page+dns+connect+tls+reply+script+parse+paint | tls | 60 | value tls item-press
+case from code
+do 254 press before
+is before | page+script+paint | - | 0 | -
+do 322 open_all
+is before | page+dns+connect+tls+reply+script+parse+paint | - | 0 | open page+connect+script imperative
+do 371 press tls>bar
+is tls>bar | page+dns+connect+tls+reply+script+parse+paint | tls | 0 | value tls item-press
+do 423 close_all
+is page | page+script+paint | tls | 0 | open none imperative
+do 472 reveal tls
+is tls | page+dns+connect+tls+reply+script+paint | tls | 0 | open page+connect imperative
+do 521 press before
+is before | page+dns+connect+tls+reply+script+paint | tls | 0 | -
+do 571 close_all
+is before | page+script+paint | tls | 0 | open none imperative
+do 621 key Tab
+is page | page+script+paint | tls | 0 | -
+do 671 reveal parse
+is parse | page+script+parse+paint | tls | 0 | open script imperative
+case a selected span
+set value reply
+set expanded page
+do 236 key Tab
+is before | page+dns+connect+reply+script+paint | reply | 0 | -
+do 286 key Tab
+is reply | page+dns+connect+reply+script+paint | reply | 0 | -
+do 336 press after
+is after | page+dns+connect+reply+script+paint | reply | 0 | -
+do 403 key Shift+Tab
+is reply | page+dns+connect+reply+script+paint | reply | 0 | -
+case what is refused
+set refuses true
+do 234 press script
+is script>name | page+script+paint | - | 0 | value script item-press
+do 318 key ArrowRight
+is script>size | page+script+paint | - | 0 | -
+do 369 press page>arrow
+is page | page+script+paint | - | 0 | open page trigger-press
+case right to left
+set rtl true
+do 249 press page>size
+is page>size | page+script+paint | page | 0 | value page item-press
+do 317 key ArrowLeft
+is page>bar | page+script+paint | page | 0 | -
+do 367 key ArrowRight
+is page>size | page+script+paint | page | 0 | -
+do 416 key ArrowRight
+is page>name | page+script+paint | page | 0 | -
+do 467 key ArrowRight
+is page | page+script+paint | page | 0 | -
+do 516 key ArrowLeft
+is page | page+dns+connect+reply+script+paint | page | 0 | open page list-navigation
+do 566 key ArrowRight
+is page | page+script+paint | page | 0 | open none list-navigation
+do 618 type sc
+is script | page+script+paint | page | 0 | -
+do 668 key Space
+is script | page+script+paint | page | 0 | -
+do 716 wait 600
+is script | page+script+paint | page | 0 | -
+do 1351 key Space
+is script | page+script+paint | script | 0 | value script item-press
+case a long trace
+set long true
+do 248 press page>size
+is page>size | page+script+paint+call0+call1+call2+call3+call4 | page | 0 | value page item-press
+do 315 wheel 45
+is page>size | page+script+paint+call0+call1+call2+call3+call4 | page | 45 | -
+do 864 key ArrowDown
+is script>size | page+script+paint+call0+call1+call2+call3+call4 | page | 30 | -
+do 914 key PageDown
+is call2>size | page+script+paint+call0+call1+call2+call3+call4 | page | 30 | -
+do 964 key PageDown
+is call6>size | page+script+paint+call0+call1+call2+call3+call4 | page | 210 | -
+do 1014 key PageUp
+is call2>size | page+script+paint+call0+call1+call2+call3+call4 | page | 90 | -
+do 1064 key Control+End
+is call29>size | page+script+paint+call0+call1+call2+call3+call4 | page | 840 | -
+do 1114 wheel -300
+is call29>size | page+script+paint+call0+call1+call2+call3+call4 | page | 540 | -
+do 1664 key ArrowUp
+is call28>size | page+script+paint+call0+call1+call2+call3+call4 | page | 840 | -
+do 1715 move 100,90
+is call28>size | page+script+paint+call0+call1+call2+call3+call4 | page | 840 | -
+do 1832 wheel -9000
+is call28>size | page+script+paint+call0+call1+call2+call3+call4 | page | 0 | -
+do 2382 wheel 90
+is call28>size | page+script+paint+call0+call1+call2+call3+call4 | page | 90 | -
+do 2931 key Tab
+is after | page+script+paint+call0+call1+call2+call3+call4 | page | 90 | -
+do 2981 key Shift+Tab
+is call28>size | page+script+paint+call0+call1+call2+call3+call4 | page | 840 | -

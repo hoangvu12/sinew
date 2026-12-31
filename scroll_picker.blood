@@ -1,0 +1,295 @@
+namespace sinew
+
+priv const REST_MS: i64 = 120
+priv const FLICK_RATE: f64 = 0.998
+
+/// What happened on a scroll picker. Hand it to [[ScrollPicker.on]] or [[ScrollPicker.propose]].
+@derive(Eq)
+pub enum ScrollPicker.Event {
+    Option(ListboxRoot.Event)
+    Pointer { list: ui.Id, value: Option<str>, input: ui.InputEvent }
+    Wheel { list: ui.Id, dy: f32, is_precise: bool }
+    Glide { list: ui.Id, turn: u64 }
+    Paged { list: ui.Id, by: f32 }
+    Rested { list: ui.Id, turn: u64 }
+}
+
+/// What a scroll picker wants to change. Set `value` to `.None` to refuse it.
+@derive(Eq)
+pub struct ScrollPicker.Change {
+    /// The option that is picked now, when that changed.
+    pub value: Option<str> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    priv next: ScrollPicker
+    priv list: ui.Id
+    priv option: Option<ListboxRoot.Change> = .None
+    priv centers: Option<str> = .None
+    priv focuses_stop: bool = false
+    priv glide_steps: u64 = 0
+    priv rests: bool = false
+}
+
+/// A list that picks by scrolling, like a wheel of hours: the option at its center is the value.
+/// The wheel, a drag and a flick pick what passes the center, and settle on the nearest option that
+/// can be picked. A press, an arrow key and your code scroll there smoothly. Give `frame` in
+/// [[ScrollPicker.rows]] the room above and below that brings the first and the last to the center.
+@derive(Eq)
+pub struct ScrollPicker {
+    /// The list, which holds the value in its `selection`.
+    pub list: ListboxRoot
+    priv is_placed: bool = false
+    priv is_settling: bool = false
+    priv drag: Drag = Drag { threshold: DRAG_THRESHOLD }
+    priv grabbed_at: f32 = 0.0
+    priv refused: str = ""
+    priv speed: VelocityTracker = VelocityTracker {}
+}
+
+/// A picker at `value`. `name` tells it from the window's other groups.
+pub fn ScrollPicker.new(name: str, value: str) -> ScrollPicker {
+    let list = ListboxRoot.new(name)
+    list.keep_in_view = false
+    list.selection.values = [value.clone()]
+    ScrollPicker { list }
+}
+
+/// What is picked.
+pub fn ScrollPicker.value(p: ScrollPicker) -> Option<str> {
+    if p.list.selection.values.is_empty() { .None } else { .Some(p.list.selection.values[0].clone()) }
+}
+
+/// Draws the list. Draw every option with [[ScrollPicker.option]] directly in `body`.
+pub fn ScrollPicker.rows<Msg>(p: ScrollPicker, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, wrap: (move ScrollPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(p.list.roving.name)
+    scrolling_rows(mut v, p.list.roving.name, frame, Scroll { offset: p.offset(list) }, items.len, body)
+    Places.name_part(ui.key(p.list.roving.name), list)
+    if p.list.disabled { return }
+    p.list.roving.join(mut v, RovingItem { key: "", focusable: false })
+    v.on_input_masked(ui.InputMask.all()) { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Wheel { dy, precise, .. } => .Send(wrap(.Wheel { list, dy, is_precise: precise }))
+            _ => if p.drag.wants(input) { .Send(wrap(.Pointer { list, value: .None, input })) } else { .Pass }
+        }
+    }
+}
+
+/// Draws one option of the list the app hands to [[ScrollPicker.on]].
+pub fn ScrollPicker.option<Msg>(p: ScrollPicker, mut v: ui.View<Msg>, item: Item, row: ui.Box, wrap: (move ScrollPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id()
+    listbox_item(p.list, mut v, item, row, { move event => wrap(.Option(event)) }, body)
+    if p.list.disabled { return }
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        if p.drag.wants(input) { return .Send(wrap(.Pointer { list, value: .Some(item.value.clone()), input })) }
+        match input.kind {
+            .Key { key: .PageDown, .. } => .Send(wrap(.Paged { list, by: 1.0 }))
+            .Key { key: .PageUp, .. } => .Send(wrap(.Paged { list, by: -1.0 }))
+            _ => if listbox_hears(p.list, list, item.value, input, is_right_to_left) is .Some(event) { .Send(wrap(.Option(event))) } else { .Pass }
+        }
+    }
+}
+
+/// How far the option at `at` is from the center, in options: 0 at the center, -1 for the one above.
+/// Ask in the `body` of [[ScrollPicker.rows]], to turn or fade the options like a wheel.
+pub fn ScrollPicker.distance<Msg>(p: ScrollPicker, v: ui.View<Msg>, items: [Item], at: u64) -> f32 needs { Places } {
+    let list = v.scope_id()
+    let .Some(drawn) = listbox_drawn(list) else { return 0.0 }
+    at.to_f32() - center_index(centers_of(list, drawn, items), p.offset(list) + drawn.view / 2.0)
+}
+
+/// Picks an option from code, and scrolls there.
+pub fn ScrollPicker.pick<Msg>(mut p: ScrollPicker, value: str, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollPicker.Event) -> Msg) needs { Places } {
+    let change = p.changing(Places.part_named(ui.key(p.list.roving.name)) ?? ui.Id.none())
+    change.choose(value, .Imperative, .Programmatic)
+    change.centers = .Some(value.clone())
+    p.apply(move change, mut cmds, wrap)
+}
+
+/// What `event` would change, without changing it.
+pub fn ScrollPicker.propose(p: ScrollPicker, move event: ScrollPicker.Event, items: [Item]) -> ScrollPicker.Change needs { Places } {
+    let list = match event {
+        .Pointer { list, .. } | .Wheel { list, .. } | .Glide { list, .. } | .Paged { list, .. } | .Rested { list, .. } => list
+        .Option(.Item { list, .. } | .Activated { list, .. } | .List { list, .. } | .Glide { list, .. }) => list
+    }
+    let change = p.changing(list)
+    let .Some(drawn) = listbox_drawn(list) else { return change }
+    match move event {
+        .Option(event) => change.hear(move event, items)
+        .Pointer { value, input } => change.follow_pointer(value, input, drawn, items)
+        .Wheel { dy, is_precise } => {
+            change.next.is_settling = false
+            change.glide_steps = scroll_wheel(mut change.next.list.scroll, drawn, dy, is_precise)
+            change.rests = true
+            change.pick_passing(.Scroll, drawn, items)
+        }
+        .Glide { turn } => if turn == p.list.scroll.turn {
+            let _ = scroll_glide(mut change.next.list.scroll, drawn, turn)
+            if !p.is_settling { change.pick_passing(.Scroll, drawn, items) }
+        }
+        .Paged { by } => {
+            let at = if p.value() is .Some(value) { index_of(items, value) ?? 0 } else { 0 }
+            let to = at.to_f32() + by * options_in_view(centers_of(list, drawn, items), drawn.view)
+            change.settle_at(std.num.clamp(to, 0.0, items.len.to_f32() - 1.0), .ListNavigation, .Keyboard, items)
+        }
+        .Rested { turn } => if turn == p.list.scroll.turn {
+            change.settle_at(change.position(change.next.list.scroll.offset, drawn, items), .Scroll, .Mouse, items)
+        }
+    }
+    change
+}
+
+/// Carries out what [[ScrollPicker.propose]] returned.
+pub fn ScrollPicker.apply<Msg>(mut p: ScrollPicker, move change: ScrollPicker.Change, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollPicker.Event) -> Msg) needs { Places } {
+    if change.centers.clone() is .Some(value) && (change.option is .None || change.value is .Some(_)) { change.center_on(value) }
+    let (list, focuses_stop, glide_steps, rests, picked) = (change.list, change.focuses_stop, change.glide_steps, change.rests, change.value.clone())
+    let (reason, source) = (change.reason, change.source)
+    let before = p.list.clone()
+    p = change.next
+    if change.option is .Some(heard) {
+        let option = heard.clone()
+        option.next = p.list.clone()
+        option.values = if picked is .Some(value) { .Some([value.clone()]) } else { .None }
+        p.list = before
+        p.list.apply(move option, mut cmds) { move event => wrap(.Option(event)) }
+    } else if picked is .Some(value) {
+        report(reason, source)
+        p.refused = ""
+        p.list.selection.values = [value.clone()]
+        if before.list.highlighted is .Some(_) {
+            p.list.list.highlighted = .Some(value.clone())
+            p.list.roving.focus(value, mut cmds)
+        }
+    } else { p.list.selection = before.selection }
+    if focuses_stop { p.list.roving.focus_stop(mut cmds) }
+    let turn = p.list.scroll.turn
+    for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { list, turn })) }
+    if rests { cmds.after(std.time.millis(REST_MS + glide_steps.to_i64() * GLIDE_STEP_MS), wrap(.Rested { list, turn })) }
+}
+
+/// [[ScrollPicker.propose]] and [[ScrollPicker.apply]] in one, for an app that refuses nothing.
+pub fn ScrollPicker.on<Msg>(mut p: ScrollPicker, move event: ScrollPicker.Event, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move ScrollPicker.Event) -> Msg) -> ScrollPicker.Change needs { Places } {
+    let change = p.propose(move event, items)
+    p.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+priv fn ScrollPicker.changing(p: ScrollPicker, list: ui.Id) -> ScrollPicker.Change needs { Places } {
+    let change = ScrollPicker.Change { next: p.clone(), list }
+    change.next.is_placed = listbox_drawn(list) is .Some(_)
+    change.next.list.scroll.offset = p.offset(list)
+    change
+}
+
+priv fn ScrollPicker.offset(p: ScrollPicker, list: ui.Id) -> f32 needs { Places } {
+    let .Some(drawn) = listbox_drawn(list) else { return 0.0 }
+    if p.is_placed { clamped(drawn, p.list.scroll.offset) } else { centered(list, drawn, p.value() ?? "") ?? 0.0 }
+}
+
+priv fn ScrollPicker.Change.hear(mut c: ScrollPicker.Change, move event: ListboxRoot.Event, items: [Item]) needs { Places } {
+    let option = c.next.list.propose(move event, items)
+    c.next.list = option.next.clone()
+    if option.values is .Some(values) {
+        c.value = .Some(values[0].clone())
+        c.reason = option.reason
+        c.source = option.source
+        c.centers = .Some(values[0].clone())
+    }
+    c.option = .Some(option)
+}
+
+priv fn ScrollPicker.Change.follow_pointer(mut c: ScrollPicker.Change, value: Option<str>, input: ui.InputEvent, drawn: DrawnList, items: [Item]) needs { Places } {
+    let was_dragging = c.next.drag.is_dragging()
+    let y = input.rect.y + input.y
+    match c.next.drag.follow(input) {
+        .Pressed { .. } => {
+            c.focuses_stop = value is .None
+            c.next.grabbed_at = c.next.list.scroll.offset + y
+            c.next.speed.add(input.time_ns, y)
+        }
+        .Moved(_) => {
+            scroll_stop(mut c.next.list.scroll)
+            c.next.speed.add(input.time_ns, y)
+            c.next.list.scroll.offset = clamped(drawn, c.next.grabbed_at - y)
+            c.pick_passing(.Drag, drawn, items)
+        }
+        .Ended { canceled, is_click } => if was_dragging {
+            let speed = if canceled { 0.0 } else { c.next.speed.velocity(input.time_ns) }
+            let to = clamped(drawn, c.next.list.scroll.offset - project_distance(speed, FLICK_RATE))
+            c.settle_at(c.position(to, drawn, items), .Drag, .Mouse, items)
+        } else if is_click && value is .Some(pressed) {
+            c.hear(.Item { list: c.list, value: pressed.clone(), input: input.clone(), is_right_to_left: false }, items)
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn ScrollPicker.Change.position(c: ScrollPicker.Change, offset: f32, drawn: DrawnList, items: [Item]) -> f32 needs { Places } {
+    center_index(centers_of(c.list, drawn, items), offset + drawn.view / 2.0)
+}
+
+priv fn ScrollPicker.Change.pick_passing(mut c: ScrollPicker.Change, reason: Reason, drawn: DrawnList, items: [Item]) needs { Places } {
+    let last = items.len.to_f32() - 1.0
+    let at = std.num.clamp(c.position(c.next.list.scroll.offset, drawn, items).round(), 0.0, last).to_u64()
+    if can_choose(items[at]) { c.choose(items[at].value, reason, .Mouse) }
+}
+
+priv fn ScrollPicker.Change.settle_at(mut c: ScrollPicker.Change, position: f32, reason: Reason, source: Source, items: [Item]) needs { Places } {
+    let .Some(at) = nearest_choice(position, items) else { return }
+    c.choose(items[at].value, reason, source)
+    c.centers = .Some(items[at].value.clone())
+}
+
+priv fn ScrollPicker.Change.choose(mut c: ScrollPicker.Change, value: str, reason: Reason, source: Source) {
+    if c.next.value() == .Some(value.clone()) {
+        c.next.refused = ""
+        return
+    }
+    if c.next.refused == value { return }
+    c.next.refused = value.clone()
+    c.next.list.selection.values = [value.clone()]
+    c.value = .Some(value.clone())
+    c.reason = reason
+    c.source = source
+}
+
+priv fn ScrollPicker.Change.center_on(mut c: ScrollPicker.Change, value: str) needs { Places } {
+    let .Some(drawn) = listbox_drawn(c.list) else { return }
+    let .Some(to) = centered(c.list, drawn, value) else { return }
+    c.glide_steps = scroll_smooth(mut c.next.list.scroll, to)
+    c.next.is_settling = true
+}
+
+priv fn nearest_choice(position: f32, items: [Item]) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..items.len {
+        let is_nearer = !(best is .Some(held)) || (i.to_f32() - position).abs() <= (held.to_f32() - position).abs()
+        if can_choose(items[i]) && is_nearer { best = .Some(i) }
+    }
+    best
+}
+
+priv fn centered(list: ui.Id, drawn: DrawnList, value: str) -> Option<f32> needs { Places } {
+    let .Some((top, bottom)) = row_in(drawn, list.child(value)) else { return .None }
+    .Some(clamped(drawn, (top + bottom - drawn.view) / 2.0))
+}
+
+priv fn options_in_view(centers: [f32], view: f32) -> f32 {
+    if centers.len < 2 { return 1.0 }
+    let spacing = (centers[centers.len - 1] - centers[0]) / (centers.len - 1).to_f32()
+    std.num.max(1.0, (view / spacing).round() - 1.0)
+}
+
+priv fn centers_of(list: ui.Id, drawn: DrawnList, items: [Item]) -> Vec<f32> needs { Places } {
+    let centers: Vec<f32> = []
+    for item in items { if row_in(drawn, list.child(item.value)) is .Some(row) { centers.push((row.0 + row.1) / 2.0) } }
+    centers
+}
+
+priv fn center_index(centers: [f32], at: f32) -> f32 {
+    if centers.len < 2 { return 0.0 }
+    let low = 0u64
+    while low + 2 < centers.len && centers[low + 1] <= at { low += 1 }
+    low.to_f32() + (at - centers[low]) / (centers[low + 1] - centers[low])
+}

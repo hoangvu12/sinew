@@ -1,0 +1,164 @@
+namespace sinew
+
+priv enum LinesMsg {
+    Rows(Virtualizer.Event)
+    Focused { row: i64 }
+    Add { count: i64 }
+    Before { count: i64 }
+    Take { row: i64 }
+    Grow { row: i64 }
+    Show { row: i64, align: VirtualAlign }
+    Bottom { is_smooth: bool }
+    LetGo
+}
+
+priv struct LinesPage {
+    list: Virtualizer
+    hides_rows: bool
+    rows: Vec<i64>
+    tall: Vec<i64> = []
+    log: Vec<str> = []
+}
+
+priv fn LinesPage.open(settings: Settings) -> LinesPage {
+    let list = Virtualizer.new("list", 50.0)
+    list.sticks_to_bottom = settings.is_on("log")
+    let count = if settings.is_given("count") { number(settings.text("count")).to_i64() } else { 100 }
+    LinesPage { list, hides_rows: settings.is_on("moves"), rows: [row for row in 0i64..count] }
+}
+
+priv fn LinesPage.keys(p: LinesPage) -> Vec<str> { ["$row" for row in p.rows] }
+
+priv fn LinesPage.height(p: LinesPage, row: i64) -> f32 {
+    30.0 + ((row * 7 % 5 + 5) % 5).to_f32() * 10.0 + (if p.tall.contains(row) { 50.0 } else { 0.0 })
+}
+
+impl TestPage<LinesMsg> for LinesPage {
+    fn part(_p: LinesPage, name: str) -> ui.Id {
+        let list = ui.key("layers").child("page").child("line").child("list")
+        if name == "list" { list } else { list.child(name) }
+    }
+
+    fn step(_p: LinesPage, word: str, rest: str) -> Option<LinesMsg> {
+        let (first, second) = first_word(rest)
+        let count = number(first).to_i64()
+        match word {
+            "add" => .Some(.Add { count })
+            "before" => .Some(.Before { count })
+            "take" => .Some(.Take { row: count })
+            "grow" => .Some(.Grow { row: count })
+            "show" => .Some(.Show { row: count, align: match second {
+                "start" => .Start
+                "center" => .Center
+                "end" => .End
+                _ => .Auto
+            } })
+            "bottom" => .Some(.Bottom { is_smooth: first == "smooth" })
+            "let_go" => .Some(.LetGo)
+            _ => .None
+        }
+    }
+}
+
+priv fn LinesPage.draw(p: LinesPage, mut v: ui.View<LinesMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.spacer("above", .Fill, .Fixed { pt: 100.0 })
+            v.row("line", ui.Box { w: .Fill, h: .Fixed { pt: 300.0 } }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                p.list.rows(mut v, p.keys(), ui.Box.fixed(200.0, 300.0), { move event => .Rows(event) }) { mut v, move shown =>
+                    for at in shown {
+                        let row = p.rows[at]
+                        v.row("$row", ui.Box { h: .Fixed { pt: p.height(row) } }) { mut v => v.space() }
+                        v.on_click(.Focused { row })
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn LinesPage.on(mut p: LinesPage, move msg: LinesMsg, mut cmds: ui.Cmds<LinesMsg>) needs { Places } {
+    let keys = p.keys()
+    match move msg {
+        .Rows(event) => {
+            let is_near_end = p.list.on(event, keys, mut cmds) { move event => .Rows(event) }
+            p.log_more(is_near_end)
+        }
+        .Focused { row } => p.list.keep = .Some("$row")
+        .Add { count } => {
+            let next = p.rows[p.rows.len() - 1] + 1
+            for at in 0i64..count { p.rows.push(next + at) }
+        }
+        .Before { count } => {
+            let first = p.rows[0] - count
+            let rows: Vec<i64> = [first + at for at in 0i64..count]
+            for row in p.rows { rows.push(row) }
+            p.rows = rows
+        }
+        .Take { row } => p.rows = p.rows.filter { other => other != row }
+        .Grow { row } => p.tall.push(row)
+        .Show { row, align } => p.log_more(p.list.scroll_to(keys, "$row", align))
+        .Bottom { is_smooth } => p.list.scroll_to_bottom(keys, is_smooth, mut cmds) { move event => .Rows(event) }
+        .LetGo => p.list.release(keys)
+    }
+}
+
+priv fn LinesPage.log_more(mut p: LinesPage, is_near_end: bool) {
+    if is_near_end && !p.list.sticks_to_bottom { p.log.push("more after ${p.rows.len()}") }
+}
+
+priv fn LinesPage.snapshot(mut w: TestWindow<LinesPage, LinesMsg>) -> str needs { Places } {
+    let (first, last) = ("", "")
+    for row in w.page.rows {
+        let .Some(rect) = w.scene.rect_of(w.page.part("$row")) else { continue }
+        if rect.y + rect.h <= 100.5 || rect.y >= 399.5 { continue }
+        if first.is_empty() { first = "$row at ${whole(rect.y - 100.0)}" }
+        last = "$row"
+    }
+    let (list, keys) = (w.page.list.clone(), w.page.keys())
+    let state: Vec<str> = []
+    if list.sticks_to_bottom {
+        if list.is_following() { state.push("following") }
+        if list.is_at_bottom(keys) { state.push("bottom") }
+        if list.has_unseen(keys) { state.push("unseen") }
+    }
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    let shown = if w.page.hides_rows { "-" } else { "$first to $last" }
+    "${name_of_focused(w, keys)} | $shown | ${joined(state, "+")} | $events"
+}
+
+test "a long list and a log do what UI SDK's do" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("virtualizer")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, LinesPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => LinesPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+test "with less motion a log is at once where it would have glided to" {
+    let seen: Vec<str> = []
+    for reduces in [true, false] {
+        provide { Places.Live } {
+            Places.set_reduced_motion(.Some(reduces))
+            let given: Map<str, str> = Map.new()
+            given.insert("log", "true")
+            let window = test_window<LinesPage, LinesMsg>(LinesPage.open(Settings { given }))
+            for step in ["wait 16", "move 60,200", "wheel -300", "end", "bottom smooth", "end"] {
+                if step != "end" {
+                    run_acts(mut window, acts_of(mut window, step) ?? [], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+                    continue
+                }
+                if !reduces { run_acts(mut window, [.Pass { ms: 700 }, .Pass { ms: 700 }], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) } }
+                seen.push(LinesPage.snapshot(mut window))
+            }
+        }
+    }
+    assert seen[0] != seen[1]
+    assert seen[0..2] == seen[2..4]
+}
