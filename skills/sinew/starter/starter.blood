@@ -1,0 +1,233 @@
+namespace starter
+
+enum Msg {
+    Title(sinew.Input.Event)
+    Shelf(sinew.Select.Event)
+    Color(Palette.Event)
+    Add
+    Remove { id: u64 }
+    Clear(sinew.Popup.Event)
+    Toasts(sinew.Toasts.Event)
+}
+
+@derive(Eq)
+struct Book {
+    id: u64
+    title: str
+    shelf: str
+    color: str
+}
+
+struct State {
+    title: sinew.Input
+    problem: sinew.Field
+    shelf: sinew.Select
+    color: Palette
+    books: Vec<Book> = []
+    next_id: u64 = 0
+    removed: Map<str, Vec<Book>> = Map.new()
+    clear: sinew.Popup
+    toasts: sinew.Toasts
+}
+
+fn named(names: [str]) -> Vec<sinew.Item> { [sinew.Item { value: name.clone(), label: name.clone() } for name in names] }
+
+fn shelves() -> Vec<sinew.Item> { named(["To read", "Reading", "Read"]) }
+
+fn colors() -> Vec<sinew.Item> { named(["Red", "Orange", "Green", "Blue", "Violet", "Gray"]) }
+
+fn ink_of(name: str) -> u32 {
+    match name {
+        "Red" => 0xe5645c
+        "Orange" => 0xe59a4c
+        "Green" => 0x5cc98a
+        "Blue" => 0x6e8bff
+        "Violet" => 0xa78bfa
+        _ => 0x8b8b93
+    }
+}
+
+fn start() -> State {
+    let shelf = sinew.Select.new("shelf")
+    shelf.selection.values = ["To read"]
+    shelf.popup.exit = std.time.millis(150)
+    let clear = sinew.alert_dialog("clear")
+    clear.exit = std.time.millis(150)
+    let toasts = sinew.Toasts.new("toasts")
+    toasts.token = .Some(motion.REFLOW)
+    State { title: sinew.Input.new("title"), problem: sinew.Field.new("Title"), shelf, color: Palette.new("color", colors(), 3), clear, toasts }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(28.0) }) }) { mut v =>
+            form(s, mut v)
+            books(s, mut v)
+        }
+        shelf_list(mut v, s.shelf, shelves())
+        over_page(mut v, s.clear, { move event => .Clear(event) }) { mut v => question(s, mut v) }
+        toast_stack(mut v, s.toasts)
+    }
+}
+
+fn form(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("form", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
+        let spec = field_spec(mut v, s.title.is_filled(), .Fill)
+        s.title.text_field(mut v, "title", "Title of a book", spec) { move event => .Title(event) }
+        v.on_key(.Enter, ui.Mods {}, .Add)
+        s.problem.control(mut v)
+        button(mut v, "shelf", std.text.join(s.shelf.labels(shelves()), ""), SURFACE, TEXT, .Fixed { pt: 120.0 })
+        s.shelf.trigger(mut v) { move event => .Shelf(event) }
+        v.describe_label("Shelf")
+        palette(s, mut v)
+        button(mut v, "add", "Add", ACCENT, ON_ACCENT)
+        v.on_click(.Add)
+    }
+    if !s.problem.error().is_empty() { words(mut v, "problem", s.problem.error(), DANGER, 13.0) }
+}
+
+fn palette(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.col("palette", ui.Box { w: .Hug, h: .Hug, gap: 4.0 }) { mut v =>
+        for row in 0..s.color.grid.rows {
+            v.row("$row", ui.Box { w: .Hug, h: .Hug, gap: 4.0 }) { mut v =>
+                for col in 0..s.color.grid.cols {
+                    let cell = sinew.GridCell { row, col }
+                    let .Some(found) = s.color.color_at(cell) else { continue }
+                    let edge = color(if found.value == s.color.value { TEXT } else { PAGE })
+                    let face = v.style(ui.Style { bg: color(ink_of(found.value)), border: edge, border_w: 2.0, radius: 6.0, focus_for: v.scope_id().child("$col") })
+                    v.row("$col", ui.Box { style: face, ..ui.Box.fixed(22.0, 22.0) }) { mut v => v.space() }
+                    s.color.cell(mut v, cell) { move event => .Color(event) }
+                }
+            }
+        }
+    }
+    v.describe_label("Color")
+}
+
+fn books(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("bar", ui.Box { w: .Fill, h: .Hug, align: .Center }) { mut v =>
+        words(mut v, "count", if s.books.is_empty() { "No books yet" } else { "${s.books.len()} on your list" }, MUTED, 13.0, .Fill)
+        if !s.books.is_empty() {
+            button(mut v, "clear", "Clear the list")
+            s.clear.trigger(mut v) { move event => .Clear(event) }
+        }
+    }
+    v.scroll("books", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+        for book in s.books {
+            let face = v.style(ui.Style { bg: color(SURFACE), radius: 8.0, pad: ui.Insets { left: 14.0, top: 0.0, right: 6.0, bottom: 0.0 } })
+            v.row("${book.id}", ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, gap: 12.0, align: .Center, style: face }) { mut v =>
+                v.rect("color", ui.Box { style: v.style(ui.Style { bg: color(ink_of(book.color)), radius: 5.0 }), ..ui.Box.fixed(10.0, 10.0) })
+                words(mut v, "title", book.title, TEXT, 14.0, .Fill)
+                words(mut v, "shelf", book.shelf, MUTED, 13.0)
+                button(mut v, "remove", "Remove")
+                v.on_click(.Remove { id: book.id })
+                v.describe_label("Remove ${book.title}")
+            }
+        }
+    }
+}
+
+fn question(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    words(mut v, "title", "Clear the list?", TEXT, 16.0)
+    s.clear.title(mut v)
+    words(mut v, "about", "All ${s.books.len()} books go.", MUTED)
+    s.clear.description(mut v)
+    v.row("answers", ui.Box { w: .Fill, h: .Hug, gap: 8.0, justify: .End }) { mut v =>
+        button(mut v, "keep", "Keep them")
+        s.clear.close(mut v) { move event => .Clear(event) }
+        button(mut v, "clear", "Clear", DANGER, ON_ACCENT)
+        s.clear.close(mut v, "clear") { move event => .Clear(event) }
+    }
+}
+
+fn shelf_list(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item]) needs { sinew.Places } {
+    let face = popup_face(mut v, select.popup, 5.0)
+    select.content(mut v, items, ui.Box { w: .Fixed { pt: select.popup.anchor_width() }, style: face }, { move event => .Shelf(event) }) { mut v =>
+        for item in items {
+            let lit: Option<ui.Color> = if select.list.is_highlighted(items, item.value) { color(RAISED) } else { .None }
+            let row = v.style(ui.Style { bg: lit, radius: 6.0, pad: sides(10.0) })
+            select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => .Shelf(event) }) { mut v =>
+                words(mut v, "label", item.label, if item.disabled { EDGE } else { TEXT }, 14.0, .Fill)
+                if select.selection.contains(item.value) { words(mut v, "mark", "✓") }
+            }
+        }
+    }
+}
+
+fn toast_stack(mut v: ui.View<Msg>, toasts: sinew.Toasts) needs { sinew.Places } {
+    let gaps = (std.num.max(toasts.count(), 1) - 1).to_f32() * TOAST_GAP
+    let height = gaps + if toasts.is_expanded() { toasts.stack_height() } else { toasts.front_height() }
+    toasts.stack(mut v, ui.Size { w: TOAST_WIDTH, h: height }, TOAST_MARGIN, { move event => .Toasts(event) }) { mut v, move item =>
+        let own = item.front_height + (item.height - item.front_height) * item.open
+        let up = item.offset * item.open + item.depth * TOAST_GAP
+        let narrower = item.depth * 10.0 * (1.0 - item.open)
+        let rect = ui.Rect.new(narrower + item.swipe_x, height - own - up + item.swipe_y, TOAST_WIDTH - narrower * 2.0, own)
+        let card = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 12.0, clip_children: true, opacity: item.shown, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.35 })
+        toasts.toast(mut v, item, rect, card, ui.Box { pad: ui.Insets.all(12.0) }, { move event => .Toasts(event) }) { mut v =>
+            v.row("line", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                words(mut v, "title", item.toast.title, TEXT, 13.0, .Fill)
+                if !item.toast.action.is_empty() {
+                    button(mut v, "action", item.toast.action)
+                    toasts.button(mut v, item.toast.id, .Action) { move event => .Toasts(event) }
+                }
+                button(mut v, "close", "Close")
+                toasts.button(mut v, item.toast.id, .Close) { move event => .Toasts(event) }
+            }
+        }
+    }
+}
+
+fn State.check_title(mut s: State) needs { sinew.Places } {
+    s.problem.check(if s.title.field.value.trim().is_empty() { "Type a title first" } else { "" })
+}
+
+fn State.add(mut s: State, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    s.check_title()
+    s.title.focus(mut cmds)
+    if !s.problem.submit() { return }
+    s.books.push(Book { id: s.next_id, title: s.title.field.value.trim().clone(), shelf: s.shelf.selection.values[0].clone(), color: s.color.value.clone() })
+    s.next_id += 1
+    s.title.field.set("")
+    s.problem.reset()
+}
+
+fn State.take(mut s: State, move gone: Vec<Book>) {
+    if gone.is_empty() { return }
+    let title = if gone.len() == 1 { "Removed ${gone[0].title}" } else { "Removed ${gone.len()} books" }
+    s.books.retain { book => !gone.contains(book) }
+    let id = s.toasts.show(sinew.Toast { title, action: "Undo" })
+    s.removed.insert(id, move gone)
+}
+
+fn State.bring_back(mut s: State, id: str) {
+    let .Some(books) = s.removed.remove(id) else { return }
+    for book in books { s.books.push(book.clone()) }
+    s.books.sort_by { a, b => a.id.cmp(b.id) }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Title(event) => {
+            let _ = s.title.on(move event, mut cmds) { move event => .Title(event) }
+            s.check_title()
+        }
+        .Shelf(event) => { let _ = s.shelf.on(move event, shelves(), mut cmds) { move event => .Shelf(event) } }
+        .Color(event) => { let _ = s.color.on(event, mut cmds) }
+        .Add => s.add(mut cmds)
+        .Remove { id } => s.take([book.clone() for book in s.books if book.id == id])
+        .Clear(event) => {
+            let change = s.clear.on(move event, mut cmds) { move event => .Clear(event) }
+            if change.value == "clear" { s.take(s.books.clone()) }
+        }
+        .Toasts(event) => {
+            let change = s.toasts.on(move event, mut cmds) { move event => .Toasts(event) }
+            if change.pressed is .Some(press) && press.button is .Action { s.bring_back(press.id) }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Reading list", 760.0, 520.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}

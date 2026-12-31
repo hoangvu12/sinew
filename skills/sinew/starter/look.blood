@@ -1,0 +1,52 @@
+namespace starter
+
+const PAGE: u32 = 0x111113
+const SURFACE: u32 = 0x1a1a1d
+const RAISED: u32 = 0x2b2b30
+const LINE: u32 = 0x3a3a41
+const EDGE: u32 = 0x66666f
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x9a9aa3
+const ACCENT: u32 = 0x6e8bff
+const ON_ACCENT: u32 = 0x0b0f1a
+const DANGER: u32 = 0xf08a8a
+const ROW: f32 = 34.0
+const TOAST_WIDTH: f32 = 340.0
+const TOAST_GAP: f32 = 12.0
+const TOAST_MARGIN: f32 = 24.0
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn sides(x: f32) -> ui.Insets { ui.Insets { left: x, top: 0.0, right: x, bottom: 0.0 } }
+
+fn words<Msg>(mut v: ui.View<Msg>, key: str, text: str, rgb: u32 = TEXT, size: f32 = 14.0, w: ui.Sizing = .Hug) {
+    v.text_box(key, text, w, .Hug, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: size } }))
+}
+
+fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: u32 = RAISED, ink: u32 = TEXT, w: ui.Sizing = .Hug) {
+    let face = v.style(ui.Style { bg: color(fill), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(key) })
+    v.row(key, ui.Box { w, h: .Fixed { pt: ROW }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", label, ink) }
+}
+
+fn field_spec<Msg>(mut v: ui.View<Msg>, is_filled: bool, w: ui.Sizing) -> ui.FieldSpec {
+    let face = v.style(ui.Style { bg: color(SURFACE), border: color(EDGE), border_w: 1.0, color: color(if is_filled { TEXT } else { MUTED }), font: ui.Font { size_pt: 14.0 }, radius: 8.0, pad: sides(11.0) })
+    ui.FieldSpec { w, h: .Fixed { pt: ROW }, style: face }
+}
+
+fn popup_face<Msg>(mut v: ui.View<Msg>, p: sinew.Popup, pad: f32) -> ui.StyleId needs { sinew.Places } {
+    let shown = p.progress(mut v, motion.SWIFT)
+    let (anchor_x, anchor_y) = p.origin(mut v)
+    v.style(ui.Style {
+        bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(pad), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
+        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y
+    })
+}
+
+fn over_page<Msg: std.Storable>(mut v: ui.View<Msg>, p: sinew.Popup, wrap: (move sinew.Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { sinew.Places } {
+    let shown = p.progress(mut v, motion.SWIFT)
+    p.backdrop(mut v, ui.Style { bg: color(0x000000), opacity: 0.55 * shown })
+    p.content(mut v, wrap) { mut v =>
+        let face = popup_face(mut v, p, 18.0)
+        v.col("card", ui.Box { w: .Fixed { pt: 360.0 }, h: .Hug, gap: 14.0, style: face }) { mut v => body(mut v) }
+    }
+}
