@@ -135,7 +135,7 @@ priv fn scroll_reach<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<ScrollReach
         let up = scene.scroll_of(id)
         return .Some(ScrollReach { left: 0.0, right: 0.0, up, down: std.num.max(0.0, most - up) })
     }
-    let area = area_at(id)?
+    let area = area_of_window(id)?
     let content = scene.rect_of(Places.part_named(area.name.child("content"))?)?
     let view = scene.slab.shown.presented[node]
     .Some(ScrollReach {
@@ -147,7 +147,7 @@ priv fn scroll_reach<Msg>(scene: ui.Scene<Msg>, node: u64) -> Option<ScrollReach
 priv fn scroll_node<Msg>(mut scene: ui.Scene<Msg>, shift: ScrollShift, is_from_drawn: bool, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     if shift.dx == 0.0 && shift.dy == 0.0 { return false }
     let id = scene.slab.v.decl.id[shift.node]
-    if area_at(id) is .Some(area) {
+    if area_of_window(id) is .Some(area) {
         Places.nudge(area.name, Nudge { dx: shift.dx, dy: shift.dy, is_from_drawn })
         inputs.push(.Key { key: nudge_key(area.name) })
         return true
@@ -156,7 +156,7 @@ priv fn scroll_node<Msg>(mut scene: ui.Scene<Msg>, shift: ScrollShift, is_from_d
     scene.eph.scroll_by(id, shift.dy, scene.scroll_of(id) + std.num.max(0.0, shift.dy), scene.now_ns)
 }
 
-priv fn area_at(window: ui.Id) -> Option<Scroller> needs { Places } {
+priv fn area_of_window(window: ui.Id) -> Option<Scroller> needs { Places } {
     for area in Places.scrollers() { if area.window == window { return .Some(area) } }
     .None
 }

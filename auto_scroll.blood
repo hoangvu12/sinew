@@ -55,7 +55,7 @@ priv fn roll<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Inpu
     let (is_across, is_along) = (false, false)
     while at is .Some(i) && !(is_across && is_along) {
         let id = scene.slab.v.decl.id[i]
-        let name = if area_at(id) is .Some(area) { area.name } else { id }
+        let name = if area_of_window(id) is .Some(area) { area.name } else { id }
         let (across, along) = asked.speed_at(name, scene.slab.shown.presented[i], x, y)
         let shift = ScrollShift { node: i, dx: 0.0, dy: 0.0 }
         if scroll_reach(scene, i) is .Some(reach) {
