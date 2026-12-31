@@ -1,331 +1,332 @@
 case arrows open the list and go through it
 set values banana
-do 1009 key Tab
+do 1175 key Tab
 is closed | before | - | banana | Banana | - | - | - | 0 | - | clear | - | - | -
-do 1171 key Tab
+do 1340 key Tab
 is closed | input | - | banana | Banana | 0,6 | - | - | 0 | - | clear | - | - | -
-do 1248 key ArrowDown
+do 1437 key ArrowDown
 is open | input | apple | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1352 key ArrowDown
+do 1521 key ArrowDown
 is open | input | banana | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1419 key ArrowUp
+do 1570 key ArrowUp
 is open | input | apple | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1472 key ArrowUp
+do 1619 key ArrowUp
 is open | input | melon | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1517 key PageUp
+do 1671 key PageUp
 is open | input | apple | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1567 key PageDown
+do 1718 key PageDown
 is open | input | melon | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1620 key Home
+do 1767 key Home
 is open | input | melon | banana | Banana | 0,0 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1667 key End
+do 1817 key End
 is open | input | melon | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1718 key Escape
+do 1867 key Escape
 is closed | input | - | banana | Banana | 6,6 | - | - | 0 | - | clear | - | - | close escape-key
-do 1766 key ArrowUp
+do 1917 key ArrowUp
 is open | input | melon | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1816 key Alt+ArrowUp
+do 1969 key Alt+ArrowUp
 is closed | input | - | banana | Banana | 6,6 | - | - | 0 | - | clear | - | - | close escape-key
-do 1865 key Alt+ArrowDown
+do 2015 key Alt+ArrowDown
 is open | input | - | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1915 key ArrowDown
+do 2066 key ArrowDown
 is open | input | apple | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1965 key Tab
+do 2115 key Tab
 is closed | clear | - | banana | Banana | - | - | - | 0 | - | clear | - | - | close focus-out
 case deleting the text
 set values apple
-do 1036 key Tab
+do 1173 key Tab
 is closed | before | - | apple | Apple | - | - | - | 0 | - | clear | - | - | -
-do 1205 key Tab
+do 1369 key Tab
 is closed | input | - | apple | Apple | 0,5 | - | - | 0 | - | clear | - | - | -
-do 1305 key Backspace
+do 1440 key Backspace
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | query - input-change; value - input-change; open input-change
-do 1416 key Escape
+do 1550 key Escape
 is closed | input | - | apple | Apple | 5,5 | - | - | 0 | - | clear | - | - | close escape-key; value apple escape-key; query Apple escape-key
-do 1487 press 190,116
+do 1616 press 190,116
 is open | input | - | apple | Apple | 5,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1550 key Control+a
+do 1667 key Control+a
 is open | input | - | apple | Apple | 0,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1600 key Backspace
+do 1715 key Backspace
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | query - input-change; value - input-change
-do 1647 press 5,300
+do 1764 press 5,300
 is closed | - | - | - | - | - | - | - | 0 | - | - | - | - | close outside-press
-do 1699 key Escape
+do 1813 key Escape
 is closed | - | - | - | - | - | - | - | 0 | - | - | - | - | -
 case pointing
-do 956 press input
+set loads true
+do 1080 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1238 press input
+do 1422 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1352 move item:banana
+do 1514 move item:banana
 is open | input | banana | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1464 move item:grape
+do 1629 move item:grape
 is open | input | blueberry | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1581 key ArrowDown
+do 1743 key ArrowDown
 is open | input | lemon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1631 move item:melon
+do 1793 move item:melon
+is open | input | melon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | load
+do 1910 press item:grape
 is open | input | melon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1747 press item:grape
-is open | input | melon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1797 press item:melon
+do 1959 press item:melon
 is closed | input | - | melon | Melon | 5,5 | - | - | 0 | - | clear | - | - | value melon item-press; query Melon item-press; close item-press
-do 1863 activate trigger
+do 2024 activate trigger
 is open | input | - | melon | Melon | 5,5 | apple,banana,blueberry,grapex,lemon,+melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1913 activate item:apple
+do 2075 activate item:apple
 is closed | input | - | apple | Apple | 5,5 | - | - | 0 | - | clear | - | - | value apple item-press; query Apple item-press; close item-press
 case a refused value
 set values apple
 set refuse banana
-do 986 press 190,116
+do 1044 press 190,116
 is open | input | - | apple | Apple | 5,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1170 key Control+a
+do 1249 key Control+a
 is open | input | - | apple | Apple | 0,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1284 type ban
+do 1335 type ban
 is open | input | banana | apple | ban | 3,3 | banana | 40,136,160,36 | 0 | - | clear | - | - | query b input-change; query ba input-change; query ban input-change
-do 1383 press item:banana
+do 1445 press item:banana
 is closed | input | - | apple | Apple | 5,5 | - | - | 0 | - | clear | - | - | value banana item-press; query Apple item-press; close item-press
-do 1482 key ArrowDown
+do 1545 key ArrowDown
 is open | input | apple | apple | Apple | 5,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1529 key Escape
+do 1610 key Escape
 is closed | input | - | apple | Apple | 5,5 | - | - | 0 | - | clear | - | - | close escape-key
 case read only
 set values apple
 set readOnly true
 do 941 key Tab
 is closed | before | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1115 key Tab
+do 1145 key Tab
 is closed | input | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1182 key ArrowDown
+do 1251 key ArrowDown
 is closed | input | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1267 type b
+do 1326 type b
 is closed | input | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1337 press trigger
+do 1378 press trigger
 is closed | input | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1416 press 190,116
+do 1462 press 190,116
 is closed | input | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
 case disabled
 set values apple
 set disabled true
-do 951 key Tab
+do 1038 key Tab
 is closed | before | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
-do 1123 key Tab
+do 1243 key Tab
 is closed | after | - | apple | Apple | - | - | - | 0 | - | - | - | - | -
 case disabled, with the field in the popup
 set values apple
 set disabled true
 set inside true
-do 889 key Tab
+do 1044 key Tab
 is closed | before | - | apple | - | - | - | - | 0 | - | - | - | - | -
-do 1090 key Tab
+do 1241 key Tab
 is closed | after | - | apple | - | - | - | - | 0 | - | - | - | - | -
 case several values as chips
 set multiple true
 set chips true
-do 936 press input
+do 1042 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | - | - | - | - | open trigger-press
-do 1261 type b
+do 1328 type b
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,300,64 | 0 | - | clear | - | - | query b input-change
-do 1357 key Enter
+do 1421 key Enter
 is open | input | - | banana | - | 0,0 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | banana | clear | - | - | value banana item-press; query - item-press
-do 1419 type mel
+do 1490 type mel
 is open | input | melon | banana | mel | 3,3 | melon | 40,136,300,36 | 0 | banana | clear | - | - | query m input-change; query me input-change; query mel input-change
-do 1491 key Enter
+do 1552 key Enter
 is open | input | - | banana+melon | - | 0,0 | apple,+banana,blueberry,grapex,lemon,+melon | 40,136,300,176 | 0 | banana,melon | clear | - | - | value banana+melon item-press; query - item-press
-do 1542 press item:lemon
+do 1601 press item:lemon
 is open | input | lemon | banana+melon+lemon | - | 0,0 | apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | banana,melon,lemon | clear | - | - | value banana+melon+lemon item-press
-do 1606 press item:banana
+do 1652 press item:banana
 is open | input | banana | melon+lemon | - | 0,0 | apple,banana,blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | melon,lemon | clear | - | - | value melon+lemon item-press
-do 1656 key Escape
+do 1718 key Escape
 is closed | input | - | melon+lemon | - | 0,0 | - | - | 0 | melon,lemon | clear | - | - | close escape-key
-do 1705 key Backspace
+do 1766 key Backspace
 is closed | input | - | melon | - | 0,0 | - | - | 0 | melon | clear | - | Lemon removed | value melon remove-press
-do 1754 wait 600
+do 1816 wait 600
 is closed | input | - | melon | - | 0,0 | - | - | 0 | melon | clear | - | - | -
-do 2389 type a
+do 2450 type a
 is open | input | apple | melon | a | 1,1 | apple,banana,grapex | 40,136,300,92 | 0 | melon | clear | - | - | query a input-change; open input-change
-do 2437 key ArrowLeft
+do 2500 key ArrowLeft
 is open | input | apple | melon | a | 0,0 | apple,banana,grapex | 40,136,300,92 | 0 | melon | clear | - | - | -
-do 2487 key ArrowLeft
+do 2549 key ArrowLeft
 is open | chip:melon | apple | melon | a | - | apple,banana,grapex | 40,136,300,92 | 0 | melon | clear | - | - | -
-do 2537 key Backspace
+do 2599 key Backspace
 is open | input | apple | - | a | 0,0 | apple,banana,grapex | 40,136,300,92 | 0 | - | clear | - | Melon removed | value - remove-press
-do 2587 key Backspace
+do 2649 key Backspace
 is open | input | apple | - | a | 0,0 | apple,banana,grapex | 40,136,300,92 | 0 | - | clear | - | - | -
 case keys on chips
 set multiple true
 set chips true
 set values apple,banana,lemon,melon
-do 1028 key Tab
+do 1041 key Tab
 is closed | before | - | apple+banana+lemon+melon | - | - | - | - | 0 | apple,banana,lemon,melon | clear | - | - | -
-do 1159 key Tab
+do 1205 key Tab
 is closed | input | - | apple+banana+lemon+melon | - | 0,0 | - | - | 0 | apple,banana,lemon,melon | clear | - | - | -
-do 1253 key ArrowLeft
+do 1301 key ArrowLeft
 is closed | chip:melon | - | apple+banana+lemon+melon | - | - | - | - | 0 | apple,banana,lemon,melon | clear | - | - | -
-do 1339 key ArrowLeft
+do 1353 key ArrowLeft
 is closed | chip:lemon | - | apple+banana+lemon+melon | - | - | - | - | 0 | apple,banana,lemon,melon | clear | - | - | -
-do 1391 key ArrowLeft
+do 1419 key ArrowLeft
 is closed | chip:banana | - | apple+banana+lemon+melon | - | - | - | - | 0 | apple,banana,lemon,melon | clear | - | - | -
-do 1452 key Delete
+do 1466 key Delete
 is closed | chip:apple | - | apple+lemon+melon | - | - | - | - | 0 | apple,lemon,melon | clear | - | Banana removed | value apple+lemon+melon remove-press
-do 1503 key ArrowRight
+do 1518 key ArrowRight
 is closed | chip:lemon | - | apple+lemon+melon | - | - | - | - | 0 | apple,lemon,melon | clear | - | - | -
-do 1554 key Backspace
+do 1566 key Backspace
 is closed | chip:apple | - | apple+melon | - | - | - | - | 0 | apple,melon | clear | - | Lemon removed | value apple+melon remove-press
-do 1602 key Escape
+do 1616 key Escape
 is closed | input | - | apple+melon | - | 0,0 | - | - | 0 | apple,melon | clear | - | - | -
-do 1653 key ArrowLeft
+do 1666 key ArrowLeft
 is closed | chip:melon | - | apple+melon | - | - | - | - | 0 | apple,melon | clear | - | - | -
-do 1702 key ArrowRight
+do 1716 key ArrowRight
 is closed | input | - | apple+melon | - | 0,0 | - | - | 0 | apple,melon | clear | - | - | -
-do 1751 key ArrowLeft
+do 1764 key ArrowLeft
 is closed | chip:melon | - | apple+melon | - | - | - | - | 0 | apple,melon | clear | - | - | -
-do 1800 key Backspace
+do 1814 key Backspace
 is closed | chip:apple | - | apple | - | - | - | - | 0 | apple | clear | - | Melon removed | value apple remove-press
-do 1850 key Backspace
+do 1864 key Backspace
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | Apple removed | value - remove-press
 case chips from right to left
 set multiple true
 set chips true
 set rtl true
 set values apple,banana
-do 1205 press input
+do 973 press input
 is open | input | - | apple+banana | - | 0,0 | +apple,+banana,blueberry,grapex,lemon,melon | 124,136,300,176 | 0 | apple,banana | clear | - | - | open trigger-press
-do 1370 key Escape
+do 1298 key Escape
 is closed | input | - | apple+banana | - | 0,0 | - | - | 0 | apple,banana | clear | - | - | close escape-key
-do 1434 key ArrowRight
+do 1366 key ArrowRight
 is closed | chip:banana | - | apple+banana | - | - | - | - | 0 | apple,banana | clear | - | - | -
-do 1485 key ArrowRight
+do 1432 key ArrowRight
 is closed | chip:apple | - | apple+banana | - | - | - | - | 0 | apple,banana | clear | - | - | -
-do 1533 key ArrowLeft
+do 1481 key ArrowLeft
 is closed | chip:banana | - | apple+banana | - | - | - | - | 0 | apple,banana | clear | - | - | -
-do 1582 key ArrowLeft
+do 1530 key ArrowLeft
 is closed | input | - | apple+banana | - | 0,0 | - | - | 0 | apple,banana | clear | - | - | -
 case presses on chips
 set multiple true
 set chips true
 set values apple,banana
-do 1202 press 102,116
+do 1113 press 102,116
 is closed | input | - | apple+banana | - | 0,0 | - | - | 0 | apple,banana | clear | - | - | -
-do 1282 press chip:apple
+do 1231 press chip:apple
 is closed | chip:apple | - | apple+banana | - | - | - | - | 0 | apple,banana | clear | - | - | -
-do 1387 press input
+do 1363 press input
 is open | input | - | apple+banana | - | 0,0 | +apple,+banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | apple,banana | clear | - | - | open trigger-press
-do 1484 press remove:apple
+do 1445 press remove:apple
 is open | input | - | banana | - | 0,0 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | banana | clear | - | Apple removed | value banana remove-press
-do 1550 press clear
+do 1512 press clear
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | - | - | - | - | value - clear-press
-do 1614 wait 600
+do 1579 wait 600
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | - | - | - | - | -
 case chips that don't fit
 set multiple true
 set chips true
 set overflow true
 set values apple,banana,blueberry,lemon,melon
-do 1147 press input
+do 1024 press input
 is open | input | - | apple+banana+blueberry+lemon+melon | - | 0,0 | +apple,+banana,+blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | apple,banana,blueberry | clear; +2 more | - | - | open trigger-press
-do 1331 press item:apple
+do 1293 press item:apple
 is open | input | apple | banana+blueberry+lemon+melon | - | 0,0 | apple,+banana,+blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | banana,blueberry,lemon,melon | clear | - | - | value banana+blueberry+lemon+melon item-press
-do 1397 press item:banana
+do 1410 press item:banana
 is open | input | banana | blueberry+lemon+melon | - | 0,0 | apple,banana,+blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | blueberry,lemon,melon | clear | - | - | value blueberry+lemon+melon item-press
-do 1480 press item:apple
+do 1476 press item:apple
 is open | input | apple | blueberry+lemon+melon+apple | - | 0,0 | +apple,banana,+blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | blueberry,lemon,melon,apple | clear | - | - | value blueberry+lemon+melon+apple item-press
-do 1546 key Escape
+do 1541 key Escape
 is closed | input | - | blueberry+lemon+melon+apple | - | 0,0 | - | - | 0 | blueberry,lemon,melon,apple | clear | - | - | close escape-key
-do 1594 key ArrowLeft
+do 1591 key ArrowLeft
 is closed | chip:apple | - | blueberry+lemon+melon+apple | - | - | - | - | 0 | blueberry,lemon,melon,apple | clear | - | - | -
 case the text stays
 set multiple true
 set keepQuery true
 set allowCustomValue true
-do 1163 press input
+do 1261 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1332 type b
+do 1432 type b
 is open | input | - | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | query b input-change
-do 1397 wait 600
+do 1492 wait 600
 is open | input | - | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | 2 results | -
-do 2024 key ArrowDown
+do 2121 key ArrowDown
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | -
-do 2074 key Enter
+do 2171 key Enter
 is open | input | banana | banana | b | 1,1 | +banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | value banana item-press
-do 2124 key ArrowDown
+do 2220 key ArrowDown
 is open | input | blueberry | banana | b | 1,1 | +banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | -
-do 2175 key Enter
+do 2270 key Enter
 is open | input | blueberry | banana+blueberry | b | 1,1 | +banana,+blueberry | 40,136,160,64 | 0 | - | clear | - | - | value banana+blueberry item-press
-do 2224 key Escape
+do 2321 key Escape
 is closed | input | - | banana+blueberry | b | 1,1 | - | - | 0 | - | clear | - | - | close escape-key
-do 2274 key Enter
+do 2371 key Enter
 is closed | input | - | banana+blueberry+b | b | 1,1 | - | - | 0 | - | clear | - | - | value banana+blueberry+b input-change
-do 2323 press 190,116
+do 2420 press 190,116
 is open | input | - | banana+blueberry+b | b | 1,1 | +banana,+blueberry | 40,136,160,64 | 0 | - | clear | - | - | open trigger-press
 case a limit
 set multiple true
 set maxSelected 2
 set all true
 set values apple,banana,blueberry,lemon
-do 1163 press input
+do 1019 press input
 is open | input | - | apple+banana+blueberry+lemon | - | 0,0 | ~allx,+apple,+banana,+blueberry,grapex,+lemon,melonx | 40,136,160,204 | 0 | - | clear | - | - | open trigger-press
-do 1343 press item:lemon
+do 1282 press item:lemon
 is open | input | lemon | apple+banana+blueberry | - | 0,0 | ~allx,+apple,+banana,+blueberry,grapex,lemonx,melonx | 40,136,160,204 | 0 | - | clear | - | - | value apple+banana+blueberry item-press
-do 1415 press item:blueberry
+do 1387 press item:blueberry
 is open | input | blueberry | apple+banana | - | 0,0 | ~allx,+apple,+banana,blueberryx,grapex,lemonx,melonx | 40,136,160,204 | 0 | - | clear | - | - | value apple+banana item-press
-do 1476 press item:banana
+do 1455 press item:banana
 is open | input | banana | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | value apple item-press
-do 1542 key ArrowDown
+do 1521 key ArrowDown
 is open | input | blueberry | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | -
-do 1590 press item:all
+do 1570 press item:all
 is open | input | all | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | -
-do 1645 type m
+do 1620 type m
 is open | input | lemon | apple | m | 1,1 | allx,lemon,melon | 40,136,160,92 | 0 | - | clear | - | - | query m input-change
-do 1706 key ArrowUp
+do 1668 key ArrowUp
 is open | input | all | apple | m | 1,1 | allx,lemon,melon | 40,136,160,92 | 0 | - | clear | - | - | -
-do 1755 key Enter
+do 1718 key Enter
 is open | input | all | apple | m | 1,1 | allx,lemon,melon | 40,136,160,92 | 0 | - | clear | - | - | -
-do 1806 key Backspace
+do 1768 key Backspace
 is open | input | all | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | query - input-change
-do 1857 move item:lemon
+do 1819 move item:lemon
 is open | input | lemon | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | -
-do 1972 key ArrowDown
+do 1934 key ArrowDown
 is open | input | melon | apple | - | 0,0 | ~allx,+apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | clear | - | - | -
-do 2023 key Enter
+do 1983 key Enter
 is open | input | melon | apple+melon | - | 0,0 | ~allx,+apple,bananax,blueberryx,grapex,lemonx,+melon | 40,136,160,204 | 0 | - | clear | - | - | value apple+melon item-press
-do 2072 press item:apple
+do 2034 press item:apple
 is open | input | apple | melon | - | 0,0 | ~allx,apple,banana,blueberry,grapex,lemon,+melon | 40,136,160,204 | 0 | - | clear | - | - | value melon item-press
-do 2122 press item:apple
+do 2083 press item:apple
 is open | input | apple | melon+apple | - | 0,0 | ~allx,+apple,bananax,blueberryx,grapex,lemonx,+melon | 40,136,160,204 | 0 | - | clear | - | - | value melon+apple item-press
 case select all of what matches
 set multiple true
 set all true
-do 870 press input
+do 1024 press input
 is open | input | - | - | - | 0,0 | all,apple,banana,blueberry,grapex,lemon,melon | 40,136,160,204 | 0 | - | - | - | - | open trigger-press
-do 1171 query b
+do 1310 query b
 is open | input | - | - | b | 1,1 | all,banana,blueberry | 40,136,160,92 | 0 | - | clear | - | - | -
-do 1249 press item:all
+do 1385 press item:all
 is open | input | all | banana+blueberry | b | 1,1 | +all,+banana,+blueberry | 40,136,160,92 | 0 | - | clear | - | - | value banana+blueberry item-press
-do 1359 press item:all
+do 1453 press item:all
 is open | input | all | - | b | 1,1 | all,banana,blueberry | 40,136,160,92 | 0 | - | clear | - | - | value - item-press
 case making a new item
 set creates true
-do 966 press 190,116
+do 899 press 190,116
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1168 type ban
+do 1134 type ban
 is open | input | banana | - | ban | 3,3 | banana,create | 40,136,160,64 | 0 | - | clear | - | - | query b input-change; query ba input-change; query ban input-change
-do 1312 key ArrowUp
+do 1283 key ArrowUp
 is open | input | create | - | ban | 3,3 | banana,create | 40,136,160,64 | 0 | - | clear | - | - | -
-do 1384 type anas
+do 1345 type anas
 is open | input | create | - | bananas | 7,7 | create | 40,136,160,36 | 0 | - | clear | - | - | query bana input-change; query banan input-change; query banana input-change; query bananas input-change
-do 1453 key Enter
+do 1417 key Enter
 is closed | input | - | bananas | Bananas | 7,7 | - | - | 0 | - | clear | - | - | create bananas; close item-press; query - item-press; query Bananas imperative
-do 1501 press 190,116
+do 1483 press 190,116
 is open | input | - | bananas | Bananas | 7,7 | apple,banana,blueberry,grapex,lemon,melon,+bananas | 40,136,160,204 | 0 | - | clear | - | - | open trigger-press
-do 1552 key Control+a
+do 1530 key Control+a
 is open | input | - | bananas | Bananas | 0,7 | apple,banana,blueberry,grapex,lemon,melon,+bananas | 40,136,160,204 | 0 | - | clear | - | - | -
-do 1605 type Banana
+do 1583 type Banana
 is open | input | banana | bananas | Banana | 6,6 | banana,+bananas | 40,136,160,64 | 0 | - | clear | - | - | query B input-change; query Ba input-change; query Ban input-change; query Bana input-change; query Banan input-change; query Banana input-change
-do 1651 key Home
+do 1648 key Home
 is open | input | banana | bananas | Banana | 0,0 | banana,+bananas | 40,136,160,64 | 0 | - | clear | - | - | -
-do 1702 type x
+do 1703 type x
 is open | input | create | bananas | xBanana | 1,1 | create | 40,136,160,36 | 0 | - | clear | - | - | query xBanana input-change
-do 1751 press item:create
+do 1746 press item:create
 is closed | input | - | xbanana | Xbanana | 7,7 | - | - | 0 | - | clear | - | - | create xBanana; close item-press; query Bananas item-press; query Xbanana imperative
 case making several new items
 set creates true
@@ -333,378 +334,388 @@ set multiple true
 set minLength 3
 set maxSelected 1
 set waits true
-do 1009 press input
+do 1131 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1287 type fi
+do 1331 type fi
 is open | input | - | - | fi | 2,2 | - | 40,136,160,8 | 0 | - | clear | - | - | query f input-change; query fi input-change
-do 1380 type g
+do 1420 type g
 is open | input | create | - | fig | 3,3 | create | 40,136,160,36 | 0 | - | clear | - | - | query fig input-change
-do 1451 move item:create
+do 1479 move item:create
 is open | input | create | - | fig | 3,3 | create | 40,136,160,36 | 0 | - | clear | - | - | -
-do 1566 key Enter
+do 1593 key Enter
 is open | input | create | - | fig | 3,3 | create… | 40,136,160,36 | 0 | - | clear | - | - | create fig
-do 1615 done
+do 1644 done
 is open | input | - | fig | - | 0,0 | applex,bananax,blueberryx,grapex,lemonx,melonx,+fig | 40,136,160,204 | 0 | - | clear | - | - | query - item-press
-do 1669 type plum
+do 1699 type plum
 is open | input | create | fig | plum | 4,4 | create | 40,136,160,36 | 0 | - | clear | - | - | query p input-change; query pl input-change; query plu input-change; query plum input-change
-do 1715 press item:create
+do 1759 press item:create
 is open | input | create | fig | plum | 4,4 | create… | 40,136,160,36 | 0 | - | clear | - | - | create plum
-do 1771 type s
+do 1816 type s
 is open | input | create | fig | plums | 5,5 | create… | 40,136,160,36 | 0 | - | clear | - | - | query plums input-change
-do 1817 done
+do 1859 done
 is open | input | create | fig+plum | plums | 5,5 | create | 40,136,160,36 | 0 | - | clear | - | - | -
 case making a new item takes time
 set creates true
 set waits true
-do 1036 press 190,116
+do 1084 press 190,116
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1224 type fig
+do 1231 type fig
 is open | input | create | - | fig | 3,3 | create | 40,136,160,36 | 0 | - | clear | - | - | query f input-change; query fi input-change; query fig input-change
-do 1351 key Enter
+do 1345 key Enter
 is open | input | create | - | fig | 3,3 | create… | 40,136,160,36 | 0 | - | clear | - | - | create fig
-do 1405 key Enter
+do 1393 key Enter
 is open | input | create | - | fig | 3,3 | create… | 40,136,160,36 | 0 | - | clear | - | - | -
-do 1448 wait 1100
+do 1442 wait 1100
 is open | input | create | - | fig | 3,3 | create… | 40,136,160,36 | 0 | - | clear | - | No results; Loading | -
-do 2580 done
+do 2573 done
 is closed | input | - | fig | Fig | 3,3 | - | - | 0 | - | clear | - | - | close item-press; query - item-press; query Fig imperative
-do 2630 press 190,116
+do 2623 press 190,116
 is open | input | - | fig | Fig | 3,3 | apple,banana,blueberry,grapex,lemon,melon,+fig | 40,136,160,204 | 0 | - | clear | - | - | open trigger-press
-do 2681 type kiwi
+do 2677 type kiwi
 is open | input | create | fig | Figkiwi | 7,7 | create | 40,136,160,36 | 0 | - | clear | - | - | query Figk input-change; query Figki input-change; query Figkiw input-change; query Figkiwi input-change
-do 2729 key Enter
+do 2723 key Enter
 is open | input | create | fig | Figkiwi | 7,7 | create… | 40,136,160,36 | 0 | - | clear | - | - | create Figkiwi
-do 2780 key Escape
+do 2773 key Escape
 is closed | input | - | fig | Fig | 3,3 | - | - | 0 | - | clear | - | - | close escape-key; query Fig escape-key
-do 2830 press 190,116
+do 2823 press 190,116
 is open | input | - | fig | Fig | 3,3 | apple,banana,blueberry,grapex,lemon,melon,+fig | 40,136,160,204 | 0 | - | clear | - | - | open trigger-press
-do 2880 done
+do 2874 done
 is open | input | - | figkiwi | Figkiwi | 7,7 | apple,banana,blueberry,grapex,lemon,melon,fig,+figkiwi | 40,136,160,232 | 0 | - | clear | - | - | query Figkiwi imperative
 case any text is a value
 set allowCustomValue true
-do 864 press 190,116
+do 1208 press 190,116
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1062 key Enter
+do 1317 key Enter
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 1168 type fig
+do 1383 type fig
 is open | input | - | - | fig | 3,3 | - | 40,136,160,8 | 0 | - | clear | - | - | query f input-change; query fi input-change; query fig input-change
-do 1286 key Enter
+do 1458 key Enter
 is closed | input | - | fig | fig | 3,3 | - | - | 0 | - | clear | - | - | value fig input-change; close item-press
-do 1358 type s
+do 1517 type s
 is open | input | - | fig | figs | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | - | query figs input-change; open input-change
-do 1415 press 5,300
+do 1572 press 5,300
 is closed | - | - | figs | figs | - | - | - | 0 | - | clear | - | - | close outside-press; value figs input-change
-do 1463 press 190,116
+do 1622 press 190,116
 is open | input | - | figs | figs | 4,4 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1514 key Control+a
+do 1672 key Control+a
 is open | input | - | figs | figs | 0,4 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1563 type Lemon
+do 1724 type Lemon
 is open | input | - | figs | Lemon | 5,5 | lemon | 40,136,160,36 | 0 | - | clear | - | - | query L input-change; query Le input-change; query Lem input-change; query Lemo input-change; query Lemon input-change
-do 1613 key Enter
+do 1772 key Enter
 is closed | input | - | lemon | Lemon | 5,5 | - | - | 0 | - | clear | - | - | value lemon item-press; close item-press
-do 1662 key Backspace
+do 1821 key Backspace
 is open | input | - | lemon | Lemo | 4,4 | +lemon | 40,136,160,36 | 0 | - | clear | - | - | query Lemo input-change; open input-change
-do 1711 key Escape
+do 1871 key Escape
 is closed | input | - | Lemo | Lemo | 4,4 | - | - | 0 | - | clear | - | - | close escape-key; value Lemo input-change
 case any text is one of several values
 set allowCustomValue true
 set multiple true
 set chips true
 set maxSelected 2
-do 1129 press input
+do 1004 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | - | - | - | - | open trigger-press
-do 1307 type fig
+do 1292 type fig
 is open | input | - | - | fig | 3,3 | - | 40,136,300,8 | 0 | - | clear | - | - | query f input-change; query fi input-change; query fig input-change
-do 1380 key Enter
+do 1390 key Enter
 is open | input | - | fig | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | fig | clear | - | - | value fig input-change; query - input-change
-do 1449 type fig
+do 1459 type fig
 is open | input | - | fig | fig | 3,3 | - | 40,136,300,8 | 0 | fig | clear | - | - | query f input-change; query fi input-change; query fig input-change
-do 1511 key Enter
+do 1522 key Enter
 is open | input | - | fig | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,300,176 | 0 | fig | clear | - | - | query - input-change
-do 1561 type a
+do 1574 type a
 is open | input | - | fig | a | 1,1 | apple,banana,grapex | 40,136,300,92 | 0 | fig | clear | - | - | query a input-change
-do 1611 key Escape
+do 1621 key Escape
 is closed | input | - | fig | - | 0,0 | - | - | 0 | fig | clear | - | - | close escape-key; query - escape-key
-do 1662 type nut
+do 1672 type nut
 is open | input | - | fig | nut | 3,3 | - | 40,136,300,8 | 0 | fig | clear | - | - | query n input-change; open input-change; query nu input-change; query nut input-change
-do 1709 key Enter
+do 1719 key Enter
 is open | input | - | fig+nut | - | 0,0 | applex,bananax,blueberryx,grapex,lemonx,melonx | 40,136,300,176 | 0 | fig,nut | clear | - | - | value fig+nut input-change; query - input-change
-do 1764 type b
+do 1771 type b
 is open | input | - | fig+nut | b | 1,1 | bananax,blueberryx | 40,136,300,64 | 0 | fig,nut | clear | - | - | query b input-change
-do 1808 key Enter
+do 1819 key Enter
 is open | input | - | fig+nut | - | 0,0 | applex,bananax,blueberryx,grapex,lemonx,melonx | 40,136,300,176 | 0 | fig,nut | clear | - | - | query - input-change
 case always highlighted
 set auto always
 set values banana
-do 927 press 190,116
+do 1240 press 190,116
 is open | input | banana | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1088 key ArrowDown
+do 1325 key ArrowDown
 is open | input | blueberry | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1197 key Escape
+do 1387 key Escape
 is closed | input | - | banana | Banana | 6,6 | - | - | 0 | - | clear | - | - | close escape-key
-do 1282 key ArrowDown
+do 1436 key ArrowDown
 is open | input | banana | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1343 press clear
+do 1488 press clear
 is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | value - clear-press; query - clear-press
-do 1442 key Escape
+do 1570 key Escape
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | close escape-key
-do 1490 press 190,116
+do 1618 press 190,116
 is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1545 type l
+do 1670 type l
 is open | input | apple | - | l | 1,1 | apple,blueberry,lemon,melon | 40,136,160,120 | 0 | - | clear | - | - | query l input-change
 case the selected one highlighted
 set auto selected
 set values banana
-do 924 key Tab
+do 1100 key Tab
 is closed | before | - | banana | Banana | - | - | - | 0 | - | clear | - | - | -
-do 1076 key Tab
+do 1170 key Tab
 is closed | input | - | banana | Banana | 0,6 | - | - | 0 | - | clear | - | - | -
-do 1152 key ArrowDown
+do 1229 key ArrowDown
 is open | input | banana | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1273 key ArrowUp
+do 1314 key ArrowUp
 is open | input | apple | banana | Banana | 0,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1341 press clear
+do 1361 press clear
 is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | value - clear-press; query - clear-press
-do 1440 press trigger
+do 1443 press trigger
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | close trigger-press
-do 1507 press trigger
+do 1508 press trigger
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
 case nothing highlighted
 set auto off
 set creates true
-do 897 press input
+do 898 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1167 type b
+do 1178 type b
 is open | input | - | - | b | 1,1 | banana,blueberry,create | 40,136,160,92 | 0 | - | clear | - | - | query b input-change
 do 1276 key Enter
 is closed | input | - | b | B | 1,1 | - | - | 0 | - | clear | - | - | create b; close item-press; query - item-press; query B imperative
-do 1348 key ArrowDown
+do 1342 key ArrowDown
 is open | input | apple | b | B | 1,1 | apple,banana,blueberry,grapex,lemon,melon,+b | 40,136,160,204 | 0 | - | clear | - | - | open trigger-press
-do 1411 key ArrowDown
+do 1393 key ArrowDown
 is open | input | banana | b | B | 1,1 | apple,banana,blueberry,grapex,lemon,melon,+b | 40,136,160,204 | 0 | - | clear | - | - | -
-do 1464 type l
+do 1446 type l
 is open | input | - | b | Bl | 2,2 | blueberry,create | 40,136,160,64 | 0 | - | clear | - | - | query Bl input-change
-do 1507 key Backspace
+do 1489 key Backspace
 is open | input | - | b | B | 1,1 | banana,blueberry,+b | 40,136,160,92 | 0 | - | clear | - | - | query B input-change
-do 1557 key Escape
+do 1539 key Escape
 is closed | input | - | b | B | 1,1 | - | - | 0 | - | clear | - | - | close escape-key
-do 1611 type fig
+do 1593 type fig
 is open | input | - | b | Bfig | 4,4 | create | 40,136,160,36 | 0 | - | clear | - | - | query Bf input-change; open input-change; query Bfi input-change; query Bfig input-change
-do 1658 key Enter
+do 1640 key Enter
 is closed | input | - | bfig | Bfig | 4,4 | - | - | 0 | - | clear | - | - | create Bfig; close item-press; query B item-press; query Bfig imperative
 case recent ones first, then groups
 set items groups
 set recent leek,fig
-do 1008 press 190,116
+do 978 press 190,116
 is open | input | - | - | - | 0,0 | leek,fig | 40,136,160,64 | 0 | - | - | - | - | open trigger-press
-do 1178 type b
+do 1114 type b
 is open | input | banana | - | b | 1,1 | heading:Fruit,banana,heading:Vegetables,broccoli | 40,136,160,112 | 0 | - | clear | - | - | query b input-change
-do 1274 key Backspace
+do 1198 key Backspace
 is open | input | - | - | - | 0,0 | leek,fig | 40,136,160,64 | 0 | - | - | - | - | query - input-change
-do 1327 press item:leek
+do 1256 press item:leek
 is closed | input | - | leek | Leek | 4,4 | - | - | 0 | - | clear | - | - | value leek item-press; query Leek item-press; close item-press
-do 1424 press 190,116
+do 1340 press 190,116
 is open | input | - | leek | Leek | 4,4 | heading:Fruit,apple,banana,heading:Vegetables,broccoli,+leek | 40,136,160,168 | 0 | - | clear | - | - | open trigger-press
 case results that come later
 set filter none
 set values apple
 set hasStatus true
-do 1127 press 190,116
+do 1104 press 190,116
 is open | input | - | apple | Apple | 5,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,196 | 0 | - | clear | 6 | - | open trigger-press
-do 1239 key Control+a
+do 1197 key Control+a
 is open | input | - | apple | Apple | 0,5 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,196 | 0 | - | clear | 6 | - | -
-do 1313 type p
+do 1260 type p
 is open | input | apple | apple | p | 1,1 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,196 | 0 | - | clear | 6 | - | query p input-change
-do 1385 status loading
+do 1320 status loading
 is open | input | apple | apple | p | 1,1 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,196 | 0 | - | clear | loading | - | -
-do 1434 results plum,p
+do 1371 results plum,p
 is open | input | p | apple | p | 1,1 | plum,p | 40,136,160,84 | 0 | - | clear | loading | - | -
-do 1484 status idle
+do 1419 status idle
 is open | input | p | apple | p | 1,1 | plum,p | 40,136,160,84 | 0 | - | clear | 2 | - | -
-do 1534 wait 600
+do 1469 wait 600
 is open | input | p | apple | p | 1,1 | plum,p | 40,136,160,84 | 0 | - | clear | 2 | - | -
-do 2167 key ArrowDown
+do 2101 key ArrowDown
 is open | input | plum | apple | p | 1,1 | plum,p | 40,136,160,84 | 0 | - | clear | 2 | - | -
-do 2217 results fig,plum!
+do 2150 results fig,plum!
 is open | input | plum | apple | p | 1,1 | fig,plumx | 40,136,160,84 | 0 | - | clear | 2 | - | -
-do 2266 key Enter
+do 2200 key Enter
 is open | input | plum | apple | p | 1,1 | fig,plumx | 40,136,160,84 | 0 | - | clear | 2 | - | -
-do 2317 results fig
+do 2251 results fig
 is open | input | fig | apple | p | 1,1 | fig | 40,136,160,56 | 0 | - | clear | 1 | - | -
-do 2367 results kiwi
+do 2300 results kiwi
 is open | input | kiwi | apple | p | 1,1 | kiwi | 40,136,160,56 | 0 | - | clear | 1 | - | -
 case what is said
-do 1033 press input
+do 890 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1229 type b
+do 1168 type b
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | query b input-change
-do 1306 wait 600
+do 1269 wait 600
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | 2 results | -
-do 1948 type a
+do 1898 type a
 is open | input | banana | - | ba | 2,2 | banana | 40,136,160,36 | 0 | - | clear | - | - | query ba input-change
-do 1997 wait 600
+do 1946 wait 600
 is open | input | banana | - | ba | 2,2 | banana | 40,136,160,36 | 0 | - | clear | - | 1 result | -
-do 2633 type x
+do 2582 type x
 is open | input | - | - | bax | 3,3 | - | 40,136,160,8 | 0 | - | clear | - | - | query bax input-change
-do 2679 wait 600
+do 2630 wait 600
 is open | input | - | - | bax | 3,3 | - | 40,136,160,8 | 0 | - | clear | - | No results | -
-do 3314 status loading
+do 3265 status loading
 is open | input | - | - | bax | 3,3 | - | 40,136,160,8 | 0 | - | clear | - | - | -
-do 3365 type y
+do 3316 type y
 is open | input | - | - | baxy | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | - | query baxy input-change
-do 3414 wait 600
+do 3364 wait 600
 is open | input | - | - | baxy | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | Loading | -
-do 4047 wait 600
+do 3997 wait 600
 is open | input | - | - | baxy | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | - | -
-do 4680 status idle
+do 4630 status idle
 is open | input | - | - | baxy | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | - | -
-do 4731 wait 600
+do 4680 wait 600
 is open | input | - | - | baxy | 4,4 | - | 40,136,160,8 | 0 | - | clear | - | No results | -
-do 5364 key Control+a
+do 5314 key Control+a
 is open | input | - | - | baxy | 0,4 | - | 40,136,160,8 | 0 | - | clear | - | - | -
-do 5414 key Backspace
+do 5364 key Backspace
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | query - input-change
-do 5464 wait 600
+do 5414 wait 600
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
-do 6097 key Escape
+do 6048 key Escape
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | close escape-key
-do 6147 wait 600
+do 6097 wait 600
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | -
 case the next page
 set items towns
 set loads true
 set loop false
 set auto off
-do 866 press input
+do 1006 press input
 is open | input | - | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | open trigger-press
-do 1152 key ArrowUp
+do 1198 key ArrowUp
 is open | input | town39 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | load
-do 1237 key ArrowDown
+do 1265 key ArrowDown
 is open | input | town39 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | -
-do 1283 status idle
+do 1313 status idle
 is open | input | town39 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | -
-do 1340 type 1
+do 1371 type 1
 is open | input | - | - | 1 | 1,1 | 13 | 40,136,160,336 | 36 | - | clear | - | - | query 1 input-change; load
-do 1398 status idle
+do 1432 status idle
 is open | input | - | - | 1 | 1,1 | 13 | 40,136,160,336 | 36 | - | clear | - | - | -
-do 1452 type 2
+do 1479 type 2
 is open | input | - | - | 12 | 2,2 | town12 | 40,136,160,36 | 0 | - | clear | - | - | query 12 input-change; load
-do 1496 key ArrowDown
+do 1529 key ArrowDown
 is open | input | town12 | - | 12 | 2,2 | town12 | 40,136,160,36 | 0 | - | clear | - | - | -
-do 1546 status idle
+do 1579 status idle
 is open | input | town12 | - | 12 | 2,2 | town12 | 40,136,160,36 | 0 | - | clear | - | - | -
-do 1596 key Backspace
+do 1628 key Backspace
 is open | input | town12 | - | 1 | 1,1 | 13 | 40,136,160,336 | 0 | - | clear | - | - | query 1 input-change
-do 1646 key End
+do 1679 key End
 is open | input | town12 | - | 1 | 1,1 | 13 | 40,136,160,336 | 0 | - | clear | - | - | -
-do 1695 status idle
+do 1727 status idle
 is open | input | town12 | - | 1 | 1,1 | 13 | 40,136,160,336 | 0 | - | clear | - | - | -
-do 1747 key Control+a
+do 1777 key Control+a
 is open | input | town12 | - | 1 | 0,1 | 13 | 40,136,160,336 | 0 | - | clear | - | - | -
-do 1794 key Backspace
+do 1827 key Backspace
 is open | input | town12 | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | query - input-change
-do 1844 move 80,250
+do 1877 move 80,250
 is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | -
-do 1962 wheel 300
+do 1995 wheel 300
 is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 300 | - | - | - | - | -
-do 2512 move 80,250
-is open | input | town14 | - | - | 0,0 | 40 | 40,136,160,336 | 300 | - | - | - | - | -
-do 2629 wheel 3000
-is open | input | town14 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | load
+do 2546 wheel 3000
+is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | load
+do 3095 status idle
+is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | -
+do 3145 wheel -3000
+is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | -
+do 3696 type 1
+is open | input | - | - | 1 | 1,1 | 13 | 40,136,160,336 | 0 | - | clear | - | - | query 1 input-change
+do 3745 key Backspace
+is open | input | - | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | query - input-change
+do 3795 move 80,250
+is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 0 | - | - | - | - | -
+do 3912 wheel 3000
+is open | input | town3 | - | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | - | - | load
 case the field is in the popup
 set inside true
 set values banana
-do 995 key Tab
+do 1084 key Tab
 is closed | before | - | banana | - | - | - | - | 0 | - | clear | - | - | -
-do 1082 key Tab
+do 1153 key Tab
 is closed | trigger | - | banana | - | - | - | - | 0 | - | clear | - | - | -
-do 1161 key Enter
+do 1213 key Enter
 is open | input | - | banana | - | 0,0 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | open trigger-press
-do 1268 type l
+do 1298 type l
 is open | input | apple | banana | l | 1,1 | apple,blueberry,lemon,melon | 40,136,160,150 | 0 | - | clear | - | - | query l input-change
-do 1349 key Enter
+do 1360 key Enter
 is closed | trigger | - | apple | - | - | - | - | 0 | - | clear | - | - | value apple item-press; close item-press
-do 1399 press trigger
+do 1408 press trigger
 is open | input | - | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | open trigger-press
-do 1482 type m
+do 1497 type m
 is open | input | lemon | apple | m | 1,1 | lemon,melon | 40,136,160,94 | 0 | - | clear | - | - | query m input-change
-do 1529 key Escape
+do 1542 key Escape
 is closed | trigger | - | apple | - | - | - | - | 0 | - | clear | - | - | close escape-key
-do 1577 press trigger
+do 1590 press trigger
 is open | input | - | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | open trigger-press
-do 1627 query l
+do 1641 query l
 is open | input | - | apple | l | 1,1 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | -
-do 1677 key Escape
+do 1690 key Escape
 is closed | trigger | - | apple | - | - | - | - | 0 | - | clear | - | - | close escape-key
-do 1726 key ArrowDown
+do 1740 key ArrowDown
 is open | input | apple | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | open trigger-press
-do 1778 key ArrowDown
+do 1791 key ArrowDown
 is open | input | banana | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | -
-do 1826 press 5,300
+do 1840 press 5,300
 is closed | trigger | - | apple | - | - | - | - | 0 | - | clear | - | - | close outside-press
-do 1876 press trigger
+do 1889 press trigger
 is open | input | - | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,206 | 0 | - | clear | - | - | open trigger-press
-do 1926 key Tab
+do 1939 key Tab
 is closed | clear | - | apple | - | - | - | - | 0 | - | clear | - | - | close focus-out
 case another window comes to the front
-do 992 press input
+do 1110 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1213 type b
+do 1281 type b
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | query b input-change
-do 1280 window inactive
+do 1341 window inactive
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | close window-blur; query - window-blur
-do 1344 window active
+do 1405 window active
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | -
-do 1402 type c
+do 1458 type c
 is open | input | lemon | - | c | 1,1 | lemon | 40,136,160,36 | 0 | - | clear | - | - | query c input-change; open input-change
 case your code changes it
 set values apple
-do 1063 set banana
+do 987 set banana
 is closed | - | - | banana | Banana | - | - | - | 0 | - | clear | - | - | query Banana imperative
-do 1144 press 190,116
+do 1084 press 190,116
 is open | input | - | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | open trigger-press
-do 1241 key ArrowDown
+do 1177 key ArrowDown
 is open | input | apple | banana | Banana | 6,6 | apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | -
-do 1297 set lemon
+do 1236 set lemon
 is open | input | apple | lemon | Lemon | 5,5 | apple,banana,blueberry,grapex,+lemon,melon | 40,136,160,176 | 0 | - | clear | - | - | query Lemon imperative
-do 1358 type s
+do 1292 type s
 is open | input | - | lemon | Lemons | 6,6 | - | 40,136,160,8 | 0 | - | clear | - | - | query Lemons input-change
-do 1406 set apple
+do 1353 set apple
 is open | input | - | apple | Lemons | 6,6 | - | 40,136,160,8 | 0 | - | clear | - | - | -
-do 1457 key Escape
+do 1401 key Escape
 is closed | input | - | apple | Apple | 5,5 | - | - | 0 | - | clear | - | - | close escape-key; query Apple escape-key
-do 1506 set 
+do 1451 set 
 is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | query - imperative
-do 1560 type b
+do 1507 type b
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | query b input-change; open input-change
-do 1605 press clear
+do 1551 press clear
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | query - clear-press
-do 1670 set melon
+do 1617 set melon
 is open | input | - | melon | Melon | 5,5 | apple,banana,blueberry,grapex,lemon,+melon | 40,136,160,176 | 0 | - | clear | - | - | query Melon imperative
 case the closing list keeps its rows
 set animated true
-do 1091 press input
+do 1102 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1258 type b
+do 1274 type b
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | - | query b input-change
-do 1338 wait 600
+do 1334 wait 600
 is open | input | banana | - | b | 1,1 | banana,blueberry | 40,136,160,64 | 0 | - | clear | - | 2 results | -
-do 1967 key Enter
+do 1962 key Enter
 is closed | input | - | banana | Banana | 6,6 | +banana,blueberry | - | 0 | - | clear | - | - | value banana item-press; query Banana item-press; close item-press
-do 2016 wait 100
+do 2012 wait 100
 is closed | input | - | banana | Banana | 6,6 | +banana,blueberry | - | 0 | - | clear | - | - | -
-do 2166 wait 700
+do 2162 wait 700
 is closed | input | - | banana | Banana | 6,6 | - | - | 0 | - | clear | - | - | -
 case labels in one line
 set multiple true
 set summary 2
-do 1120 press input
+do 1118 press input
 is open | input | - | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
-do 1284 press item:apple
+do 1266 press item:apple
 is open | input | apple | apple | - | 0,0 | +apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear; Apple | - | - | value apple item-press
-do 1363 press item:banana
+do 1331 press item:banana
 is open | input | banana | apple+banana | - | 0,0 | +apple,+banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | clear; Apple and Banana | - | - | value apple+banana item-press
-do 1431 press item:lemon
+do 1396 press item:lemon
 is open | input | lemon | apple+banana+lemon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,melon | 40,136,160,176 | 0 | - | clear; Apple, Banana, and 1 more | - | - | value apple+banana+lemon item-press
-do 1497 press item:melon
+do 1446 press item:melon
 is open | input | melon | apple+banana+lemon+melon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,160,176 | 0 | - | clear; Apple, Banana, and 2 more | - | - | value apple+banana+lemon+melon item-press

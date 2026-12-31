@@ -70,6 +70,11 @@ priv fn first_choice(items: [Item]) -> Option<u64> {
     .None
 }
 
+priv fn enabled_row_at(list: ui.Id, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
+    if !(Places.of(list) is .Some(shown) && shown.contains(x, y)) { return .None }
+    items.find_index { item => !item.disabled && Places.of(list.child(item.value)) is .Some(row) && row.contains(x, y) }
+}
+
 priv fn can_choose(item: Item) -> bool {
     !item.disabled && !item.selects_all && !item.creates
 }

@@ -36,6 +36,12 @@ priv fn results_said(items: [Item], status: LoadStatus) -> str {
     }
 }
 
+priv fn is_last_choice(items: [Item], at: Option<u64>) -> bool {
+    let .Some(index) = at else { return false }
+    for i in index + 1..items.len() { if !items[i].disabled { return false } }
+    true
+}
+
 priv fn has_reached_end(before: Scroll, now: Scroll, drawn: DrawnList) -> bool needs { Places } {
     let offset = scroll_offset(now, drawn)
     offset != before.offset && offset + drawn.view >= drawn.height - NEAR_END

@@ -34,6 +34,7 @@ pub struct Command.Change {
     priv next: Command
     priv input: Option<Input.Change> = .None
     priv below: Option<Vec<str>> = .None
+    priv highlights: bool = false
     priv takes_focus: bool = false
     priv heard: Option<Shortcuts.Event> = .None
     priv shortcuts: Vec<Shortcut<str>> = []
@@ -137,8 +138,10 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
         }
         .Key { key } => change.on_key(key, items, commands)
         .Item { value, input } => match input.kind {
-            .Move => change.next.list.highlighted = .Some(value.clone())
-            .Focus => change.takes_focus = true
+            .Move => if Places.part_named(rows_name(c)) is .Some(list) && enabled_row_at(list, items, input.rect.x + input.x, input.rect.y + input.y) is .Some(at) {
+                change.highlights = true
+                change.next.list.highlighted = .Some(items[at].value.clone())
+            }
             _ => if input.x >= 0.0 && input.y >= 0.0 && input.x < input.rect.w && input.y < input.rect.h { change.run(value, .ItemPress, .Mouse, commands) }
         }
         .Run { value, reason, source } => change.run(value, reason, source, commands)
@@ -159,7 +162,8 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
         }
         .WaitDue { turn } => if turn == c.wait_turn && !c.pending.is_empty() { change.says = "Loading" }
     }
-    if drawn is .Some(list) && has_reached_end(c.scroll, change.next.scroll, list) {
+    let has_scrolled = if drawn is .Some(list) { has_reached_end(c.scroll, change.next.scroll, list) } else { false }
+    if has_scrolled || change.highlights && is_last_choice(items, change.next.list.index(items)) {
         change.loads_more = reached_end(mut change.next.more, result_count(items), c.input.field.value)
     }
     change
@@ -183,7 +187,8 @@ pub fn Command.apply<Msg>(mut c: Command, move change: Command.Change, mut cmds:
         c.input.field.set(text)
     }
     if change.query is .Some(_) || has_turned {
-        if c.list.picks_first || has_turned { c.list.highlighted = .None }
+        if c.list.picks_first { c.list.highlighted = .None }
+        start_over(mut c.more)
         c.typing_turn += 1
         cmds.after(std.time.millis(0), wrap(.Listed))
         if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
@@ -260,8 +265,8 @@ pub fn Command.item<Msg>(c: Command, mut v: ui.View<Msg>, items: [Item], item: I
     v.on_click(wrap(.Run { value: item.value.clone(), reason: .ItemPress, source: .Virtual }))
     v.on_input { move input =>
         match input.kind {
-            .Down { button: .Left, .. } => .Take
-            .Move | .Focus | .Up { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
+            .Down { button: .Left, .. } => .Send(wrap(.ListPressed))
+            .Move | .Up { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
             _ => .Pass
         }
     }
@@ -305,6 +310,7 @@ priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, items: [Item
 }
 
 priv fn Command.Change.reveal(mut c: Command.Change, value: str) needs { Places } {
+    c.highlights = true
     if Places.part_named(rows_name(c.next)) is .Some(list) { scroll_reveal(mut c.next.scroll, list.child(value)) }
 }
 

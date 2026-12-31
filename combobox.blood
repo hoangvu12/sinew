@@ -60,6 +60,7 @@ pub struct Combobox.Change {
     priv input: Option<Input.Change> = .None
     priv known: Vec<Item>
     priv start: Option<str> = .None
+    priv highlights: bool = false
     priv focus: Option<ui.Id> = .None
     priv is_from_typing: bool = false
     priv needs_values: bool = false
@@ -243,7 +244,9 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
         .Created => change.finish_creating()
         .NotCreated => change.next.creating = .None
     }
-    if popup_drawn_list(c.popup, true) is .Some(list) && has_reached_end(c.scroll, change.next.scroll, list) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
+    let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.highlighted(items) }
+    let has_scrolled = if drawn is .Some(list) { has_reached_end(c.scroll, change.next.scroll, list) } else { false }
+    if has_scrolled || change.highlights && is_last_choice(items, highlighted) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
     change
 }
 
@@ -273,6 +276,7 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     } else if query is .Some(text) {
         c.input.field.set(text)
     }
+    if query is .Some(_) { start_over(mut c.more) }
     if change.is_from_typing && query is .Some(_) {
         c.typing_turn += 1
         cmds.after(std.time.millis(0), wrap(.Listed))
@@ -554,6 +558,7 @@ priv fn Combobox.Change.start_at(mut c: Combobox.Change, items: [Item], is_last:
 }
 
 priv fn Combobox.Change.show_row(mut c: Combobox.Change, items: [Item], index: u64) {
+    c.highlights = true
     scroll_reveal(mut c.next.scroll, combobox_item_id(c.next, items[index]))
 }
 
@@ -643,6 +648,7 @@ priv fn Combobox.Change.on_item(mut c: Combobox.Change, value: str, input: ui.In
         c.focus = Places.part_named(field_name(c.next.input.name))
         return
     }
+    c.highlights = true
     c.next.list.highlighted = .Some(value.clone())
 }
 

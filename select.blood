@@ -145,7 +145,9 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
         }
     }
     if change.next.list.highlighted is .Some(_) { change.next.list.picks_first = false }
-    let is_at_end = change.highlights_last(items) || change.scrolled_near_end(s)
+    let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.list.index(items) }
+    let has_scrolled = if popup_drawn_list(s.popup, s.searches) is .Some(list) { has_reached_end(s.scroll, change.next.scroll, list) } else { false }
+    let is_at_end = has_scrolled || change.highlights && is_last_choice(items, highlighted)
     if is_at_end { change.loads_more = reached_end(mut change.next.more, result_count(items), s.query) }
     change
 }
@@ -352,13 +354,13 @@ priv fn Select.Change.on_trigger(mut c: Select.Change, input: ui.InputEvent, ite
             c.next.press = .Some(HeldPress { x, y, since_ns: input.time_ns })
             c.open_list(items, .Selected, .Mouse)
         }
-        .Move => if c.next.press is .Some(_) && c.enabled_row_at(items, x, y) is .Some(at) { c.point_at(items, at) }
+        .Move => if c.next.press is .Some(_) && enabled_row_at(select_list_id(c.next), items, x, y) is .Some(at) { c.point_at(items, at) }
         .Up { .. } => if c.next.press is .Some(press) {
             let is_held = input.time_ns >= press.since_ns + HOLD_NS
             let (dx, dy) = (x - press.x, y - press.y)
             let is_dragged = dx * dx + dy * dy > DRAG_DISTANCE * DRAG_DISTANCE
             c.next.press = .None
-            if (is_held || is_dragged) && c.enabled_row_at(items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
+            if (is_held || is_dragged) && enabled_row_at(select_list_id(c.next), items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
         }
         .Cancel => c.next.press = .None
         .Key { key, .. } => match key {
@@ -492,28 +494,6 @@ priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source
     c.open = .Some(false)
     c.reason = reason
     c.source = source
-}
-
-priv fn Select.Change.enabled_row_at(c: Select.Change, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
-    let .Some(list) = Places.of(select_list_id(c.next)) else { return .None }
-    if !list.contains(x, y) { return .None }
-    for i in 0..items.len() {
-        if !items[i].disabled && Places.of(select_item_id(c.next, items[i])) is .Some(row) && row.contains(x, y) { return .Some(i) }
-    }
-    .None
-}
-
-priv fn Select.Change.highlights_last(c: Select.Change, items: [Item]) -> bool {
-    let at = if c.start is .Some(value) { index_of(items, value) } else { c.next.list.index(items) }
-    if !c.highlights || at is .None { return false }
-    for i in (at ?? 0) + 1..items.len() { if !items[i].disabled { return false } }
-    true
-}
-
-priv fn Select.Change.scrolled_near_end(c: Select.Change, before: Select) -> bool needs { Places } {
-    let .Some(drawn) = popup_drawn_list(before.popup, before.searches) else { return false }
-    let offset = scroll_offset(c.next.scroll, drawn)
-    offset != before.scroll.offset && offset + drawn.view >= drawn.height - NEAR_END
 }
 
 priv fn scroll_sign(way: ScrollWay) -> f32 {

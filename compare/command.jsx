@@ -10,7 +10,7 @@ const lists = {
   git: [
     command("push", "Git push", { shortcut: "mod+p" }),
     command("pull", "Git pull"),
-    command("stash", "Stash", { disabled: true }),
+    command("stash", "Stash", { disabled: true, shortcut: "mod+s" }),
     command("graph", "Open graph", { keywords: ["tree"], shortcut: "mod+enter" }),
     command("settings", "Settings"),
     command("set", "Set author"),
@@ -26,9 +26,11 @@ const lists = {
 }
 const waiting = {}
 
-function Page({ items: list = "git", recent, filter, auto, loop, slow = [], loads, inDialog, start = [] }) {
+function Page({ items: list = "git", recent, filter, auto, loop, slow = [], loads, inDialog, refuse, soldOut, start = [] }) {
   const [items, setItems] = useState(lists[list])
+  const [pages, setPages] = useState(start)
   const [status, setStatus] = useState("idle")
+  const meals = soldOut ? [] : ["one", "two"]
   const [isOpen, setIsOpen] = useState(false)
   window.steps = {
     results: (names) => setItems(names.split(",").filter(Boolean).map((name) => command(name, name))),
@@ -49,14 +51,18 @@ function Page({ items: list = "git", recent, filter, auto, loop, slow = [], load
   const palette = (
     <Command
       items={items} emptyItems={recent && recent.map((name) => command(name, name))} filter={filter === "none" ? false : filter}
-      autoHighlight={auto !== "off"} loop={loop} status={status} defaultPages={start}
+      autoHighlight={auto !== "off"} loop={loop} status={status} pages={pages}
       onAction={(value) => {
         report(`run ${value}`)
         if (inDialog) setIsOpen(false)
         if ([].concat(slow).includes(value)) return new Promise((done, fail) => (waiting[value] = { done, fail }))
       }}
       onQueryChange={(query, { reason }) => report(`query ${query || "-"} ${reason}`)}
-      onPagesChange={(pages, { reason }) => report(`pages ${pages.join("/") || "-"} ${reason}`)}
+      onPagesChange={(next, details) => {
+        report(`pages ${next.join("/") || "-"} ${details.reason}`)
+        if (next.includes(refuse)) details.cancel()
+        else setPages(next)
+      }}
       onLoadMore={loads && (() => { report("load"); setStatus("loading") })}
     >
       <CommandInput aria-label="Search commands" data-part="input" />
@@ -68,9 +74,9 @@ function Page({ items: list = "git", recent, filter, auto, loop, slow = [], load
       <button data-part="before" />
       <input data-part="field" />
       {inDialog && (
-        <Select items={[command("one", "One"), command("two", "Two")]} onOpenChange={(open) => report(`food ${open ? "open" : "close"}`)}>
+        <Select items={meals.map((name) => command(name, name))} onOpenChange={(open) => report(`food ${open ? "open" : "close"}`)}>
           <SelectTrigger data-part="food">Food</SelectTrigger>
-          <SelectContent data-part="foods">{["one", "two"].map((name) => <SelectItem key={name} value={name} data-part={name}>{name}</SelectItem>)}</SelectContent>
+          <SelectContent data-part="foods">{soldOut && <div style={{ height: 28 }} />}{meals.map((name) => <SelectItem key={name} value={name} data-part={name}>{name}</SelectItem>)}</SelectContent>
         </Select>
       )}
       {inDialog ? (

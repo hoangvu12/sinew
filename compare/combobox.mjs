@@ -1,7 +1,7 @@
 const cases = [
   ["arrows open the list and go through it", { values: ["banana"] }, ["key Tab", "key Tab", "key ArrowDown", "key ArrowDown", "key ArrowUp", "key ArrowUp", "key PageUp", "key PageDown", "key Home", "key End", "key Escape", "key ArrowUp", "key Alt+ArrowUp", "key Alt+ArrowDown", "key ArrowDown", "key Tab"]],
   ["deleting the text", { values: ["apple"] }, ["key Tab", "key Tab", "key Backspace", "key Escape", "press 190,116", "key Control+a", "key Backspace", "press 5,300", "key Escape"]],
-  ["pointing", {}, ["press input", "press input", "move item:banana", "move item:grape", "key ArrowDown", "move item:melon", "press item:grape", "press item:melon", "activate trigger", "activate item:apple"]],
+  ["pointing", { loads: true }, ["press input", "press input", "move item:banana", "move item:grape", "key ArrowDown", "move item:melon", "press item:grape", "press item:melon", "activate trigger", "activate item:apple"]],
   ["a refused value", { values: ["apple"], refuse: "banana" }, ["press 190,116", "key Control+a", "type ban", "press item:banana", "key ArrowDown", "key Escape"]],
   ["read only", { values: ["apple"], readOnly: true }, ["key Tab", "key Tab", "key ArrowDown", "type b", "press trigger", "press 190,116"]],
   ["disabled", { values: ["apple"], disabled: true }, ["key Tab", "key Tab"]],
@@ -25,7 +25,7 @@ const cases = [
   ["recent ones first, then groups", { items: "groups", recent: ["leek", "fig"] }, ["press 190,116", "type b", "key Backspace", "press item:leek", "press 190,116"]],
   ["results that come later", { filter: "none", values: ["apple"], hasStatus: true }, ["press 190,116", "key Control+a", "type p", "status loading", "results plum,p", "status idle", "wait 600", "key ArrowDown", "results fig,plum!", "key Enter", "results fig", "results kiwi"]],
   ["what is said", {}, ["press input", "type b", "wait 600", "type a", "wait 600", "type x", "wait 600", "status loading", "type y", "wait 600", "wait 600", "status idle", "wait 600", "key Control+a", "key Backspace", "wait 600", "key Escape", "wait 600"]],
-  ["the next page", { items: "towns", loads: true, loop: false, auto: "off" }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "type 1", "status idle", "type 2", "key ArrowDown", "status idle", "key Backspace", "key End", "status idle", "key Control+a", "key Backspace", "move 80,250", "wheel 300", "move 80,250", "wheel 3000"]],
+  ["the next page", { items: "towns", loads: true, loop: false, auto: "off" }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "type 1", "status idle", "type 2", "key ArrowDown", "status idle", "key Backspace", "key End", "status idle", "key Control+a", "key Backspace", "move 80,250", "wheel 300", "wheel 3000", "status idle", "wheel -3000", "type 1", "key Backspace", "move 80,250", "wheel 3000"]],
   ["the field is in the popup", { inside: true, values: ["banana"] }, ["key Tab", "key Tab", "key Enter", "type l", "key Enter", "press trigger", "type m", "key Escape", "press trigger", "query l", "key Escape", "key ArrowDown", "key ArrowDown", "press 5,300", "press trigger", "key Tab"]],
   ["another window comes to the front", {}, ["press input", "type b", "window inactive", "window active", "type c"]],
   ["your code changes it", { values: ["apple"] }, ["set banana", "press 190,116", "key ArrowDown", "set lemon", "type s", "set apple", "key Escape", "set ", "type b", "press clear", "set melon"]],
