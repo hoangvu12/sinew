@@ -11,6 +11,7 @@ enum Msg {
     Account(sinew.Drawer.Event)
     Password(sinew.Drawer.Event)
     Filters(sinew.Drawer.Event)
+    Trips(sinew.Carousel.Event)
     Nothing
 }
 
@@ -20,6 +21,7 @@ struct State {
     account: sinew.Drawer = sinew.Drawer.new("account")
     password: sinew.Drawer = sinew.Drawer.new("password")
     filters: sinew.Drawer
+    trips: sinew.Carousel
     toasts: sinew.Toasts
     mails: u64 = 12
     uploads: u64 = 0
@@ -48,7 +50,13 @@ fn start() -> State {
     places.default_snap = .Some(.Share { of: 0.5 })
     let filters = sinew.Drawer.new("filters")
     filters.side = .End
-    State { toasts, places, filters }
+    let trips = sinew.Carousel.new("trips")
+    trips.slides_in_view = 1.6
+    trips.align = .Center
+    trips.gap = 16.0
+    trips.wraps = true
+    trips.playing = true
+    State { toasts, places, filters, trips }
 }
 
 fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
@@ -75,6 +83,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 push(mut v, "Filters", .Nothing)
                 s.filters.trigger(mut v) { move e => .Filters(e) }
             }
+            carousel(mut v, s)
         }
         drawers(mut v, s)
         toasts(mut v, s)
@@ -88,6 +97,53 @@ fn push(mut v: ui.View<Msg>, label: str, move msg: Msg) {
     }
     v.on_click(move msg)
     v.describe_label(label)
+}
+
+struct Trip {
+    name: str
+    about: str
+    color: u32
+}
+
+const TRIPS: [Trip; 6] = [
+    Trip { name: "Lisbon", about: "Four days by the river", color: 0x3b5bdb }
+    Trip { name: "Kyoto", about: "Temples and small gardens", color: 0xc2410c }
+    Trip { name: "Oaxaca", about: "Markets, mole and mezcal", color: 0x9d174d }
+    Trip { name: "Hanoi", about: "The old quarter on foot", color: 0x0f766e }
+    Trip { name: "Reykjavik", about: "Hot springs and long light", color: 0x475569 }
+    Trip { name: "Cape Town", about: "The mountain and two oceans", color: 0x6d28d9 }
+]
+
+fn carousel(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+    v.col("trips", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>
+        let names: Vec<str> = [trip.name.clone() for trip in TRIPS]
+        s.trips.viewport(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 260.0 } }, names, ui.Box.fill(), { move e => .Trips(e) }) { mut v, name =>
+            let .Some(trip) = TRIPS.to_vec().find { trip => trip.name == name } else { return }
+            let away = std.f32.abs(s.trips.slide_progress(v, name))
+            let face = v.style(ui.Style { bg: color(trip.color), radius: 16.0, scale: 1.0 - 0.08 * away, opacity: 1.0 - 0.5 * away })
+            v.col("card", ui.Box { w: .Fill, h: .Fill, justify: .End, gap: 6.0, pad: ui.Insets.all(20.0), style: face }) { mut v =>
+                v.text("name", trip.name, words(mut v, 0xffffff, 20.0))
+                v.text("about", trip.about, words(mut v, 0xffffff, 13.0))
+            }
+        }
+        v.row("controls", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
+            push(mut v, "Previous", .Nothing)
+            s.trips.previous_button(mut v) { move e => .Trips(e) }
+            push(mut v, "Next", .Nothing)
+            s.trips.next_button(mut v) { move e => .Trips(e) }
+            push(mut v, if s.trips.playing { "Pause" } else { "Play" }, .Nothing)
+            s.trips.play_button(mut v) { move e => .Trips(e) }
+            for page in 1..=s.trips.page_count() {
+                let is_on = page == s.trips.page
+                v.col("dot$page", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { radius: 12.0, focus_for: v.scope_id().child("dot$page") }) }) { mut v =>
+                    v.rect("dot", ui.Box { w: .Fixed { pt: if is_on { 18.0 } else { 8.0 } }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: color(if is_on { TEXT } else { MUTED }), radius: 4.0 }) })
+                }
+                s.trips.indicator(mut v, page) { move e => .Trips(e) }
+                v.describe_label("Trip $page")
+            }
+        }
+    }
+    s.trips.root(mut v, "Trips")
 }
 
 fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
@@ -215,6 +271,7 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
         .Account(e) => { let _ = s.account.on(e, mut cmds) { move e => .Account(e) } }
         .Password(e) => { let _ = s.password.on(e, mut cmds) { move e => .Password(e) } }
         .Filters(e) => { let _ = s.filters.on(e, mut cmds) { move e => .Filters(e) } }
+        .Trips(e) => { let _ = s.trips.on(e, mut cmds) { move e => .Trips(e) } }
         .Nothing => ()
         .Tell { kind } => tell(mut s, kind, mut cmds)
     }
