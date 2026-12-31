@@ -4,8 +4,8 @@ priv const ROLL_NS: u64 = 16_000_000
 
 /// Scrolls a [[ui.View.scroll]] while a drag is held near its top or bottom edge, faster the
 /// closer the mouse is to the edge. It is the innermost one under the mouse that can still scroll.
-/// Held past its edge, it goes on at full speed. [[Reorder]], [[TreeReorder]] and [[Transfer]]
-/// have one; for a drag of your own, call [[AutoScroll.run]].
+/// Held past its edge, it goes on at full speed. [[Reorder]], [[TreeReorder]],
+/// [[Transfer]] and [[Spans]] have one; for a drag of your own, call [[AutoScroll.run]].
 @derive(Eq)
 pub struct AutoScroll {
     /// How far in from an edge scrolling starts, and at most a third of the height.

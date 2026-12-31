@@ -60,6 +60,10 @@ const words = {
     if (!point) return "skipped"
     await page.mouse.move(...point, { steps: 4 })
   },
+  async flick(page, target) {
+    await page.mouse.move(...(await pointOf(page, target)), { steps: 4 })
+    await page.mouse.up()
+  },
   async press(page, target) {
     const point = await pointOf(page, target)
     if (!point) return "skipped"

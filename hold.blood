@@ -26,7 +26,7 @@ pub enum Hold.Report {
 
 /// A press that does something once it is held: a button held to confirm, a key held to talk. It
 /// works with the mouse, and with Space and Enter while the part has focus.
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Hold {
     pub delay: std.time.Duration = std.time.millis(500)
     /// How often it reports again while held.
@@ -47,6 +47,10 @@ priv struct HoldPress {
     x: f32
     y: f32
     count: u64 = 0
+}
+
+pub fn Hold.new() -> Hold {
+    Hold {}
 }
 
 pub fn Hold.is_pressed(h: Hold) -> bool {

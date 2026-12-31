@@ -1,178 +1,187 @@
 case a thumb pressed off its center stays under the mouse
 set values 50
-do 396 move 146,72
+do 363 move 146,72
 is 40,70,100,4 | 130,62,20,20 | - | - | 50 | -
-do 513 down
+do 481 down
 is 40,70,100,4 | 130,62,20,20 | thumb0 | thumb0 | 50 | -
-do 563 move 186,72
+do 531 move 186,72
 is 40,70,140,4 | 170,62,20,20 | thumb0 | thumb0 | 70 | value 55 drag 0; value 60 drag 0; value 65 drag 0; value 70 drag 0
-do 679 move 2,72
+do 646 move 2,72
 is 40,70,0,4 | 30,62,20,20 | thumb0 | thumb0 | 0 | value 47 drag 0; value 24 drag 0; value 1 drag 0; value 0 drag 0
-do 795 up
+do 762 up
 is 40,70,0,4 | 30,62,20,20 | - | thumb0 | 0 | commit 0 drag 0
 case keys move it, and it is saved when they come up
 set values 50
 set largeStep 20
-do 373 key Tab
+do 407 key Tab
 is 40,70,100,4 | 130,62,20,20 | - | before | 50 | -
-do 425 key Tab
+do 458 key Tab
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | -
-do 474 key ArrowRight
+do 509 key ArrowRight
 is 40,70,102,4 | 132,62,20,20 | - | thumb0 | 51 | value 51 step-key 0; commit 51 step-key 0
-do 526 key ArrowDown
+do 559 key ArrowDown
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | value 50 step-key 0; commit 50 step-key 0
-do 575 key Shift+ArrowUp
+do 607 key Shift+ArrowUp
 is 40,70,140,4 | 170,62,20,20 | - | thumb0 | 70 | value 70 step-key 0; commit 70 step-key 0
-do 623 key PageDown
+do 657 key PageDown
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | value 50 step-key 0; commit 50 step-key 0
-do 673 hold ArrowRight
+do 707 hold ArrowRight
 is 40,70,102,4 | 132,62,20,20 | - | thumb0 | 51 | value 51 step-key 0
-do 723 hold ArrowRight
+do 757 hold ArrowRight
 is 40,70,104,4 | 134,62,20,20 | - | thumb0 | 52 | value 52 step-key 0
-do 773 release ArrowRight
+do 807 release ArrowRight
 is 40,70,104,4 | 134,62,20,20 | - | thumb0 | 52 | commit 52 step-key 0
-do 823 hold ArrowRight
+do 856 hold ArrowRight
 is 40,70,106,4 | 136,62,20,20 | - | thumb0 | 53 | value 53 step-key 0
-do 873 hold ArrowLeft
+do 906 hold ArrowLeft
 is 40,70,104,4 | 134,62,20,20 | - | thumb0 | 52 | value 52 step-key 0
-do 923 release ArrowLeft
+do 957 release ArrowLeft
 is 40,70,104,4 | 134,62,20,20 | - | thumb0 | 52 | -
-do 973 key End
+do 1008 key End
 is 40,70,200,4 | 230,62,20,20 | - | thumb0 | 100 | value 100 step-key 0; commit 100 step-key 0
-do 1023 key Home
+do 1057 key Home
 is 40,70,0,4 | 30,62,20,20 | - | thumb0 | 0 | value 0 step-key 0; commit 0 step-key 0
-do 1073 key ArrowLeft
+do 1107 key ArrowLeft
 is 40,70,0,4 | 30,62,20,20 | - | thumb0 | 0 | -
-do 1123 hold ArrowRight
+do 1157 hold ArrowRight
 is 40,70,2,4 | 32,62,20,20 | - | thumb0 | 1 | value 1 step-key 0
-do 1173 key Tab
+do 1206 key Tab
 is 40,70,2,4 | 32,62,20,20 | - | after | 1 | commit 1 step-key 0
-do 1223 key Shift+Tab
+do 1257 key Shift+Tab
 is 40,70,2,4 | 32,62,20,20 | - | thumb0 | 1 | -
-do 1273 key Shift+Tab
+do 1307 key Shift+Tab
 is 40,70,2,4 | 32,62,20,20 | - | before | 1 | -
 case escape puts it back
 set values 50
-do 355 move 100,72
+do 439 move 100,72
 is 40,70,100,4 | 130,62,20,20 | - | - | 50 | -
-do 474 down
+do 557 down
 is 40,70,60,4 | 90,62,20,20 | thumb0 | thumb0 | 30 | value 30 track-press 0
-do 522 move 200,72
+do 606 move 200,72
 is 40,70,160,4 | 190,62,20,20 | thumb0 | thumb0 | 80 | value 43 drag 0; value 55 drag 0; value 68 drag 0; value 80 drag 0
-do 638 key Escape
+do 722 key Escape
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | value 50 drag 0
-do 688 move 90,72
+do 772 move 90,72
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | -
-do 804 up
+do 889 up
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | -
 case two thumbs never pass each other
 set values 20,60
 set minStepsBetweenThumbs 10
-do 321 press 100,72
+do 331 press 100,72
 is 100,70,60,4 | 90,62,20,20 150,62,20,20 | - | thumb0 | 30 – 60 | value 30+60 track-press 0; commit 30+60 track-press 0
-do 387 down
+do 382 down
 is 100,70,60,4 | 90,62,20,20 150,62,20,20 | thumb0 | thumb0 | 30 – 60 | -
-do 436 move 200,72
+do 432 move 200,72
 is 140,70,20,4 | 130,62,20,20 150,62,20,20 | thumb0 | thumb0 | 50 – 60 | value 43+60 drag 0; value 50+60 drag 0
-do 554 up
+do 548 up
 is 140,70,20,4 | 130,62,20,20 150,62,20,20 | - | thumb0 | 50 – 60 | commit 50+60 drag 0
-do 602 press 220,72
+do 598 press 220,72
 is 140,70,80,4 | 130,62,20,20 210,62,20,20 | - | thumb1 | 50 – 90 | value 50+90 track-press 1; commit 50+90 track-press 1
-do 652 key Tab
+do 648 key Tab
 is 140,70,80,4 | 130,62,20,20 210,62,20,20 | - | after | 50 – 90 | -
-do 703 key Shift+Tab
+do 698 key Shift+Tab
 is 140,70,80,4 | 130,62,20,20 210,62,20,20 | - | thumb1 | 50 – 90 | -
-do 752 key End
+do 748 key End
 is 140,70,100,4 | 130,62,20,20 230,62,20,20 | - | thumb1 | 50 – 100 | value 50+100 step-key 1; commit 50+100 step-key 1
-do 802 key Home
+do 798 key Home
 is 140,70,20,4 | 130,62,20,20 150,62,20,20 | - | thumb1 | 50 – 60 | value 50+60 step-key 1; commit 50+60 step-key 1
+case thumbs closer than they may be
+set values 3,5
+set minStepsBetweenThumbs 10
+do 297 key Tab
+is 46,70,4,4 | 36,62,20,20 40,62,20,20 | - | before | 3 – 5 | -
+do 354 key Tab
+is 46,70,4,4 | 36,62,20,20 40,62,20,20 | - | thumb0 | 3 – 5 | -
+do 397 key ArrowRight
+is 40,70,10,4 | 30,62,20,20 40,62,20,20 | - | thumb0 | 0 – 5 | value 0+5 step-key 0; commit 0+5 step-key 0
 case thumbs on one value part the way they are dragged
 set values 50,50
-do 287 move 140,72
+do 296 move 140,72
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | - | - | 50 – 50 | -
-do 405 down
+do 414 down
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | thumb0 | thumb0 | 50 – 50 | -
-do 454 move 140,80
+do 463 move 140,80
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | thumb0 | thumb0 | 50 – 50 | -
-do 570 move 180,72
+do 579 move 180,72
 is 140,70,40,4 | 130,62,20,20 170,62,20,20 | thumb1 | thumb1 | 50 – 70 | value 50+55 drag 1; value 50+60 drag 1; value 50+65 drag 1; value 50+70 drag 1
-do 687 up
+do 695 up
 is 140,70,40,4 | 130,62,20,20 170,62,20,20 | - | thumb1 | 50 – 70 | commit 50+70 drag 1
-do 737 key Home
+do 745 key Home
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | - | thumb1 | 50 – 50 | value 50+50 step-key 1; commit 50+50 step-key 1
-do 787 move 140,72
+do 796 move 140,72
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | - | thumb1 | 50 – 50 | -
-do 903 down
+do 913 down
 is 140,70,0,4 | 130,62,20,20 130,62,20,20 | thumb0 | thumb0 | 50 – 50 | -
-do 954 move 80,72
+do 962 move 80,72
 is 80,70,60,4 | 70,62,20,20 130,62,20,20 | thumb0 | thumb0 | 20 – 50 | value 43+50 drag 0; value 35+50 drag 0; value 28+50 drag 0; value 20+50 drag 0
-do 1070 up
+do 1079 up
 is 80,70,60,4 | 70,62,20,20 130,62,20,20 | - | thumb0 | 20 – 50 | commit 20+50 drag 0
 case a press beside thumbs on one value
 set values 50,50,50
-do 336 press 200,72
+do 344 press 200,72
 is 140,70,60,4 | 130,62,20,20 130,62,20,20 190,62,20,20 | - | thumb2 | 50 – 50 – 80 | value 50+50+80 track-press 2; commit 50+50+80 track-press 2
-do 388 press 80,72
+do 412 press 80,72
 is 80,70,120,4 | 70,62,20,20 130,62,20,20 190,62,20,20 | - | thumb0 | 20 – 50 – 80 | value 20+50+80 track-press 0; commit 20+50+80 track-press 0
 case steps that don't fit the end, and decimals
 set values 0.3
 set min 0.1
 set max 1
 set step 0.2505
-do 283 press 235,72
+do 325 press 235,72
 is 40,70,167,4 | 197,62,20,20 | - | thumb0 | 0.8515 | value 0.8515 track-press 0; commit 0.8515 track-press 0
-do 336 key Home
+do 376 key Home
 is 40,70,0,4 | 30,62,20,20 | - | thumb0 | 0.1 | value 0.1 step-key 0; commit 0.1 step-key 0
-do 388 key ArrowRight
+do 426 key ArrowRight
 is 40,70,56,4 | 86,62,20,20 | - | thumb0 | 0.3505 | value 0.3505 step-key 0; commit 0.3505 step-key 0
-do 438 key Shift+ArrowRight
+do 476 key Shift+ArrowRight
 is 40,70,167,4 | 197,62,20,20 | - | thumb0 | 0.8515 | value 0.8515 step-key 0; commit 0.8515 step-key 0
 case from the bottom up
 set values 30,80
 set orientation vertical
-do 300 press 62,200
+do 323 press 62,200
 is 50,100,4,100 | 42,190,20,20 42,90,20,20 | - | thumb0 | 30 – 80 | -
-do 350 key ArrowUp
+do 375 key ArrowUp
 is 50,100,4,98 | 42,188,20,20 42,90,20,20 | - | thumb0 | 31 – 80 | value 31+80 step-key 0; commit 31+80 step-key 0
-do 400 press 62,70
+do 423 press 62,70
 is 50,70,4,128 | 42,188,20,20 42,60,20,20 | - | thumb1 | 31 – 95 | value 31+95 track-press 1; commit 31+95 track-press 1
 case from the right
 set values 30,80
 set rtl true
-do 313 press 200,72
+do 371 press 200,72
 is 80,70,120,4 | 190,62,20,20 70,62,20,20 | - | thumb0 | 20 – 80 | value 20+80 track-press 0; commit 20+80 track-press 0
-do 364 key ArrowRight
+do 422 key ArrowRight
 is 80,70,122,4 | 192,62,20,20 70,62,20,20 | - | thumb0 | 19 – 80 | value 19+80 step-key 0; commit 19+80 step-key 0
-do 414 key ArrowUp
+do 471 key ArrowUp
 is 80,70,120,4 | 190,62,20,20 70,62,20,20 | - | thumb0 | 20 – 80 | value 20+80 step-key 0; commit 20+80 step-key 0
 case thumbs that stay inside the track
 set values 0,100
 set thumbAlignment edge
-do 329 press 100,72
+do 285 press 100,72
 is 96,70,144,4 | 90,62,20,20 220,62,20,20 | - | thumb0 | 28 – 100 | value 28+100 track-press 0; commit 28+100 track-press 0
-do 382 press 236,72
+do 343 press 236,72
 is 96,70,144,4 | 90,62,20,20 220,62,20,20 | - | thumb1 | 28 – 100 | -
 case read-only and disabled
 set values 50
 set readOnly true
-do 327 key Tab
+do 350 key Tab
 is 40,70,100,4 | 130,62,20,20 | - | before | 50 | -
-do 380 key Tab
+do 404 key Tab
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | -
-do 429 key ArrowRight
+do 452 key ArrowRight
 is 40,70,100,4 | 130,62,20,20 | - | thumb0 | 50 | -
-do 480 press 100,72
+do 500 press 100,72
 is 40,70,100,4 | 130,62,20,20 | - | - | 50 | -
-do 527 disable
+do 551 disable
 is 40,70,100,4 | 130,62,20,20 | - | - | 50 | -
-do 577 press before
+do 600 press before
 is 40,70,100,4 | 130,62,20,20 | - | before | 50 | -
-do 644 key Tab
+do 667 key Tab
 is 40,70,100,4 | 130,62,20,20 | - | after | 50 | -
 case a share in percent
 set values 0.3333
 set max 1
 set step 0.01
 set format percent
-do 307 press before
+do 332 press before
 is 40,70,67,4 | 97,62,20,20 | - | before | 33% | -

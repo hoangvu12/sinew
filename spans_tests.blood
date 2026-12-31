@@ -1,0 +1,167 @@
+namespace sinew
+
+@derive(Eq)
+priv enum SpansMsg {
+    Spans(Spans.Event)
+    Nothing
+}
+
+priv struct SpansPage {
+    group: Spans
+    spans: Vec<Span>
+    draws: bool
+    scrolls: bool
+    made: u64 = 0
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv const DAYS: [str; 3] = ["mon", "tue", "wed"]
+
+priv fn SpansPage.open(settings: Settings) -> SpansPage {
+    let group = Spans.new("plan", DAYS)
+    group.max = 20.0
+    if settings.is_on("across") { group.axis = .Horizontal }
+    if settings.is_given("overlap") { group.overlaps = settings.is_on("overlap") }
+    if settings.is_given("minSize") { group.min_size = .Some(parsed(settings.text("minSize"))) }
+    if settings.is_given("maxSize") { group.max_size = .Some(parsed(settings.text("maxSize"))) }
+    if settings.is_given("size") { group.click_size = .Some(parsed(settings.text("size"))) }
+    let spans: Vec<Span> = []
+    for given in settings.words("spans") {
+        let words = given.split(" ")
+        spans.push(Span { id: words[0].clone(), track: words[1].clone(), start: parsed(words[2]), end: parsed(words[3]), disabled: words.len() > 4 })
+    }
+    SpansPage { group, spans, draws: settings.is_on("draws"), scrolls: settings.is_on("scrolls"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<SpansMsg> for SpansPage {
+    fn part(p: SpansPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "before" { return page.child("before") }
+        if name == "after" { return page.child("last").child("after") }
+        let tracks = (if p.scrolls { page.child("line").child("scroll") } else { page.child("line") }).child("tracks")
+        for span in p.group.shown(p.spans) {
+            if span.id == name { return tracks.child(span.track).child(name).child("reach").child("room").child("span") }
+        }
+        tracks.child(name)
+    }
+
+    fn step(p: SpansPage, word: str, rest: str) -> Option<SpansMsg> {
+        if word == "remove" { return .Some(.Spans(.Remove { id: rest.clone() })) }
+        if word != "set" { return .None }
+        let words = rest.split(",")
+        let .Some(span) = span_of(p.spans, words[0]) else { return .None }
+        .Some(.Spans(.Set { span: Span { start: parsed(words[1]), end: parsed(words[2]), ..span } }))
+    }
+}
+
+priv fn SpansPage.draw(p: SpansPage, mut v: ui.View<SpansMsg>) needs { Places } {
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    let is_across = p.group.axis is .Horizontal
+    v.col("page", ui.Box { w: .Fill, h: .Fill, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box { pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            if is_across {
+                v.col("tracks", ui.Box { w: .Fixed { pt: 200.0 }, style: inner }) { mut v => p.draw_tracks(mut v, ui.Box.fixed(200.0, 40.0)) }
+            } else if p.scrolls {
+                v.scroll("scroll", ui.Box.fixed(300.0, 120.0)) { mut v => p.draw_days(mut v, inner) }
+            } else {
+                p.draw_days(mut v, inner)
+            }
+        }
+        v.space()
+        v.row("last", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn SpansPage.draw_days(p: SpansPage, mut v: ui.View<SpansMsg>, style: ui.StyleId) needs { Places } {
+    v.row("tracks", ui.Box { w: .Hug, style }) { mut v => p.draw_tracks(mut v, ui.Box.fixed(100.0, 200.0)) }
+}
+
+priv fn SpansPage.draw_tracks(p: SpansPage, mut v: ui.View<SpansMsg>, box: ui.Box) needs { Places } {
+    let shown = p.group.shown(p.spans)
+    let lanes = stack_spans(shown)
+    for day in DAYS {
+        p.group.track(mut v, day, box, if p.draws { .Some("new${p.made}") } else { .None }, { move e => .Spans(e) }) { mut v =>
+            for index in 0..shown.len() {
+                let span = shown[index]
+                if span.track != day { continue }
+                p.group.span(mut v, span, lanes[index], { move e => .Spans(e) }) { mut v => p.draw_edges(mut v, span) }
+            }
+        }
+    }
+}
+
+priv fn SpansPage.draw_edges(p: SpansPage, mut v: ui.View<SpansMsg>, span: Span) needs { Places } {
+    let is_across = p.group.axis is .Horizontal
+    let edge = if is_across { ui.Box { w: .Fixed { pt: 6.0 }, h: .Fill } } else { ui.Box { w: .Fill, h: .Fixed { pt: 6.0 } } }
+    if is_across { v.row("edges", ui.Box.fill()) { mut v => p.draw_both(mut v, span, edge) } } else { v.col("edges", ui.Box.fill()) { mut v => p.draw_both(mut v, span, edge) } }
+}
+
+priv fn SpansPage.draw_both(p: SpansPage, mut v: ui.View<SpansMsg>, span: Span, edge: ui.Box) needs { Places } {
+    v.rect("start", edge)
+    p.group.edge(mut v, span, .Start) { move e => .Spans(e) }
+    v.space()
+    v.rect("end", edge)
+    p.group.edge(mut v, span, .End) { move e => .Spans(e) }
+}
+
+priv fn action_word(action: SpanAction) -> str {
+    match action {
+        .Draw => "draw"
+        .Move => "move"
+        .Resize => "resize"
+        .Delete => "delete"
+    }
+}
+
+priv fn SpansPage.on(mut p: SpansPage, move msg: SpansMsg, mut cmds: ui.Cmds<SpansMsg>) needs { Places } {
+    let .Spans(event) = move msg else { return }
+    let change = p.group.on(event, mut p.spans, mut cmds)
+    if change.clicked is .Some(id) { p.log.push("click $id") }
+    if change.message is .Some(message) {
+        Places.announce(spans_message(message), .Polite)
+        if message.action is .Some(action) { p.log.push("${reason_word(change.reason)} ${action_word(action)} ${message.span.id}") }
+        if message.action is .Some(.Draw) { p.made += 1 }
+    }
+}
+
+priv fn SpansPage.snapshot(mut p: SpansPage, scene: ui.Scene<SpansMsg>, said: str) -> str needs { Places } {
+    let shown = p.group.shown(p.spans)
+    let names: Vec<str> = ["before", "after"]
+    let places: Vec<str> = []
+    for span in shown {
+        names.push(span.id.clone())
+        let doing = match p.group.action(span.id) {
+            .Some(.Move) => " dragging"
+            .Some(.Resize) => " resizing"
+            .Some(.Draw) => " drawing"
+            _ => ""
+        }
+        places.push("${span.id} ${span.track} ${format_number(span.start)}-${format_number(span.end)} ${rect_text(scene.rect_of(p.part(span.id)) ?? ui.Rect.zero())}$doing")
+    }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${joined(places, "; ")} | ${focused_name(p, scene, names)} | $said | $events"
+}
+
+test "spans are drawn, moved and resized like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("spans")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SpansPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(w.scene, said)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

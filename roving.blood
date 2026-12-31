@@ -222,6 +222,12 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
             Places.await_member(if is_elsewhere { .None } else { .Some(Awaited { from: .Some(awaited.from ?? scene.focused()), ..awaited }) })
         }
     }
+    if !scene.eph.pointer_focus && member_around_focus(members) is .Some(around) {
+        for _ in 0..members.len() {
+            if !(member_at(members, scene.focused()) is .Some(on)) || on.group != around.group || on.id == around.id { break }
+            let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
+        }
+    }
     let on = member_at(members, scene.focused())
     if on is .Some(member) && !scene.eph.pointer_focus && Places.focused_group() != .Some(member.group) {
         if tab_stop(members, member.group) is .Some(stop) && stop.id != member.id {
@@ -244,6 +250,11 @@ priv fn drawn_members<Msg>(scene: ui.Scene<Msg>) -> Vec<Member> needs { Places }
 
 priv fn member_at(members: [Member], id: ui.Id) -> Option<Member> {
     for member in members { if member.id == id { return .Some(member.clone()) } }
+    .None
+}
+
+priv fn member_around_focus(members: [Member]) -> Option<Member> needs { Places } {
+    for member in members { if member.focusable && Places.holds_focus(member.id) && Places.followed_focus() != member.id { return .Some(member.clone()) } }
     .None
 }
 
