@@ -28,8 +28,9 @@ function Page({
   const [status, setStatus] = useState("idle")
   now = { values: [].concat(value ?? []), chips }
   window.steps = {
-    results: (names) => setItems(names.split(",").filter(Boolean).map((name) => item(name))),
+    results: (names) => setItems(names.split(",").filter(Boolean).map((name) => item(name.replace("!", ""), { disabled: name.endsWith("!") }))),
     status: setStatus,
+    query: setQuery,
     set: (names) => setValue(multiple ? names.split(",").filter(Boolean) : names || null),
     done: () => finish(),
   }

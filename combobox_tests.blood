@@ -5,6 +5,7 @@ priv enum ComboboxMsg {
     Add { text: str }
     Results { names: Vec<str> }
     Status { status: LoadStatus }
+    Query { text: str }
     Set { values: Vec<str> }
     Done
     Nothing
@@ -50,7 +51,6 @@ priv fn ComboboxPage.shown(p: ComboboxPage) -> Vec<Item> {
     let all: Vec<Item> = if p.settings.is_on("all") { [Item { value: "all", label: "All", selects_all: true }] } else { [] }
     all.append_move(p.items.clone())
     let shown = matching(all, p.food.query(), match p.settings.text("filter") {
-        "startsWith" => .StartsWith
         "none" => .Everything
         _ => .Contains
     })
@@ -85,6 +85,7 @@ impl TestPage<ComboboxMsg> for ComboboxPage {
         match word {
             "results" => .Some(.Results { names })
             "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "query" => .Some(.Query { text: rest.clone() })
             "set" => .Some(.Set { values: names })
             "done" => .Some(.Done)
             _ => .None
@@ -98,7 +99,7 @@ priv fn ComboboxPage.draw_field(p: ComboboxPage, mut v: ui.View<ComboboxMsg>, w:
 
 priv fn ComboboxPage.fitting_chips(p: ComboboxPage) -> u64 {
     let widths = [60.0f32 for _ in p.food.chosen()]
-    if p.settings.is_on("overflow") { chips_that_fit(widths, 300.0, 4.0, 40.0, 60.0) } else { widths.len() }
+    if p.settings.is_on("overflow") { chips_that_fit(widths, 300.0, 4.0, 40.0, 40.0) } else { widths.len() }
 }
 
 priv fn ComboboxPage.draw(p: ComboboxPage, mut v: ui.View<ComboboxMsg>) needs { Places } {
@@ -163,7 +164,8 @@ priv fn ComboboxPage.on(mut p: ComboboxPage, move msg: ComboboxMsg, mut cmds: ui
             let value: Vec<str> = if change.values is .Some(values) { ["value ${joined(values, "+")} $why"] } else { [] }
             if change.values is .Some(values) && values.contains(p.settings.text("refuse")) {
                 change.values = .None
-                query = []
+                let label = p.food.chosen()[0].label.clone()
+                query = if label == p.food.input.field.value { [] } else { ["query $label $why"] }
             }
             let making = change.creates.clone() ?? ""
             if !making.is_empty() {
@@ -188,10 +190,12 @@ priv fn ComboboxPage.on(mut p: ComboboxPage, move msg: ComboboxMsg, mut cmds: ui
         }
         .Done => {
             let change = p.food.on(.Created, p.shown(), mut cmds) { move e => .Food(e) }
+            if change.query is .Some(_) { p.log.push("query - ${reason_word(change.reason)}") }
             if change.open is .Some(_) { p.log.push("close ${reason_word(change.reason)}") }
             cmds.after(std.time.millis(0), .Add { text: p.making.clone() })
         }
-        .Results { names } => p.items = [food(name) for name in names]
+        .Results { names } => p.items = [Item { disabled: name.ends_with("!"), ..food(std.text.replace(name, "!", "")) } for name in names]
+        .Query { text } => p.food.input.field.set(text)
         .Status { status } => p.food.more.status = status
         .Set { values } => p.set(values)
         .Nothing => ()

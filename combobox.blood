@@ -116,7 +116,6 @@ pub struct Combobox {
     priv creating: Option<Creating> = .None
     priv closed_reason: Reason = .Imperative
     priv closed_source: Source = .Programmatic
-    priv pointer: Option<(f32, f32)> = .None
     priv typing_turn: u64 = 0
     priv has_said_loading: bool = false
 }
@@ -148,8 +147,8 @@ pub fn Combobox.can_clear(c: Combobox) -> bool {
 /// The row that makes a new item from the text, to add to the list you show. It is there once the
 /// text has `min_length` characters and none of `items`, the ones you have, is called that.
 pub fn Combobox.create_row(c: Combobox, items: [Item], min_length: u64 = 1) -> Option<Item> {
-    let text = c.input.field.value.trim()
-    if !c.can_edit() || text.is_empty() || text.char_count() < min_length || !(c.is_typed || c.selection.multiple) { return .None }
+    let text = c.query().trim()
+    if !c.can_edit() || text.is_empty() || text.char_count() < min_length { return .None }
     if labelled(items, text) is .Some(_) { return .None }
     .Some(Item { value: CREATE, label: text, creates: true })
 }
@@ -230,7 +229,7 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
             change.remove(value, .Mouse)
             change.focus = Places.part_named(field_name(c.input.name))
         }
-        .Listed => if c.highlighted(items) is .Some(at) { change.show_row(items, at) }
+        .Listed => if c.highlighted(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
         .Closed => change.put_text_back()
         .TextKept => if c.is_open() { change.close(.ItemPress, .Keyboard) }
         .CountDue { turn } => if turn == c.typing_turn { change.say_count(result_count(items)) }
@@ -245,12 +244,15 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
 
 /// Carries out what [[Combobox.propose]] returned.
 pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Combobox.Event) -> Msg) needs { Places } {
-    let (was_open, was_typed, shown) = (c.is_open(), c.is_typed, c.listed_text())
+    let (was_open, shown) = (c.is_open(), c.listed_text())
     let is_refused = change.needs_values && change.values is .None
-    if is_refused { change.query = .None }
+    if is_refused {
+        let goes_back = c.shows_value() && !(change.reason is .ClearPress)
+        change.query = if goes_back { .Some(c.chosen_label()) } else { .None }
+        if !goes_back { change.next.is_typed = c.is_typed }
+    }
     let is_seen = change.values is .Some(_) || change.open is .Some(_) || change.query is .Some(_)
     c = change.next
-    if is_refused { c.is_typed = was_typed }
     if change.values is .Some(values) {
         c.chosen = items_for(values, change.known, c.chosen)
         c.selection.values = values
@@ -282,11 +284,13 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     if is_seen { report(change.reason, change.source) }
     if c.is_open() && !was_open {
         c.list.highlighted = change.start
-        if c.field_in_popup { c.input.field.set("") }
+        if c.field_in_popup {
+            c.input.field.set("")
+            c.is_typed = false
+        }
     }
     if !c.is_open() && was_open {
         c.shown = shown
-        c.list.highlighted = .None
         c.closed_reason = change.reason
         c.closed_source = change.source
         cmds.send(wrap(.Closed))
@@ -431,7 +435,7 @@ priv fn Combobox.chosen_label(c: Combobox) -> str { if c.chosen.is_empty() { "" 
 priv fn Combobox.listed_text(c: Combobox) -> ListedText {
     if !c.is_open() && !(c.popup.phase is .Closed) { return c.shown.clone() }
     let text = c.input.field.value.clone()
-    ListedText { query: if c.is_typed || !c.shows_value() { text.clone() } else { "" }, is_empty: text.trim().is_empty() }
+    ListedText { query: if c.is_typed || c.selection.multiple { text.clone() } else { "" }, is_empty: text.trim().is_empty() }
 }
 
 priv fn Combobox.highlights_by_itself(c: Combobox) -> AutoHighlight {
@@ -636,9 +640,6 @@ priv fn Combobox.Change.on_item(mut c: Combobox.Change, value: str, input: ui.In
         c.focus = Places.part_named(field_name(c.next.input.name))
         return
     }
-    let point = (input.rect.x + input.x, input.rect.y + input.y)
-    if c.next.pointer is .Some(before) && before == point { return }
-    c.next.pointer = .Some(point)
     c.next.list.highlighted = .Some(value.clone())
     c.highlights = true
 }
