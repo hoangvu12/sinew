@@ -4,7 +4,7 @@
 
 `popups` in the last column means `examples/popups/popups.blood` in a clone of Sinew. Read the one example of each component you pick before you write it: it is a correct use with its drawing. All examples share their colors, buttons and fields in `examples/look/look.blood`, so copying from one means taking what it uses from there.
 
-To see and try a component, run the gallery in the clone: `cd examples && blood build gallery.main -o gallery`, then `./gallery --page Select`.
+To see and try a component, run the gallery in the clone: `cd examples && blood build gallery.main -o build/gallery`, then `build/gallery --page Select`.
 
 | The person needs to | Use | Example |
 |---|---|---|

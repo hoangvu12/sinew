@@ -34,10 +34,10 @@ With Blood 0.0.28:
 
 ```sh
 cd examples
-blood build gallery.main -o gallery
+blood build gallery.main -o build/gallery
 ```
 
-That is the gallery, with every component to press and try. The others are smaller: `blood build dropdown.main -o dropdown`.
+That is the gallery, with every component to press and try. The others are smaller: `blood build dropdown.main -o build/dropdown`.
 
 | Example | Shows |
 |---|---|
