@@ -808,7 +808,7 @@ priv fn Popup.Change.notice(mut c: Popup.Change, notice: Notice, trigger: Option
             c.ask(false, .TriggerHover, .Mouse)
         }
         .TriggerGone => {
-            c.returns_focus = false
+            c.returns_focus = c.next.kind is .Menu
             c.ask(false, if c.next.kind is .Menu { .Imperative } else { .AnchorHidden }, .Programmatic)
         }
     }
