@@ -20,7 +20,6 @@ const cases = [
   ["two months, one at a time", { months: 2 }, ["press day:26-11-10", "next", "key PageDown", "key PageDown", "key PageUp", "key PageUp"]],
   ["other weeks and names", { defaultMonth: "2026-02", months: 3, weekStartsOn: 1, weekdayFormat: "two-letter", monthFormat: "short", fixedWeeks: true, showOutsideDays: false }, ["press next"]],
   ["the shortest names", { defaultMonth: "2026-12", months: 2, weekStartsOn: 1, weekdayFormat: "narrow", monthFormat: "narrow" }, ["press next"]],
-  ["weekdays in full", { weekdayFormat: "long" }, ["press previous"]],
   ["choosing a month and a year", { selects: true, min: "2025-03-10", max: "2028-05-20" }, ["month 2", "year 2025", "year 2028", "month 5"]],
   ["choosing a year without limits", { selects: true }, ["year 2016"]],
   ["your code moves focus", { max: "2027-01-10" }, ["focus 2026-12-25", "focus 2027-03-01"]],

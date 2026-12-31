@@ -765,11 +765,13 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let has_recovered = is_active && recover_lost(mut scene)
     let has_passed = tab_past(mut scene)
     let (has_changed, inputs) = look_at_popups(mut scene, is_active, has_switched)
+    let is_told = !inputs.is_empty()
     let has_moved = is_active && rove(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
+    if is_told { Places.see(Seen { restores: .Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus }), ..Places.seen() }) }
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)

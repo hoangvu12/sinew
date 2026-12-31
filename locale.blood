@@ -1,0 +1,219 @@
+namespace sinew
+
+/// Where a percent or currency sign stands beside its number.
+@derive(Copy, Eq, Hash, Show)
+pub enum SignPlace {
+    /// "$5"
+    Before
+    /// "$ 5"
+    BeforeWithSpace
+    /// "5%"
+    After
+    /// "5 %"
+    AfterWithSpace
+}
+
+/// How a language writes numbers.
+@derive(Eq, Show)
+pub struct NumberSigns {
+    pub decimal: str = "."
+    pub group: str = ","
+    /// How many digits stand between two group signs before the last three: 2 in India, as in "12,34,567".
+    pub group_size: u64 = 3
+    /// Its ten digits, from 0 to 9.
+    pub digits: str = "0123456789"
+    pub percent: SignPlace = .After
+    pub currency: SignPlace = .Before
+}
+
+/// How a language writes dates, times and numbers: American English until you fill it, or ask
+/// Windows with `sinew.windows.locale`.
+///
+/// Dates and times are pictures, as Windows writes them: `d` and `dd` are the day, `ddd` and `dddd`
+/// the weekday, `M` to `MMMM` the month, `yyyy` the year, `h` or `H` the hour of a 12 or 24 hour
+/// clock, `mm` the minute, `ss` the second and `tt` AM or PM. Other words stand in single quotes, as
+/// in "d 'de' MMMM".
+@derive(Eq, Show)
+pub struct Locale {
+    /// Its tag, like "en-US".
+    pub tag: str = "en-US"
+    /// Whether it is read from the right, for the `direction` of the page's `ui.Style`.
+    pub is_right_to_left: bool = false
+    pub numbers: NumberSigns = NumberSigns {}
+    /// January first, as they stand alone.
+    pub months: Vec<str> = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    pub short_months: Vec<str> = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    /// The months as they stand beside a day, for a language where that differs, like Russian.
+    pub months_beside_day: Vec<str> = []
+    pub short_months_beside_day: Vec<str> = []
+    /// Monday first.
+    pub weekdays: Vec<str> = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    pub short_weekdays: Vec<str> = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    /// The weekdays in a letter or two, for a language whose short names can't be cut, like Arabic.
+    pub shortest_weekdays: Vec<str> = []
+    pub week_starts_on: std.time.Weekday = .Sun
+    /// The order and separators of a date in numbers. Days and months always get two digits.
+    pub numeric_date: str = "MM/dd/yyyy"
+    pub long_date: str = "dddd, MMMM d, yyyy"
+    pub year_and_month: str = "MMMM yyyy"
+    pub time: str = "h:mm:ss tt"
+    /// What stands between a date and a time.
+    pub before_time: str = ", "
+    pub am: str = "AM"
+    pub pm: str = "PM"
+    /// What the parts of a date field are called, from the year to AM and PM.
+    pub units: Vec<str> = ["year", "month", "day", "hour", "minute", "second", "AM/PM"]
+}
+
+@derive(Eq)
+priv struct PicturePiece {
+    letter: u8
+    width: u64
+    text: str
+}
+
+priv const NO_LETTER: u8 = ' '
+
+priv fn pieces_of(picture: str) -> Vec<PicturePiece> {
+    let pieces: Vec<PicturePiece> = []
+    let is_quoted = false
+    for letter in picture.chars() {
+        let one = std.text.from_scalar(letter)
+        if one == "'" {
+            is_quoted = !is_quoted
+            continue
+        }
+        let kind = if !is_quoted && "dMyhHmst".contains(one) { one.byte(0) } else { NO_LETTER }
+        let last = pieces.len()
+        if last > 0 && pieces[last - 1].letter == kind {
+            pieces[last - 1].width += 1
+            pieces[last - 1].text.push(one)
+        } else {
+            pieces.push(PicturePiece { letter: kind, width: 1, text: one })
+        }
+    }
+    pieces
+}
+
+priv fn numeric_pieces(locale: Locale) -> Vec<PicturePiece> {
+    [PicturePiece { width: if piece.letter == 'y' { 4 } else { 2 }, ..piece.clone() } for piece in pieces_of(locale.numeric_date)]
+}
+
+priv fn medium_pieces(locale: Locale) -> Vec<PicturePiece> {
+    let pieces = pieces_of(locale.long_date)
+    for at in 0..pieces.len() {
+        if pieces[at].letter == 'M' { pieces[at].width = std.num.min(pieces[at].width, 3) }
+    }
+    for at in 0..pieces.len() {
+        if pieces[at].letter != 'd' || pieces[at].width < 3 { continue }
+        let is_last = at > 0 && at + 1 == pieces.len()
+        if is_last { pieces[at - 1].text = ending_in(pieces[at - 1].text) }
+        return [pieces[i].clone() for i in 0..pieces.len() if i != at && (is_last || i != at + 1)]
+    }
+    pieces
+}
+
+priv fn has_day(pieces: [PicturePiece]) -> bool {
+    for piece in pieces { if piece.letter == 'd' && piece.width < 3 { return true } }
+    false
+}
+
+priv fn write_pieces(date: std.time.Date, pieces: [PicturePiece], is_beside_day: bool, locale: Locale) -> str {
+    let text = ""
+    for piece in pieces {
+        text.push(match piece.letter {
+            'd' => if piece.width < 3 { written_digits_of(date.day.to_i64(), piece.width, locale) } else { weekday_named(std.time.weekday(date), if piece.width == 3 { .Short } else { .Long }, locale) }
+            'M' => if piece.width < 3 { written_digits_of(date.month.to_i64(), piece.width, locale) } else { month_in(date, piece.width, is_beside_day, locale) }
+            'y' => if piece.width == 2 { written_digits_of(date.year.to_i64() % 100, 2, locale) } else { written_digits_of(date.year.to_i64(), 1, locale) }
+            _ => piece.text.clone()
+        })
+    }
+    text
+}
+
+priv fn written_digits_of(value: i64, width: u64, locale: Locale) -> str { in_digits_of(padded(value, width), locale.numbers) }
+
+priv fn in_digits_of(text: str, signs: NumberSigns) -> str {
+    if signs.digits.starts_with("0") { return text.clone() }
+    let digits = [std.text.from_scalar(digit) for digit in signs.digits.chars()]
+    let written = ""
+    for at in 0..text.len() { written.push(digits[(text.byte(at) - '0').to_u64()]) }
+    written
+}
+
+priv fn plain_letter(letter: std.text.Char, signs: NumberSigns) -> str {
+    let one = typed_letter(letter)
+    let at = 0i64
+    for digit in signs.digits.chars() {
+        if std.text.from_scalar(digit) == one { return "$at" }
+        at += 1
+    }
+    one
+}
+
+priv fn plain_text(text: str, signs: NumberSigns) -> str {
+    let plain = ""
+    for letter in text.chars() { plain.push(plain_letter(letter, signs)) }
+    plain.trim().clone()
+}
+
+priv const NARROW: u64 = 5
+
+priv fn month_in(date: std.time.Date, width: u64, has_day: bool, locale: Locale) -> str {
+    let at = date.month.to_u64() - 1
+    if width == NARROW { return cut_name(locale.short_months, at, 1, 6) }
+    if width == 3 { name_at(at, has_day, locale.short_months, locale.short_months_beside_day) } else { name_at(at, has_day, locale.months, locale.months_beside_day) }
+}
+
+priv fn name_at(at: u64, has_day: bool, alone: [str], beside_day: [str]) -> str {
+    if has_day && !beside_day.is_empty() { beside_day[at].clone() } else { alone[at].clone() }
+}
+
+priv fn weekday_named(day: std.time.Weekday, format: WeekdayFormat, locale: Locale) -> str {
+    let at = weekday_index(day)
+    match format {
+        .Narrow => cut_name(if locale.shortest_weekdays.is_empty() { locale.short_weekdays.clone() } else { locale.shortest_weekdays.clone() }, at, 1, 4)
+        .TwoLetter => if locale.shortest_weekdays.is_empty() { cut_name(locale.short_weekdays, at, 2, 7) } else { locale.shortest_weekdays[at].clone() }
+        .Short => locale.short_weekdays[at].clone()
+        .Long => locale.weekdays[at].clone()
+    }
+}
+
+priv fn weekday_index(day: std.time.Weekday) -> u64 {
+    match day { .Mon => 0, .Tue => 1, .Wed => 2, .Thu => 3, .Fri => 4, .Sat => 5, .Sun => 6 }
+}
+
+priv fn cut_name(names: [str], at: u64, letters: u64, least_different: u64) -> str {
+    let different: Vec<str> = []
+    for name in names {
+        let cut = first_letters(name, letters)
+        if !different.contains(cut) { different.push(cut) }
+    }
+    if different.len() < least_different || std.text.is_ascii_digit(names[at].byte(0)) { names[at].clone() } else { first_letters(names[at], letters) }
+}
+
+priv fn first_letters(name: str, letters: u64) -> str {
+    let end: u64 = 0
+    for _ in 0..letters { if end < name.len() { end = name.next_grapheme(end) } }
+    name[0..end].clone()
+}
+
+priv fn lowered(text: str) -> str {
+    let letters: Vec<std.text.Char> = []
+    for letter in text.chars() {
+        let low = std.text.lower_char(letter)
+        let last = letters.len()
+        if last > 0 && with_mark(letters[last - 1], low) is .Some(whole) { letters[last - 1] = whole } else { letters.push(low) }
+    }
+    std.text.join([std.text.from_scalar(letter) for letter in letters], "")
+}
+
+priv fn uppered(text: str) -> str {
+    std.text.join([std.text.from_scalar(std.text.upper_char(letter)) for letter in text.chars()], "")
+}
+
+priv fn with_mark(letter: std.text.Char, mark: std.text.Char) -> Option<std.text.Char> {
+    if std.text.compose(letter, mark) is .Some(whole) { return .Some(whole) }
+    let Option.Some(.Pair(plain, first_mark)) = std.text.decompose(letter) else { return .None }
+    std.text.compose(std.text.compose(plain, mark)?, first_mark)
+}

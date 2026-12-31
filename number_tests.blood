@@ -11,8 +11,12 @@ priv fn format_named(name: str) -> NumberFormat {
         "dollars" => NumberFormat { style: .Currency { symbol: "$$" } }
         "yen" => NumberFormat { style: .Currency { symbol: "¥" }, max_decimals: .Some(0) }
         "kilos" => NumberFormat { style: .Unit { name: "kg" } }
-        "german" => NumberFormat { decimal: ",", group: "." }
-        "french" => NumberFormat { decimal: ",", group: " " }
+        "german" => NumberFormat { signs: NumberSigns { decimal: ",", group: "." } }
+        "indian" => NumberFormat { signs: NumberSigns { group_size: 2 } }
+        "arabic" => NumberFormat { signs: NumberSigns { decimal: "٫", group: "٬", digits: "٠١٢٣٤٥٦٧٨٩" } }
+        "euros" => NumberFormat { style: .Currency { symbol: "€" }, signs: NumberSigns { decimal: ",", group: ".", currency: .AfterWithSpace } }
+        "prozent" => NumberFormat { style: .Percent, signs: NumberSigns { percent: .AfterWithSpace } }
+        "french" => NumberFormat { signs: NumberSigns { decimal: ",", group: "\u{202F}" } }
         _ => NumberFormat {}
     }
 }

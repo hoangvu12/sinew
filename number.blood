@@ -225,7 +225,7 @@ pub enum NumberStyle {
     Unit { name: str }
 }
 
-/// How a number is written. The separators are the English ones unless you set them.
+/// How a number is written.
 @derive(Eq, Show)
 pub struct NumberFormat {
     pub style: NumberStyle = .Plain
@@ -234,8 +234,8 @@ pub struct NumberFormat {
     pub max_decimals: Option<u64> = .None
     /// Whether thousands are set apart, as in 1,234.
     pub grouping: bool = true
-    pub decimal: str = "."
-    pub group: str = ","
+    /// The signs of a language, from [[Locale]]'s `numbers`.
+    pub signs: NumberSigns = NumberSigns {}
 }
 
 @derive(Copy, Eq, Hash, Show)
@@ -279,25 +279,33 @@ pub fn format_number_to_parts(value: f64, format: NumberFormat = NumberFormat {}
     let shown = if format.style is .Percent { value * 100.0 } else { value }
     let (integer, fraction) = written_digits(std.f64.abs(shown), least_decimals(format), most_decimals(format))
     if value < 0.0 { parts.push(NumberPart { kind: .Minus, text: "-" }) }
-    if format.style is .Currency { symbol } { parts.push(NumberPart { kind: .Currency, text: symbol.clone() }) }
-    let first = if format.grouping { (integer.len() - 1) % 3 + 1 } else { integer.len() }
-    parts.push(NumberPart { kind: .Integer, text: integer[0..first].clone() })
-    let at = first
+    let (kind, sign, place) = sign_of(format)
+    if place is .Before | .BeforeWithSpace { parts.push(NumberPart { kind, text: sign.clone() }) }
+    if place is .BeforeWithSpace { parts.push(NumberPart { kind: .Space, text: " " }) }
+    let at: u64 = 0
     while at < integer.len() {
-        parts.push(NumberPart { kind: .Group, text: format.group.clone() })
-        parts.push(NumberPart { kind: .Integer, text: integer[at..at + 3].clone() })
-        at += 3
+        if at > 0 { parts.push(NumberPart { kind: .Group, text: format.signs.group.clone() }) }
+        let left = integer.len() - at
+        let size = if !format.grouping || left <= 3 { left } else { (left - 4) % format.signs.group_size + 1 }
+        parts.push(NumberPart { kind: .Integer, text: in_digits_of(integer[at..at + size].clone(), format.signs) })
+        at += size
     }
     if !fraction.is_empty() {
-        parts.push(NumberPart { kind: .Decimal, text: format.decimal.clone() })
-        parts.push(NumberPart { kind: .Fraction, text: fraction })
+        parts.push(NumberPart { kind: .Decimal, text: format.signs.decimal.clone() })
+        parts.push(NumberPart { kind: .Fraction, text: in_digits_of(fraction, format.signs) })
     }
-    if format.style is .Percent { parts.push(NumberPart { kind: .Percent, text: "%" }) }
-    if format.style is .Unit { name } {
-        parts.push(NumberPart { kind: .Space, text: " " })
-        parts.push(NumberPart { kind: .Unit, text: name.clone() })
-    }
+    if place is .AfterWithSpace { parts.push(NumberPart { kind: .Space, text: " " }) }
+    if place is .After | .AfterWithSpace && !sign.is_empty() { parts.push(NumberPart { kind, text: sign }) }
     parts
+}
+
+priv fn sign_of(format: NumberFormat) -> (NumberPartKind, str, SignPlace) {
+    match format.style {
+        .Currency { symbol } => (.Currency, symbol.clone(), format.signs.currency)
+        .Percent => (.Percent, "%", format.signs.percent)
+        .Unit { name } => (.Unit, name.clone(), .AfterWithSpace)
+        .Plain => (.Unit, "", .After)
+    }
 }
 
 /// Two numbers as one range, like "$5.00 – $10.00" or "5–10 kg".
@@ -306,11 +314,9 @@ pub fn format_number_range(start: f64, end: f64, format: NumberFormat = NumberFo
     if from_text.is_empty() || to_text.is_empty() { return "" }
     if start < 0.0 && end < 0.0 { return "$from_text – $to_text" }
     if from_text == to_text { return "~$from_text" }
-    match format.style {
-        .Plain => "$from_text–$to_text"
-        .Unit { name } => "${from_text[0..from_text.len() - name.len() - 1]}–$to_text"
-        _ => "$from_text – $to_text"
-    }
+    let (_, sign, place) = sign_of(format)
+    if place is .AfterWithSpace { return "${from_text[0..from_text.len() - sign.len() - 1]}–$to_text" }
+    if format.style is .Plain { "$from_text–$to_text" } else { "$from_text – $to_text" }
 }
 
 priv fn least_decimals(format: NumberFormat) -> u64 {
@@ -369,38 +375,34 @@ pub fn is_partial_number(text: str, format: NumberFormat = NumberFormat {}, allo
 }
 
 priv const MINUS_SIGNS: str = "\u{2212}\u{2012}\u{2013}\u{FE63}\u{FF0D}"
+priv const DIRECTION_MARKS: str = "\u{200E}\u{200F}\u{61C}"
 priv const SPACES: str = " \u{A0}\u{202F}\u{2009}\t"
 
 priv fn typed_letter(letter: std.text.Char) -> str {
     let one = std.text.from_scalar(letter)
     if MINUS_SIGNS.contains(one) { return "-" }
     if SPACES.contains(one) { return " " }
+    if DIRECTION_MARKS.contains(one) { return "" }
     let code: u32 = letter
     if code >= 0xFF0B && code <= 0xFF19 { return std.text.from_scalar(code - 0xFEE0) }
     one
 }
 
 priv fn plain_digits(text: str, format: NumberFormat, is_typing: bool) -> Option<str> {
-    let typed = ""
-    for letter in text.chars() { typed.push(typed_letter(letter)) }
-    typed = typed.trim()
+    let typed = plain_text(text, format.signs)
     let is_bracketed = typed.starts_with("(") && typed.ends_with(")")
     if is_bracketed { typed = typed[1..typed.len() - 1].clone() }
-    let sign = match format.style {
-        .Currency { symbol } => symbol.trim()
-        .Unit { name } => name.trim()
-        .Percent => "%"
-        .Plain => ""
-    }
+    let sign = sign_of(format).1.trim().clone()
     if !sign.is_empty() { typed = typed.replace(sign, "").trim() }
-    if !format.group.trim().is_empty() { typed = typed.replace(" ", "") }
-    let group = if format.group.trim().is_empty() { " " } else { format.group.clone() }
+    let has_space = SPACES.contains(format.signs.group)
+    if !has_space { typed = typed.replace(" ", "") }
+    let group = if has_space { " " } else { format.signs.group.clone() }
     let is_negative = is_bracketed || typed.starts_with("-") || typed.ends_with("-") && typed.len() > 1
     let unsigned = if typed.starts_with("-") || typed.starts_with("+") { typed[1..typed.len()].clone() } else if is_negative && !is_bracketed { typed[0..typed.len() - 1].clone() } else { typed }
-    let point = find_from(unsigned, format.decimal, 0)
+    let point = find_from(unsigned, format.signs.decimal, 0)
     let integer = unsigned[0..point ?? unsigned.len()].clone()
-    let fraction = if point is .Some(at) { unsigned[at + format.decimal.len()..unsigned.len()].clone() } else { "" }
-    if !is_grouped(integer, group, is_typing && point is .None) { return .None }
+    let fraction = if point is .Some(at) { unsigned[at + format.signs.decimal.len()..unsigned.len()].clone() } else { "" }
+    if !is_grouped(integer, group, format.signs.group_size, is_typing && point is .None) { return .None }
     integer = integer.replace(group, "")
     if !integer.is_empty() && !is_all(integer, std.text.is_ascii_digit) { return .None }
     if !fraction.is_empty() && !is_all(fraction, std.text.is_ascii_digit) { return .None }
@@ -408,13 +410,13 @@ priv fn plain_digits(text: str, format: NumberFormat, is_typing: bool) -> Option
     .Some("${if is_negative { "-" } else { "" }}$integer$point_text$fraction")
 }
 
-priv fn is_grouped(integer: str, group: str, is_last_open: bool) -> bool {
+priv fn is_grouped(integer: str, group: str, size: u64, is_last_open: bool) -> bool {
     let groups = integer.split(group)
     if groups.len() == 1 { return true }
     let last = groups[groups.len() - 1].len()
-    if groups[0].is_empty() || groups[0].len() > 3 { return false }
+    if groups[0].is_empty() || groups[0].len() > size { return false }
     for i in 1..groups.len() - 1 {
-        if groups[i].len() != 3 { return false }
+        if groups[i].len() != size { return false }
     }
     if is_last_open { last <= 3 } else { last == 3 }
 }

@@ -1,0 +1,387 @@
+namespace sinew
+
+/// What happened on a date picker's parts. Hand it to [[DatePicker.on]] or [[DatePicker.propose]].
+/// `Select` and `Reset` are for your own code.
+pub enum DatePicker.Event {
+    Popup(Popup.Event)
+    /// From the parts of its `calendar`.
+    Calendar(Calendar.Event)
+    Field { is_end: bool, edit: ui.FieldChange }
+    Control { is_end: bool, input: ui.InputEvent }
+    /// Focus has settled in a field. When it came from the keyboard, the text is selected.
+    Settled { is_end: bool }
+    Clear { source: Source }
+    Preset { values: Vec<std.time.Date>, source: Source }
+    /// Selects dates that a person could pick, and does nothing with others.
+    Select { values: Vec<std.time.Date> }
+    /// Puts back the dates a form started with, and drops what was typed.
+    Reset { values: Vec<std.time.Date> }
+}
+
+/// What a date picker wants to change. Set `values`, `month` or `open` to `.None` to refuse that
+/// part of it.
+pub struct DatePicker.Change {
+    /// A range is selected once both ends are picked or typed.
+    pub values: Option<Vec<std.time.Date>>
+    /// The first month its calendar shows.
+    pub month: Option<std.time.Date>
+    pub open: Option<bool>
+    pub reason: Reason
+    pub source: Source
+    /// The person tried to close it this way, and it may not be closed so.
+    pub refused: Option<Reason> = .None
+    priv next: DatePicker
+    priv popup: Popup.Change
+    priv picked: Option<Calendar.Change> = .None
+    priv closes_with_values: bool = false
+    priv keeps_typed: bool = false
+    priv takes_focus: bool = false
+    priv settles: Option<bool> = .None
+}
+
+priv struct TypedDate {
+    field: ui.TextField = ui.TextField {}
+    is_typed: bool = false
+    is_wrong: bool = false
+}
+
+/// A field that reads a typed date, and a button that opens a [[Calendar]] beside it. For a range,
+/// give its `calendar` the mode `.Range` and draw a second field. `name` tells it from the window's
+/// others.
+pub struct DatePicker {
+    pub name: str
+    /// The selected dates, the limits and everything else a calendar has, also `disabled` and
+    /// `read_only`. Draw its parts in [[DatePicker.content]] and send their events as `Calendar`.
+    pub calendar: Calendar
+    pub popup: Popup
+    /// Whether picking a date, or the last one of a range, or a preset closes the calendar.
+    pub closes_on_select: bool = true
+    /// The month it opens on while no date is selected, by any of its dates. `.None` is today's.
+    pub opens_on: Option<std.time.Date> = .None
+    priv typed: [TypedDate; 2] = [TypedDate {}, TypedDate {}]
+    priv typed_over: Vec<std.time.Date> = []
+}
+
+/// A date picker with nothing selected. The date in [[std.time.local]] is today's.
+pub fn DatePicker.new(name: str, today: std.time.Date) -> DatePicker {
+    DatePicker {
+        name: name.clone(), calendar: Calendar.new("$name calendar", today)
+        popup: Popup { name: "$name popup", initial_focus: .None }
+    }
+}
+
+/// How to type a date, like "MM/DD/YYYY", for a text beside the field.
+pub fn DatePicker.hint(p: DatePicker) -> str {
+    date_placeholder(p.calendar.locale)
+}
+
+/// Whether nothing is selected, not even the first date of a range.
+pub fn DatePicker.is_empty(p: DatePicker) -> bool {
+    p.calendar.values.is_empty() && p.calendar.anchor is .None
+}
+
+/// Whether a person could pick these dates now, to draw a preset as disabled when they can't.
+pub fn DatePicker.can_select(p: DatePicker, values: [std.time.Date]) -> bool {
+    !p.calendar.disabled && calendar_can_pick(p.calendar, values)
+}
+
+/// What is wrong with a field, for [[Field.check]], or an empty text. What is typed counts once
+/// Enter is pressed or the field is left.
+pub fn DatePicker.problem(p: DatePicker, is_end: bool = false) -> str {
+    let is_blocked = p.selected_at(is_end) is .Some(date) && calendar_blocks(p.calendar, date)
+    if is_blocked || (p.is_typing() && p.typed[field_index(is_end)].is_wrong) { "Enter a valid date." } else { "" }
+}
+
+/// What `event` would change, without changing it.
+pub fn DatePicker.propose(p: DatePicker, move event: DatePicker.Event) -> DatePicker.Change needs { Places } {
+    let change = DatePicker.Change { values: .None, month: .None, open: .None, reason: .Imperative, source: .Programmatic, next: p.clone(), popup: popup_unchanged(p.popup) }
+    match move event {
+        .Popup(event) => {
+            change.popup = p.popup.propose(move event)
+            change.follow_popup()
+        }
+        .Calendar(event) => change.pick(p.calendar.propose(move event))
+        .Field { is_end, edit } => change.type_text(is_end, edit)
+        .Control { is_end, input } => match input.kind {
+            .Focus => change.settles = .Some(is_end)
+            .Key { key: .Down, .. } => {
+                change.popup = p.popup.propose(.Shortcut { id: popup_first_trigger(p.popup) })
+                change.popup.reason = .TriggerPress
+                change.follow_popup()
+            }
+            _ => change.commit(is_end)
+        }
+        .Settled { is_end } => if Places.is_focus_from_keyboard() {
+            let field = p.field(is_end)
+            field.select_all()
+            change.next.typed[field_index(is_end)].field = field
+        }
+        .Clear { source } => {
+            change.take([], .ClearPress, source)
+            change.drop_typed()
+            change.takes_focus = true
+        }
+        .Preset { values, source } => {
+            change.take(values, .PresetPress, source)
+            change.drop_typed()
+            change.reveal(values[0])
+            if p.closes_on_select { change.close(.PresetPress, source) }
+        }
+        .Select { values } => if p.can_select(values) {
+            change.take(values, .Imperative, .Programmatic)
+            if !values.is_empty() { change.reveal(values[0]) }
+        }
+        .Reset { values } => {
+            change.take(values, .Reset, .Programmatic)
+            change.drop_typed()
+        }
+    }
+    change
+}
+
+/// Carries out what [[DatePicker.propose]] returned.
+pub fn DatePicker.apply<Msg>(mut p: DatePicker, move change: DatePicker.Change, mut cmds: ui.Cmds<Msg>, wrap: (move DatePicker.Event) -> Msg) needs { Places } {
+    let before = p.calendar.values.clone()
+    if change.closes_with_values && change.values is .None { change.open = .None }
+    let is_seen = change.values is .Some(_) || change.month is .Some(_) || change.open is .Some(_)
+    let (reason, source) = (change.reason, change.source)
+    p = change.next
+    if change.picked is .Some(proposed) {
+        let picked = proposed
+        picked.values = change.values
+        picked.month = change.month
+        p.calendar.apply(picked, mut cmds)
+    } else {
+        p.calendar.month = .Some(change.month ?? calendar_month(p.calendar))
+        if change.values is .Some(values) { p.calendar.values = values }
+    }
+    if change.keeps_typed { p.typed_over = p.calendar.values.clone() } else if p.calendar.values != before { p.typed = [TypedDate {}, TypedDate {}] }
+    change.popup.open = change.open
+    if change.open == .Some(true) && p.popup.anchor is .Trigger && Places.part_named(p.field_id(false)) is .Some(id) { change.popup.next.anchor = .Part { id } }
+    p.popup.apply(change.popup, mut cmds) { move event => wrap(.Popup(event)) }
+    if change.open == .Some(true) { focus_member(ui.key(p.calendar.name), std.time.format_date(calendar_stop(p.calendar)), mut cmds, source is .Mouse) }
+    if change.takes_focus { focus_field(field_of(p.name, false), mut cmds) }
+    if change.settles is .Some(is_end) { cmds.after(std.time.millis(0), wrap(.Settled { is_end })) }
+    if is_seen { report(reason, source) }
+}
+
+/// [[DatePicker.propose]] and [[DatePicker.apply]] in one, for an app that refuses nothing.
+pub fn DatePicker.on<Msg>(mut p: DatePicker, move event: DatePicker.Event, mut cmds: ui.Cmds<Msg>, wrap: (move DatePicker.Event) -> Msg) -> DatePicker.Change needs { Places } {
+    let change = p.propose(move event)
+    p.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Moves focus to the first field with a problem, or else to the first one.
+pub fn DatePicker.focus<Msg>(p: DatePicker, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    focus_field(field_of(p.name, p.is_end_wrong()), mut cmds)
+}
+
+/// Draws the field for the date, or for the first date of a range. `is_end` draws the one for the
+/// last date. `label` names it for a screen reader, which reads [[DatePicker.hint]] with it.
+pub fn DatePicker.text_field<Msg>(p: DatePicker, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, is_end: bool = false, wrap: (move DatePicker.Event) -> Msg) needs { Places } {
+    let field = p.field(is_end)
+    v.text_field(key, label, field, spec) { move edit => wrap(.Field { is_end, edit }) }
+    Places.name_part(p.field_id(is_end), v.last_id())
+    v.describe_label("$label, ${p.hint()}")
+    if p.calendar.disabled {
+        v.describe(ui.DISABLED, field.value)
+        return
+    }
+    let has_typed = p.is_typing() && p.typed[field_index(is_end)].is_typed
+    let is_open = p.popup.is_open()
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Focus | .Blur => true
+            .Key { key: .Enter, .. } => has_typed
+            .Key { key: .Down, .. } => input.mods.opt && !is_open
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Control { is_end, input })) } else { .Pass }
+    }
+}
+
+/// Makes the part drawn last the button that opens the calendar. A screen reader hears "Choose date"
+/// and the date, until you call `View.describe_label` after it.
+pub fn DatePicker.trigger<Msg>(p: DatePicker, mut v: ui.View<Msg>, wrap: (move DatePicker.Event) -> Msg) needs { Places } {
+    let dates = [format_date(date, .Long, p.calendar.locale) for date in p.calendar.values]
+    v.describe_label(if dates.is_empty() { p.title() } else { "${p.title()}, ${std.text.join(dates, " to ")}" })
+    let popup = Popup { disabled: p.calendar.disabled, ..p.popup.clone() }
+    popup.trigger(mut v) { move event => wrap(.Popup(event)) }
+}
+
+/// Draws the popup while it is open, with the parts of its `calendar` and any presets in it. Call it
+/// as a direct child of [[layers]].
+pub fn DatePicker.content<Msg: std.Storable>(p: DatePicker, mut v: ui.View<Msg>, wrap: (move DatePicker.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let popup = Popup { label: if p.popup.label.is_empty() { p.title() } else { p.popup.label.clone() }, ..p.popup.clone() }
+    popup.content(mut v, { move event => wrap(.Popup(event)) }) { mut v => body(mut v) }
+}
+
+/// Makes the part drawn last the button that clears the dates and focuses the field.
+pub fn DatePicker.clear<Msg>(p: DatePicker, mut v: ui.View<Msg>, wrap: (move DatePicker.Event) -> Msg) {
+    if p.can_select([]) {
+        press_button(mut v, DatePicker.Event.Clear { source: .Mouse }, DatePicker.Event.Clear { source: .Keyboard }, wrap)
+    } else {
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+/// Makes the part drawn last a button that selects `values`, like the last 7 days.
+pub fn DatePicker.preset<Msg>(p: DatePicker, mut v: ui.View<Msg>, values: Vec<std.time.Date>, wrap: (move DatePicker.Event) -> Msg) {
+    v.describe_switch(values == p.calendar.values)
+    if p.can_select(values) {
+        press_button(mut v, DatePicker.Event.Preset { values: values.clone(), source: .Mouse }, DatePicker.Event.Preset { values: values.clone(), source: .Keyboard }, wrap)
+    } else {
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+priv fn field_index(is_end: bool) -> u64 {
+    if is_end { 1 } else { 0 }
+}
+
+priv fn field_of(name: str, is_end: bool) -> str {
+    if is_end { "$name end" } else { "$name start" }
+}
+
+priv fn DatePicker.field_id(p: DatePicker, is_end: bool) -> ui.Id {
+    field_name(field_of(p.name, is_end))
+}
+
+priv fn DatePicker.title(p: DatePicker) -> str {
+    if p.calendar.mode is .Range { "Choose dates" } else { "Choose date" }
+}
+
+priv fn DatePicker.is_typing(p: DatePicker) -> bool {
+    p.typed_over == p.calendar.values
+}
+
+priv fn DatePicker.is_end_wrong(p: DatePicker) -> bool {
+    p.problem().is_empty() && !p.problem(true).is_empty()
+}
+
+priv fn DatePicker.selected_at(p: DatePicker, is_end: bool) -> Option<std.time.Date> {
+    let at = field_index(is_end)
+    if at < p.calendar.values.len() { .Some(p.calendar.values[at]) } else { .None }
+}
+
+priv fn DatePicker.date_at(p: DatePicker, is_end: bool) -> Option<std.time.Date> {
+    if p.calendar.anchor is .None { return p.selected_at(is_end) }
+    if is_end { .None } else { p.calendar.anchor }
+}
+
+priv fn DatePicker.field(p: DatePicker, is_end: bool) -> ui.TextField {
+    let typed = p.typed[field_index(is_end)].clone()
+    typed.field.read_only = p.calendar.read_only
+    let text = if p.date_at(is_end) is .Some(date) { format_date(date, .Numeric, p.calendar.locale) } else { "" }
+    if !(p.is_typing() && typed.is_typed) && typed.field.value != text { typed.field.set(text) }
+    typed.field
+}
+
+priv fn DatePicker.read(p: DatePicker, is_end: bool) -> Option<Option<std.time.Date>> {
+    if !p.typed[field_index(is_end)].is_typed { return .Some(p.date_at(is_end)) }
+    let text = p.typed[field_index(is_end)].field.value.clone()
+    if text.trim().is_empty() { return .Some(.None) }
+    let date = parse_date(text, p.calendar.today, p.calendar.locale)
+    if date is .None { .None } else { .Some(date) }
+}
+
+priv fn DatePicker.month_to_open(p: DatePicker) -> std.time.Date {
+    let c = p.calendar.clone()
+    if c.values.is_empty() { start_of_month(p.opens_on ?? calendar_kept(c, c.today)) } else { calendar_month_showing(c, calendar_kept(c, c.values[0])) }
+}
+
+priv fn DatePicker.Change.follow_popup(mut c: DatePicker.Change) {
+    c.open = c.popup.open
+    c.reason = c.popup.reason
+    c.source = c.popup.source
+    c.refused = c.popup.refused
+    if c.open != .Some(true) { return }
+    let month = c.next.month_to_open()
+    if c.next.calendar.month is .None && c.next.calendar.values.is_empty() { c.next.calendar.month = .Some(month) } else if month != calendar_month(c.next.calendar) { c.month = .Some(month) }
+}
+
+priv fn DatePicker.Change.pick(mut c: DatePicker.Change, picked: Calendar.Change) needs { Places } {
+    c.values = picked.values.clone()
+    c.month = picked.month
+    c.reason = picked.reason
+    c.source = picked.source
+    if picked.completes && c.next.closes_on_select {
+        c.close(.ItemPress, picked.source)
+        c.closes_with_values = picked.values is .Some(_)
+    }
+    c.picked = .Some(picked.clone())
+}
+
+priv fn DatePicker.Change.close(mut c: DatePicker.Change, reason: Reason, source: Source) needs { Places } {
+    c.popup = c.next.popup.propose(.Close { value: "", source })
+    c.popup.reason = reason
+    c.open = c.popup.open
+}
+
+priv fn DatePicker.Change.take(mut c: DatePicker.Change, values: [std.time.Date], reason: Reason, source: Source) {
+    c.next.calendar.anchor = .None
+    c.next.calendar.range_goal = .None
+    c.reason = reason
+    c.source = source
+    if values != c.next.calendar.values { c.values = .Some(values.to_vec()) }
+}
+
+priv fn DatePicker.Change.reveal(mut c: DatePicker.Change, date: std.time.Date) {
+    let month = calendar_month_showing(c.next.calendar, date)
+    if month != calendar_month(c.next.calendar) { c.month = .Some(month) }
+}
+
+priv fn DatePicker.Change.drop_typed(mut c: DatePicker.Change) {
+    c.next.typed = [TypedDate {}, TypedDate {}]
+}
+
+priv fn DatePicker.Change.type_text(mut c: DatePicker.Change, is_end: bool, edit: ui.FieldChange) {
+    let field = c.next.field(is_end)
+    let has_changed = field.apply_change(edit) is .Changed
+    if has_changed {
+        if !c.next.is_typing() { c.drop_typed() }
+        c.next.typed_over = c.next.calendar.values.clone()
+        c.next.typed[field_index(is_end)].is_typed = true
+    }
+    c.next.typed[field_index(is_end)].field = field
+}
+
+priv fn DatePicker.Change.commit(mut c: DatePicker.Change, is_end: bool) {
+    let p = c.next.clone()
+    if !p.is_typing() || !p.typed[field_index(is_end)].is_typed { return }
+    let is_range = p.calendar.mode is .Range
+    let typed = p.read(is_end)
+    let start = p.read(false)
+    let end: Option<Option<std.time.Date>> = if is_range { p.read(true) } else { .Some(.None) }
+    let dates: Vec<std.time.Date> = []
+    for read in [start, end] { if read is .Some(.Some(date)) { dates.push(date) } }
+    let can_pick = if typed is .Some(read) { !(read is .Some(date) && calendar_blocks(p.calendar, date)) } else { false }
+    if !can_pick || (dates.len() == 2 && (dates[0] > dates[1] || calendar_range_to(p.calendar, dates[0], dates[1]) is .None)) {
+        c.next.typed[field_index(is_end)].is_wrong = true
+        return
+    }
+    if typed is .Some(.Some(date)) { c.reveal(date) }
+    let is_waiting = is_range && dates.len() < 2 && !(start == .Some(.None) && end == .Some(.None))
+    if !is_waiting {
+        c.take(dates, .InputCommit, .Keyboard)
+        c.drop_typed()
+        return
+    }
+    c.take([], .InputCommit, .Keyboard)
+    c.next.calendar.anchor = start ?? .None
+    c.keeps_typed = true
+    c.keep_text(false, start)
+    c.keep_text(true, end)
+    c.next.typed[field_index(is_end)].is_wrong = false
+}
+
+priv fn DatePicker.Change.keep_text(mut c: DatePicker.Change, is_end: bool, read: Option<Option<std.time.Date>>) {
+    let typed = c.next.typed[field_index(is_end)].clone()
+    typed.is_typed = true
+    if read is .Some(date) {
+        let text = if date is .Some(found) { format_date(found, .Numeric, c.next.calendar.locale) } else { "" }
+        if typed.field.value != text { typed.field.set(text) }
+    }
+    c.next.typed[field_index(is_end)] = typed
+}

@@ -1,0 +1,318 @@
+case picking a date
+do 1192 press trigger
+is day:26-10-16 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1395 key ArrowRight
+is day:26-10-17 ring | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | -
+do 1447 key Enter
+is trigger ring | 10/17/2026 | - | MM/DD/YYYY | Choose date, Saturday, October 17, 2026 | - | - | - | - | can clear | value 26-10-17 item-press; close item-press
+do 1511 key Enter
+is day:26-10-17 ring | 10/17/2026 | - | MM/DD/YYYY | Choose date, Saturday, October 17, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-17 | not chosen | can clear | open trigger-press
+do 1561 press day:26-10-22
+is trigger | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | - | - | - | - | can clear | value 26-10-22 item-press; close item-press
+do 1626 press trigger
+is day:26-10-22 | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-22 | not chosen | can clear | open trigger-press
+do 1679 press day:26-10-22
+is trigger | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | - | - | - | - | can clear | close item-press
+do 1725 press trigger
+is day:26-10-22 | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-22 | not chosen | can clear | open trigger-press
+do 1776 press trigger
+is trigger | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | - | - | - | - | can clear | close trigger-press
+case it stays open after a pick
+set values 2026-10-20
+set closeOnSelect false
+do 1253 press 150,72
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1352 type x
+is field | 10/20/2026x | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1411 press trigger
+is day:26-10-20 | 10/20/2026x wrong | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | open trigger-press
+do 1532 press day:26-10-22
+is day:26-10-22 | 10/22/2026 | - | MM/DD/YYYY | Choose date, Thursday, October 22, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-22 | not chosen | can clear | value 26-10-22 item-press
+do 1592 press day:26-10-20
+is day:26-10-20 | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | value 26-10-20 item-press
+do 1642 press preset
+is preset | 12/25/2026 | - | MM/DD/YYYY | Choose date, Friday, December 25, 2026 | Choose date 40,88,420,270 | December 2026 | 26-12-25 | chosen | can clear | value 26-12-25 preset-press; month 26-12 preset-press
+case the keyboard opens it from the field
+set values 2026-10-20
+do 1308 press before
+is before | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1427 key Tab
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1474 key Alt+ArrowDown
+is day:26-10-20 ring | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | open trigger-press
+do 1542 key ArrowDown
+is day:26-10-27 ring | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | -
+do 1592 key Escape
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | close escape-key
+do 1639 key Enter
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1690 key Tab
+is clear ring | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1738 key Escape
+is clear ring | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+case a press beside it
+do 1172 press trigger
+is day:26-10-16 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1334 press next
+is next | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | November 2026 | none | not chosen | nothing to clear | month 26-11 next-press
+do 1401 press 500,400
+is trigger | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | close outside-press
+do 1451 press trigger
+is day:26-10-16 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press; month 26-10 imperative
+do 1517 press field
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | close outside-press
+do 1566 key ArrowDown
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+case without a date it opens on its first month
+set defaultMonth 2027-03
+do 1170 press trigger
+is day:27-03-01 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | March 2027 | none | not chosen | nothing to clear | open trigger-press
+do 1332 press next
+is next | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | April 2027 | none | not chosen | nothing to clear | month 27-04 next-press
+do 1399 press 500,400
+is trigger | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | close outside-press
+do 1448 press trigger
+is day:27-03-01 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | March 2027 | none | not chosen | nothing to clear | open trigger-press; month 27-03 imperative
+case without a date it opens on the first month that can be picked
+set min 2027-01-10
+do 1211 press trigger
+is day:27-01-10 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | January 2027 | none | not chosen disabled | nothing to clear | open trigger-press
+do 1366 key Escape
+is trigger ring | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | close escape-key
+do 1430 press field
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1487 type 1/9/27
+is field | 1/9/27 | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1546 key Enter
+is field | 1/9/27 wrong | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+case clearing
+set values 2026-10-20
+do 1166 press clear
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | value none clear-press
+do 1296 type x
+is field | x | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1349 press clear
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1411 press before
+is before | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+case read only
+set readOnly true
+set values 2026-10-20
+do 1246 press field
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear disabled | -
+do 1369 type x
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear disabled | -
+do 1427 press clear
+is - | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear disabled | -
+do 1477 press trigger
+is day:26-10-20 | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen disabled | can clear disabled | open trigger-press
+do 1559 press day:26-10-22
+is day:26-10-22 | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen disabled | can clear disabled | -
+do 1609 press preset
+is popup | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen disabled | can clear disabled | -
+case disabled
+set disabled true
+set values 2026-10-20
+do 1243 press field
+is - | 10/20/2026 disabled | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 disabled | - | - | - | - | can clear disabled | -
+do 1360 press trigger
+is - | 10/20/2026 disabled | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 disabled | - | - | - | - | can clear disabled | -
+do 1424 press before
+is before | 10/20/2026 disabled | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 disabled | - | - | - | - | can clear disabled | -
+do 1475 key Tab
+is after | 10/20/2026 disabled | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 disabled | - | - | - | - | can clear disabled | -
+case a selected date that can't be picked
+set values 2026-10-20
+set max 2026-09-15
+do 1211 press trigger
+is day:26-09-01 | 10/20/2026 wrong | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | September 2026 | none | not chosen disabled | can clear | open trigger-press; month 26-09 imperative
+case your code selects
+set values 2026-10-20
+set max 2027-01-10
+do 1209 press 150,72
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1289 type x
+is field | 10/20/2026x | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1339 select 2026-12-01
+is field | 12/01/2026 | - | MM/DD/YYYY | Choose date, Tuesday, December 1, 2026 | - | - | - | - | can clear | value 26-12-01 imperative; month 26-12 imperative
+do 1385 select 2027-02-01
+is field | 12/01/2026 | - | MM/DD/YYYY | Choose date, Tuesday, December 1, 2026 | - | - | - | - | can clear | -
+do 1435 press trigger
+is day:26-12-01 | 12/01/2026 | - | MM/DD/YYYY | Choose date, Tuesday, December 1, 2026 | Choose date 40,88,420,270 | December 2026 | 26-12-01 | not chosen | can clear | open trigger-press
+do 1535 press 500,400
+is trigger | 12/01/2026 | - | MM/DD/YYYY | Choose date, Tuesday, December 1, 2026 | - | - | - | - | can clear | close outside-press
+do 1584 select 
+is trigger | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | value none imperative
+case your code writes the dates
+set mode range
+set values 2026-10-05,2026-10-07
+do 1235 press before
+is before | 10/05/2026 | 10/07/2026 | MM/DD/YYYY | Choose dates, Monday, October 5, 2026 to Wednesday, October 7, 2026 | - | - | - | - | can clear | -
+do 1352 key Tab
+is field | 10/05/2026 | 10/07/2026 | MM/DD/YYYY | Choose dates, Monday, October 5, 2026 to Wednesday, October 7, 2026 | - | - | - | - | can clear | -
+do 1403 type x
+is field | x | 10/07/2026 | MM/DD/YYYY | Choose dates, Monday, October 5, 2026 to Wednesday, October 7, 2026 | - | - | - | - | can clear | -
+do 1458 key Tab
+is end | x wrong | 10/07/2026 | MM/DD/YYYY | Choose dates, Monday, October 5, 2026 to Wednesday, October 7, 2026 | - | - | - | - | can clear | -
+do 1516 give 2026-10-20,2026-10-23
+is end | 10/20/2026 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1566 key Backspace
+is end | 10/20/2026 | 10/23/202 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+case the form goes back
+set values 2026-10-20
+do 1177 press 150,72
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1282 type x
+is field | 10/20/2026x | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1336 key Enter
+is field | 10/20/2026x wrong | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1398 reset
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+case both ends typed
+set mode range
+do 1228 press field
+is field | empty | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1354 type x
+is field | x | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1411 key Enter
+is field | x wrong | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1462 key Backspace
+is field | empty wrong | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1513 type 10/20/26
+is field | 10/20/26 wrong | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1577 key Tab
+is end | 10/20/2026 | empty | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1629 type 10/18/26
+is end | 10/20/2026 | 10/18/26 | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1675 key Enter
+is end | 10/20/2026 | 10/18/26 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1725 key Backspace
+is end | 10/20/2026 | 10/18/2 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1775 key Backspace
+is end | 10/20/2026 | 10/18/ wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1826 type 26
+is end | 10/20/2026 | 10/18/26 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1878 type 9
+is end | 10/20/2026 | 10/18/269 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1925 key Enter
+is end | 10/20/2026 | 10/18/269 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 1975 press before
+is before | 10/20/2026 | 10/18/269 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+do 2025 send form
+is end | 10/20/2026 | 10/18/269 wrong | MM/DD/YYYY | Choose dates | - | - | - | - | can clear | -
+case one end typed again
+set mode range
+set values 2026-10-20,2026-10-23
+set maxDays 4
+do 1225 press before
+is before | 10/20/2026 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1343 key Tab
+is field | 10/20/2026 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1393 type 11/1/26
+is field | 11/1/26 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1449 key Tab
+is end | 11/1/26 wrong | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1512 type 11/5/26
+is end | 11/1/26 wrong | 11/5/26 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1573 key Enter
+is end | 11/1/26 wrong | 11/5/26 wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1623 key Backspace
+is end | 11/1/26 wrong | 11/5/2 wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1674 key Backspace
+is end | 11/1/26 wrong | 11/5/ wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1722 key Backspace
+is end | 11/1/26 wrong | 11/5 wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1773 key Backspace
+is end | 11/1/26 wrong | 11/ wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1825 type 4/26
+is end | 11/1/26 wrong | 11/4/26 wrong | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1875 key Enter
+is end | 11/01/2026 | 11/04/2026 | MM/DD/YYYY | Choose dates, Sunday, November 1, 2026 to Wednesday, November 4, 2026 | - | - | - | - | can clear | value 26-11-01+26-11-04 input-commit; month 26-11 input-commit
+case one end emptied
+set mode range
+set values 2026-10-20,2026-10-23
+do 1167 press before
+is before | 10/20/2026 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1306 key Tab
+is field | 10/20/2026 | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1357 key Backspace
+is field | empty | 10/23/2026 | MM/DD/YYYY | Choose dates, Tuesday, October 20, 2026 to Friday, October 23, 2026 | - | - | - | - | can clear | -
+do 1407 key Enter
+is field | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | value none input-commit
+do 1456 press before
+is before | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1521 press trigger
+is day:26-10-16 | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | Choose dates 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1590 key Escape
+is trigger ring | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | close escape-key
+do 1653 press end
+is end | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1703 key Tab
+is clear ring | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1753 key Shift+Tab
+is end | empty | 10/23/2026 | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1803 key Backspace
+is end | empty | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1853 key Enter
+is end | empty | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | -
+do 1903 press trigger
+is day:26-10-16 | empty | empty | MM/DD/YYYY | Choose dates | Choose dates 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1954 press day:26-10-22
+is day:26-10-22 | 10/22/2026 | empty | MM/DD/YYYY | Choose dates | Choose dates 40,88,420,270 | October 2026 | 26-10-22 | not chosen | can clear | -
+case a range's preset
+set mode range
+do 1183 press trigger
+is day:26-10-16 | empty | empty | MM/DD/YYYY | Choose dates | Choose dates 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1340 press day:26-10-22
+is day:26-10-22 | 10/22/2026 | empty | MM/DD/YYYY | Choose dates | Choose dates 40,88,420,270 | October 2026 | 26-10-22 | not chosen | can clear | -
+do 1404 press preset
+is trigger | 10/10/2026 | 10/16/2026 | MM/DD/YYYY | Choose dates, Saturday, October 10, 2026 to Friday, October 16, 2026 | - | - | - | - | can clear | value 26-10-10+26-10-16 preset-press; close preset-press
+do 1469 press trigger
+is day:26-10-10 | 10/10/2026 | 10/16/2026 | MM/DD/YYYY | Choose dates, Saturday, October 10, 2026 to Friday, October 16, 2026 | Choose dates 40,88,420,270 | October 2026 | 26-10-10..26-10-16 | chosen | can clear | open trigger-press
+do 1534 press day:26-10-22
+is day:26-10-22 | 10/22/2026 | empty | MM/DD/YYYY | Choose dates, Saturday, October 10, 2026 to Friday, October 16, 2026 | Choose dates 40,88,420,270 | October 2026 | 26-10-22 | chosen | can clear | -
+do 1584 press clear
+is field | empty | empty | MM/DD/YYYY | Choose dates | - | - | - | - | nothing to clear | close outside-press; value none clear-press
+case a refused date
+set values 2026-10-20
+set refuse value
+do 1283 press 150,72
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1342 type x
+is field | 10/20/2026x | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1399 select 2026-10-21
+is field | 10/20/2026x | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | value 26-10-21 imperative
+do 1450 press trigger
+is day:26-10-20 | 10/20/2026x wrong | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | open trigger-press
+do 1549 press day:26-10-22
+is day:26-10-22 | 10/20/2026x wrong | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | Choose date 40,88,420,270 | October 2026 | 26-10-20 | not chosen | can clear | value 26-10-22 item-press
+do 1598 press preset
+is trigger | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | value 26-12-25 preset-press; month 26-12 preset-press; close preset-press
+do 1664 press before
+is before | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1714 key Tab
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1765 type 11/3/26
+is field | 11/3/26 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | -
+do 1814 key Enter
+is field | 10/20/2026 | - | MM/DD/YYYY | Choose date, Tuesday, October 20, 2026 | - | - | - | - | can clear | value 26-11-03 input-commit; month 26-11 input-commit
+case a month that may not turn
+set refuse month
+do 1247 press field
+is field | empty | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1341 type 12/3/26
+is field | 12/3/26 | - | MM/DD/YYYY | Choose date | - | - | - | - | nothing to clear | -
+do 1399 key Enter
+is field | 12/03/2026 | - | MM/DD/YYYY | Choose date, Thursday, December 3, 2026 | - | - | - | - | can clear | value 26-12-03 input-commit; month 26-12 input-commit
+do 1465 press trigger
+is day:26-10-16 | 12/03/2026 | - | MM/DD/YYYY | Choose date, Thursday, December 3, 2026 | Choose date 40,88,420,270 | October 2026 | none | not chosen | can clear | open trigger-press; month 26-12 imperative
+do 1548 press next
+is next | 12/03/2026 | - | MM/DD/YYYY | Choose date, Thursday, December 3, 2026 | Choose date 40,88,420,270 | October 2026 | none | not chosen | can clear | month 26-11 next-press
+case a screen reader presses the button
+do 1281 activate trigger
+is day:26-10-16 ring | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+case its field goes away
+do 1163 press trigger
+is day:26-10-16 | empty | - | MM/DD/YYYY | Choose date | Choose date 40,88,420,270 | October 2026 | none | not chosen | nothing to clear | open trigger-press
+do 1281 gone field
+is day:26-10-16 | - | - | MM/DD/YYYY | Choose date | Choose date 212,84,420,270 | October 2026 | none | not chosen | nothing to clear | -

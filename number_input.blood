@@ -194,7 +194,7 @@ priv fn NumberInput.join_groups(mut n: NumberInput, caret: Option<Caret>) {
     n.show()
     let .Some(at) = caret else { return }
     let (before, through) = (grouped[0..at.start()].clone(), grouped[0..at.end()].clone())
-    n.field.select(before.replace(n.format.group, "").len(), through.replace(n.format.group, "").len())
+    n.field.select(before.replace(n.format.signs.group, "").len(), through.replace(n.format.signs.group, "").len())
 }
 
 priv fn NumberInput.typed(n: NumberInput) -> Option<f64> {

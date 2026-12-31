@@ -9,7 +9,30 @@ priv const CONVERTIBLE_SLATE_MODE: i32 = 0x2003
 priv const SYSTEM_DOCKED: i32 = 0x2004
 priv const NO_SENSOR_NOT_SUPPORTED_OR_LAPTOP: u32 = 0xb0
 
-/// The functions of Windows that [[Live]] calls.
+priv const MOST_UNITS: u64 = 256
+priv const LONG_DATE: u32 = 0x20
+priv const SHORT_DATE: u32 = 0x1F
+priv const YEAR_AND_MONTH: u32 = 0x1006
+priv const TIME: u32 = 0x1003
+priv const AM: u32 = 0x28
+priv const PM: u32 = 0x29
+priv const WEEKDAY: u32 = 0x2A
+priv const SHORT_WEEKDAY: u32 = 0x31
+priv const SHORTEST_WEEKDAY: u32 = 0x60
+priv const MONTH: u32 = 0x38
+priv const SHORT_MONTH: u32 = 0x44
+priv const BESIDE_DAY: u32 = 0x10000000
+priv const FIRST_DAY_OF_WEEK: u32 = 0x100C
+priv const DECIMAL: u32 = 0x0E
+priv const GROUP: u32 = 0x0F
+priv const READING_LAYOUT: u32 = 0x70
+priv const GROUP_SIZES: u32 = 0x10
+priv const DIGITS: u32 = 0x13
+priv const DIGIT_CHOICE: u32 = 0x1014
+priv const PERCENT_PLACE: u32 = 0x75
+priv const CURRENCY_PLACE: u32 = 0x1B
+
+/// The functions of Windows that [[Live]] and [[locale]] call.
 pub extern service Api {
     @target(os = "windows")
     fn appearance(@ptr mut words: [u32], cap: u32) -> u32 = "blood_win_system_appearance"
@@ -17,6 +40,10 @@ pub extern service Api {
     fn metric(index: i32) -> i32 = "GetSystemMetrics"
     @target(os = "windows")
     fn rotation(mut state: u32) -> i32 = "GetAutoRotationState"
+    @target(os = "windows")
+    fn user_language(@ptr mut name: [u16], cap: i32) -> i32 = "GetUserDefaultLocaleName"
+    @target(os = "windows")
+    fn language_text(@ptr name: [u16], kind: u32, @ptr mut text: [u16], cap: i32) -> i32 = "GetLocaleInfoEx"
 }
 
 /// Answers [[sinew.System]] from the settings of Windows. Provide [[Api]] and this inside
@@ -44,6 +71,71 @@ pub layer Live: sinew.System needs { Api } {
             any_pointer, any_hover
         }
     }
+}
+
+/// How Windows writes dates, times and numbers in the language with this tag, like "de-DE". Without
+/// one, in the regional format the person set, their own changes to it included. English where
+/// Windows doesn't answer, and on other systems.
+pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
+    let english = sinew.Locale {}
+    if !(std.os.target() is .Windows) { return english }
+    let name = std.utf16.utf8_to_utf16(tag)
+    name.push(0)
+    if tag.is_empty() {
+        name = [0u16 for _ in 0..MOST_UNITS]
+        let _ = Api.user_language(mut name, MOST_UNITS.to_i32())
+    }
+    let long_date = told(name, LONG_DATE, english.long_date)
+    if !long_date.contains("ddd") { long_date = "$long_date dddd" }
+    let sizes = told(name, GROUP_SIZES, "3")
+    let months = names(name, MONTH, english.months)
+    let short_months = names(name, SHORT_MONTH, english.short_months)
+    if short_months[0] == "1" { short_months = months.clone() }
+    sinew.Locale {
+        tag: text_of(name)
+        is_right_to_left: told(name, READING_LAYOUT, "0") == "1"
+        numbers: sinew.NumberSigns {
+            decimal: told(name, DECIMAL, english.numbers.decimal)
+            group: told(name, GROUP, english.numbers.group)
+            group_size: if sizes.contains("2") { 2 } else { 3 }
+            digits: if told(name, DIGIT_CHOICE, "1") == "1" { english.numbers.digits.clone() } else { told(name, DIGITS, english.numbers.digits) }
+            percent: match told(name, PERCENT_PLACE, "1") { "0" => .AfterWithSpace, "2" => .Before, "3" => .BeforeWithSpace, _ => .After }
+            currency: match told(name, CURRENCY_PLACE, "0") { "1" => .After, "2" => .BeforeWithSpace, "3" => .AfterWithSpace, _ => .Before }
+        }
+        months_beside_day: names(name, MONTH | BESIDE_DAY, months)
+        short_months_beside_day: if short_months == months { months.clone() } else { names(name, SHORT_MONTH | BESIDE_DAY, short_months) }
+        months
+        short_months
+        weekdays: names(name, WEEKDAY, english.weekdays)
+        short_weekdays: names(name, SHORT_WEEKDAY, english.short_weekdays)
+        shortest_weekdays: names(name, SHORTEST_WEEKDAY, english.short_weekdays)
+        week_starts_on: match told(name, FIRST_DAY_OF_WEEK, "6") { "0" => .Mon, "1" => .Tue, "2" => .Wed, "3" => .Thu, "4" => .Fri, "5" => .Sat, _ => .Sun }
+        numeric_date: told(name, SHORT_DATE, english.numeric_date)
+        long_date
+        year_and_month: told(name, YEAR_AND_MONTH, english.year_and_month)
+        time: told(name, TIME, english.time)
+        before_time: " "
+        am: told(name, AM, english.am)
+        pm: told(name, PM, english.pm)
+        ..english
+    }
+}
+
+priv fn names(language: [u16], first: u32, usual: [str]) -> Vec<str> needs { Api } {
+    [told(language, first + at.to_u32(), usual[at]) for at in 0..usual.len()]
+}
+
+priv fn told(language: [u16], kind: u32, usual: str) -> str needs { Api } {
+    let text = [0u16 for _ in 0..MOST_UNITS]
+    let _ = Api.language_text(language, kind, mut text, MOST_UNITS.to_i32())
+    let answer = text_of(text)
+    if answer.is_empty() { usual.clone() } else { answer }
+}
+
+priv fn text_of(units: [u16]) -> str {
+    let end: u64 = 0
+    while units[end] != 0 { end += 1 }
+    std.utf16.utf16_to_utf8_lossy(units[0..end])
 }
 
 priv fn appearance() -> u32 needs { Api } {
