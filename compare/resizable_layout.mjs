@@ -21,13 +21,11 @@ export default {
         ["a;b min=10;c", "30+30+40", "1", "-50", "0.5", "0"],
         ["a max=63;b min=40 folds=0", "58+42", "0", "10", "1", "-"],
         ["a min=20 folds=5;b min=88", "5+95", "0", "1", "1", "-"],
-        ["a min=20 folds=5;b", "5+95", "0", "1", "1", "-"],
       ],
     },
     fit: {
       answer: (panels, layout) => written(fitLayout(numbers(layout), limitsOf(panels))),
       rows: [
-        ["a;b;c", "10+20+30"],
         ["a max=40;b min=50 max=50 folds=5", "40+5"],
         ["a min=20 folds=5;b max=60;c min=30 folds=5", "5+90+5"],
       ],

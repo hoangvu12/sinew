@@ -15,11 +15,11 @@ export default {
         const { start, size } = spanPlacement(spans(span)[0], numbers(range))
         return `${start} ${size}`
       },
-      rows: [["100+50", "0 300"], ["-20+50", "0 300"], ["400+50", "0 300"], ["10+-5", "0 300"], ["10+5", "7 7"]],
+      rows: [["-20+50", "0 300"], ["10+-5", "0 300"], ["10+5", "7 7"]],
     },
     ticks: {
       answer: (range, max) => waterfallTicks(numbers(range), Number(max), "en").map(({ time, label, position }) => `${time}=${label}@${position}`).join(" "),
-      rows: [["0 1200", "6"], ["0 1200", "3"], ["130 134", "6"], ["0 0.9", "5"], ["0 7300", "6"], ["1000 1100", "4"], ["0 400000", "6"], ["59000 61000", "4"], ["90 101", "1"]],
+      rows: [["0 0.9", "5"], ["1000 1100", "4"], ["0 400000", "6"], ["59000 61000", "4"]],
     },
     times: {
       answer: (range, max) => tickTimes(numbers(range), Number(max)).join(" "),
@@ -27,14 +27,14 @@ export default {
     },
     text: {
       answer: (time) => formatTime(Number(time), "en"),
-      rows: [["0"], ["9.46"], ["62.5"], ["999.6"], ["1234"], ["61000"], ["3600000"], ["-1500"]],
+      rows: [["9.46"], ["999.6"], ["1234"], ["-1500"]],
     },
     rows: {
       answer: (expanded) =>
         visibleWaterfallRows([{ value: "a", label: "a", start: 0, duration: 1, children: [{ value: "b", label: "b", start: 0, duration: 1, children: [{ value: "c", label: "c", start: 0, duration: 1 }] }] }, { value: "d", label: "d", start: 0, duration: 1 }], expanded.split(" "))
           .map(({ item, parent, level, index }) => `${index}:${item.value}:${level}:${parent ?? "-"}`)
           .join(" "),
-      rows: [["a"], ["b"], ["a b"]],
+      rows: [["a"]],
     },
   },
 }

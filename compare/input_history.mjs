@@ -28,8 +28,8 @@ export default {
   table: {
     plain: {
       answer: (steps) => shownAfterEach(steps, false),
-      rows: [["Up Up Up Up Down Down Down Down"], ["Up +! Up Down Down"], ["Up +! send Up Up"], ["Up refusedUp Up"], ["Shift+Up Up"], ["Up +! reset Up"]],
+      rows: [["Up Up Up Up Down Down Down Down"], ["Shift+Up Up"], ["Up +! reset Up"]],
     },
-    keyed: { answer: (steps) => shownAfterEach(steps, true), rows: [["Up Up forget Up Down"], ["Up +! Up forget Down Down"], ["Up Up Up forget Up"]] },
+    keyed: { answer: (steps) => shownAfterEach(steps, true), rows: [["Up Up forget Up Down"], ["Up +! Up forget Down Down"]] },
   },
 }

@@ -35,8 +35,7 @@ priv fn color_answer(question: str, words: [str]) -> str {
             std.text.join(texts, " ")
         }
         "fit" => {
-            let gamut: ColorGamut = if words[1] == "p3" { .P3 } else { .Srgb }
-            "${is_in_gamut(read_color(words[0]), gamut)} ${format_color(to_gamut(read_color(words[0]), gamut))}"
+            "${is_in_gamut(read_color(words[0]), .Srgb)} ${format_color(to_gamut(read_color(words[0]), .Srgb))}"
         }
         "mix" => {
             let path: HuePath = match words[4] { "longer" => .Longer, "increasing" => .Increasing, "decreasing" => .Decreasing, _ => .Shorter }

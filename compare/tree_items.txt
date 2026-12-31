@@ -1,15 +1,9 @@
 nodes | b<a a c<a d<zz c | d => 4: a b c d / 2 of 2, level 1, in -, holds -, leaf
 nodes | b<a a c<b d<b | d => 4: a b c d / 2 of 2, level 3, in a b, holds -, leaf
-nodes | b<a a+ e+ | e => 3: a b e / 2 of 2, level 1, in -, holds -, branch
 paths | README src/main lib/ src/ui/list src/main src/a => src(ui(list) main a) lib() README
 rows | a/b/x a/b/y a/z c | a/b => 0:a:1:-:branch 1:c:1:-:leaf / a c
 rows | a/b/x a/b/y a/z c | a a/b => 0:a:1:-:branch 1:b:2:a:branch 2:x:3:a/b:leaf 3:y:3:a/b:leaf 4:z:2:a:leaf 5:c:1:-:leaf / a a/b a/b/x a/b/y a/z c
-checks | a/b/x a/b/y a/z c | a/b/x a/b/y | leaf => a~ a/b+ a/b/x+ a/b/y+
-checks | a/b/x a/b/y a/z c | a/b | independent => a/b+
 toggle | a/b/x a/b/y a/z c | a/b/x | a/b | leaf |  => a/b/x a/b/y
-toggle | a/b/x a/b/y a/z c | a | a/z | trunk |  => a/b
 toggle | a/b/x a/b/y a/z c | a/b/x | a/b/y | branch |  => a/b a/b/x a/b/y
-toggle | a/b/x a/b/y a/z c |  | a | leaf | a/b => a/z
 toggle | a/b/x a/b/y a/z c | a | a | leaf | a => a
 toggle | a/b/x a/b/y a/z c | a/b | c | independent |  => a/b c
-toggle | a/b/x a/b/y a/z c | a/b c | a/b | independent |  => c

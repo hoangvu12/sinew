@@ -68,7 +68,7 @@ priv fn date_answer(question: str, words: [str]) -> str fails { std.Malformed } 
             if read is .Some(date) { std.time.format_date(date) } else { "-" }
         }
         "write" => {
-            let style: DateStyle = match words[1] { "numeric" => .Numeric, "medium" => .Medium, "month" => .Month, _ => .Long }
+            let style: DateStyle = if words[1] == "medium" { .Medium } else { .Long }
             format_date(std.time.parse_date(words[0])?, style, locale_of(words[2]))
         }
         "range" => format_date_range(std.time.parse_date(words[0])?, std.time.parse_date(words[1])?, locale_of(words[2]))

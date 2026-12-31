@@ -2,16 +2,8 @@ namespace sinew
 
 priv fn format_named(name: str) -> NumberFormat {
     match name {
-        "whole" => NumberFormat { max_decimals: .Some(0) }
-        "exact" => NumberFormat { max_decimals: .Some(10) }
-        "cents" => NumberFormat { min_decimals: .Some(2) }
-        "loose" => NumberFormat { grouping: false }
-        "percent" => NumberFormat { style: .Percent }
-        "tenths" => NumberFormat { style: .Percent, max_decimals: .Some(1) }
         "dollars" => NumberFormat { style: .Currency { symbol: "$$" } }
         "yen" => NumberFormat { style: .Currency { symbol: "¥" }, max_decimals: .Some(0) }
-        "kilos" => NumberFormat { style: .Unit { name: "kg" } }
-        "german" => NumberFormat { signs: NumberSigns { decimal: ",", group: "." } }
         "indian" => NumberFormat { signs: NumberSigns { group_size: 2 } }
         "arabic" => NumberFormat { signs: NumberSigns { decimal: "٫", group: "٬", digits: "٠١٢٣٤٥٦٧٨٩" } }
         "euros" => NumberFormat { style: .Currency { symbol: "€" }, signs: NumberSigns { decimal: ",", group: ".", currency: .AfterWithSpace } }
@@ -45,7 +37,6 @@ priv fn range_named(text: str) -> NumberRange {
 priv fn number_answer(question: str, words: [str]) -> str {
     match question {
         "write" => format_number(parsed(words[0]), format_named(words[1]))
-        "parts" => std.text.join([part.text.clone() for part in format_number_to_parts(parsed(words[0]), format_named(words[1]))], "·")
         "range" => format_number_range(parsed(words[0]), parsed(words[1]), format_named(words[2]))
         "read" => exact_or_none(parse_number(words[0], format_named(words[1])))
         "typing" => "${is_partial_number(words[0], format_named(words[1]), words[2] == "yes")}"

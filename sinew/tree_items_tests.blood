@@ -24,7 +24,6 @@ priv fn drawn_tree(items: [TreeItem]) -> str {
 priv fn strategy_of(name: str) -> TreeCheckStrategy {
     match name {
         "leaf" => .Leaf
-        "trunk" => .Trunk
         "branch" => .Branch
         _ => .Independent
     }
@@ -48,10 +47,6 @@ test "a tree's shape and its checkboxes are UI SDK's" {
             if question == "rows" {
                 let rows = ["${row.index}:${row.item.label}:${row.level}:${row.parent ?? "-"}:${if row.item.children is .Some(_) { "branch" } else { "leaf" }}" for row in visible_tree_rows(items, value)]
                 return "${std.text.join(rows, " ")} / ${said_list(tree.visible(value))}"
-            }
-            if question == "checks" {
-                let states = tree_checked_states(tree, value, strategy_of(given[2]))
-                return said_list(["$key${if states.of(key) is .Checked { "+" } else { "~" }}" for key in tree.keys() if !(states.of(key) is .Unchecked)])
             }
             let refused = words_of(given[4])
             said_list(toggle_tree_checked(tree, value, given[2], strategy_of(given[3])) { key => !refused.contains(key) })

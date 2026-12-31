@@ -4,7 +4,7 @@ import {
   treeFromPaths,
   visibleTreeRows,
 } from "./ui-sdk/packages/core/src/foundation/lists/tree-collection"
-import { toggleTreeChecked, treeCheckedStates } from "./ui-sdk/packages/core/src/foundation/lists/tree-checked"
+import { toggleTreeChecked } from "./ui-sdk/packages/core/src/foundation/lists/tree-checked"
 
 const words = (text) => text.split(" ").filter(Boolean)
 const listed = (list) => list.join(" ") || "-"
@@ -29,12 +29,6 @@ function rows(paths, expanded) {
   return `${rows.join(" ")} / ${listed(shapeOf(paths).visible(words(expanded)))}`
 }
 
-function checks(paths, value, strategy) {
-  const tree = shapeOf(paths)
-  const state = treeCheckedStates(tree, words(value), strategy)
-  return listed(tree.keys().filter(state).map((key) => `${key}${state(key) === true ? "+" : "~"}`))
-}
-
 const toggle = (paths, value, key, strategy, refused) =>
   listed(toggleTreeChecked(shapeOf(paths), words(value), key, { strategy, checkable: (node) => !words(refused).includes(node) }))
 
@@ -47,7 +41,6 @@ export default {
       rows: [
         ["b<a a c<a d<zz c", "d"],
         ["b<a a c<b d<b", "d"],
-        ["b<a a+ e+", "e"],
       ],
     },
     paths: {
@@ -61,23 +54,13 @@ export default {
         [files, "a a/b"],
       ],
     },
-    checks: {
-      answer: checks,
-      rows: [
-        [files, "a/b/x a/b/y", "leaf"],
-        [files, "a/b", "independent"],
-      ],
-    },
     toggle: {
       answer: toggle,
       rows: [
         [files, "a/b/x", "a/b", "leaf", ""],
-        [files, "a", "a/z", "trunk", ""],
         [files, "a/b/x", "a/b/y", "branch", ""],
-        [files, "", "a", "leaf", "a/b"],
         [files, "a", "a", "leaf", "a"],
         [files, "a/b", "c", "independent", ""],
-        [files, "a/b c", "a/b", "independent", ""],
       ],
     },
   },

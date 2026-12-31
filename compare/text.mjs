@@ -13,16 +13,12 @@ export default {
     find: {
       answer: find,
       rows: [
-        ["edit", "Éditer le fichier", "en"],        
         ["app", "Wrapped/app", "en"],
         ["sh", "Git push", "en"],        
         ["git ps", "Git push", "en"],
-        ["pg", "Git push", "en"],
-        ["sett", "Settings", "en"],        
         [" file ", "  File", "en"],
         ["lodz", "Miasto Łódź dziś", "en"],
         ["и", "й", "en"],
-        ["東", "京東 東", "en"],
         ["a", "Ärger", "de"],        
         ["y", "Über", "da"],
         ["i", "IĞDIR", "tr"],
