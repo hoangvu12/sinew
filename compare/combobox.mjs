@@ -7,6 +7,7 @@ const cases = [
   ["disabled", { values: ["apple"], disabled: true }, ["key Tab", "key Tab"]],
   ["disabled, with the field in the popup", { values: ["apple"], disabled: true, inside: true }, ["key Tab", "key Tab"]],
   ["several values as chips", { multiple: true, chips: true }, ["press input", "type b", "key Enter", "type mel", "key Enter", "press item:lemon", "press item:banana", "key Escape", "key Backspace", "wait 600", "type a", "key ArrowLeft", "key ArrowLeft", "key Backspace", "key Backspace"]],
+  ["tab from a chip, with the list open", { multiple: true, chips: true, values: ["apple", "banana", "lemon", "melon"] }, ["press input", "key ArrowLeft", "key Tab"]],
   ["keys on chips", { multiple: true, chips: true, values: ["apple", "banana", "lemon", "melon"] }, ["key Tab", "key Tab", "key ArrowLeft", "key ArrowLeft", "key ArrowLeft", "key Delete", "key ArrowRight", "key Backspace", "key Escape", "key ArrowLeft", "key ArrowRight", "key ArrowLeft", "key Backspace", "key Backspace", "press remove:apple"]],
   ["chips from right to left", { multiple: true, chips: true, rtl: true, values: ["apple", "banana"] }, ["press input", "key Escape", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft"]],
   ["presses on chips", { multiple: true, chips: true, values: ["apple", "banana"] }, ["press 102,116", "press chip:apple", "press input", "press remove:apple", "press clear", "wait 600"]],

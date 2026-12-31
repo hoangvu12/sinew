@@ -25,6 +25,7 @@ pub enum Combobox.Event {
     Chosen { value: str }
     Glide { turn: u64 }
     ChipPressed
+    ChipLeft { way: TabWay }
     ChipKey { value: str, key: ui.KeyIn, is_rtl: bool }
     Remove { value: str }
     /// The list shows what was found. Its best match was `before` until then.
@@ -226,6 +227,10 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
         .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items, at, if Places.seen().is_held { .Mouse } else { .Virtual }) }
         .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
         .ChipPressed => ()
+        .ChipLeft { way } => {
+            change.focus = Places.part_named(field_name(c.input.name))
+            if way is .Back { change.follow_popup(.Tab { way }) }
+        }
         .ChipKey { value, key, is_rtl } => change.on_chip_key(value, key, is_rtl)
         .Remove { value } => {
             change.remove(value, .Mouse)
@@ -361,11 +366,12 @@ pub fn Combobox.chip<Msg>(c: Combobox, mut v: ui.View<Msg>, item: Item, wrap: (m
     v.describe_label(item.label)
     if c.disabled { return }
     let is_rtl = v.rtl()
-    let has_escape = !c.is_open()
+    let is_open = c.is_open()
     v.on_click(wrap(.ChipPressed))
     v.on_input { move input =>
         match input.kind {
-            .Key { key, .. } if key is .Left | .Right | .Backspace | .Delete || key is .Escape && has_escape => .Send(wrap(.ChipKey { value: item.value.clone(), key, is_rtl }))
+            .Key { key: .Tab, .. } if is_open => .Send(wrap(.ChipLeft { way: if input.mods.shift { .Back } else { .Forward } }))
+            .Key { key, .. } if key is .Left | .Right | .Backspace | .Delete || key is .Escape && !is_open => .Send(wrap(.ChipKey { value: item.value.clone(), key, is_rtl }))
             _ => .Pass
         }
     }

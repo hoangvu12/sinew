@@ -152,6 +152,16 @@ do 2542 key Backspace
 is open | input | apple | - | a | 0,0 | apple,banana,grapex | 40,136,300,92 | 0 | - | clear | - | Melon removed | value - remove-press
 do 2593 key Backspace
 is open | input | apple | - | a | 0,0 | apple,banana,grapex | 40,136,300,92 | 0 | - | clear | - | - | -
+case tab from a chip, with the list open
+set multiple true
+set chips true
+set values apple,banana,lemon,melon
+do 1031 press input
+is open | input | - | apple+banana+lemon+melon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | apple,banana,lemon,melon | clear | - | - | open trigger-press
+do 1339 key ArrowLeft
+is open | chip:melon | - | apple+banana+lemon+melon | - | - | +apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | apple,banana,lemon,melon | clear | - | - | -
+do 1431 key Tab
+is open | input | - | apple+banana+lemon+melon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,300,176 | 0 | apple,banana,lemon,melon | clear | - | - | -
 case keys on chips
 set multiple true
 set chips true
