@@ -139,9 +139,8 @@ priv struct MenuLevel {
 @derive(Eq)
 priv struct Aim {
     list: str
-    apex_x: f32
-    apex_y: f32
-    last_x: f32
+    apex: (f32, f32)
+    last: (f32, f32)
     is_over: bool = false
 }
 
@@ -231,7 +230,7 @@ pub fn Menu.lists(m: Menu, items: [MenuItem]) -> Vec<MenuList> {
 
 /// What `event` would change, without changing it.
 pub fn Menu.propose(m: Menu, move event: Menu.Event, items: [MenuItem]) -> Menu.Change needs { Places } {
-    let change = Menu.Change { next: m.clone(), popup: popup_unchanged(m.popup) }
+    let change = menu_unchanged(m)
     for at in 0..m.levels.len() {
         if menu_drawn_list(level_popup(m, at)) is .Some(drawn) { scroll_settle(mut change.next.levels[at].scroll, drawn) }
     }
@@ -325,7 +324,7 @@ pub fn Menu.open<Msg>(mut m: Menu, items: [MenuItem], trigger: Option<ui.Id>, fo
 
 /// Closes it and its submenus from code.
 pub fn Menu.shut<Msg>(mut m: Menu, mut cmds: ui.Cmds<Msg>, reason: Reason = .Imperative, wrap: (move Menu.Event) -> Msg) needs { Places } {
-    let change = Menu.Change { next: m.clone(), popup: popup_unchanged(m.popup) }
+    let change = menu_unchanged(m)
     change.close(0, reason, .Programmatic)
     m.apply(change, mut cmds, wrap)
 }
@@ -400,6 +399,32 @@ pub fn Menu.item<Msg>(m: Menu, mut v: ui.View<Msg>, item: MenuItem, row: ui.Box,
             _ => .Pass
         }
     }
+}
+
+priv fn menu_unchanged(m: Menu) -> Menu.Change {
+    Menu.Change { next: m.clone(), popup: popup_unchanged(m.popup) }
+}
+
+priv fn menu_close(mut c: Menu.Change, reason: Reason, source: Source) {
+    c.close(0, reason, source)
+}
+
+priv fn menu_take_over(mut c: Menu.Change, trigger: ui.Id, payload: str, items: [MenuItem], focus: MenuFocus, reason: Reason, source: Source) needs { Places } {
+    if c.next.is_open() {
+        c.close_submenus(0, source)
+        c.next.session += 1
+        c.next.forget_pointer()
+    }
+    let change = c.next.popup.propose(.Activated { id: trigger, payload: payload.clone() })
+    change.reason = reason
+    change.source = source
+    c.take_popup(change)
+    c.next.start_at(items, focus)
+    menu_refocus(mut c)
+}
+
+priv fn menu_refocus(mut c: Menu.Change) {
+    c.focus = .Some(if c.next.levels[0].highlighted is .Some(value) { row_id(c.next.popup, value) } else { popup_content_id(c.next.popup) })
 }
 
 priv fn is_choice(item: MenuItem) -> bool {
@@ -667,7 +692,7 @@ priv fn Menu.Change.settle_on(mut c: Menu.Change, x: f32, y: f32, items: [MenuIt
     let item: Option<MenuItem> = if level is .Some(at) { c.next.row_at(at, x, y, items) } else { .None }
     let over: Option<str> = if item is .Some(row) { .Some(row.value.clone()) } else { .None }
     if c.next.over.clone() is .Some(before) && over != c.next.over {
-        if c.next.is_submenu_open(before) { c.next.aim = .Some(Aim { list: before.clone(), apex_x: x, apex_y: y, last_x: x }) }
+        if c.next.is_submenu_open(before) { c.next.aim = .Some(Aim { list: before.clone(), apex: (x, y), last: (x, y) }) }
     }
     c.next.over = over
     let inside: Option<str> = if level is .Some(at) { .Some(c.next.levels[at].value.clone()) } else { .None }
@@ -688,16 +713,25 @@ priv fn Menu.Change.hover(mut c: Menu.Change, at: u64, item: MenuItem, x: f32, y
 }
 
 priv fn Menu.Change.heads_for(mut c: Menu.Change, child: u64, x: f32, y: f32) -> bool needs { Places } {
-    let .Some(aim) = c.next.aim else { return false }
+    let .Some(aim) = c.next.aim.clone() else { return false }
     if aim.is_over || aim.list != c.next.levels[child].value { return false }
     let .Some(rect) = Places.of(popup_content_id(level_popup(c.next, child))) else { return false }
-    let near = if rect.x >= aim.apex_x { rect.x } else { rect.x + rect.w }
-    let is_inside = in_triangle((x, y), (aim.apex_x, aim.apex_y), (near, rect.y - AIM_MARGIN), (near, rect.y + rect.h + AIM_MARGIN))
-    let is_closer = std.f32.abs(near - x) <= std.f32.abs(near - aim.last_x) + 1.0
+    c.aims = goes_on(aim, (x, y), rect, true)
     c.next.aim_turn += 1
-    c.next.aim = if is_inside && is_closer { .Some(Aim { last_x: x, ..aim.clone() }) } else { .None }
-    c.aims = is_inside && is_closer
+    c.next.aim = if c.aims { .Some(Aim { last: (x, y), ..aim }) } else { .None }
     c.aims
+}
+
+priv fn goes_on(aim: Aim, to: (f32, f32), popup: ui.Rect, is_beside: bool) -> bool {
+    let (from, start, size) = if is_beside { (aim.apex.0, popup.x, popup.w) } else { (aim.apex.1, popup.y, popup.h) }
+    let near = if start >= from { start } else { start + size }
+    let (one, other) = if is_beside {
+        ((near, popup.y - AIM_MARGIN), (near, popup.y + popup.h + AIM_MARGIN))
+    } else {
+        ((popup.x - AIM_MARGIN, near), (popup.x + popup.w + AIM_MARGIN, near))
+    }
+    let (now, before) = if is_beside { (to.0, aim.last.0) } else { (to.1, aim.last.1) }
+    in_triangle(to, aim.apex, one, other) && std.f32.abs(near - now) <= std.f32.abs(near - before) + 1.0
 }
 
 priv fn in_triangle(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> bool {
