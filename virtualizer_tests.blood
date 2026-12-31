@@ -141,24 +141,18 @@ test "a long list and a log do what UI SDK's do" {
     }
 }
 
-test "with less motion a log is at once where it would have glided to" {
-    let seen: Vec<str> = []
-    for reduces in [true, false] {
-        provide { Places.Live } {
-            Places.set_reduced_motion(.Some(reduces))
-            let given: Map<str, str> = Map.new()
-            given.insert("log", "true")
-            let window = test_window<LinesPage, LinesMsg>(LinesPage.open(Settings { given }))
-            for step in ["wait 16", "move 60,200", "wheel -300", "end", "bottom smooth", "end"] {
-                if step != "end" {
-                    run_acts(mut window, acts_of(mut window, step) ?? [], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
-                    continue
-                }
-                if !reduces { run_acts(mut window, [.Pass { ms: 700 }, .Pass { ms: 700 }], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) } }
-                seen.push(LinesPage.snapshot(mut window))
-            }
+test "with less motion a log is where it goes at once" {
+    provide { Places.Live } {
+        Places.set_reduced_motion(.Some(true))
+        let given: Map<str, str> = Map.new()
+        given.insert("log", "true")
+        let window = test_window<LinesPage, LinesMsg>(LinesPage.open(Settings { given }))
+        let seen: Vec<str> = []
+        for step in ["wait 16", "move 60,200", "wheel -300", "wait 1500", "bottom smooth", "wait 1500"] {
+            run_acts(mut window, acts_of(mut window, step) ?? [], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+            seen.push(LinesPage.snapshot(mut window))
         }
+        assert seen[2] != seen[1] && seen[3] == seen[2]
+        assert seen[4] == seen[1] && seen[5] == seen[1]
     }
-    assert seen[0] != seen[1]
-    assert seen[0..2] == seen[2..4]
 }

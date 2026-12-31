@@ -73,6 +73,7 @@ priv fn is_scrolled_away<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { P
 
 priv fn scroll_to_shown<Msg>(mut scene: ui.Scene<Msg>, new_focus: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     let has_followed = show_part(mut scene, Showing { part: new_focus, within: ui.Id.none() }, .Focus, mut inputs)
+    if scene.staged { return has_followed }
     let has_scrolled = has_followed
     for showing in Places.take_shown() {
         if has_followed && showing.part == new_focus { continue }
