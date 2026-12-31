@@ -93,7 +93,10 @@ pub fn GridFocus.propose(g: GridFocus, event: GridFocus.Event, is_disabled: Grid
 
 /// Carries out what [[GridFocus.propose]] returned.
 pub fn GridFocus.apply<Msg>(mut g: GridFocus, change: GridFocus.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    if change.to is .Some(cell) { g.focus(cell, mut cmds) }
+    let .Some(cell) = change.to else { return }
+    let follows_mouse = change.source is .Mouse && !Places.followed_focus().is_none() && !Places.is_focus_from_keyboard()
+    g.active = .Some(cell)
+    focus_member(ui.key(g.name), cell_key(cell), mut cmds, follows_mouse)
 }
 
 /// [[GridFocus.propose]] and [[GridFocus.apply]] in one.
