@@ -167,8 +167,6 @@ pub enum PassOver {
     Always
     /// When it holds another part that Tab can stop at.
     WhenFull
-    /// Always, and past everything in it too.
-    Inside
 }
 
 @derive(Copy, Eq)
@@ -684,15 +682,10 @@ priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     scene.eph.focus_to(ui.Id.none())
 }
 
-priv fn is_shut<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places } {
-    path_to(scene, id).any { around => Places.passing_of(around) is .Inside }
-}
-
 priv fn is_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    if is_shut(scene, scene.focused()) { return true }
     match Places.passing_of(scene.focused()) {
         .Never => false
-        .Always | .Inside => true
+        .Always => true
         .WhenFull => is_full(mut scene, scene.focused())
     }
 }
@@ -702,7 +695,7 @@ priv fn is_full<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places
     loop {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
         next = scene.focused()
-        if (Places.passing_of(next) is .Always || is_shut(scene, next)) && path_to(scene, next).contains(id) { continue }
+        if Places.passing_of(next) is .Always && path_to(scene, next).contains(id) { continue }
         let _ = scene.eph.focus_to(id)
         return next != id && path_to(scene, next).contains(id)
     }

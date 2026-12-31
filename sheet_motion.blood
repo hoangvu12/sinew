@@ -256,6 +256,7 @@ fn Snapper.glide(mut s: Snapper, by: f32, is_smooth: bool, now_ns: u64, room: Sn
     let ease = if s.phase is .Gliding(glide) { glide.eased(now_ns) } else { motion.WheelEase.still(s.pose(now_ns).x.to_f64(), .Chromium) }
     let from = if is_smooth { ease.target() } else { ease.value() }
     let to = std.num.clamp(from.to_f32() + by, 0.0, room.largest()).to_f64()
+    if to == from { return }
     if is_smooth { let _ = ease.retarget_with(to, 1.0, .Chromium) } else { ease = motion.WheelEase.still(to, .Chromium) }
     s.phase = .Gliding(SnapGlide { ease })
 }

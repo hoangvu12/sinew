@@ -5,19 +5,21 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 
 const at = (left, top, width, height) => ({ left, top, width, height })
 const controller = createCarouselController()
+let isMoved = false
+for (const type of ["pointermove", "keydown"]) window.addEventListener(type, () => (isMoved = true), true)
 
 function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links, refuses = [], page, playing, ...options }) {
   const [names, setNames] = useState(Array.from({ length: slides }, (_, index) => `${index + 1}`))
   const [room, setRoom] = useState(vertical ? 200 : 300)
   const [shown, setShown] = useState(true)
   window.steps = {
-    page: (word) => void controller.setPage(Number(word)),
+    page: (word) => void controller.setPage(Number(word), void (isMoved = true)),
     next: () => void controller.next(),
     play: () => void controller.play(),
-    names: (word) => setNames(word.split(",")),
-    room: (word) => setRoom(Number(word)),
+    names: (word) => setNames(word.split(","), (isMoved = false)),
+    room: (word) => setRoom(Number(word), (isMoved = false)),
     away: () => setShown(false),
-    back: () => setShown(true),
+    return: () => setShown(true),
   }
   const size = (name) => (widths ? widths[Number(name) - 1] : (room - gap * (view - 1)) / view)
   const slide = (name) => ({ flex: `0 0 ${size(name)}px`, ...(heights ? { height: heights[Number(name) - 1] } : {}) })
@@ -28,12 +30,12 @@ function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links
   return (
     <>
       <button data-part="before" style={at(0, 0, 40, 20)} />
-      <div style={{ ...at(0, 100, 640, 300), position: "absolute", display: shown ? "block" : "none" }}>
+      <div style={{ ...at(0, 100, 640, 300), position: "absolute", overflow: "hidden" }}>
         <Carousel
-          data-part="root" style={at(100, 0, 440, 250)} orientation={vertical ? "vertical" : undefined} controller={controller} defaultPage={page} defaultPlaying={playing} interval={2000} {...options}
+          data-part="root" style={at(shown ? 100 : 700, 0, 440, 250)} orientation={vertical ? "vertical" : undefined} controller={controller} defaultPage={page} defaultPlaying={playing} interval={2000} {...options}
           onPageChange={(page, details) => told(`page ${page}`, details)}
           onPlayingChange={(playing, details) => told(playing ? "play" : "stop", details)}
-          onPageChangeComplete={(page) => report(`rest ${page}`)}
+          onPageChangeComplete={(page) => isMoved && report(`rest ${page}`)}
         >
           <CarouselPlayToggle data-part="toggle" style={at(0, 210, 40, 20)} />
           <CarouselViewport data-part="viewport" style={{ ...at(50, 0, vertical ? 300 : room, vertical ? room : 200) }}>
@@ -73,6 +75,7 @@ window.snapshot = () => {
   const can = ["previous", "next"].filter((name) => !part(name).hasAttribute("data-disabled")).join("+")
   const dots = [...document.querySelectorAll("[role=tab]")]
   const root = part("root")
+  isMoved = true
   return {
     page: `${controller.getPage()} of ${controller.getPageCount()} ${can || "-"}`,
     slides: seen.filter(Boolean).join(" / ") || "-",

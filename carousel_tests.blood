@@ -65,11 +65,11 @@ priv fn SlidesPage.draw(p: SlidesPage, mut v: ui.View<CarouselMsg>) needs { Plac
     layers(mut v, if p.is_rtl { .RightToLeft } else { .LeftToRight }) { mut v =>
         v.stack("page", ui.Box.fill()) { mut v =>
             placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 40.0, 20.0), .Do { word: "none", rest: "" })
-            if p.is_shown {
-                let place = v.open_col("place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 100.0, top: 100.0, right: 100.0, bottom: 0.0, specified: true } })
-                v.stack("root", ui.Box.fixed(440.0, 250.0)) { mut v => p.draw_carousel(mut v) }
+            let clip = v.style(ui.Style { clip_children: true, direction: .LeftToRight })
+            let inside = v.style(ui.Style { direction: if p.is_rtl { .RightToLeft } else { .LeftToRight } })
+            v.col("place", ui.Box { w: .Fill, h: .Fill, style: clip, pad: ui.Insets { left: if p.is_shown { 100.0 } else { 700.0 }, top: 100.0, right: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+                v.stack("root", ui.Box { style: inside, ..ui.Box.fixed(440.0, 250.0) }) { mut v => p.draw_carousel(mut v) }
                 p.carousel.root(mut v, "Photos")
-                v.end(move place)
             }
         }
     }
@@ -124,7 +124,7 @@ priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmd
                 "names" => p.slides = rest.split(",")
                 "room" => p.room = number(rest)
                 "away" => p.is_shown = false
-                "back" => p.is_shown = true
+                "return" => p.is_shown = true
                 _ => ()
             }
             if p.carousel.page != before { p.log.push("page ${p.carousel.page} imperative") }
@@ -143,10 +143,10 @@ priv fn SlidesPage.snapshot(mut p: SlidesPage, scene: ui.Scene<CarouselMsg>) -> 
     let label = "-"
     for slide in p.slides {
         let one = slide_id(id, slide)
-        if label == "-" && c.is_active(slide) && scene.rect_of(one) is .Some(_) { label = "${numbered(p.slides, slide) + 1} of ${p.slides.len()}" }
+        if label == "-" && c.is_active(slide) { label = "${numbered(p.slides, slide) + 1} of ${p.slides.len()}" }
         let .Some(rect) = scene.rect_of(one) else { continue }
         if rect.right() <= window.x + 5.0 || rect.x >= window.right() - 5.0 || rect.bottom() <= window.y + 5.0 || rect.y >= window.bottom() - 5.0 { continue }
-        let marks = "${if c.is_active(slide) { "*" } else { "" }}${if Places.passing_of(one) is .Inside { "-" } else { "" }}"
+        let marks = "${if c.is_active(slide) { "*" } else { "" }}${if !c.is_in_view(v, slide) && !Places.holds_focus(one) { "-" } else { "" }}"
         seen.push("$slide$marks ${whole(rect.x - window.x)},${whole(rect.y - window.y)} ${hundredths(c.slide_progress(v, slide))}")
     }
     let can: Vec<str> = []
@@ -157,7 +157,7 @@ priv fn SlidesPage.snapshot(mut p: SlidesPage, scene: ui.Scene<CarouselMsg>) -> 
     if c.is_paused() { state.push("paused") }
     if c.is_dragging() { state.push("dragging") }
     let focus = name_among(p, scene, ["before", "toggle", "viewport", "previous", "next", "dot1", "dot2", "dot3", "dot4", "dot5", "link1", "link2", "link3", "link4", "link5"])
-    for slide in p.slides { if scene.focused() == slide_id(id, slide) { focus = "slide$slide" } }
+    for slide in p.slides { if scene.focused() == slide_id(id, slide).child(START) { focus = "slide$slide" } }
     let events = joined(p.log, "; ")
     p.log.clear()
     "${c.page} of ${c.page_count()} ${joined(can, "+")} | ${joined(seen, " / ")} | ${hundredths(c.progress(v))} | ${joined(state, " ")} | $label | ${whole(c.page_height())} | ${c.page_count()} ${c.page} | $focus | $events"

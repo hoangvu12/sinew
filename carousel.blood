@@ -3,8 +3,8 @@ namespace sinew
 /// What happened to a carousel. Hand it to [[Carousel.on]].
 @derive(Eq)
 pub enum Carousel.Event {
-    /// The mouse on the slides, on the slide `covered` that is mostly out of view, or on `link`.
-    Drag { input: ui.InputEvent, covered: Option<str>, link: Option<str> }
+    /// The mouse on the slides, or on a [[Carousel.link]] in one.
+    Drag { input: ui.InputEvent, link: Option<str> }
     Wheel { input: ui.InputEvent }
     Key { key: ui.KeyIn }
     Step { is_forward: bool, source: Source }
@@ -34,7 +34,6 @@ pub struct Carousel.Change {
     priv next: Carousel
     priv moves: bool = false
     priv is_forward: Option<bool> = .None
-    priv takes_focus: bool = false
     priv moves_focus: bool = false
     priv indicator: Option<RovingFocus.Change> = .None
     priv settles_in: Option<std.time.Duration> = .None
@@ -78,7 +77,7 @@ pub struct Carousel {
     priv waiting: Option<CarouselWait> = .None
     priv drag: Drag = Drag {}
     priv has_dragged: bool = false
-    priv covered: Option<str> = .None
+    priv pressed_slide: Option<str> = .None
     priv speed: VelocityTracker = VelocityTracker {}
     priv turn: u64 = 0
     priv has_focus: bool = false
@@ -121,6 +120,7 @@ fn CarouselDrawn.redrawn(d: CarouselDrawn, next: CarouselDrawn) -> CarouselDrawn
 
 priv const COAST_RATE: f64 = 0.998
 priv const LONG: f32 = 100000.0
+priv const START: str = "start"
 
 /// `name` tells it from the window's others.
 pub fn Carousel.new(name: str) -> Carousel { Carousel { name: name.clone() } }
@@ -199,7 +199,7 @@ pub fn Carousel.page_height(c: Carousel) -> f32 {
 pub fn Carousel.propose(c: Carousel, move event: Carousel.Event) -> Carousel.Change needs { Places } {
     let change = Carousel.Change { next: c.clone() }
     match move event {
-        .Drag { input, covered, link } => if !c.pages.is_empty() { change.follow(input, covered, link) }
+        .Drag { input, link } => if !c.pages.is_empty() { change.follow(input, link) }
         .Wheel { input } => change.wheel(input)
         .Key { key } => change.press_key(key)
         .Step { is_forward, source } => {
@@ -223,9 +223,9 @@ pub fn Carousel.propose(c: Carousel, move event: Carousel.Event) -> Carousel.Cha
         }
         .Noticed => change.notice()
         .Settled { turn } => if turn == c.turn && !c.motion.is_waiting() { change.come_to_rest() }
-        .TimeUp { turn } => if turn == c.time_turn && c.drawn() is .Some(_) {
+        .TimeUp { turn } => if turn == c.time_turn {
             change.next.restart()
-            change.go(page_after(c.page, true, c.pages.len(), true), .Some(true), .Timeout, .Programmatic)
+            if c.drawn() is .Some(_) { change.go(page_after(c.page, true, c.pages.len(), true), .Some(true), .Timeout, .Programmatic) }
         }
     }
     change
@@ -233,7 +233,7 @@ pub fn Carousel.propose(c: Carousel, move event: Carousel.Event) -> Carousel.Cha
 
 /// Carries out what [[Carousel.propose]] returned, and queues the timers it needs.
 pub fn Carousel.apply<Msg: std.Storable>(mut c: Carousel, move change: Carousel.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Carousel.Event) -> Msg) needs { Places } {
-    let Carousel.Change { page, playing, next, moves, is_forward, takes_focus, moves_focus, indicator, settles_in, time_left, .. } = move change
+    let Carousel.Change { page, playing, next, moves, is_forward, moves_focus, indicator, settles_in, time_left, .. } = move change
     let before = next.page
     c = next
     if playing is .Some(plays) {
@@ -245,7 +245,6 @@ pub fn Carousel.apply<Msg: std.Storable>(mut c: Carousel, move change: Carousel.
         c.restart()
     }
     if moves { c.go_to_page(is_forward) }
-    if takes_focus && c.drawn() is .Some(drawn) { cmds.focus(drawn.id) }
     if moves_focus && c.page != before { c.focus_slide(mut cmds) }
     if indicator is .Some(moved) { c.indicators().apply(moved, mut cmds) }
     if settles_in is .Some(time) { cmds.after(time, wrap(.Settled { turn: c.turn })) }
@@ -287,7 +286,7 @@ pub fn Carousel.viewport<Msg: std.Storable>(c: Carousel, mut v: ui.View<Msg>, bo
         let row = if is_down { v.open_col("slides", ui.Box { w: .Fill, h: .Hug, gap: c.gap, style: inside }) } else { v.open_row("slides", ui.Box { w: .Hug, h: box.h, gap: c.gap, style: inside }) }
         for step in 0..slides.len() {
             let place = (c.first + step) % slides.len()
-            c.draw_slide(mut v, slides[place], "${place + 1} of ${slides.len()}", if size is .Some(count) { sized(slide, is_down, slide_size(track, count)) } else { slide }, wrap, body)
+            c.draw_slide(mut v, slides[place], "${place + 1} of ${slides.len()}", if size is .Some(count) { sized(slide, is_down, slide_size(track, count)) } else { slide }, body)
         }
         v.end(move row)
         v.end(move space)
@@ -299,7 +298,7 @@ pub fn Carousel.viewport<Msg: std.Storable>(c: Carousel, mut v: ui.View<Msg>, bo
     v.on_input { move input =>
         match input.kind {
             .Wheel { dx, dy, .. } => if c.draggable && !input.mods.ctrl && !input.mods.cmd && c.along(wheel_by(dx, dy, input.mods.shift, is_rtl)) != 0.0 { .Send(wrap(.Wheel { input })) } else { .Pass }
-            _ => if c.wants(input) { .Send(wrap(.Drag { input, covered: .None, link: .None })) } else { .Pass }
+            _ => if c.drag.wants(input) { .Send(wrap(.Drag { input, link: .None })) } else { .Pass }
         }
     }
     Places.draw_carousel(CarouselDrawn {
@@ -315,7 +314,7 @@ pub fn Carousel.link<Msg>(c: Carousel, mut v: ui.View<Msg>, name: str, wrap: (mo
     v.on_click(wrap(.Link { name: name.clone(), source: .Mouse }))
     v.on_input { move input =>
         if is_press(input) { return .Send(wrap(.Link { name: name.clone(), source: .Keyboard })) }
-        if c.wants(input) { .Send(wrap(.Drag { input, covered: .None, link: .Some(name.clone()) })) } else { .Pass }
+        if c.draggable && c.drag.wants(input) { .Send(wrap(.Drag { input, link: .Some(name.clone()) })) } else { .Pass }
     }
 }
 
@@ -369,26 +368,25 @@ priv fn slide_id(viewport: ui.Id, slide: str) -> ui.Id {
     viewport.child("window").child("reach").child("space").child("slides").child(slide)
 }
 
-priv fn Carousel.draw_slide<Msg>(c: Carousel, mut v: ui.View<Msg>, key: str, label: str, box: ui.Box, wrap: (move Carousel.Event) -> Msg, body: (mut ui.View<Msg>, str) -> ()) needs { Places } {
+priv fn Carousel.draw_slide<Msg>(c: Carousel, mut v: ui.View<Msg>, key: str, label: str, box: ui.Box, body: (mut ui.View<Msg>, str) -> ()) needs { Places } {
     let id = v.scope_id().child(key)
     let is_awaited = c.focus_on == .Some(key.clone())
-    let is_out = !c.pages.is_empty() && !is_awaited && !c.is_in_view(v, key) && !Places.holds_focus(id)
+    let is_out = !c.pages.is_empty() && !is_awaited && !c.is_in_view(v, key) && !Places.holds_focus(id) && c.pressed_slide != .Some(key.clone())
+    let start = id.child(START)
     v.stack(key, ui.Box { w: box.w, h: box.h }) { mut v =>
+        if is_awaited || Places.followed_focus() == start {
+            v.stack(START, ui.Box.fill()) { mut v => v.space() }
+            v.describe_label(label)
+            v.on_input_masked(ui.InputMask.of(.Focus)) { move _ => .Pass }
+        }
         v.col("slide", box.with_size(if box.w is .Hug { .Hug } else { .Fill }, if box.h is .Hug { .Hug } else { .Fill })) { mut v =>
             v.describe_label(label)
             body(mut v, key)
         }
-        if is_out || c.covered == .Some(key.clone()) {
-            v.spacer("cover", .Fill, .Fill)
-            v.on_input { move input => if c.wants(input) { .Send(wrap(.Drag { input, covered: .Some(key.clone()), link: .None })) } else if input.kind is .Down { .. } { .Take } else { .Pass } }
-        }
     }
-    Places.pass_over(id, if is_out { .Inside } else { .Never })
+    if is_awaited { Places.hold_focus(start) }
     if is_out { v.describe(ui.DISABLED, "") }
-    if is_awaited || Places.followed_focus() == id { v.on_input_masked(ui.InputMask.of(.Focus)) { move _ => .Pass } }
 }
-
-priv fn Carousel.wants(c: Carousel, input: ui.InputEvent) -> bool { c.draggable && c.drag.wants(input) }
 
 priv fn Carousel.along(c: Carousel, way: (f32, f32)) -> f32 { if c.orientation is .Vertical { way.1 } else { way.0 } }
 
@@ -408,7 +406,8 @@ priv fn Carousel.drawn(c: Carousel) -> Option<CarouselDrawn> needs { Places } {
 priv fn Carousel.now_ns(c: Carousel) -> u64 needs { Places } { if c.drawn() is .Some(drawn) { drawn.now_ns } else { 0 } }
 
 priv fn Carousel.is_held_back(c: Carousel) -> bool needs { Places } {
-    c.is_dragging() || (c.drawn() is .Some(drawn) && (drawn.look.is_hovered || drawn.look.is_hidden))
+    let .Some(drawn) = c.drawn() else { return true }
+    c.is_dragging() || drawn.look.is_hovered || drawn.look.is_hidden
 }
 
 priv fn Carousel.position(c: Carousel, now_ns: u64) -> f32 { std.num.clamp(c.motion.pose(now_ns).x, 0.0, c.track.most()) }
@@ -494,7 +493,7 @@ priv fn Carousel.focus_slide<Msg>(mut c: Carousel, mut cmds: ui.Cmds<Msg>) needs
     let .Some(drawn) = c.drawn() else { return }
     let slide = c.track.keys[c.pages[c.page - 1].slides[0]].clone()
     if Places.holds_focus(slide_id(drawn.id, slide)) || !(c.track.keys.any { key => Places.holds_focus(slide_id(drawn.id, key)) }) { return }
-    cmds.focus(slide_id(drawn.id, slide))
+    cmds.focus(slide_id(drawn.id, slide).child(START))
     c.focus_on = .Some(slide)
 }
 
@@ -526,7 +525,7 @@ priv fn Carousel.Change.wheel(mut c: Carousel.Change, input: ui.InputEvent) need
     c.next.motion.glide(c.next.along(wheel_by(dx, dy, input.mods.shift, c.next.track.is_rtl)), !precise, c.next.now_ns(), c.next.room())
 }
 
-priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, covered: Option<str>, link: Option<str>) needs { Places } {
+priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, link: Option<str>) needs { Places } {
     let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
     let (across, along) = if c.next.track.is_vertical { (x, y) } else if c.next.track.is_rtl { (y, -x) } else { (y, x) }
     let now_ns = c.next.now_ns()
@@ -535,15 +534,14 @@ priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, cov
     match input.kind {
         .Down { .. } => {
             c.next.has_dragged = false
-            c.next.covered = covered.clone()
-            c.takes_focus = covered is .Some(_)
+            c.next.pressed_slide = c.next.slide_at(x, y, now_ns)
             c.next.speed = VelocityTracker {}
             c.next.speed.add(input.time_ns, along)
             if !c.next.motion.is_settling() {
                 let at = c.next.motion.pose(now_ns).x
                 c.next.motion = Snapper.resting_at(nearest_place(room.extents, at), at)
             }
-            c.next.motion.down(across, along, now_ns, room)
+            if c.next.draggable { c.next.motion.down(across, along, now_ns, room) }
         }
         .Move => {
             c.next.speed.add(input.time_ns, along)
@@ -557,12 +555,13 @@ priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, cov
         }
         _ => {
             let is_canceled = input.kind is .Cancel
-            c.next.covered = .None
+            let slide = c.next.pressed_slide.clone()
+            c.next.pressed_slide = .None
             c.release(if is_canceled { 0.0 } else { c.next.speed.velocity(input.time_ns) }, room)
             if is_canceled || c.next.has_dragged || !input.rect.contains(x, y) { return }
             c.source = .Mouse
             c.pressed = link.clone()
-            if covered is .Some(slide) { c.press_slide(slide, now_ns) }
+            if link is .None && slide is .Some(key) { c.press_slide(key, now_ns) }
         }
     }
 }
@@ -570,7 +569,7 @@ priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, cov
 priv fn Carousel.Change.release(mut c: Carousel.Change, velocity: f32, room: SnapRoom) {
     let order = c.next.order()
     if !c.next.is_dragging() || !c.next.stops_anywhere {
-        if c.next.motion.up(velocity, room).index is .Some(place) { c.go(order[place] + 1, .None, .Swipe, .Mouse) }
+        if c.next.motion.up(velocity, room).index is .Some(place) && order[place] + 1 != c.next.page { c.go(order[place] + 1, .None, .Swipe, .Mouse) }
         return
     }
     let to = std.num.clamp(c.next.motion.extent + project_distance(-velocity, COAST_RATE), 0.0, c.next.track.most())
@@ -579,9 +578,18 @@ priv fn Carousel.Change.release(mut c: Carousel.Change, velocity: f32, room: Sna
     c.go(order[place] + 1, .None, .Swipe, .Mouse)
 }
 
+priv fn Carousel.slide_at(c: Carousel, x: f32, y: f32, now_ns: u64) -> Option<str> needs { Places } {
+    let rect = Places.of(c.drawn()?.id)?
+    let point = c.position(now_ns) + (if c.track.is_vertical { y - rect.y } else if c.track.is_rtl { rect.right() - x } else { x - rect.x })
+    let starts = c.track.starts(c.first)
+    for slide in 0..starts.len() { if point >= starts[slide] && point < starts[slide] + c.track.sizes[slide] { return .Some(c.track.keys[slide].clone()) } }
+    .None
+}
+
 priv fn Carousel.Change.press_slide(mut c: Carousel.Change, slide: str, now_ns: u64) {
     let track = c.next.track.clone()
     let .Some(at) = track.keys.find_index { key => key == slide } else { return }
+    if c.next.shows(track.starts(c.next.first), at, c.next.position(now_ns)) { return }
     let .Some(page) = c.next.pages.find_index { page => page.slides.contains(at) } else { return }
     let middle = track.starts(c.next.first)[at] + track.sizes[at] / 2.0
     c.go(page + 1, .Some(middle > c.next.position(now_ns) + track.room / 2.0), .ItemPress, .Mouse)

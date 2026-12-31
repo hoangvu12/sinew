@@ -303,6 +303,11 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             let size = rest.split("x")
             acts.push(.Input(.Resize { width: number(size[0]), height: number(size[1]) }))
         }
+        "roll" => {
+            let ways = rest.split(",")
+            acts.push(.Input(.Wheel { x: from_x, y: from_y, dx: number(ways[0]), dy: number(ways[1]), notch: true }))
+            for _ in 0..100u64 { acts.push(.Pass { ms: 16 }) }
+        }
         "wheel" => {
             for turn in rest.split(" ") {
                 let ways = turn.split(",")
