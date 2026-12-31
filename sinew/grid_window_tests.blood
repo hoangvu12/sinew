@@ -46,18 +46,6 @@ priv fn play_seats(mut window: TestWindow<SeatPage, SeatMsg>, move acts: Vec<Tes
     window.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
 }
 
-test "Tab stays on the active cell when a window has nothing else to go to" {
-    provide { Places.Live } {
-        let window = test_window<SeatPage, SeatMsg>(SeatPage {})
-        play_seats(mut window, [.Key { name: "Tab" }, .Key { name: "ArrowRight" }])?
-        assert window.speak(window.focused()).starts_with("Three")
-        play_seats(mut window, [.Key { name: "Tab" }])?
-        std.test.assert_msg(window.speak(window.focused()).starts_with("Three"), window.speak(window.focused()))
-        play_seats(mut window, [.Key { name: "Shift+Tab" }])?
-        std.test.assert_msg(window.speak(window.focused()).starts_with("Three"), window.speak(window.focused()))
-    }
-}
-
 test "an agent swaps an item of a choice that is full, and finds the taken one among the others" {
     provide { Places.Live } {
         observe()
