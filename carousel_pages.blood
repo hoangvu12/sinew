@@ -1,0 +1,148 @@
+namespace sinew
+
+/// How many slides one page of a carousel holds.
+@derive(Copy, Eq, Hash, Show)
+pub enum SlidesPerPage {
+    Count { of: u64 }
+    /// As many as fit.
+    Auto
+}
+
+@derive(Eq)
+struct CarouselTrack {
+    keys: Vec<str> = []
+    sizes: Vec<f32> = []
+    heights: Vec<f32> = []
+    gap: f32 = 0.0
+    room: f32 = 0.0
+    align: Align = .Start
+    per_page: SlidesPerPage = .Count { of: 1 }
+    wraps: bool = false
+    is_vertical: bool = false
+    is_rtl: bool = false
+}
+
+@derive(Eq)
+struct CarouselPage {
+    slides: Vec<u64>
+    position: f32
+}
+
+@derive(Copy, Eq)
+struct CarouselTurn {
+    first: u64
+    delta: f32
+}
+
+@derive(Copy, Eq)
+struct CarouselHeading {
+    page: u64
+    is_forward: bool
+}
+
+fn CarouselTrack.most(t: CarouselTrack) -> f32 { std.num.max(0.0, t.length() - t.gap - t.room) }
+
+priv fn CarouselTrack.length(t: CarouselTrack) -> f32 {
+    let sum = 0.0f32
+    for size in t.sizes { sum += size + t.gap }
+    sum
+}
+
+fn CarouselTrack.starts(t: CarouselTrack, first: u64) -> Vec<f32> {
+    let count = t.sizes.len()
+    let starts: Vec<f32> = [0.0 for _ in 0..count]
+    let at = 0.0f32
+    for step in 0..count {
+        let slide = (first + step) % count
+        starts[slide] = at
+        at += t.sizes[slide] + t.gap
+    }
+    starts
+}
+
+priv fn CarouselTrack.groups(t: CarouselTrack) -> Vec<Vec<u64>> {
+    let groups: Vec<Vec<u64>> = []
+    let starts = t.starts(0)
+    for slide in 0..t.sizes.len() {
+        let is_with_last = !groups.is_empty() && match t.per_page {
+            .Count { of } => groups[groups.len() - 1].len() < of
+            .Auto => starts[slide] + t.sizes[slide] - starts[groups[groups.len() - 1][0]] <= t.room + 0.5
+        }
+        if is_with_last { groups[groups.len() - 1].push(slide) } else { groups.push([slide]) }
+    }
+    groups
+}
+
+priv fn CarouselTrack.page_of(t: CarouselTrack, starts: Vec<f32>, slides: Vec<u64>) -> CarouselPage {
+    let last = slides[slides.len() - 1]
+    let start = starts[slides[0]]
+    let free = t.room - (starts[last] + t.sizes[last] - start)
+    let before = match t.align {
+        .Start => 0.0
+        .Center => free / 2.0
+        .End => free
+    }
+    CarouselPage { slides: slides.clone(), position: start - before }
+}
+
+fn CarouselTrack.goes_round(t: CarouselTrack) -> bool {
+    let groups = t.groups()
+    if !t.wraps || groups.len() < 2 { return false }
+    let (starts, length) = (t.starts(0), t.length())
+    let widest = 0.0f32
+    for i in 0..groups.len() {
+        let next = starts[groups[(i + 1) % groups.len()][0]]
+        let here = starts[groups[i][0]]
+        widest = std.num.max(widest, if next > here { next - here } else { next - here + length })
+    }
+    t.most() >= 2.0 * widest - 1.0
+}
+
+fn CarouselTrack.pages(t: CarouselTrack, first: u64) -> Vec<CarouselPage> {
+    let goes_round = t.goes_round()
+    let starts = t.starts(first)
+    let pages: Vec<CarouselPage> = []
+    for group in t.groups() {
+        let page = t.page_of(starts, group)
+        if !goes_round {
+            page.position = std.num.clamp(page.position, 0.0, t.most())
+            if !pages.is_empty() && std.f32.abs(page.position - pages[pages.len() - 1].position) < 1.0 {
+                pages[pages.len() - 1].slides.append_move(page.slides)
+                continue
+            }
+        }
+        pages.push(page)
+    }
+    pages
+}
+
+fn CarouselTrack.turn(t: CarouselTrack, position: f32, first: u64, to: Option<CarouselHeading>) -> Option<CarouselTurn> {
+    let groups = t.groups()
+    let now = t.starts(first)
+    let anchor = first
+    for slide in 0..now.len() { if now[slide] <= position + 0.5 && now[slide] > now[anchor] { anchor = slide } }
+    let best: Option<CarouselTurn> = .None
+    let most_room = 0.0f32
+    for group in groups {
+        let leader = group[0]
+        let starts = t.starts(leader)
+        let delta = starts[anchor] - now[anchor]
+        let at = position + delta
+        let room = std.num.min(at, t.most() - at)
+        if to is .Some(heading) {
+            let target = t.page_of(starts, groups[heading.page]).position
+            if (target - at) * (if heading.is_forward { 1.0f32 } else { -1.0f32 }) < -0.5 { continue }
+            room = std.num.min(room, std.num.min(target, t.most() - target))
+        }
+        if room < -0.5 { continue }
+        if best is .None || room > most_room + 0.5 {
+            best = .Some(CarouselTurn { first: leader, delta })
+            most_room = room
+        }
+    }
+    best
+}
+
+priv fn page_after(page: u64, is_forward: bool, count: u64, wraps: bool) -> u64 {
+    if is_forward { if page < count { page + 1 } else if wraps { 1 } else { page } } else if page > 1 { page - 1 } else if wraps { count } else { page }
+}

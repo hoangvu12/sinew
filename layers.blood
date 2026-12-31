@@ -128,11 +128,11 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     if is_active {
         notice_press(mut scene, stack, seen, mut next, mut told)
         notice_pointer(scene, stack, seen, mut next, mut told)
-        if !scene.staged && Places.take_tab() is .Some(way) {
+        if Places.take_tab() is .Some(way) {
             let _ = Places.take_leave()
             focus_part(mut scene, next_stop(scene, stack, way))
         }
-        if !scene.staged && Places.take_step() is .Some(asked) { step_inside(mut scene, stack, asked) }
+        if Places.take_step() is .Some(asked) { step_inside(mut scene, stack, asked) }
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
@@ -154,7 +154,6 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
     for popup in Places.popups() {
         let id = popup_content_id(popup)
         if scene.rect_of(id) is .None {
-            if scene.staged { continue }
             Places.forget_popup(id)
             let _ = scene.eph.scroll_by(popup_frame_id(popup), 0.0, 0.0, scene.now_ns)
         } else if popup.is_open() {
@@ -164,7 +163,7 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
     }
     for part in Places.popup_parts() {
         if scene.rect_of(part.id) is .None {
-            if !scene.staged { Places.forget_part(part) }
+            Places.forget_part(part)
         } else if part.role is .Close {
             stack.closers.push(part.clone())
         } else if part.role is .List {
@@ -360,11 +359,14 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
         let is_right = if scene.eph.input_grip is .Some(grip) { grip.button is .Right } else { is_counted && clicks.last_button is .Right }
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y, is_right }
-        if part == ground_id() {
+        if part == ground_id() || (seen.focus.is_none() && stack.is_cover(press.path)) {
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if !press.path.is_empty() && (stack.is_cover(press.path) || (is_right && is_in_area(press.path) && Places.moving_to().is_none())) {
             focus_part(mut scene, seen.focus)
             scene.eph.pointer_focus = seen.is_from_pointer
+        } else if (scene.focused().is_none() || Places.passing_of(scene.focused()) is .Always) && stack.index(stack.innermost(press.path)) is .Some(at) && takes_focus(stack.popups[at]) {
+            focus_part(mut scene, stack.ids[at])
+            scene.eph.pointer_focus = true
         }
         for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
         let beside = stack.beside(press, seen.open)
@@ -471,7 +473,7 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { 
         if id == ground_id() || stack.ids.contains(id) || stack.is_cover(path_to(scene, id)) || Places.passing_of(id) is .Always { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
-    stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) }
+    newest_first(scene, stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) })
 }
 
 priv fn holds_stop<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>, id: ui.Id) -> bool {

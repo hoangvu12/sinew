@@ -132,6 +132,17 @@ pub service Places {
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
     fn is_light() -> Option<bool>
+    fn draw_toasts(drawn: ToastsDrawn)
+    fn toasts_drawn() -> Vec<ToastsDrawn>
+    fn see_toasts(drawn: Vec<ToastsDrawn>)
+    fn draw_drawer(drawn: DrawerDrawn)
+    fn drawers_drawn() -> Vec<DrawerDrawn>
+    fn see_drawers(drawn: Vec<DrawerDrawn>)
+    fn draw_carousel(drawn: CarouselDrawn)
+    fn carousels_drawn() -> Vec<CarouselDrawn>
+    fn see_carousels(drawn: Vec<CarouselDrawn>)
+    /// Has the window draw another frame after this one, for something that moves with the time.
+    fn keep_drawing()
     /// Takes out what [[observe]] and agents keep about the window. Put it back when you are done.
     fn take_watched() -> Watched
     fn put_watched(move watched: Watched)
@@ -288,6 +299,9 @@ priv struct Known {
     system_reduces_motion: bool = false
     reduces_motion: Option<bool> = .None
     is_light: Option<bool> = .None
+    toasts: Vec<ToastsDrawn> = []
+    drawers: Vec<DrawerDrawn> = []
+    carousels: Vec<CarouselDrawn> = []
     watched: Watched = Watched {}
 }
 
@@ -686,6 +700,45 @@ pub layer Places.Live: Places, System {
     fn is_light() -> Option<bool> {
         known.with { mut k => k.is_light }
     }
+    fn draw_toasts(drawn: ToastsDrawn) {
+        known.with { mut k =>
+            let at = k.toasts.find_index { other => other.is_same(drawn) }
+            if at is .Some(i) { k.toasts[i] = k.toasts[i].redrawn(drawn) } else { k.toasts.push(drawn.clone()) }
+        }
+    }
+    fn toasts_drawn() -> Vec<ToastsDrawn> {
+        known.with { mut k => k.toasts.clone() }
+    }
+    fn see_toasts(drawn: Vec<ToastsDrawn>) {
+        known.with { mut k => k.toasts = drawn.clone() }
+    }
+    fn draw_drawer(drawn: DrawerDrawn) {
+        known.with { mut k =>
+            let at = k.drawers.find_index { other => other.popup == drawn.popup }
+            if at is .Some(i) { k.drawers[i] = k.drawers[i].redrawn(drawn) } else { k.drawers.push(drawn.clone()) }
+        }
+    }
+    fn drawers_drawn() -> Vec<DrawerDrawn> {
+        known.with { mut k => k.drawers.clone() }
+    }
+    fn see_drawers(drawn: Vec<DrawerDrawn>) {
+        known.with { mut k => k.drawers = drawn.clone() }
+    }
+    fn draw_carousel(drawn: CarouselDrawn) {
+        known.with { mut k =>
+            let at = k.carousels.find_index { other => other.id == drawn.id }
+            if at is .Some(i) { k.carousels[i] = k.carousels[i].redrawn(drawn) } else { k.carousels.push(drawn.clone()) }
+        }
+    }
+    fn carousels_drawn() -> Vec<CarouselDrawn> {
+        known.with { mut k => k.carousels.clone() }
+    }
+    fn see_carousels(drawn: Vec<CarouselDrawn>) {
+        known.with { mut k => k.carousels = drawn.clone() }
+    }
+    fn keep_drawing() {
+        known.with { mut k => k.has_changed = true }
+    }
     fn take_watched() -> Watched {
         known.with { mut k => std.mem.replace(mut k.watched, Watched {}) }
     }
@@ -703,16 +756,16 @@ priv struct Looked {
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
+    if scene.staged { return Looked { has_changed: false, inputs: [] } }
     for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
     add_hidden_stops(mut scene)
     let before = Places.followed_focus()
-    let can_move_focus = is_active && !scene.staged
-    let has_followed = can_move_focus && follow_name(mut scene)
+    let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
-    let has_recovered = can_move_focus && recover_lost(mut scene)
+    let has_recovered = is_active && recover_lost(mut scene)
     let has_passed = tab_past(mut scene)
     let (has_changed, inputs) = look_at_popups(mut scene, is_active, has_switched)
-    let has_moved = can_move_focus && rove(mut scene)
+    let has_moved = is_active && rove(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }
@@ -721,10 +774,13 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
+    inputs.append_move(look_at_toasts(scene, is_active))
+    inputs.append_move(look_at_drawers(scene))
+    inputs.append_move(look_at_carousels(scene))
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
-    if !scene.staged { for key in Places.take_woken() { inputs.push(.Key { key }) } }
+    for key in Places.take_woken() { inputs.push(.Key { key }) }
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
     Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }
