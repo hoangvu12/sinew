@@ -34,11 +34,11 @@ grants: [
 
 While the repository has no tag, `branch: "main"` takes its place. Then `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
 
-`sinew.windows` (light or dark, the person's language, files) is a second package of the same repository. An app that needs it adds a dep and a grant, with the same tag:
+`sinew.system` (light or dark, the person's language, files) is a second package of the same repository. An app that needs it adds a dep and a grant, with the same tag:
 
 ```blood
-Dep { name: "sinew.windows", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>", path: "windows" }, allow_ffi: true, caps: [.Env, .Fs] }
-Grant { via: ["sinew.windows", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
+Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
+Grant { via: ["sinew.system", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
 ```
 
 An app that opens the file window uses `ui.desktop` itself. It takes the `ui.desktop` line of Sinew's `examples/package.blood` as a dep, in place of that grant.

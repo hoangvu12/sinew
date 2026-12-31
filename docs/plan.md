@@ -43,7 +43,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Done |
-| `pageLocale`, `userLocale` | Done on Windows, as `sinew.windows.locale()`, which fills a `Locale` |
+| `pageLocale`, `userLocale` | Done on Windows, as `sinew.system.locale()`, which fills a `Locale` |
 | `isComposing`, `isRTL` | Left out. Blood handles both |
 | `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
 
@@ -62,7 +62,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `subtreeEnd` | Done. What is dragged is always a copy above the page |
 | `bindDrag`, `dragThreshold` | Done, as `Drag` and `DRAG_THRESHOLD`, without `lock`: Blood can't hold the mouse in place |
 | `createAutoScroll` | Done, both ways |
-| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows says it through `sinew.windows` |
+| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows says it through `sinew.system` |
 | `reorderMessage`, `treeReorderMessage`, `transferMessage` | Done |
 | `settleDraft` | Left out. Your state changes in the same step |
 

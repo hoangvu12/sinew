@@ -268,11 +268,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, std.sys.Clock.Live, sinew.Places.Live, sinew.windows.Api } {
+    provide { ui.WindowHost, std.sys.Clock.Live, sinew.Places.Live, sinew.system.Api } {
         let now = std.time.local(std.time.Timestamp { ns: std.time.wall_ns() }) catch { _ => std.time.utc(std.time.Timestamp { ns: std.time.wall_ns() }) }
-        let own = sinew.windows.locale()
+        let own = sinew.system.locale()
         let languages: Vec<sinew.Locale> = [own]
-        languages.append_move([sinew.windows.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
+        languages.append_move([sinew.system.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
         sinew.run("Sinew dates", 1180.0, 800.0, start(now.date, move languages), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

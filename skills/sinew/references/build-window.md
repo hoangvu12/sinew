@@ -126,11 +126,11 @@ fn dropdown_list<Msg: std.Storable>(mut v: ui.View<Msg>, select: sinew.Select, i
 
 ## 6. What Windows knows
 
-These need `sinew.windows` (see SKILL.md, Set up):
+These need `sinew.system` (see SKILL.md, Set up):
 
-- Light or dark, less motion, whether there is a mouse: `provide { sinew.windows.Api, sinew.windows.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
-- The person's language for dates and numbers: `sinew.windows.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
-- The file window and dropped files: `sinew.windows.LiveFiles` and Blood's `ui.desktop`. `pictures` does it.
+- Light or dark, less motion, whether there is a mouse: `provide { sinew.system.Api, sinew.system.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
+- The person's language for dates and numbers: `sinew.system.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
+- The file window and dropped files: `sinew.system.LiveFiles` and Blood's `ui.desktop`. `pictures` does it.
 
 Without the package a `Locale` is American English and the app picks its own colors. For another order of the date, set the fields of `sinew.Locale` yourself, like `numeric_date: "dd/MM/yyyy"`.
 

@@ -1,0 +1,20 @@
+namespace sinew.system
+
+/// Answers [[sinew.System]] from the settings of Windows or of the Linux desktop. Provide [[Api]] and
+/// this inside [[sinew.Places.Live]]. On other systems the answers are unknown.
+pub layer Live: sinew.System needs { Api } {
+    let _started: () = start()
+    fn color_scheme() -> sinew.SystemColorScheme {
+        match std.os.target() { .Windows => windows_color_scheme(), .Linux => linux_color_scheme(), _ => .Unknown }
+    }
+    fn prefers_reduced_motion() -> bool {
+        match std.os.target() { .Windows => windows_wants_fewer_animations(), .Linux => linux_wants_fewer_animations(), _ => false }
+    }
+    fn pointer_kind() -> sinew.PointerKind {
+        match std.os.target() { .Windows => windows_pointers(), .Linux => linux_pointers(), _ => sinew.PointerKind {} }
+    }
+}
+
+priv fn start() needs { Api } {
+    if std.os.target() is .Linux { let _ = Api.linux_answers() }
+}

@@ -1,7 +1,5 @@
-namespace sinew.windows
+namespace sinew.system
 
-priv const HOLDS_FILES: u32 = 1
-priv const HOLDS_TEXT: u32 = 2
 priv const DRAGGED_OVER: u32 = 1
 priv const DROPPED: u32 = 2
 
@@ -11,36 +9,32 @@ priv struct SeenDrag {
     has_folders: bool = false
 }
 
-/// Answers [[sinew.Files]] with the file window of Windows, the clipboard and the files that are
-/// dragged onto the window. Provide [[Api]], `ui.desktop.DesktopSys`, `ui.desktop.Host.Live` and
-/// this inside [[sinew.Places.Live]]. On other systems there are no files.
+/// Answers [[sinew.Files]] with the system's file window, the clipboard and the files that are dragged
+/// onto the window. Provide [[Api]], `ui.desktop.DesktopSys`, `ui.desktop.Host.Live` and this inside
+/// [[sinew.Places.Live]]. On systems other than Windows and Linux there are no files.
 pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
     let seen: std.sync.Mutex<SeenDrag> = std.sync.Mutex.new<SeenDrag>(SeenDrag {})
     fn choose(request: sinew.FileRequest) -> Vec<sinew.File> {
-        if !(std.os.target() is .Windows) { return [] }
-        let window = Api.active_window()
-        let _ = Api.enable(window, 0)
-        let paths = chosen_paths(request)
-        let _ = Api.enable(window, 1)
-        let _ = Api.to_front(window)
+        let paths: Vec<str> = match std.os.target() { .Windows => windows_choose(request), .Linux => linux_choose(request), _ => [] }
         sinew.files_at(paths)
     }
     fn clipboard() -> sinew.CopiedFiles {
-        if !(std.os.target() is .Windows) { return .None }
-        let held = Api.clipboard()
-        if held & HOLDS_FILES == 0 { .None } else if held & HOLDS_TEXT == 0 { .Files } else { .FilesAndText }
+        match std.os.target() { .Windows => windows_clipboard(), .Linux => linux_clipboard(), _ => .None }
     }
     fn copied() -> Vec<sinew.File> {
-        let paths = ui.desktop.clipboard_read_files() catch { _ => [] }
+        let paths: Vec<str> = match std.os.target() { .Windows => windows_copied_paths(), .Linux => linux_copied_paths(), _ => [] }
         if !paths.is_empty() { return sinew.files_at(paths) }
-        let picture = ui.desktop.clipboard_read_png() catch { _ => .None }
-        if picture is .Some(bytes) { [sinew.File { name: "image.png", mime: "image/png", size: bytes.len(), bytes }] } else { [] }
+        let bytes: Vec<u8> = match std.os.target() { .Windows => windows_copied_picture(), .Linux => linux_copied_picture(), _ => [] }
+        if bytes.is_empty() { [] } else { [sinew.File { name: "image.png", mime: "image/png", size: bytes.len(), bytes }] }
     }
     fn drag(window: u64, zones: [sinew.DropZone]) -> Option<sinew.FileDrag> {
-        if !(std.os.target() is .Windows) { return .None }
         let place: [f32; 2] = [0.0, 0.0]
         let turn: u32 = 0
-        let state = Api.file_drag(window, sides_of(zones), mut place, mut turn)
+        let state = match std.os.target() {
+            .Windows => Api.file_drag(window, sides_of(zones), mut place, mut turn)
+            .Linux => Api.linux_file_drag(window, sides_of(zones), mut place, mut turn)
+            _ => 0
+        }
         if state != DRAGGED_OVER && state != DROPPED { return .None }
         seen.with { mut held =>
             if held.turn != turn { held = look_at_drag(turn) }
@@ -49,15 +43,6 @@ pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
             .Some(sinew.FileDrag { files, has_folders: held.has_folders, x: place[0], y: place[1], is_dropped })
         }
     }
-}
-
-priv fn chosen_paths(request: sinew.FileRequest) -> Vec<str> needs { ui.desktop.Host } {
-    let options = ui.desktop.OpenFileOptions {
-        can_choose_files: !request.directory, can_choose_directories: request.directory
-        allows_multiple: request.multiple && !request.directory, allowed_extensions: if request.directory { [] } else { request.extensions() }
-    }
-    let chosen = ui.desktop.open_files(options) catch { _ => .None }
-    chosen ?? []
 }
 
 priv fn sides_of(zones: [sinew.DropZone]) -> Vec<f32> {
@@ -74,17 +59,29 @@ priv fn sides_of(zones: [sinew.DropZone]) -> Vec<f32> {
 }
 
 priv fn dragged_paths() -> Vec<str> needs { Api } {
-    let nothing: [u8; 0] = []
-    let bytes = Vec.filled<u8>(Api.file_drag_paths(mut nothing), 0)
-    let _ = Api.file_drag_paths(mut bytes)
-    let paths: Vec<str> = []
+    match std.os.target() {
+        .Windows => texts_in(bytes_from { mut out => Api.file_drag_paths(mut out) })
+        .Linux => texts_in(bytes_from { mut out => Api.linux_file_drag_paths(mut out) })
+        _ => []
+    }
+}
+
+priv fn bytes_from(read: (mut Vec<u8>) -> u64) -> Vec<u8> {
+    let nothing: Vec<u8> = []
+    let bytes = Vec.filled<u8>(read(mut nothing), 0)
+    let _ = read(mut bytes)
+    bytes
+}
+
+priv fn texts_in(bytes: [u8]) -> Vec<str> {
+    let texts: Vec<str> = []
     let start: u64 = 0
     for at in 0..bytes.len() {
         if bytes[at] != 0 { continue }
-        paths.push(std.bytes.to_str(bytes.view_of()[start..at]) ?? "")
+        texts.push(std.bytes.to_str(bytes[start..at]) ?? "")
         start = at + 1
     }
-    paths
+    texts
 }
 
 priv fn look_at_drag(turn: u32) -> SeenDrag needs { Api, std.sys.Fs } {

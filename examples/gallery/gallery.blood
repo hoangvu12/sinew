@@ -187,11 +187,11 @@ fn first_page() -> str needs { std.sys.Env } {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live, sinew.Storage.Live("sinew-gallery") } {
-        provide { sinew.windows.Api, sinew.windows.Live, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.windows.LiveFiles } {
+        provide { sinew.system.Api, sinew.system.Live, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.system.LiveFiles } {
             sinew.ask_before_agents()
             let now = std.time.local(std.sys.Clock.wall()) catch { _ => return 1 }
-            let languages: Vec<sinew.Locale> = [sinew.windows.locale()]
-            languages.append_move([sinew.windows.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
+            let languages: Vec<sinew.Locale> = [sinew.system.locale()]
+            languages.append_move([sinew.system.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
             let s = start(first_page(), now.date, move languages)
             sinew.run_watched("Sinew", 1100.0, 760.0, s, { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) { move event => heard(move event) }
         }

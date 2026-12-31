@@ -1,0 +1,7 @@
+namespace sinew.system
+
+/// How the language with this tag, like "de-DE", writes dates, times and numbers, as the computer's
+/// system knows it. Without a tag, as the person set it. English where the system doesn't answer.
+pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
+    match std.os.target() { .Windows => windows_locale(tag), .Linux => linux_locale(tag), _ => sinew.Locale {} }
+}

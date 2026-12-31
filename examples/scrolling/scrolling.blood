@@ -257,7 +257,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        provide { sinew.windows.Api, sinew.windows.Live } {
+        provide { sinew.system.Api, sinew.system.Live } {
             sinew.run("Sinew scrolling", 1160.0, 820.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
         }
     }

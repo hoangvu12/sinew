@@ -1,0 +1,99 @@
+namespace sinew.system
+
+priv const LIGHT: u32 = 1
+priv const DARK: u32 = 2
+priv const FEWER: u32 = 4
+priv const MOUSE: u32 = 8
+priv const TOUCH: u32 = 16
+
+priv const COPIED_PATHS: u32 = 1
+priv const COPIED_PICTURE: u32 = 2
+priv const COPIED_TEXT: u32 = 4
+
+priv const LANGUAGE_ROOM: u64 = 16384
+priv const LANGUAGE_TEXTS: u64 = 92
+priv const SHOWN_GLOBS: u64 = 4
+
+priv fn linux_color_scheme() -> sinew.SystemColorScheme needs { Api } {
+    let answers = Api.linux_answers()
+    if answers & DARK != 0 { .Dark } else if answers & LIGHT != 0 { .Light } else { .Unknown }
+}
+
+priv fn linux_wants_fewer_animations() -> bool needs { Api } { Api.linux_answers() & FEWER != 0 }
+
+priv fn linux_pointers() -> sinew.PointerKind needs { Api } {
+    let answers = Api.linux_answers()
+    let kind = if answers & MOUSE != 0 {
+        sinew.PointerKind { pointer: .Fine, hover: .Hover }
+    } else if answers & TOUCH != 0 {
+        sinew.PointerKind { pointer: .Coarse, hover: .None }
+    } else {
+        sinew.PointerKind {}
+    }
+    sinew.PointerKind { any_pointer: kind.pointer, any_hover: kind.hover, ..kind }
+}
+
+priv fn linux_locale(tag: str) -> sinew.Locale needs { Api } {
+    let bytes = Vec.filled<u8>(LANGUAGE_ROOM, 0)
+    let size = Api.linux_language(std.bytes.of_str(tag), mut bytes)
+    let told = texts_in(bytes.view_of()[0..std.num.min(size, LANGUAGE_ROOM)])
+    if told.len() != LANGUAGE_TEXTS { return sinew.Locale {} }
+    sinew.Locale {
+        tag: told[0].clone()
+        is_right_to_left: told[1] == "right"
+        week_starts_on: match told[2] { "0" => .Mon, "1" => .Tue, "2" => .Wed, "3" => .Thu, "4" => .Fri, "5" => .Sat, _ => .Sun }
+        numbers: sinew.NumberSigns {
+            decimal: told[3].clone(), group: told[4].clone(), group_size: if told[5] == "2" { 2 } else { 3 }, digits: told[6].clone()
+            percent: sign_place(told[7]), currency: sign_place(told[8])
+        }
+        numeric_date: told[9].clone()
+        long_date: told[10].clone()
+        year_and_month: told[11].clone()
+        time: told[12].clone()
+        before_time: told[13].clone()
+        am: told[14].clone()
+        pm: told[15].clone()
+        months: told.slice(16, 28)
+        short_months: told.slice(28, 40)
+        months_beside_day: told.slice(40, 52)
+        short_months_beside_day: told.slice(52, 64)
+        weekdays: told.slice(64, 71)
+        short_weekdays: told.slice(71, 78)
+        shortest_weekdays: if told[1] == "right" { told.slice(78, 85) } else { [] }
+        units: told.slice(85, 92)
+    }
+}
+
+priv fn sign_place(word: str) -> sinew.SignPlace {
+    match word { "before" => .Before, "before space" => .BeforeWithSpace, "after space" => .AfterWithSpace, _ => .After }
+}
+
+priv fn linux_clipboard() -> sinew.CopiedFiles needs { Api } {
+    let copied = Api.linux_copied()
+    if copied & COPIED_PATHS != 0 { return .Files }
+    if copied & COPIED_PICTURE == 0 { .None } else if copied & COPIED_TEXT == 0 { .Files } else { .FilesAndText }
+}
+
+priv fn linux_copied_paths() -> Vec<str> needs { Api } { texts_in(bytes_from { mut out => Api.linux_copied_paths(mut out) }) }
+
+priv fn linux_copied_picture() -> Vec<u8> needs { Api } { bytes_from { mut out => Api.linux_copied_picture(mut out) } }
+
+priv fn linux_choose(request: sinew.FileRequest) -> Vec<str> needs { Api } {
+    let extensions: Vec<str> = if request.directory { [] } else { request.extensions() }
+    let filter: Vec<u8> = []
+    if !extensions.is_empty() {
+        let shown = std.text.join(["*.$extension" for extension in extensions.view_of()[0..std.num.min(extensions.len(), SHOWN_GLOBS)]], ", ")
+        add_text(mut filter, if extensions.len() > SHOWN_GLOBS { "$shown, …" } else { shown })
+        for extension in extensions {
+            add_text(mut filter, "*.$extension")
+            add_text(mut filter, "*.${std.text.ascii_upper_str(extension)}")
+        }
+    }
+    let _ = Api.linux_choose(filter, if request.multiple && !request.directory { 1 } else { 0 }, if request.directory { 1 } else { 0 })
+    texts_in(bytes_from { mut out => Api.linux_chosen_paths(mut out) })
+}
+
+priv fn add_text(mut bytes: Vec<u8>, text: str) {
+    bytes.append_move(std.bytes.of_str(text))
+    bytes.push(0)
+}

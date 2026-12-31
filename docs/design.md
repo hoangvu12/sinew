@@ -89,18 +89,18 @@ Blood leaves focus on a part when its window goes to the back. A browser takes i
 
 ## Following the settings of Windows
 
-Reading whether Windows is light or dark, and whether the computer has a mouse, calls Windows itself. That is a package of its own, `sinew.windows`, so only apps that want it have to allow such calls:
+Reading whether Windows is light or dark, and whether the computer has a mouse, calls Windows itself. That is a package of its own, `sinew.system`, so only apps that want it have to allow such calls:
 
-- `package.blood` gets the two lines for `sinew.windows` from [Use it in your app](../README.md#use-it-in-your-app).
-- `main` provides `sinew.windows.Api, sinew.windows.Live` inside `sinew.Places.Live`.
+- `package.blood` gets the two lines for `sinew.system` from [Use it in your app](../README.md#use-it-in-your-app).
+- `main` provides `sinew.system.Api, sinew.system.Live` inside `sinew.Places.Live`.
 
 Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what Windows says, and keeps the choice.
 
 When the person asked Windows for fewer animations, what Sinew moves changes at once instead. For your own springs, `v.spring(key, target, sinew.calm(token))` does the same.
 
-`sinew.windows.locale()` gives the `Locale` of the person's own settings, and `sinew.windows.locale("de-DE")` that of a language: names of months and days, the order of a date, 12 or 24 hours, the signs in a number. Calendars, date and number fields take it. For a language read from the right, `is_right_to_left` says so, and you give `layers` and your popups that direction. [The dates page](../examples/dates/dates.blood) does this.
+`sinew.system.locale()` gives the `Locale` of the person's own settings, and `sinew.system.locale("de-DE")` that of a language: names of months and days, the order of a date, 12 or 24 hours, the signs in a number. Calendars, date and number fields take it. For a language read from the right, `is_right_to_left` says so, and you give `layers` and your popups that direction. [The dates page](../examples/dates/dates.blood) does this.
 
-An app that takes files provides `sinew.windows.LiveFiles` as well, and Blood's `ui.desktop`, which opens the file window. [The pictures page](../examples/pictures/pictures.blood) does this.
+An app that takes files provides `sinew.system.LiveFiles` as well, and Blood's `ui.desktop`, which opens the file window. [The pictures page](../examples/pictures/pictures.blood) does this.
 
 ## Watching a window, and letting an agent use it
 
@@ -364,5 +364,5 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
 - A screen reader can't hear which date is today, nor that a date with focus can't be picked, and it reads the days one by one and not as a table.
 - On Linux, Space stays held on a canvas after it is let go: Blood says so only on Windows.
-- On Mac and Linux, `System` means whatever your app picks: `sinew.windows` answers only on Windows.
+- On Mac and Linux, `System` means whatever your app picks: `sinew.system` answers only on Windows.
 - A mouse that is plugged in while the app does nothing shows only when the window is drawn again.

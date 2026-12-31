@@ -24,8 +24,8 @@ grants: [
 The two `caps` are for settings that Sinew saves and files that a person picks. Whether Windows is light or dark, the person's language, and choosing files are a second package. An app that wants them adds this dep and this grant:
 
 ```blood
-Dep { name: "sinew.windows", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "windows" }, allow_ffi: true, caps: [.Env, .Fs] }
-Grant { via: ["sinew.windows", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
+Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
+Grant { via: ["sinew.system", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
 ```
 
 ## Try it

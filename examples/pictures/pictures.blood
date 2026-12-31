@@ -209,7 +209,7 @@ fn first_photo(files: [sinew.File]) -> Option<image.Image> needs { std.sys.Fs } 
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live } {
-        provide { sinew.windows.Api, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.windows.LiveFiles } {
+        provide { sinew.system.Api, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.system.LiveFiles } {
             sinew.run("Sinew pictures", 900.0, 680.0, start(), { s, mut v => draw(s, mut v) }) { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }
         }
     }

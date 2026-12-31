@@ -359,7 +359,7 @@ priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
 }
 
 /// Knows nothing of [[System]] and [[Files]]: provide layers inside it that do, like
-/// `sinew.windows.Live` and `sinew.windows.LiveFiles`.
+/// `sinew.system.Live` and `sinew.system.LiveFiles`.
 pub layer Places.Live: Places, System, Files {
     let known: std.sync.Mutex<Known> = std.sync.Mutex.new<Known>(Known {})
     fn of(id: ui.Id) -> Option<ui.Rect> {
