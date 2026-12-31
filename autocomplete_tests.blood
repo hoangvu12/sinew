@@ -58,7 +58,11 @@ impl TestPage<AutocompleteMsg> for AutocompletePage {
     fn step(_p: AutocompletePage, word: str, rest: str) -> Option<AutocompleteMsg> {
         match word {
             "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
-            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "status" => .Some(.Status { status: match rest {
+                "loading" => .Loading
+                "error" => .Error
+                _ => .Idle
+            } })
             "set" => .Some(.Set { text: rest.clone() })
             _ => .None
         }

@@ -14,7 +14,7 @@ const cases = [
   ["disabled", { text: "Blue", disabled: true }, ["key Tab", "key Tab"]],
   ["groups", { items: "groups", filter: "startsWith" }, ["press input", "type b", "key ArrowDown", "key ArrowDown"]],
   ["results that come later", { filter: "none" }, ["press input", "type p", "status loading", "wait 600", "wait 600", "results plum,p", "status idle", "wait 600", "key ArrowDown", "results fig", "type x", "results", "key Control+a", "key Backspace", "wait 600"]],
-  ["the next page", { items: "towns", loads: true, loop: false }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "type t", "move 80,250", "wheel 3000", "status idle", "type o", "key Backspace", "wheel 3000", "status error", "key Control+a", "status idle", "type to", "type wn1", "move item:town19", "status error", "wait 600", "status idle", "key Control+a", "type t", "move 80,250", "wheel 3000"]],
+  ["the next page", { items: "towns", loads: true, loop: false }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "type t", "move 80,250", "wheel 3000", "status idle", "type o", "key Backspace", "wheel 3000", "status error", "key Control+a", "status idle", "type to", "type wn1", "status error", "move item:town19", "status error", "wait 600", "status idle", "key Control+a", "type t", "move 80,250", "wheel 3000"]],
   ["your code changes it", { inlineComplete: true }, ["set Blue", "press 190,116", "key ArrowDown", "type b", "set Apple", "key ArrowDown", "set App", "key ArrowDown", "set Pine", "key Control+a", "type b", "set an", "set "]],
 ]
 
