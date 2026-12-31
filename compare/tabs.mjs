@@ -4,7 +4,7 @@ const cases = [
   ["stopping at the ends", { loop: false }, ["press tab:sent", "key ArrowRight", "key Home", "key ArrowLeft"]],
   ["vertical", { orientation: "vertical" }, ["press tab:home", "key ArrowRight", "key ArrowDown", "key ArrowUp"]],
   ["the selected tab goes away", {}, ["press tab:inbox", "remove inbox", "press tab:sent", "remove home"]],
-  ["a row that is too long", { narrow: true, starts: "sent" }, ["key Tab", "scroll 0", "press tab:inbox", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key Home", "select sent", "scroll 90", "select home"]],
+  ["a row that is too long", { narrow: true, starts: "sent" }, ["key Tab", "scroll 0", "press tab:inbox", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft", "key Home", "select sent", "scroll 90", "select home"]],
   ["from the right, too long", { narrow: true, rtl: true }, ["press tab:home", "key ArrowLeft", "key ArrowRight", "key ArrowRight"]],
   ["held keys", {}, ["press tab:home", "key Control+ArrowRight", "key Shift+ArrowRight", "key Alt+End"]],
 ]

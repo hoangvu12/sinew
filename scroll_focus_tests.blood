@@ -126,6 +126,8 @@ priv enum StoreMsg {
     Page(ScrollArea.Event)
     List(ScrollArea.Event)
     Help(Popup.Event)
+    Focus { name: str }
+    Ask
     Nothing
 }
 
@@ -139,6 +141,7 @@ priv fn StorePage.draw(p: StorePage, mut v: ui.View<StoreMsg>) needs { Places } 
     layers(mut v) { mut v =>
         p.page.area(mut v, ui.Box.fixed(300.0, 200.0), { move e => .Page(e) }) { mut v =>
             p.page.content(mut v) { mut v =>
+                v.spacer("above", .Fill, .Fixed { pt: 300.0 })
                 p.list.area(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 100.0 } }, { move e => .List(e) }) { mut v =>
                     p.list.content(mut v) { mut v => for i in 0..9u64 { plain_button(mut v, "item$i", .Nothing) } }
                 }
@@ -155,6 +158,8 @@ priv fn StorePage.on(mut p: StorePage, move msg: StoreMsg, mut cmds: ui.Cmds<Sto
     match move msg {
         .Page(event) => p.page.on(event, mut cmds) { move e => .Page(e) }
         .List(event) => p.list.on(event, mut cmds) { move e => .List(e) }
+        .Focus { name } => focus(StorePage.inside(p.list).child(name), mut cmds)
+        .Ask => p.help.open(.None, mut cmds)
         .Help(event) => { let _ = p.help.on(event, mut cmds) { move e => .Help(e) } }
         .Nothing => ()
     }
@@ -164,13 +169,37 @@ priv fn StorePage.inside(area: ScrollArea) -> ui.Id needs { Places } {
     Places.part_named(ui.key(area.name).child("content")) ?? ui.Id.none()
 }
 
+priv fn StorePage.does(mut w: TestWindow<StorePage, StoreMsg>, move acts: Vec<TestAct<StoreMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
+}
+
 test "showing a part scrolls its own area, and not the page around it" {
     provide { Places.Live } {
-        let window = test_window<StorePage, StoreMsg>(StorePage {})
-        window.play([.Send(.Page(.To { axis: .Vertical, offset: 150.0 }))], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
-        window.page.list.show(StorePage.inside(window.page.list).child("item8"))
-        window.play([.Send(.Nothing)], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
-        assert window.page.list.is_at_end()
-        assert window.page.page.offset() == 150.0
+        let w = test_window<StorePage, StoreMsg>(StorePage {})
+        StorePage.does(mut w, [.Send(.Page(.To { axis: .Vertical, offset: 450.0 }))])?
+        w.page.list.show(StorePage.inside(w.page.list).child("item8"))
+        StorePage.does(mut w, [.Send(.Nothing)])?
+        assert w.page.list.is_at_end()
+        assert w.page.page.offset() == 450.0
+    }
+}
+
+test "focus scrolls the page on from where the list in it can go" {
+    provide { Places.Live } {
+        let w = test_window<StorePage, StoreMsg>(StorePage {})
+        StorePage.does(mut w, [.Send(.Focus { name: "item8" })])?
+        assert (w.page.list.offset(), w.page.page.offset()) == (116.0, 288.0)
+        StorePage.does(mut w, [.Send(.Page(.To { axis: .Vertical, offset: 500.0 })), .Send(.Focus { name: "item0" })])?
+        assert (w.page.list.offset(), w.page.page.offset()) == (0.0, 212.0)
+    }
+}
+
+test "Tab passes what is faded out of view, and stays in a dialog over it" {
+    provide { Places.Live } {
+        let w = test_window<StorePage, StoreMsg>(StorePage {})
+        StorePage.does(mut w, [.Send(.Focus { name: "item8" }), .Key { name: "Tab" }])?
+        assert w.focused() == StorePage.inside(w.page.page).child("last")
+        StorePage.does(mut w, [.Send(.Ask), .Key { name: "Tab" }])?
+        assert w.focused() == popup_content_id(w.page.help).child("close")
     }
 }
