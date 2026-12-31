@@ -1,0 +1,199 @@
+namespace gallery
+
+enum Msg {
+    Find(sinew.Input.Event)
+    List(sinew.ListboxRoot.Event)
+    ToList
+    First
+    Scrolled(sinew.ScrollArea.Event)
+    Ground(ground.Msg)
+    Focus(focus.Msg)
+    Moving(moving.Msg)
+    Drag(drag.Msg)
+    Values(values.Msg)
+    Dates(dates.Msg)
+    Pictures(pictures.Msg)
+    Dropdown(dropdown.Msg)
+    Lists(lists.Msg)
+    Search(search.Msg)
+    Popups(popups.Msg)
+    Sheets(sheets.Msg)
+    Menus(menus.Msg)
+    Scrolling(scrolling.Msg)
+    Watching(watching.Msg)
+}
+
+struct State {
+    at: str
+    find: sinew.Input
+    list: sinew.ListboxRoot
+    scroll: sinew.ScrollArea
+    ground: ground.State
+    focus: focus.State
+    moving: moving.State
+    drag: drag.State
+    values: values.State
+    dates: dates.State
+    pictures: pictures.State
+    dropdown: dropdown.State
+    lists: lists.State
+    search: search.State
+    popups: popups.State
+    sheets: sheets.State
+    menus: menus.State
+    scrolling: scrolling.State
+    watching: watching.State
+}
+
+fn start(at: str, today: std.time.Date, move languages: Vec<sinew.Locale>) -> State needs { sinew.Places, sinew.Storage } {
+    let find = sinew.Input.new("gallery find")
+    find.escape_clears = true
+    let list = sinew.ListboxRoot.new("gallery list")
+    list.selection.values = [at.clone()]
+    list.scroll.padding = 8.0
+    State {
+        at: at.clone(), find, list, scroll: page_area(at)
+        dates: dates.start(today, move languages), values: values.start(today)
+        ground: ground.start(), focus: focus.start(), moving: moving.start(), drag: drag.start(), pictures: pictures.start(), dropdown: dropdown.start(), lists: lists.start(), search: search.start(), popups: popups.start(), sheets: sheets.start(), menus: menus.start(), scrolling: scrolling.start(), watching: watching.start()
+    }
+}
+
+fn page_area(name: str) -> sinew.ScrollArea { sinew.ScrollArea.new("gallery $name") }
+
+fn all_items() -> Vec<sinew.Item> {
+    [sinew.Item { value: page.name.clone(), label: page.name.clone(), group: page.group.clone() } for page in PAGES]
+}
+
+fn State.found(s: State) -> Vec<sinew.Item> { sinew.matching(all_items(), s.find.field.value, .Contains) }
+
+fn State.go(mut s: State, name: str) {
+    if s.at == name { return }
+    s.at = name.clone()
+    s.focus.selected = []
+    s.moving.said = ""
+    s.scroll = page_area(name)
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places, sinew.Storage, sinew.Files, std.sys.Fs } {
+    match move msg {
+        .Find(event) => { let _ = s.find.on(move event, mut cmds) { move event => .Find(event) } }
+        .List(event) => {
+            let change = s.list.on(move event, s.found(), mut cmds) { move event => .List(event) }
+            if change.values is .Some(values) && !values.is_empty() { s.go(values[0]) }
+        }
+        .ToList => s.list.roving.focus_stop(mut cmds)
+        .First => {
+            let found = s.found()
+            if !found.is_empty() {
+                s.list.selection.values = [found[0].value.clone()]
+                s.go(found[0].value)
+            }
+        }
+        .Scrolled(event) => s.scroll.on(event, mut cmds) { move event => .Scrolled(event) }
+        .Ground(msg) => {
+            let own = ui.Cmds.new<ground.Msg>()
+            ground.on(mut s.ground, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Ground(move msg) }
+        }
+        .Focus(msg) => {
+            let own = ui.Cmds.new<focus.Msg>()
+            focus.on(mut s.focus, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Focus(move msg) }
+        }
+        .Moving(msg) => {
+            let own = ui.Cmds.new<moving.Msg>()
+            moving.on(mut s.moving, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Moving(move msg) }
+        }
+        .Drag(msg) => {
+            let own = ui.Cmds.new<drag.Msg>()
+            drag.on(mut s.drag, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Drag(move msg) }
+        }
+        .Values(msg) => {
+            let own = ui.Cmds.new<values.Msg>()
+            values.on(mut s.values, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Values(move msg) }
+        }
+        .Dates(msg) => {
+            let own = ui.Cmds.new<dates.Msg>()
+            dates.on(mut s.dates, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Dates(move msg) }
+        }
+        .Pictures(msg) => {
+            let own = ui.Cmds.new<pictures.Msg>()
+            pictures.on(mut s.pictures, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Pictures(move msg) }
+        }
+        .Dropdown(msg) => {
+            let own = ui.Cmds.new<dropdown.Msg>()
+            dropdown.on(mut s.dropdown, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Dropdown(move msg) }
+        }
+        .Lists(msg) => {
+            let own = ui.Cmds.new<lists.Msg>()
+            lists.on(mut s.lists, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Lists(move msg) }
+        }
+        .Search(msg) => {
+            let own = ui.Cmds.new<search.Msg>()
+            search.on(mut s.search, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Search(move msg) }
+        }
+        .Popups(msg) => {
+            let own = ui.Cmds.new<popups.Msg>()
+            popups.on(mut s.popups, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Popups(move msg) }
+        }
+        .Sheets(msg) => {
+            let own = ui.Cmds.new<sheets.Msg>()
+            sheets.on(mut s.sheets, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Sheets(move msg) }
+        }
+        .Menus(msg) => {
+            let own = ui.Cmds.new<menus.Msg>()
+            menus.on(mut s.menus, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Menus(move msg) }
+        }
+        .Scrolling(msg) => {
+            let own = ui.Cmds.new<scrolling.Msg>()
+            scrolling.on(mut s.scrolling, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Scrolling(move msg) }
+        }
+        .Watching(msg) => {
+            let own = ui.Cmds.new<watching.Msg>()
+            watching.on(mut s.watching, move msg, mut own)
+            pass_on(mut own, mut cmds) { move msg => .Watching(move msg) }
+        }
+    }
+}
+
+fn pass_on<Own: std.Storable, Msg: std.Storable>(mut own: ui.Cmds<Own>, mut cmds: ui.Cmds<Msg>, wrap: (move Own) -> Msg) {
+    own.drain { move effect => cmds.push(effect.map(wrap)) }
+}
+
+fn heard(move event: sinew.WindowEvent) -> Option<Msg> {
+    watching.heard(move event).map({ move msg => .Watching(move msg) })
+}
+
+fn first_page() -> str needs { std.sys.Env } {
+    let at = 0u64
+    while std.sys.Env.arg(at) is .Some(word) {
+        at += 1
+        if word == "--page" && page_named(std.sys.Env.arg(at) ?? "") is .Some(page) { return page.name }
+    }
+    PAGES[0].name.clone()
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, sinew.Places.Live, sinew.Storage.Live("sinew-gallery") } {
+        provide { sinew.windows.Api, sinew.windows.Live, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.windows.LiveFiles } {
+            sinew.ask_before_agents()
+            let now = std.time.local(std.sys.Clock.wall()) catch { _ => return 1 }
+            let languages: Vec<sinew.Locale> = [sinew.windows.locale()]
+            languages.append_move([sinew.windows.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
+            let s = start(first_page(), now.date, move languages)
+            sinew.run_watched("Sinew", 1100.0, 760.0, s, { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) { move event => heard(move event) }
+        }
+    }
+}

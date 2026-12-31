@@ -5,7 +5,8 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 
 const shown = (value) => [].concat(value).join("+")
 
-function Page({ values, format, rtl, ...options }) {
+function Page({ values, format, rtl, ring, ...options }) {
+  window.showsRing = ring
   const [value, setValue] = useState(values.length > 1 ? values : values[0])
   const [disabled, setDisabled] = useState(options.disabled)
   window.steps = { disable: () => flushSync(() => setDisabled(true)) }
@@ -44,7 +45,7 @@ window.snapshot = () => {
     indicator: boxOf(document.querySelector("[data-part=indicator]")),
     thumbs: thumbs.map(boxOf).join(" "),
     dragging: partOf(thumbs.find((thumb) => thumb.hasAttribute("data-dragging"))),
-    focus: partOf(document.activeElement),
+    focus: partOf(document.activeElement) + (window.showsRing && document.activeElement.matches(":focus-visible") ? " ring" : ""),
     text: document.querySelector("[data-part=text]").textContent,
     events: takeReports(),
   }

@@ -1,0 +1,72 @@
+namespace gallery
+
+const SIDE_WIDTH: f32 = 232.0
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+    sinew.layers(mut v) { mut v =>
+        sinew.Places.set_light(false)
+        v.row("window", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(look.PAGE) }) }) { mut v =>
+            side(s, mut v)
+            right(s, mut v)
+        }
+        let homes = here(s).homes
+        for home in homes { draw_above(s, home, mut v) }
+        if homes[0] != .Sheets && homes[1] != .Sheets { draw_above(s, .Sheets, mut v) }
+    }
+}
+
+fn here(s: State) -> Page { page_named(s.at) ?? PAGES[0].clone() }
+
+fn side(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+    v.col("side", ui.Box { w: .Fixed { pt: SIDE_WIDTH }, h: .Fill, style: v.style(ui.Style { bg: look.color(0x161618) }) }) { mut v =>
+        v.col("top", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 8.0 } }) { mut v =>
+            let field = look.field(mut v)
+            v.row("find", look.frame(mut v)) { mut v =>
+                s.find.text_field(mut v, "field", "Find a component", field) { move event => .Find(event) }
+                v.on_key(.Down, ui.Mods {}, .ToList)
+                v.on_key(.Enter, ui.Mods {}, .First)
+            }
+        }
+        let found = s.found()
+        if sinew.result_count(found) == 0 {
+            v.row("none", ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, align: .Center, pad: look.sides(22.0) }) { mut v => look.words(mut v, "words", "No component is called that", look.MUTED, 13.0) }
+        }
+        s.list.rows(mut v, found, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 12.0 } }, { move event => .List(event) }) { mut v =>
+            for at in 0..found.len() {
+                if sinew.starts_group(found, at) { heading(mut v, found[at].group) }
+                entry(s, mut v, found[at])
+            }
+        }
+        v.describe_label("Components")
+    }
+}
+
+fn heading(mut v: ui.View<Msg>, group: str) {
+    v.row("group $group", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .End, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 6.0 } }) { mut v => look.words(mut v, "words", group, look.MUTED, 12.0) }
+    v.describe_heading()
+}
+
+fn entry(s: State, mut v: ui.View<Msg>, item: sinew.Item) needs { sinew.Places, sinew.System } {
+    let is_here = s.at == item.value
+    let face = v.style(ui.Style { bg: if is_here { look.color(look.LIT) } else { .None }, hover_bg: look.color(if is_here { look.LIT } else { look.BUTTON }), radius: 6.0, pad: look.sides(10.0), focus_for: v.scope_id().child(item.value) })
+    s.list.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, style: face }, { move event => .List(event) }) { mut v =>
+        look.words(mut v, "name", item.label, if is_here { look.TEXT } else { 0xc4c4ca })
+    }
+}
+
+fn right(s: State, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+    let page = here(s)
+    s.scroll.area(mut v, ui.Box.fill(), { move event => .Scrolled(event) }) { mut v =>
+        s.scroll.content(mut v) { mut v =>
+            v.col(page.name, ui.Box { w: .Fill, h: .Hug, gap: 30.0, pad: ui.Insets { left: 36.0, top: 28.0, right: 36.0, bottom: 36.0 } }) { mut v =>
+                v.col("head", ui.Box { w: .Fill, h: .Hug, gap: 6.0 }) { mut v =>
+                    look.words(mut v, "name", page.name, look.TEXT, 24.0)
+                    v.describe_heading()
+                    look.paragraph(mut v, "about", page.about, look.MUTED)
+                }
+                for home in page.homes { draw_page(s, home, mut v) }
+            }
+        }
+        look.scroll_bars(mut v, s.scroll) { move event => .Scrolled(event) }
+    }
+}

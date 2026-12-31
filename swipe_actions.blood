@@ -120,7 +120,7 @@ pub fn SwipeActions.row<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, box
 /// open on that side.
 pub fn SwipeActions.actions<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, side: SwipeSide, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let offset = s.drawn_offset(mut v, key)
-    let is_shown = side_of(offset, v.rtl()) == side || s.is_open(key, side)
+    let is_shown = (offset != 0.0 && side_of(offset, v.rtl()) == side) || s.is_open(key, side)
     let name = side.name()
     let style = v.style(ui.Style { opacity: if is_shown { 1.0 } else { 0.0 } })
     v.row(name, ui.Box { w: .Fill, h: .Fill, justify: if side is .Start { .Start } else { .End }, style }) { mut v =>
@@ -218,6 +218,7 @@ priv fn SwipeActions.rest_of(s: SwipeActions, key: str, is_rtl: bool) -> f32 nee
 priv fn SwipeActions.drawn_offset<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str) -> f32 needs { Places } {
     let swiped: Option<f32> = if s.swipe is .Some(swipe) && swipe.key == key { swipe.offset } else { .None }
     let target = swiped ?? s.rest_of(key, v.rtl())
+    if Places.reduces_motion() { return target }
     let .Some(token) = s.token else { return target }
     v.spring("offset", target, if swiped is .Some(_) { AT_ONCE } else { token })
 }

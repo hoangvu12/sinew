@@ -1,7 +1,7 @@
 namespace sheets
 
 @derive(Eq)
-enum Msg {
+pub enum Msg {
     Toasts(sinew.Toasts.Event)
     Tell { kind: str }
     Uploaded { id: str, is_ok: bool }
@@ -12,10 +12,9 @@ enum Msg {
     Password(sinew.Drawer.Event)
     Filters(sinew.Drawer.Event)
     Trips(sinew.Carousel.Event)
-    Nothing
 }
 
-struct State {
+pub struct State {
     places: sinew.Drawer
     list: sinew.ScrollArea = sinew.ScrollArea.new("list")
     account: sinew.Drawer = sinew.Drawer.new("account")
@@ -27,22 +26,11 @@ struct State {
     uploads: u64 = 0
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const LINE: u32 = 0x2e2e33
-const PANEL: u32 = 0x1a1a1d
-const RAISED: u32 = 0x2b2b30
-const ACCENT: u32 = 0x6e8bff
-const DANGER: u32 = 0xe5645c
-const GOOD: u32 = 0x5cc98a
-
 const TOAST_WIDTH: f32 = 340.0
 const TOAST_GAP: f32 = 12.0
 const EDGE: f32 = 24.0
 
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn start() -> State {
+pub fn start() -> State {
     let toasts = sinew.Toasts.new("toasts")
     toasts.token = .Some(motion.REFLOW)
     let places = sinew.Drawer.new("places")
@@ -59,44 +47,47 @@ fn start() -> State {
     State { toasts, places, filters, trips }
 }
 
-fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
-    v.style(ui.Style { color: color(ink), font: ui.Font { size_pt } })
-}
-
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(EDGE) })
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
-            v.text("mails", "${s.mails} mails", words(mut v, TEXT, 15.0))
-            v.row("toasts", ui.Box { h: .Hug, gap: 10.0 }) { mut v =>
-                push(mut v, "Save", .Tell { kind: "Saved" })
-                push(mut v, "Delete a mail", .Tell { kind: "Deleted" })
-                push(mut v, "Upload", .Tell { kind: "Uploading" })
-                push(mut v, "Fail", .Tell { kind: "Failed" })
-                push(mut v, "Move the toasts", .Side)
-            }
-            v.row("drawers", ui.Box { h: .Hug, gap: 10.0 }) { mut v =>
-                push(mut v, "Find a place", .Nothing)
-                s.places.trigger(mut v) { move e => .Places(e) }
-                push(mut v, "Account", .Nothing)
-                s.account.trigger(mut v) { move e => .Account(e) }
-                push(mut v, "Filters", .Nothing)
-                s.filters.trigger(mut v) { move e => .Filters(e) }
-            }
-            carousel(mut v, s)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
+            messages(s, mut v)
+            sheets(s, mut v)
+            carousel(s, mut v)
         }
-        drawers(mut v, s)
-        toasts(mut v, s)
+        above(s, mut v)
     }
 }
 
-fn push(mut v: ui.View<Msg>, label: str, move msg: Msg) {
-    let face = v.style(ui.Style { bg: color(PANEL), hover_bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child(label) })
-    v.col(label, ui.Box { h: .Fixed { pt: 34.0 }, justify: .Center, pad: ui.Insets { left: 14.0, top: 0.0, right: 14.0, bottom: 0.0 }, style: face }) { mut v =>
-        v.text("label", label, words(mut v, TEXT, 13.0))
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    drawers(mut v, s)
+    toasts(mut v, s)
+}
+
+pub fn messages(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("toasts", ui.Box { w: .Hug, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+        tell_button(mut v, "Save", .Tell { kind: "Saved" })
+        tell_button(mut v, "Delete a mail", .Tell { kind: "Deleted" })
+        tell_button(mut v, "Upload", .Tell { kind: "Uploading" })
+        tell_button(mut v, "Fail", .Tell { kind: "Failed" })
+        tell_button(mut v, "Other side", .Side)
+        look.words(mut v, "mails", "${s.mails} mails", look.MUTED)
     }
+}
+
+fn tell_button(mut v: ui.View<Msg>, label: str, move msg: Msg) {
+    look.button(mut v, label, label)
     v.on_click(move msg)
-    v.describe_label(label)
+}
+
+pub fn sheets(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("drawers", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
+        look.button(mut v, "Find a place", "Find a place")
+        s.places.trigger(mut v) { move e => .Places(e) }
+        look.button(mut v, "Account", "Account")
+        s.account.trigger(mut v) { move e => .Account(e) }
+        look.button(mut v, "Filters", "Filters")
+        s.filters.trigger(mut v) { move e => .Filters(e) }
+    }
 }
 
 struct Trip {
@@ -114,29 +105,29 @@ const TRIPS: [Trip; 6] = [
     Trip { name: "Cape Town", about: "The mountain and two oceans", color: 0x6d28d9 }
 ]
 
-fn carousel(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+pub fn carousel(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.col("trips", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>
         let names: Vec<str> = [trip.name.clone() for trip in TRIPS]
         s.trips.viewport(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 260.0 } }, names, ui.Box.fill(), { move e => .Trips(e) }) { mut v, name =>
             let .Some(trip) = TRIPS.to_vec().find { trip => trip.name == name } else { return }
             let away = std.f32.abs(s.trips.slide_progress(v, name))
-            let face = v.style(ui.Style { bg: color(trip.color), radius: 16.0, scale: 1.0 - 0.08 * away, opacity: 1.0 - 0.5 * away })
+            let face = v.style(ui.Style { bg: look.color(trip.color), radius: 16.0, scale: 1.0 - 0.08 * away, opacity: 1.0 - 0.5 * away })
             v.col("card", ui.Box { w: .Fill, h: .Fill, justify: .End, gap: 6.0, pad: ui.Insets.all(20.0), style: face }) { mut v =>
-                v.text("name", trip.name, words(mut v, 0xffffff, 20.0))
-                v.text("about", trip.about, words(mut v, 0xffffff, 13.0))
+                v.text("name", trip.name, look.ink(mut v, 0xffffff, 20.0))
+                v.text("about", trip.about, look.ink(mut v, 0xffffff, 14.0))
             }
         }
-        v.row("controls", ui.Box { w: .Fill, h: .Hug, gap: 10.0, align: .Center }) { mut v =>
-            push(mut v, "Previous", .Nothing)
+        v.row("controls", ui.Box { w: .Fill, h: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            look.button(mut v, "Previous", "Previous")
             s.trips.previous_button(mut v) { move e => .Trips(e) }
-            push(mut v, "Next", .Nothing)
+            look.button(mut v, "Next", "Next")
             s.trips.next_button(mut v) { move e => .Trips(e) }
-            push(mut v, if s.trips.playing { "Pause" } else { "Play" }, .Nothing)
+            look.button(mut v, "Play", if s.trips.playing { "Pause" } else { "Play" }, .Plain, .Fixed { pt: 72.0 })
             s.trips.play_button(mut v) { move e => .Trips(e) }
             for page in 1..=s.trips.page_count() {
                 let is_on = page == s.trips.page
-                v.col("dot$page", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { radius: 12.0, focus_for: v.scope_id().child("dot$page") }) }) { mut v =>
-                    v.rect("dot", ui.Box { w: .Fixed { pt: if is_on { 18.0 } else { 8.0 } }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: color(if is_on { TEXT } else { MUTED }), radius: 4.0 }) })
+                v.row("dot$page", ui.Box { align: .Center, justify: .Center, style: look.ring(mut v, "dot$page", 12.0), ..ui.Box.fixed(24.0, 24.0) }) { mut v =>
+                    v.rect("dot", ui.Box { style: v.style(ui.Style { bg: look.color(if is_on { look.TEXT } else { look.EDGE }), radius: 4.0 }), ..ui.Box.fixed(if is_on { 18.0 } else { 8.0 }, 8.0) })
                 }
                 s.trips.indicator(mut v, page) { move e => .Trips(e) }
                 v.describe_label("Trip $page")
@@ -147,20 +138,20 @@ fn carousel(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 }
 
 fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    let dark = ui.Style { bg: color(0x000000), opacity: 0.55 }
+    let dark = look.dim(1.0)
     let wide = ui.Box { w: .Fixed { pt: 480.0 }, h: .Hug }
     s.places.backdrop(mut v, dark)
     let tall = ui.Box { h: .Fixed { pt: v.height() - 60.0 }, ..wide }
     s.places.content(mut v, tall, { move e => .Places(e) }) { mut v =>
         sheet(mut v, s.places, 1.0) { mut v =>
-            v.col("handle", ui.Box { w: .Fill, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { radius: 8.0, focus_for: v.scope_id().child("handle") }) }) { mut v => v.rect("grip", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 5.0 }, style: v.style(ui.Style { bg: color(MUTED), radius: 2.5 }) }) }
+            v.col("handle", ui.Box { w: .Fill, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { radius: 8.0, focus_for: v.scope_id().child("handle") }) }) { mut v => v.rect("grip", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 5.0 }, style: v.style(ui.Style { bg: look.color(look.EDGE), radius: 2.5 }) }) }
             s.places.handle(mut v) { move e => .Places(e) }
             v.describe_label("Resize")
             title(mut v, s.places, "Places nearby", "Drag the drawer, or press the handle, to see more.")
             s.list.area(mut v, ui.Box.fill(), { move e => .List(e) }) { mut v =>
                 s.list.content(mut v) { mut v =>
                     v.col("rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
-                        for name in PLACES { v.col(name, ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, justify: .Center }) { mut v => v.text("name", name, words(mut v, TEXT, 13.0)) } }
+                        for name in PLACES { v.col(name, ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, justify: .Center }) { mut v => look.words(mut v, "name", name) } }
                     }
                     s.places.scrolls(mut v, s.list) { move e => .Places(e) }
                 }
@@ -171,9 +162,9 @@ fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     s.account.content(mut v, wide, { move e => .Account(e) }) { mut v =>
         sheet(mut v, s.account, 1.0 - 0.04 * s.account.stack(v)) { mut v =>
             title(mut v, s.account, "Account", "Manage how you sign in.")
-            push(mut v, "Change password", .Nothing)
+            look.button(mut v, "Change password", "Change password")
             s.password.trigger(mut v) { move e => .Password(e) }
-            push(mut v, "Done", .Nothing)
+            look.button(mut v, "Done", "Done")
             s.account.close(mut v) { move e => .Account(e) }
         }
     }
@@ -181,7 +172,7 @@ fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     s.password.content(mut v, wide, { move e => .Password(e) }) { mut v =>
         sheet(mut v, s.password, 1.0) { mut v =>
             title(mut v, s.password, "Change password", "Use at least 12 characters.")
-            push(mut v, "Update", .Nothing)
+            look.button(mut v, "Update", "Update", .Strong)
             s.password.close(mut v) { move e => .Password(e) }
         }
     }
@@ -189,7 +180,7 @@ fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
     s.filters.content(mut v, ui.Box { w: .Fixed { pt: 320.0 }, h: .Fill }, { move e => .Filters(e) }) { mut v =>
         sheet(mut v, s.filters, 1.0) { mut v =>
             title(mut v, s.filters, "Filters", "Show only what you need.")
-            push(mut v, "Apply", .Nothing)
+            look.button(mut v, "Apply", "Apply", .Strong)
             s.filters.close(mut v) { move e => .Filters(e) }
         }
     }
@@ -198,15 +189,15 @@ fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 const PLACES: [str; 12] = ["Blue Bottle Coffee", "Tartine Bakery", "Dolores Park", "Mission Dolores", "Ritual Coffee Roasters", "Bi-Rite Creamery", "Alamo Square", "The Castro Theatre", "Ferry Building", "Coit Tower", "Golden Gate Park", "Lands End"]
 
 fn sheet(mut v: ui.View<Msg>, d: sinew.Drawer, scale: f32, body: (mut ui.View<Msg>) -> ()) -> () {
-    let face = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 14.0, scale })
+    let face = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 14.0, scale })
     let is_beside = d.side is .End
     v.col("sheet", ui.Box { w: .Fill, h: if d.popup.name == "places" || is_beside { .Fill } else { .Hug }, gap: 14.0, pad: ui.Insets.all(18.0), style: face }) { mut v => body(mut v) }
 }
 
 fn title(mut v: ui.View<Msg>, d: sinew.Drawer, name: str, about: str) {
-    v.text("title", name, words(mut v, TEXT, 15.0))
+    look.words(mut v, "title", name, look.TEXT, 16.0)
     d.popup.title(mut v)
-    v.text("about", about, words(mut v, MUTED, 12.0))
+    look.words(mut v, "about", about, look.MUTED)
     d.popup.description(mut v)
 }
 
@@ -222,12 +213,12 @@ fn toasts(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
         let further = if item.swiped_to is .Down { (1.0 - item.shown) * own } else if item.swiped_to is .Up { (item.shown - 1.0) * own } else { 0.0 }
         let y = if s.toasts.side is .Top { away } else { height - own - away }
         let ink = match item.toast.kind {
-            .Error => DANGER
-            .Success => GOOD
-            .Loading => ACCENT
-            _ => LINE
+            .Error => look.DANGER
+            .Success => look.GOOD
+            .Loading => look.ACCENT
+            _ => look.LINE
         }
-        let card = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 12.0, clip_children: true, opacity: item.shown, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.35 })
+        let card = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 12.0, clip_children: true, opacity: item.shown, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.35 })
         let rect = ui.Rect.new(narrower + aside + item.swipe_x, y + further + item.swipe_y, TOAST_WIDTH - narrower * 2.0, own)
         s.toasts.toast(mut v, item, rect, card, ui.Box { pad: ui.Insets.all(14.0), gap: 6.0 }, { move e => .Toasts(e) }) { mut v => inside(mut v, s, item.toast, ink) }
     }
@@ -235,28 +226,24 @@ fn toasts(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 
 fn inside(mut v: ui.View<Msg>, s: State, toast: sinew.Toast, ink: u32) needs { sinew.Places } {
     v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 10.0, align: .Center }) { mut v =>
-        v.rect("dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: color(ink), radius: 4.0 }) })
-        v.text("title", toast.title, words(mut v, TEXT, 13.0))
+        v.rect("dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: look.color(ink), radius: 4.0 }) })
+        look.words(mut v, "title", toast.title)
         v.spacer("room", .Fill, .Fixed { pt: 1.0 })
-        if !toast.action.is_empty() { act(mut v, s, toast, .Action, toast.action, ACCENT) }
-        act(mut v, s, toast, .Close, "Close", MUTED)
+        if !toast.action.is_empty() { act(mut v, s, toast, .Action, toast.action, look.ACCENT) }
+        act(mut v, s, toast, .Close, "Close", look.MUTED)
     }
-    if !toast.description.is_empty() { v.text("description", toast.description, words(mut v, MUTED, 12.0)) }
+    if !toast.description.is_empty() { look.words(mut v, "description", toast.description, look.MUTED, 13.0) }
     if s.toasts.progress(v, toast.id) is .Some(gone) {
-        v.rect("left", ui.Box { w: .Fixed { pt: (TOAST_WIDTH - 28.0) * (1.0 - gone) }, h: .Fixed { pt: 2.0 }, style: v.style(ui.Style { bg: color(ink) }) })
+        v.rect("left", ui.Box { w: .Fixed { pt: (TOAST_WIDTH - 28.0) * (1.0 - gone) }, h: .Fixed { pt: 2.0 }, style: v.style(ui.Style { bg: look.color(ink) }) })
     }
 }
 
 fn act(mut v: ui.View<Msg>, s: State, toast: sinew.Toast, button: sinew.ToastButton, label: str, ink: u32) {
-    let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 6.0, focus_for: v.scope_id().child(label) })
-    v.col(label, ui.Box { h: .Fixed { pt: 24.0 }, justify: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 }, style: face }) { mut v =>
-        v.text("label", label, words(mut v, ink, 12.0))
-    }
+    look.quiet(mut v, label, label, ink)
     s.toasts.button(mut v, toast.id, button) { move e => .Toasts(e) }
-    v.describe_label(label)
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Toasts(e) => if (s.toasts.on(e, mut cmds) { move e => .Toasts(e) }).pressed is .Some(press) && press.button is .Action { s.mails += 1 }
         .Side => s.toasts.side = if s.toasts.side is .Top { .Bottom } else { .Top }
@@ -272,7 +259,6 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
         .Password(e) => { let _ = s.password.on(e, mut cmds) { move e => .Password(e) } }
         .Filters(e) => { let _ = s.filters.on(e, mut cmds) { move e => .Filters(e) } }
         .Trips(e) => { let _ = s.trips.on(e, mut cmds) { move e => .Trips(e) } }
-        .Nothing => ()
         .Tell { kind } => tell(mut s, kind, mut cmds)
     }
 }
@@ -301,6 +287,6 @@ fn tell(mut s: State, kind: str, mut cmds: ui.Cmds<Msg>) {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew sheets", 1100.0, 720.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew sheets", 1000.0, 620.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

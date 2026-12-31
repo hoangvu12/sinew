@@ -7,7 +7,8 @@ priv const WARM_NS: u64 = 400_000_000
 /// The window's root: the page, and every popup above it. Draw it outermost, with popups after
 /// the page as its direct children, so a popup covers the window and can find its own parts.
 /// `direction` is the way the app's language is read. The id of a part in it starts with
-/// `ui.key("layers")`, as in `ui.key("layers").child("page").child("name")`.
+/// `ui.key("layers")`, as in `ui.key("layers").child("page").child("name")`. A page with messages of
+/// its own can draw its popups here inside `View.scope`: their names still have to be the only ones.
 pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let is_page_free = for popup in Places.popups() { if popup.is_open() && !keeps_press(popup) { break true } } else { false }
     v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v =>
@@ -22,8 +23,16 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, 
 /// Draws `body` above every popup, like a stack of toasts: it stays usable, and a press in it
 /// closes none of them. Call it after them, as a direct child of [[layers]].
 pub fn persistent_layer<Msg>(mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
-    v.stack(name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v => body(mut v) }
+    let layer = v.open_stack(name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) })
+    keep_at_root(mut v, name)
+    body(mut v)
+    v.end(move layer)
     Places.keep_usable(last_part(v))
+}
+
+priv fn keep_at_root<Msg>(mut v: ui.View<Msg>, name: str) {
+    let last = v.decl.id.len() - 1
+    v.decl.id[last] = ui.key(LAYERS).child(name)
 }
 
 /// What the window noticed for a popup, away from the popup's own parts.
@@ -68,7 +77,6 @@ priv enum PartRole {
 pub struct Seen {
     priv focus: ui.Id = ui.Id.none()
     priv focus_is_in: Vec<ui.Id> = []
-    priv restores: Option<KeptFocus> = .None
     priv is_from_pointer: bool = false
     priv is_held: bool = false
     priv pressed_ns: u64 = 0
@@ -117,9 +125,8 @@ priv struct Stop {
 
 priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
     let seen = Places.seen()
-    if seen.restores is .Some(kept) && scene.focused() == kept.id { scene.eph.pointer_focus = kept.is_from_pointer }
     let stack = stack_of(mut scene, seen)
-    let next = Seen { restores: .None, ..seen.clone() }
+    let next = seen.clone()
     let told: Vec<ui.Input> = []
     if has_switched && !is_active {
         for i in 0..stack.ids.len() { if closes_with_window(stack.popups[i].kind) { tell(mut told, stack.ids[i], .WindowLeft) } }
@@ -136,6 +143,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
+    if next.focus != seen.focus && (seen.is_held || next.is_held || next.pressed_ns != seen.pressed_ns) { scene.eph.pointer_focus = true }
     next.tabs = [stop.id for stop in tab_stops(scene, stack)]
     next.focus_is_in = stack.holding(path_to(scene, next.focus))
     let is_waiting = !Places.moving_to().is_none() && next.focus != Places.moving_to()

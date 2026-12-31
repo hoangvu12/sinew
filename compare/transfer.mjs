@@ -16,6 +16,7 @@ const three = { todo: ["ant", "bee", "cat"], doing: ["dog", "eel"], done: ["fox"
 const cases = [
   ["the keyboard carries an item within its list and across", three, ["key Tab", "key Tab", "key Tab", "key Space", "key ArrowUp", "key ArrowUp", "key End", "key ArrowRight", "key Home", "key ArrowDown", "key ArrowRight", "key ArrowRight", "key Enter", "key Tab", "key Space", "key ArrowLeft", "key Escape"]],
   ["tab and a press elsewhere put a carried item back", { todo: ["ant"], doing: ["dog"], done: ["fox"] }, ["press ant", "key Space", "key ArrowRight", "key Tab", "key Space", "key ArrowRight", "press after"]],
+  ["the mouse leaves no outline", { ...three, ring: true }, ["press bee", "move 100,80", "down", "move 260,100", "up"]],
   ["right to left", { ...three, rtl: true }, ["press dog", "key Space", "key Control+ArrowLeft", "key ArrowLeft", "key Space"]],
   ["the mouse carries an item to the list it is over or nearest to", three, ["press ant", "move bee", "down", "move 250,95", "move 250,145", "move 610,30", "move 20,440", "move 170,75", "move 170,90", "up", "key Space"]],
   ["a list draws only some of its items", { todo: ["ant", "bee"], doing: ["gnu", "dog", "fox", "eel"], hidden: ["gnu", "fox"] }, ["move bee", "down", "move 250,70", "move 250,125", "move 400,200", "up"]],

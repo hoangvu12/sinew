@@ -16,7 +16,7 @@ priv struct SwipePage {
 priv fn SwipePage.open(settings: Settings) -> SwipePage {
     let swipe = SwipeActions.new("rows")
     if settings.is_on("full") { swipe.full_swipe = .Some(0.6) }
-    if settings.is_on("animated") { swipe.token = .Some(motion.SWIFT) }
+    if settings.is_on("animated") || settings.is_on("reduces") { swipe.token = .Some(motion.SWIFT) }
     SwipePage { swipe, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 
@@ -99,8 +99,7 @@ priv fn SwipePage.snapshot(mut p: SwipePage, scene: ui.Scene<SwipeMsg>) -> str n
     for key in ["mail", "note", "locked", "plain"] {
         let content = p.part(key).child("across").child("reach").child("content")
         let at = scene.rect_of(if key == "mail" { content.child("mark") } else { content }) ?? ui.Rect.zero()
-        let is_moved = (scene.rect_of(content) ?? ui.Rect.zero()).x != 40.0
-        let side = if !is_moved { "" } else if is_seen(scene, p.part(key).child("start")) { " start" } else { " end" }
+        let side = if is_seen(scene, p.part(key).child("start")) { " start" } else if is_seen(scene, p.part(key).child("end")) { " end" } else { "" }
         places.push("${whole(at.x)}${if p.swipe.is_swiping(key) { " swiping" } else { "" }}${if p.swipe.is_full(key) { " full" } else { "" }}$side")
     }
     let open: Vec<str> = []
@@ -121,6 +120,7 @@ test "rows are swiped aside to their actions like UI SDK's" {
         let found = ""
         for one in recorded_cases("swipe_actions")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, SwipePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }

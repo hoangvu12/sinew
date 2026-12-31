@@ -208,9 +208,10 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
     if early.has_changed { w.scene.invalidate() }
     for _ in 0..12u64 {
         let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
-        let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
+        let is_due = is_timer_due(w)
         let wants_tick = is_due || w.scene.wants_frame_now()
         let looked = look_at(mut w.scene, w.is_active || is_agent_working(), w.now_ns)
+        let is_told = is_timer_due(w)
         if wants_tick {
             w.now_ns += 100_000
             route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
@@ -228,9 +229,14 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
                 has_told = true
             }
         }
+        if is_told && !wants_tick { route(mut w, .Tick { now_ns: w.now_ns }, draw, on) }
         for input in looked.inputs { route(mut w, input, draw, on) }
-        if looked.has_changed { w.scene.invalidate() } else if !has_told && looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
+        if looked.has_changed { w.scene.invalidate() } else if !has_told && !is_told && looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
     }
+}
+
+priv fn is_timer_due<P, Msg>(w: TestWindow<P, Msg>) -> bool {
+    w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
 }
 
 @inline

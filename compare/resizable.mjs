@@ -23,6 +23,7 @@ const cases = [
   ["handles that meet move together", { panels: ["a", "b", "c", "d"], nested: true }, ["move 140,142", "down", "move 160,182", "up", "move 160,80", "down", "move 164,100", "up", "move 200,182", "down", "move 200,142", "up", "move 344,142"]],
   ["from code", { panels: ["a start=40 min=20 folds=5", "b", "c"] }, ["collapse a", "collapse a", "size c 45", "expand a", "expand b", "size a 80px", "set 10+20+30", "set 10+90"]],
   ["panels come and go", { panels: ["a start=20", "b", "c"] }, ["panels a start=20;c", "move 174,100", "down", "move 178,100", "up", "double 178,100", "move 20,300", "panels a start=20;d start=25;c", "panels e start=20;f"]],
+  ["there is no room at first", { panels: ["a", "b"], wide: 0 }, ["wide 404", "move 242,100", "down", "move 282,100", "up"]],
   ["disabled in a drag", { panels: ["a", "b"] }, ["press before", "move 242,100", "down", "move 250,100", "disable", "move 290,100", "up", "move 246,100", "key Tab", "key Tab"]],
 ]
 

@@ -27,7 +27,8 @@ const callbacks = (name) => ({
 
 const controller = createResizableController()
 
-function Page({ panels, rtl, saved, handlesOff = [], nested, ...options }) {
+function Page({ panels, rtl, saved, handlesOff = [], nested, wide, ...options }) {
+  const [width, setWidth] = useState(wide)
   const [shown, setShown] = useState(panels)
   const [disabled, setDisabled] = useState(options.disabled)
   window.steps = {
@@ -36,6 +37,7 @@ function Page({ panels, rtl, saved, handlesOff = [], nested, ...options }) {
       late = ["-", takeReports().replace("programmatic", "mouse")]
     },
     panels: (list) => flushSync(() => setShown(list.split(";"))),
+    wide: (width) => flushSync(() => setWidth(Number(width))),
     set: (layout) => flushSync(() => controller.setLayout(layout.split("+").map(Number))),
     size: (words) => flushSync(() => controller.resize(words.split(" ")[0], sizeOf(words.split(" ")[1]))),
     collapse: (id) => flushSync(() => controller.collapse(id)),
@@ -44,7 +46,7 @@ function Page({ panels, rtl, saved, handlesOff = [], nested, ...options }) {
   return (
     <>
       <button data-part="before" />
-      <div dir={rtl ? "rtl" : "ltr"} data-part="group">
+      <div dir={rtl ? "rtl" : "ltr"} data-part="group" style={{ width }}>
         <Resizable {...options} {...callbacks("")} controller={controller} disabled={disabled} defaultLayout={saved}>
           {shown.map(panelOf).flatMap((panel, index) => [
             ...(index ? [<ResizableHandle key={`handle${index}`} disabled={handlesOff.includes(index - 1)} data-part={`handle${index - 1}`} />] : []),

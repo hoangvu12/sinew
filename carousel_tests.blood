@@ -14,6 +14,7 @@ priv struct SlidesPage {
     room: f32
     is_shown: bool = true
     has_links: bool
+    shows_ring: bool
     is_rtl: bool
     refuses: Vec<str>
     log: Vec<str> = []
@@ -41,7 +42,7 @@ priv fn SlidesPage.open(settings: Settings) -> SlidesPage {
     let count: u64 = if settings.is_given("slides") { number(settings.text("slides")).to_u64() } else { 5 }
     SlidesPage {
         carousel, slides: ["$slide" for slide in 1..=count], widths: settings.numbers("widths"), heights: settings.numbers("heights"), room: if is_vertical { 200.0 } else { 300.0 }
-        has_links: settings.is_on("links"), is_rtl: settings.is_on("rtl"), refuses: settings.words("refuses")
+        has_links: settings.is_on("links"), shows_ring: settings.is_on("ring"), is_rtl: settings.is_on("rtl"), refuses: settings.words("refuses")
     }
 }
 
@@ -159,6 +160,7 @@ priv fn SlidesPage.snapshot(mut p: SlidesPage, scene: ui.Scene<CarouselMsg>) -> 
     if c.is_dragging() { state.push("dragging") }
     let focus = name_among(p, scene, ["before", "toggle", "viewport", "previous", "next", "dot1", "dot2", "dot3", "dot4", "dot5", "link1", "link2", "link3", "link4", "link5"])
     for slide in p.slides { if scene.focused() == slide_id(id, slide).child(START) { focus = "slide$slide" } }
+    if p.shows_ring && scene.focus_visible() { focus.push(" ring") }
     let events = joined(p.log, "; ")
     p.log.clear()
     "${c.page} of ${c.page_count()} ${joined(can, "+")} | ${joined(seen, " / ")} | ${hundredths(c.progress(v))} | ${joined(state, " ")} | $label | ${whole(c.page_height())} | ${c.page_count()} ${c.page} | $focus | $events"

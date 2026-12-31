@@ -79,11 +79,13 @@ priv fn DrawerPage.draw(p: DrawerPage, mut v: ui.View<DrawerMsg>) needs { Places
             place(mut v, "trigger", "", ui.Rect.new(100.0, 0.0, 60.0, 24.0)) { mut v => p.outer.trigger(mut v) { move event => .Outer(event) } }
         }
         let is_beside = !(p.outer.side is .Top | .Bottom)
-        p.outer.content(mut v, if is_beside { ui.Box { w: .Fixed { pt: p.size }, h: .Fill } } else { ui.Box.fixed(300.0, p.size) }, { move event => .Outer(event) }) { mut v =>
-            v.stack("box", ui.Box.fill()) { mut v => p.draw_inside(mut v) }
-        }
-        p.inner.content(mut v, ui.Box.fixed(200.0, 100.0), { move event => .Inner(event) }) { mut v =>
-            v.stack("box", ui.Box.fill()) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 30.0, 60.0, 24.0), .Say { word: "deep" }) }
+        v.scope("own messages", |move m: DrawerMsg| -> DrawerMsg { move m }) { mut v =>
+            p.outer.content(mut v, if is_beside { ui.Box { w: .Fixed { pt: p.size }, h: .Fill } } else { ui.Box.fixed(300.0, p.size) }, { move event => .Outer(event) }) { mut v =>
+                v.stack("box", ui.Box.fill()) { mut v => p.draw_inside(mut v) }
+            }
+            p.inner.content(mut v, ui.Box.fixed(200.0, 100.0), { move event => .Inner(event) }) { mut v =>
+                v.stack("box", ui.Box.fill()) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 30.0, 60.0, 24.0), .Say { word: "deep" }) }
+            }
         }
     }
 }

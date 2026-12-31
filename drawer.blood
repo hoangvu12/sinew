@@ -265,6 +265,7 @@ pub fn Drawer.content<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, box: ui
     let (seen, away) = (std.num.max(0.0, extent), std.num.max(0.0, -extent))
     let (x, y): (ui.Justify, ui.Align) = if p.anchor is .Window { x, y } { (x, y) } else { (.Center, .Center) }
     let window = v.open_col(p.name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full, direction: .LeftToRight }) })
+    keep_at_root(mut v, p.name)
     p.bind_keys(mut v) { move event => wrap(.Popup(event)) }
     v.key(drawer_key(popup_content_id(p)), ui.Mods {}, wrap(.Noticed))
     if side is .Bottom { v.spacer("beside", .Fill, .Fixed { pt: v.height() - extent }) }

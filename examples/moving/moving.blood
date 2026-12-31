@@ -1,7 +1,7 @@
 namespace moving
 
 @derive(Eq)
-enum Msg {
+pub enum Msg {
     Panes(sinew.Resizable.Event)
     Mail(sinew.ScrollArea.Event)
     Swipe(sinew.SwipeActions.Event)
@@ -16,13 +16,11 @@ enum Msg {
     Clear(sinew.Hold.Event)
     Fewer(sinew.Hold.Event)
     More(sinew.Hold.Event)
-    Details
-    Settled(sinew.Presence.Event)
     Puck(ui.InputEvent)
     Plan(sinew.Spans.Event)
 }
 
-struct State {
+pub struct State {
     panes: sinew.Resizable
     mail: sinew.ScrollArea
     swipe: sinew.SwipeActions
@@ -40,7 +38,6 @@ struct State {
     fewer: sinew.Repeat
     more: sinew.Repeat
     guests: u64 = 2
-    details: sinew.Panel
     puck: Puck
     plan: sinew.Spans
     tasks: Vec<sinew.Span>
@@ -55,23 +52,13 @@ struct Puck {
     at: f32 = 0.0
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const LINE: u32 = 0x2e2e33
-const PANEL: u32 = 0x1a1a1d
-const RAISED: u32 = 0x2b2b30
-const ACCENT: u32 = 0x6e8bff
-const DANGER: u32 = 0xc2453f
-
 const DAYS: [str; 3] = ["Monday", "Tuesday", "Wednesday"]
 const FONTS: [str; 4] = ["Small", "Medium", "Large", "Huge"]
-const RAIL: f32 = 200.0
+const RAIL: f32 = 240.0
 const PUCK: f32 = 32.0
 const AT_ONCE: motion.Token = motion.Token { enter: motion.Spring { duration: 0.0, bounce: 0.0 }, exit: motion.Spring { duration: 0.0, bounce: 0.0 } }
 
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn start() -> State {
+pub fn start() -> State {
     let panes = sinew.Resizable.new("panes", [
         sinew.ResizablePanel { id: "mail", start: .Some(.Percent(32.0)), min: .Points(180.0), collapsible: true }
         sinew.ResizablePanel { id: "board", min: .Points(300.0) }
@@ -86,15 +73,14 @@ fn start() -> State {
     let volume = sinew.Slider.new("volume", [40.0])
     let price = sinew.Slider.new("price", [120.0, 340.0])
     price.max = 500.0
+    price.format = sinew.NumberFormat { style: .Currency { symbol: "$$" }, max_decimals: .Some(0) }
     price.step = 10.0
     price.min_steps_between = 2.0
     let tint = sinew.Area.new("tint", sinew.AreaValue { x: 0.7, y: 0.6 })
-    tint.x = sinew.AreaAxis { label: "Saturation" }
+    tint.x = sinew.AreaAxis { label: "Warmth" }
     tint.y = sinew.AreaAxis { label: "Brightness" }
     let clear = sinew.Hold.new()
     clear.delay = std.time.millis(800)
-    let details = sinew.Panel {}
-    details.presence.token = .Some(motion.SWIFT)
     let plan = sinew.Spans.new("plan", DAYS)
     plan.min = 8.0
     plan.max = 18.0
@@ -109,9 +95,9 @@ fn start() -> State {
             sinew.MoveItem { key: "Budget", x: 20.0, y: 90.0, bounds: .Some(ui.Rect.new(0.0, 0.0, 330.0, 200.0)) }
         ]
         resize: sinew.Resize.new()
-        photos: [sinew.ResizeItem { key: "Photo", box: sinew.ResizeBox { x: 170.0, y: 30.0, width: 170.0, height: 120.0 }, min: ui.Size { w: 60.0, h: 40.0 }, bounds: .Some(ui.Rect.new(0.0, 0.0, 430.0, 240.0)) }]
+        photos: [sinew.ResizeItem { key: "Photo", box: sinew.ResizeBox { x: 170.0, y: 30.0, width: 180.0, height: 120.0 }, min: ui.Size { w: 60.0, h: 40.0 }, bounds: .Some(ui.Rect.new(0.0, 0.0, 430.0, 240.0)) }]
         notes, volume, price, tint, font: sinew.Preview.new("font", "Medium"), clear
-        fewer: sinew.Repeat.new(), more: sinew.Repeat.new(), details
+        fewer: sinew.Repeat.new(), more: sinew.Repeat.new()
         puck: Puck { drag: sinew.Drag.new(), speed: sinew.VelocityTracker.new() }
         plan
         tasks: [
@@ -124,95 +110,112 @@ fn start() -> State {
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(24.0) })
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
-            s.panes.group(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 290.0 } }, { move e => .Panes(e) }) { mut v =>
-                let none = ui.StyleId.none()
-                s.panes.panel(mut v, 0, none) { mut v => mail(mut v, s) }
-                divider(mut v, s, 0)
-                s.panes.panel(mut v, 1, none) { mut v => board(mut v, s) }
-                divider(mut v, s, 1)
-                s.panes.panel(mut v, 2, none) { mut v => notes(mut v, s) }
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
+            panes(s, mut v)
+            v.row("below", ui.Box { w: .Fill, h: .Hug, gap: 48.0 }) { mut v =>
+                v.col("sliders", ui.Box { w: .Hug, gap: 24.0 }) { mut v =>
+                    look.example(mut v, "Volume") { mut v => volume(s, mut v) }
+                    look.example(mut v, "Price") { mut v => price(s, mut v) }
+                    look.example(mut v, "Lamp") { mut v => lamp(s, mut v) }
+                }
+                v.col("buttons", ui.Box { w: .Hug, gap: 24.0 }) { mut v =>
+                    look.example(mut v, "Guests, hold a button to go faster") { mut v => guests(s, mut v) }
+                    look.example(mut v, "Throw the puck") { mut v => rail(s, mut v) }
+                    look.example(mut v, "Text size") { mut v => fonts(s, mut v) }
+                }
+                v.col("days", ui.Box { w: .Fill, gap: 24.0 }) { mut v =>
+                    look.example(mut v, "Drag on a day to add something") { mut v => plan(s, mut v) }
+                    clear(s, mut v)
+                }
             }
-            v.row("below", ui.Box { w: .Fill, h: .Fill, gap: 32.0 }) { mut v =>
-                sliders(mut v, s)
-                buttons(mut v, s)
-                fonts(mut v, s)
-                plan(mut v, s)
-            }
-            v.text("said", s.said, words(mut v, MUTED, 13.0))
+            last(s, mut v)
         }
-        s.swipe.outside(mut v) { move e => .Swipe(e) }
+        above(s, mut v)
     }
 }
 
-fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
-    v.style(ui.Style { color: color(ink), font: ui.Font { size_pt } })
-}
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { s.swipe.outside(mut v) { move e => .Swipe(e) } }
 
-fn title(mut v: ui.View<Msg>, text: str) {
-    v.text("title $text", text, words(mut v, MUTED, 13.0))
+pub fn last(s: State, mut v: ui.View<Msg>) { look.words(mut v, "said", s.said, look.MUTED) }
+
+pub fn panes(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let edge = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 10.0, clip_children: true })
+    v.col("frame", ui.Box { w: .Fill, h: .Fixed { pt: 290.0 }, style: edge }) { mut v =>
+        s.panes.group(mut v, ui.Box.fill(), { move e => .Panes(e) }) { mut v =>
+            let none = ui.StyleId.none()
+            s.panes.panel(mut v, 0, none) { mut v => mail(s, mut v) }
+            divider(mut v, s, 0)
+            s.panes.panel(mut v, 1, none) { mut v => board(s, mut v) }
+            divider(mut v, s, 1)
+            s.panes.panel(mut v, 2, none) { mut v => notes(s, mut v) }
+        }
+    }
 }
 
 fn divider(mut v: ui.View<Msg>, s: State, index: u64) needs { sinew.Places } {
     s.panes.handle(mut v, index, "Pane size", { move e => .Panes(e) }) { mut v =>
         let is_lit = s.panes.is_dragging(index) || s.panes.is_hovering(index)
-        v.row("line", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
-            v.rect("mark", ui.Box { w: .Fixed { pt: if is_lit { 3.0 } else { 1.0 } }, h: .Fill, style: v.style(ui.Style { bg: color(if is_lit { ACCENT } else { LINE }) }) })
+        v.row("line", ui.Box { w: .Fill, h: .Fill, justify: .Center, style: v.style(ui.Style { focus_for: v.scope_id() }) }) { mut v =>
+            v.rect("mark", ui.Box { w: .Fixed { pt: if is_lit { 3.0 } else { 1.0 } }, h: .Fill, style: v.style(ui.Style { bg: look.color(if is_lit { look.ACCENT } else { look.LINE }) }) })
         }
     }
 }
 
-fn bar(mut v: ui.View<Msg>, area: sinew.ScrollArea, wrap: (move sinew.ScrollArea.Event) -> Msg) needs { sinew.Places } {
-    let track = v.style(ui.Style { opacity: if area.is_bar_shown() { 1.0 } else { 0.0 } })
-    area.bar(mut v, .Vertical, track, wrap) { mut v =>
-        v.row("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(3.0) }) { mut v =>
-            v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(if area.is_dragging() { MUTED } else { 0x4a4a52 }), radius: 3.0 }) })
-        }
-    }
+fn boxed(mut v: ui.View<Msg>, w: f32, h: f32, body: (mut ui.View<Msg>) -> ()) -> () {
+    let edge = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 10.0, clip_children: true })
+    v.col("box", ui.Box { style: edge, ..ui.Box.fixed(w, h) }) { mut v => body(mut v) }
 }
 
-fn mail(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+pub fn mail_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    boxed(mut v, 400.0, 292.0) { mut v =>
+        v.col("inset", ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 8.0 }, ..ui.Box.fill() }) { mut v => mail(s, mut v) }
+    }
+    last(s, mut v)
+}
+
+pub fn board_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { boxed(mut v, 460.0, 280.0) { mut v => board(s, mut v) } }
+
+pub fn notes_box(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { boxed(mut v, 400.0, 240.0) { mut v => notes(s, mut v) } }
+
+fn mail(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.mail.area(mut v, ui.Box.fill(), { move e => .Mail(e) }) { mut v =>
         s.mail.content(mut v) { mut v => for name in s.mails { mail_row(mut v, s, name) } }
-        bar(mut v, s.mail) { move e => .Mail(e) }
+        look.scroll_bars(mut v, s.mail) { move e => .Mail(e) }
     }
 }
 
 fn mail_row(mut v: ui.View<Msg>, s: State, name: str) needs { sinew.Places } {
-    let row = v.style(ui.Style { bg: color(PANEL), clip_children: true, border: color(LINE), border_w: 1.0 })
+    let row = v.style(ui.Style { bg: look.color(look.SURFACE), clip_children: true })
     s.swipe.row(mut v, name, ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, style: row }, false, { move e => .Swipe(e) }) { mut v =>
-        s.swipe.actions(mut v, name, .Start) { mut v => action(mut v, s, name, .Start, 0, "Pin", ACCENT) }
+        s.swipe.actions(mut v, name, .Start) { mut v => action(mut v, s, name, .Start, 0, "Pin", look.ACCENT, look.ON_ACCENT) }
         s.swipe.actions(mut v, name, .End) { mut v =>
-            action(mut v, s, name, .End, 0, "Later", 0x4a4a52)
-            action(mut v, s, name, .End, 1, "Delete", DANGER)
+            action(mut v, s, name, .End, 0, "Later", look.LINE, look.TEXT)
+            action(mut v, s, name, .End, 1, "Delete", look.DANGER, look.ON_ACCENT)
         }
         s.swipe.content(mut v, name, .Fill) { mut v =>
-            let face = v.style(ui.Style { bg: color(if s.swipe.is_swiping(name) { RAISED } else { PANEL }) })
-            v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: 14.0, top: 0.0, right: 14.0, bottom: 0.0 }, style: face }) { mut v =>
-                v.text_box("label", name, .Fill, .Hug, words(mut v, TEXT, 14.0))
-            }
+            let face = v.style(ui.Style { bg: look.color(if s.swipe.is_swiping(name) { look.LIT } else { look.SURFACE }), border: look.color(look.BUTTON), border_w: 0.5, focus_for: v.scope_id() })
+            v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: look.sides(14.0), style: face }) { mut v => look.paragraph(mut v, "label", name) }
         }
     }
 }
 
-fn action(mut v: ui.View<Msg>, s: State, name: str, side: sinew.SwipeSide, index: u64, label: str, bg: u32) needs { sinew.Places } {
-    v.row(label, ui.Box { w: .Fixed { pt: 70.0 }, h: .Fill, align: .Center, justify: .Center, style: v.style(ui.Style { bg: color(bg) }) }) { mut v =>
-        v.text("label", label, words(mut v, TEXT, 13.0))
-    }
+fn action(mut v: ui.View<Msg>, s: State, name: str, side: sinew.SwipeSide, index: u64, label: str, bg: u32, ink: u32) needs { sinew.Places } {
+    v.row(label, ui.Box { w: .Fixed { pt: 70.0 }, h: .Fill, align: .Center, justify: .Center, style: v.style(ui.Style { bg: look.color(bg), focus_for: v.scope_id().child(label) }) }) { mut v => look.words(mut v, "label", label, ink) }
     v.on_click(.Do { action: label.clone(), mail: name.clone() })
     s.swipe.action(mut v, name, side, index)
 }
 
-fn board(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    v.stack("board", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(0x151517), clip_children: true }) }) { mut v =>
+fn board(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.stack("board", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(0x151517), clip_children: true }) }) { mut v =>
         for photo in s.photos {
             let box = s.resize.shown(photo)
             sinew.placed(mut v, photo.key, ui.Rect.new(box.x, box.y, box.width, box.height)) { mut v =>
-                v.stack("photo", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(0x26324f), border: color(ACCENT), border_w: 1.0 }) }) { mut v =>
+                let edge = v.style(ui.Style { bg: look.color(look.TINT), border: look.color(look.ACCENT), border_w: 1.0, focus_for: v.scope_id().child("photo") })
+                v.stack("photo", ui.Box { w: .Fill, h: .Fill, style: edge }) { mut v =>
+                    v.row("size", ui.Box { align: .Center, justify: .Center, ..ui.Box.fill() }) { mut v => look.words(mut v, "words", "${std.f32.round(box.width).to_i64()} × ${std.f32.round(box.height).to_i64()}", look.MUTED, 13.0) }
                     for (key, handle, x, y) in [("nw", sinew.ResizeHandle.Nw, 0.0f32, 0.0f32), ("ne", .Ne, 1.0, 0.0), ("sw", .Sw, 0.0, 1.0), ("se", .Se, 1.0, 1.0)] {
-                        sinew.placed(mut v, key, ui.Rect.new(x * (box.width - 10.0), y * (box.height - 10.0), 10.0, 10.0)) { mut v =>
-                            v.rect("grip", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(ACCENT) }) })
+                        sinew.placed(mut v, key, ui.Rect.new(x * (box.width - 12.0), y * (box.height - 12.0), 12.0, 12.0)) { mut v =>
+                            v.rect("grip", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(look.ACCENT), focus_for: v.scope_id().child("grip") }) })
                             s.resize.handle(mut v, photo, handle) { move e => .Photo(e) }
                         }
                     }
@@ -224,136 +227,130 @@ fn board(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
             let at = s.move_.shown(card)
             let is_lifted = s.move_.is_dragging(card.key)
             sinew.placed(mut v, card.key, ui.Rect.new(at.x, at.y, 100.0, 44.0)) { mut v =>
-                v.row("card", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: v.style(ui.Style { bg: color(RAISED), border: color(if is_lifted { ACCENT } else { LINE }), border_w: 1.0, radius: 8.0 }) }) { mut v =>
-                    v.text("label", card.key, words(mut v, TEXT, 14.0))
-                }
+                let face = v.style(ui.Style { bg: look.color(look.LIT), border: look.color(if is_lifted { look.ACCENT } else { look.EDGE }), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child("card") })
+                v.row("card", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: face }) { mut v => look.words(mut v, "label", card.key) }
                 s.move_.item(mut v, card) { move e => .Card(e) }
             }
         }
     }
 }
 
-fn notes(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+const NOTES: [str; 6] = [
+    "Friday, 6:10. The first ferry is quiet, and the crew makes coffee for whoever stands near the stairs.",
+    "The harbor office opens at eight. Ask for the small map, not the large one.",
+    "Walked to the lighthouse and back. The path along the water is closed, so take the one behind the church.",
+    "Lunch at the market: fish soup, bread, an apple. The soup is gone by one.",
+    "Buy two tickets for the way back before Sunday. They sell out when the weather is good.",
+    "Leave the key under the blue pot, and close the shutters on the side of the sea.",
+]
+
+fn notes(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.notes.area(mut v, ui.Box.fill(), { move e => .Notes(e) }) { mut v =>
         s.notes.content(mut v) { mut v =>
-            v.col("text", ui.Box { w: .Fill, gap: 10.0, pad: ui.Insets { left: 14.0, top: 4.0, right: 18.0, bottom: 4.0 } }) { mut v =>
-                let texts: [str; 5] = [
-                    "Swipe a mail with the mouse to see what it can do. All the way to the left deletes it.",
-                    "Drag the cards and the photo. Alt with an arrow moves a card, and an arrow on a corner resizes the photo.",
-                    "Drag the lines between the panes. Pull the first one far to the left to close the mail.",
-                    "In the plan, drag on an empty stretch to add something, on a task to move it, or on its edge to make it longer.",
-                    "Throw the puck: it lands where its speed would take it.",
-                ]
-                let style = words(mut v, TEXT, 14.0)
-                for at in 0..texts.len() { v.text_box("text$at", texts[at], .Fill, .Hug, style) }
+            v.col("text", ui.Box { w: .Fill, gap: 12.0, pad: ui.Insets { left: 14.0, top: 12.0, right: 18.0, bottom: 12.0 } }) { mut v =>
+                for at in 0..NOTES.len() { look.paragraph(mut v, "text$at", NOTES[at]) }
             }
         }
-        bar(mut v, s.notes) { move e => .Notes(e) }
+        look.scroll_bars(mut v, s.notes) { move e => .Notes(e) }
     }
 }
 
-fn sliders(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    v.col("sliders", ui.Box { w: .Fixed { pt: RAIL }, gap: 10.0 }) { mut v =>
-        title(mut v, "Volume ${s.volume.text()}")
+pub fn volume(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("volume", ui.Box { w: .Hug, align: .Center, gap: 14.0 }) { mut v =>
         slider(mut v, s.volume, false)
-        title(mut v, "Price ${s.price.text()}")
+        look.words(mut v, "value", s.volume.text(), look.MUTED)
+    }
+}
+
+pub fn price(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("price", ui.Box { w: .Hug, align: .Center, gap: 14.0 }) { mut v =>
         slider(mut v, s.price, true)
-        title(mut v, s.tint.text())
-        let shade = ui.Color.from_rgb(ACCENT, 1.0)
-        let bright = s.tint.value.y.to_f32()
-        let surface = v.style(ui.Style { bg: color(0x26324f), radius: 6.0 })
-        v.stack("tint", ui.Box { w: .Fixed { pt: RAIL }, h: .Fixed { pt: 110.0 }, style: surface }) { mut v =>
-            s.tint.surface(mut v, ui.Box.fixed(RAIL, 110.0), { move e => .Tint(e) }) { mut v =>
-                s.tint.thumb(mut v, ui.Size { w: 18.0, h: 18.0 }, "Tint", .None, { move e => .Tint(e) }) { mut v =>
-                    v.rect("knob", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color { r: shade.r * bright, g: shade.g * bright, b: shade.b * bright, a: 1.0 }), border: color(TEXT), border_w: 2.0, radius: 9.0 }) })
-                }
-            }
-        }
+        look.words(mut v, "value", s.price.text(), look.MUTED)
     }
 }
 
 fn slider(mut v: ui.View<Msg>, one: sinew.Slider, is_price: bool) needs { sinew.Places } {
-    let track = v.style(ui.Style { bg: color(LINE), radius: 2.0 })
-    one.control(mut v, ui.Box { w: .Fixed { pt: RAIL }, h: .Fixed { pt: 20.0 }, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 8.0 } }, { move e => if is_price { .Price(e) } else { .Volume(e) } }) { mut v =>
-        one.track(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 4.0 }, style: track }) { mut v =>
-            let filled = v.style(ui.Style { bg: color(ACCENT), radius: 2.0 })
+    let (line, filled) = (look.bar(mut v, look.LINE), look.bar(mut v, look.ACCENT))
+    one.control(mut v, ui.Box { pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 10.0 }, ..ui.Box.fixed(RAIL, 24.0) }, { move e => if is_price { .Price(e) } else { .Volume(e) } }) { mut v =>
+        one.track(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 4.0 }, style: line }) { mut v =>
             one.indicator(mut v, filled)
             for index in 0..one.values.len() {
-                one.thumb(mut v, index, ui.Size { w: 16.0, h: 16.0 }, one.name, { move e => if is_price { .Price(e) } else { .Volume(e) } }) { mut v =>
-                    v.rect("knob", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(if one.is_dragging(index) { ACCENT } else { TEXT }), radius: 8.0 }) })
-                }
+                one.thumb(mut v, index, ui.Size { w: 18.0, h: 18.0 }, if is_price { "Price" } else { "Volume" }, { move e => if is_price { .Price(e) } else { .Volume(e) } }) { mut v => look.knob(mut v) }
             }
         }
     }
 }
 
-fn button(mut v: ui.View<Msg>, key: str, label: str, width: f32, bg: u32) {
-    v.row(key, ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { bg: color(bg), border: color(LINE), border_w: 1.0, radius: 8.0 }) }) { mut v =>
-        v.text("label", label, words(mut v, TEXT, 14.0))
+pub fn lamp(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let light = ui.Color.from_rgb(0xffd27a, 1.0)
+    let (warm, bright) = (s.tint.value.x.to_f32(), s.tint.value.y.to_f32())
+    let shade = ui.Color { r: bright * (1.0 - warm + warm * light.r), g: bright * (1.0 - warm + warm * light.g), b: bright * (1.0 - warm + warm * light.b), a: 1.0 }
+    v.row("lamp", ui.Box { w: .Hug, align: .Center, gap: 14.0 }) { mut v =>
+        let ground = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 8.0 })
+        v.stack("tint", ui.Box { style: ground, ..ui.Box.fixed(RAIL, 130.0) }) { mut v =>
+            s.tint.surface(mut v, ui.Box.fixed(RAIL, 130.0), { move e => .Tint(e) }) { mut v =>
+                s.tint.thumb(mut v, ui.Size { w: 20.0, h: 20.0 }, "Lamp", .None, { move e => .Tint(e) }) { mut v => v.rect("knob", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(shade), border: look.color(look.TEXT), border_w: 2.0, radius: 10.0, focus_for: v.scope_id() }) }) }
+            }
+        }
+        v.rect("light", ui.Box { style: v.style(ui.Style { bg: .Some(shade), radius: 28.0 }), ..ui.Box.fixed(56.0, 56.0) })
     }
 }
 
-fn buttons(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    v.col("buttons", ui.Box { w: .Fixed { pt: RAIL }, gap: 10.0 }) { mut v =>
-        title(mut v, "Guests")
-        v.row("guests", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-            button(mut v, "fewer", "-", 34.0, PANEL)
-            s.fewer.bind(mut v) { move e => .Fewer(e) }
-            v.text("count", "${s.guests}", words(mut v, TEXT, 14.0))
-            button(mut v, "more", "+", 34.0, PANEL)
-            s.more.bind(mut v) { move e => .More(e) }
-        }
-        button(mut v, "clear", if s.clear.is_pressed() { "Keep holding" } else { "Hold to clear the plan" }, RAIL, if s.clear.is_pressed() { DANGER } else { PANEL })
-        s.clear.bind(mut v) { move e => .Clear(e) }
-        button(mut v, "details", if s.details.is_open() { "Hide details" } else { "Show details" }, RAIL, PANEL)
-        let trigger = v.last_id()
-        v.on_click(.Details)
-        let height = s.details.height(mut v, "body")
-        let clip = v.style(ui.Style { clip_children: true })
-        s.details.content(mut v, "body", ui.Box { w: .Fill, h: height, style: clip }, ui.Box { w: .Fill }, trigger) { mut v =>
-            v.text_box("text", "Two rooms, breakfast included. Free to cancel until the day before.", .Fill, .Hug, words(mut v, TEXT, 13.0))
-        }
-        rail(mut v, s)
+pub fn guests(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let square: ui.Sizing = .Fixed { pt: look.HEIGHT }
+    v.row("guests", ui.Box { w: .Hug, align: .Center, gap: 10.0 }) { mut v =>
+        look.button(mut v, "fewer", "−", if s.guests == 1 { .Off } else { .Plain }, square)
+        s.fewer.bind(mut v) { move e => .Fewer(e) }
+        v.describe_label("Fewer guests")
+        v.row("count", ui.Box { justify: .Center, ..ui.Box.fixed(36.0, 20.0) }) { mut v => look.words(mut v, "number", "${s.guests}") }
+        look.button(mut v, "more", "+", .Plain, square)
+        s.more.bind(mut v) { move e => .More(e) }
+        v.describe_label("More guests")
     }
 }
 
-fn rail(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    let at = v.spring("puck", s.puck.at, if s.puck.drag.is_dragging() { AT_ONCE } else { motion.SWIFT })
-    v.stack("rail", ui.Box { w: .Fixed { pt: RAIL }, h: .Fixed { pt: PUCK }, style: v.style(ui.Style { bg: color(PANEL), radius: 16.0 }) }) { mut v =>
+pub fn clear(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let is_held = s.clear.is_pressed()
+    look.button(mut v, "clear", if is_held { "Keep holding…" } else { "Hold to clear the plan" }, if is_held { .Danger } else { .Plain }, .Fixed { pt: 180.0 })
+    s.clear.bind(mut v) { move e => .Clear(e) }
+}
+
+pub fn rail(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let at = v.spring("puck", s.puck.at, if s.puck.drag.is_dragging() { AT_ONCE } else { sinew.calm(motion.SWIFT) })
+    v.stack("rail", ui.Box { style: v.style(ui.Style { bg: look.color(look.BUTTON), radius: 16.0 }), ..ui.Box.fixed(RAIL, PUCK) }) { mut v =>
         sinew.placed(mut v, "puck", ui.Rect.new(at, 0.0, PUCK, PUCK)) { mut v =>
-            v.rect("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(ACCENT), radius: 16.0 }) })
+            v.rect("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(look.ACCENT), radius: 16.0 }) })
             v.on_input { move input => if s.puck.drag.wants(input) { .Send(.Puck(input)) } else { .Pass } }
         }
     }
 }
 
-fn fonts(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
-    v.col("fonts", ui.Box { w: .Fixed { pt: 282.0 }, gap: 10.0 }) { mut v =>
-        title(mut v, "Text size")
+pub fn fonts(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.col("fonts", ui.Box { w: .Fixed { pt: 380.0 }, h: .Fixed { pt: 130.0 }, gap: 14.0 }) { mut v =>
         v.row("options", ui.Box { gap: 6.0 }) { mut v =>
-            for font in FONTS {
-                button(mut v, font, font, 66.0, if s.font.value == font { ACCENT } else { PANEL })
-                s.font.option(mut v, sinew.Item { value: font.clone(), label: font.clone() }) { move e => .Font(e) }
+            for font in look.items(FONTS) {
+                look.button(mut v, font.value, font.label, if s.font.value == font.value { .Held } else { .Plain }, .Fixed { pt: 88.0 })
+                s.font.option(mut v, font) { move e => .Font(e) }
             }
         }
         let size: f32 = match s.font.current() {
             "Small" => 13.0
             "Medium" => 17.0
-            "Large" => 23.0
-            _ => 31.0
+            "Large" => 22.0
+            _ => 28.0
         }
-        v.text_box("sample", "The quick brown fox jumps over the lazy dog.", .Fill, .Hug, words(mut v, TEXT, size))
+        look.paragraph(mut v, "sample", "The quick brown fox jumps over the lazy dog.", look.TEXT, size)
     }
 }
 
-fn plan(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+pub fn plan(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let shown = s.plan.shown(s.tasks)
     let lanes = sinew.stack_spans(shown)
-    v.row("plan", ui.Box { w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+    v.row("plan", ui.Box { w: .Fill, h: .Fixed { pt: 330.0 }, gap: 8.0 }) { mut v =>
         for day in DAYS {
             v.col(day, ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-                title(mut v, day)
-                let track = v.style(ui.Style { bg: color(PANEL), radius: 6.0 })
+                look.words(mut v, "name", day, look.MUTED, 13.0)
+                let track = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 8.0 })
                 s.plan.track(mut v, day, ui.Box { w: .Fill, h: .Fill, style: track }, .Some("Task ${s.made}"), { move e => .Plan(e) }) { mut v =>
                     for index in 0..shown.len() { if shown[index].track == day { task(mut v, s, shown[index], lanes[index]) } }
                 }
@@ -364,18 +361,19 @@ fn plan(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
 
 fn task(mut v: ui.View<Msg>, s: State, span: sinew.Span, lane: sinew.SpanLane) needs { sinew.Places } {
     s.plan.span(mut v, span, lane, { move e => .Plan(e) }) { mut v =>
-        let face = v.style(ui.Style { bg: color(if span.disabled { RAISED } else { 0x33447a }), border: color(if s.plan.action(span.id) is .Some(_) { TEXT } else { 0x111113 }), border_w: 1.0, radius: 6.0, clip_children: true })
+        let is_held = s.plan.action(span.id) is .Some(_)
+        let face = v.style(ui.Style { bg: look.color(if span.disabled { look.LINE } else { 0x3a4c80 }), border: look.color(if is_held { look.TEXT } else { look.SURFACE }), border_w: 1.0, radius: 6.0, clip_children: true, focus_for: v.scope_id() })
         v.col("face", ui.Box { w: .Fill, h: .Fill, style: face }) { mut v =>
             v.rect("start", ui.Box { w: .Fill, h: .Fixed { pt: 6.0 } })
             s.plan.edge(mut v, span, .Start) { move e => .Plan(e) }
-            v.row("name", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 8.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => v.text("label", span.id, words(mut v, TEXT, 12.0)) }
+            v.row("name", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 8.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => look.words(mut v, "label", span.id, look.TEXT, 13.0) }
             v.rect("end", ui.Box { w: .Fill, h: .Fixed { pt: 6.0 } })
             s.plan.edge(mut v, span, .End) { move e => .Plan(e) }
         }
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Panes(e) => { let _ = s.panes.on(e, mut cmds) }
         .Mail(e) => s.mail.on(e, mut cmds) { move e => .Mail(e) }
@@ -405,8 +403,6 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
             if s.guests == 1 { s.fewer.stop_repeating() }
         }
         .More(e) => if (s.more.on(e, mut cmds) { move e => .More(e) }) is .Step { .. } { s.guests += 1 }
-        .Details => s.details.presence.set(!s.details.is_open(), mut cmds) { e => .Settled(e) }
-        .Settled(e) => { let _ = s.details.presence.on(e) }
         .Puck(input) => throw(mut s, input)
         .Plan(e) => {
             let change = s.plan.on(e, mut s.tasks, mut cmds)
@@ -457,6 +453,6 @@ fn throw(mut s: State, input: ui.InputEvent) {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew moving", 1240.0, 760.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew moving", 1180.0, 860.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

@@ -1,7 +1,7 @@
 namespace lists
 
-const LOG_WORDS: [str; 4] = ["Checked the lock file", "Built the window, the lists and everything that the example draws in them", "Ran the tests", "Copied the pictures"]
-const PEOPLE: [str; 3] = ["Ada", "Grace", "Linus"]
+const LOG_WORDS: [str; 4] = ["Checked the lock file", "Built the window, the lists and everything else that is drawn on this page, which took a while", "Ran the tests", "Copied the pictures"]
+const PEOPLE: [str; 3] = ["Ada Lovelace", "Grace Hopper", "Linus Pauling"]
 const STEPS: [(str, str, sinew.TimelineStatus); 4] = [("ordered", "Ordered", .Complete), ("packed", "Packed", .Complete), ("sent", "On its way", .Current), ("there", "Delivered", .Upcoming)]
 
 enum BelowMsg {
@@ -51,64 +51,44 @@ fn span(name: str, start: f64, duration: f64, children: [sinew.WaterfallItem]) -
     sinew.WaterfallItem { value: name.clone(), label: name.clone(), start, duration, children: if children.is_empty() { .None } else { .Some(children.to_vec()) } }
 }
 
-fn card(mut v: ui.View<Msg>, pad: ui.Insets) -> ui.StyleId {
-    v.style(ui.Style { bg: color(0x1a1a1d), border: color(LINE), border_w: 1.0, radius: 10.0, pad })
-}
-
-fn ink(mut v: ui.View<Msg>, rgb: u32) -> ui.StyleId {
-    v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: 14.0 } })
-}
-
-fn Below.draw(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("middle", ui.Box { w: .Fill, h: .Fixed { pt: 180.0 }, gap: 16.0 }) { mut v =>
-        b.hour_wheel(mut v)
-        b.people(mut v)
-        b.steps(mut v)
-        b.log_lines(mut v)
-    }
-    b.waterfall(mut v)
-}
-
-fn Below.hour_wheel(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = card(mut v, ui.Insets { left: 5.0, top: 74.0, right: 5.0, bottom: 74.0 })
+pub fn Below.wheel(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let surface = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 10.0, pad: ui.Insets { left: 5.0, top: 74.0, right: 5.0, bottom: 74.0 }, focus_for: v.scope_id().child("hour") })
     b.hour.rows(mut v, b.hours, ui.Box { w: .Fixed { pt: 110.0 }, h: .Fixed { pt: 180.0 }, style: surface }, { move event => .Below(.Hour(event)) }) { mut v =>
         for at in 0..b.hours.len() {
             let away = std.f32.abs(b.hour.distance(v, b.hours, at))
-            let face = v.style(ui.Style { bg: if b.hour.value() == .Some(b.hours[at].value.clone()) { color(0x2f3b57) } else { .None }, radius: 6.0, opacity: std.num.max(0.2, 1.0 - away * 0.3) })
-            let label = ink(mut v, TEXT)
-            b.hour.option(mut v, b.hours[at], ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, justify: .Center, style: face }, { move event => .Below(.Hour(event)) }) { mut v => v.text("label", b.hours[at].label, label) }
+            let face = v.style(ui.Style { bg: if b.hour.value() == .Some(b.hours[at].value.clone()) { look.color(look.TINT) } else { .None }, radius: 6.0, opacity: std.num.max(0.2, 1.0 - away * 0.3) })
+            b.hour.option(mut v, b.hours[at], ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, justify: .Center, style: face }, { move event => .Below(.Hour(event)) }) { mut v => look.words(mut v, "label", b.hours[at].label) }
         }
     }
 }
 
-fn Below.people(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = card(mut v, ui.Insets.all(5.0))
-    v.col("people", ui.Box { w: .Fixed { pt: 200.0 }, h: .Fill, style: surface }) { mut v =>
+pub fn Below.people(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let surface = look.card(mut v)
+    v.col("people", ui.Box { w: .Fixed { pt: 240.0 }, h: .Hug, style: surface }) { mut v =>
         for at in 0..b.names.len() {
             let id = "$at"
             let is_edited = b.edit.editing() == .Some(id.clone())
-            let face = v.style(ui.Style { hover_bg: color(0x222226), bg: if is_edited { color(0x2b2b30) } else { .None }, radius: 6.0, pad: sides(10.0), focus_for: v.scope_id().child(id) })
-            let label = ink(mut v, TEXT)
+            let face = v.style(ui.Style { hover_bg: look.color(look.BUTTON), bg: if is_edited { look.color(look.BUTTON) } else { .None }, radius: 6.0, pad: look.sides(10.0), focus_for: v.scope_id().child(id) })
+            let name = look.field(mut v, .Fill, 0.0)
             v.row(id, ui.Box { w: .Fill, h: .Fixed { pt: ROW }, align: .Center, style: face }) { mut v =>
                 if is_edited {
-                    b.edit.text_field(mut v, "Name", ui.FieldSpec { h: .Fixed { pt: ROW }, style: label }) { move event => .Below(.Name(event)) }
-                } else { v.text_box("name", b.names[at], .Fill, .Hug, label) }
+                    b.edit.text_field(mut v, "Name", name) { move event => .Below(.Name(event)) }
+                } else { look.paragraph(mut v, "name", b.names[at]) }
             }
             b.edit.value(mut v, id, b.names[at]) { move event => .Below(.Name(event)) }
         }
     }
 }
 
-fn Below.steps(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = card(mut v, ui.Insets.all(5.0))
-    v.col("steps", ui.Box { w: .Fixed { pt: 200.0 }, h: .Fill, style: surface }) { mut v =>
+pub fn Below.steps(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let surface = look.card(mut v)
+    v.col("steps", ui.Box { w: .Fixed { pt: 240.0 }, h: .Hug, style: surface }) { mut v =>
         for (value, name, status) in STEPS {
-            let label = ink(mut v, if status is .Upcoming { MUTED } else { TEXT })
-            let dot = v.style(ui.Style { bg: if status is .Upcoming { .None } else { color(0x4668b8) }, border: color(if status is .Upcoming { 0x5a5a61 } else { 0x4668b8 }), border_w: 1.0, radius: 5.0 })
-            let face = v.style(ui.Style { radius: 6.0, pad: sides(10.0), focus_for: v.scope_id().child(value) })
+            let dot = v.style(ui.Style { bg: if status is .Upcoming { .None } else { look.color(look.ACCENT) }, border: look.color(if status is .Upcoming { look.EDGE } else { look.ACCENT }), border_w: 1.0, radius: 5.0 })
+            let face = v.style(ui.Style { radius: 6.0, pad: look.sides(10.0), focus_for: v.scope_id().child(value) })
             b.order.item(mut v, value, .Some(status), ui.Box { w: .Fill, h: .Fixed { pt: ROW }, gap: 10.0, align: .Center, style: face }, { move event => .Below(.Order(event)) }) { mut v =>
                 v.rect("dot", ui.Box { style: dot, ..ui.Box.fixed(10.0, 10.0) })
-                v.text_box("name", name, .Fill, .Hug, label)
+                look.paragraph(mut v, "name", name, if status is .Upcoming { look.MUTED } else { look.TEXT })
             }
         }
     }
@@ -116,73 +96,66 @@ fn Below.steps(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
 
 fn Below.log_keys(b: Below) -> Vec<str> { ["$line" for line in 0..b.lines] }
 
-fn Below.log_lines(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = card(mut v, ui.Insets.all(5.0))
+pub fn Below.log_lines(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let surface = look.card(mut v)
     let keys = b.log_keys()
-    v.col("work", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-        b.log.rows(mut v, keys, ui.Box { w: .Fill, h: .Fixed { pt: 142.0 }, style: surface }, { move event => .Below(.Log(event)) }) { mut v, move shown =>
-            let label = ink(mut v, TEXT)
+    v.col("work", ui.Box { w: .Fill, h: .Hug, gap: 10.0 }) { mut v =>
+        b.log.rows(mut v, keys, ui.Box { w: .Fill, h: .Fixed { pt: 180.0 }, style: surface }, { move event => .Below(.Log(event)) }) { mut v, move shown =>
+            let label = look.ink(mut v, look.TEXT)
             let row = v.style(ui.Style { pad: ui.Insets { left: 8.0, top: 4.0, right: 8.0, bottom: 4.0 } })
             for at in shown {
                 v.row("$at", ui.Box { w: .Fill, h: .Hug, style: row }) { mut v => v.text_box("words", "$at  ${LOG_WORDS[at % 4]}", .Fill, .Hug, label) }
             }
         }
-        v.row("buttons", ui.Box { w: .Fill, h: .Fixed { pt: ROW }, gap: 8.0 }) { mut v =>
-            button(mut v, "Add a line", .Below(.AddLine))
-            if !b.log.is_following() { button(mut v, if b.log.has_unseen(keys) { "New lines below" } else { "To the end" }, .Below(.ToEnd)) }
+        v.row("buttons", ui.Box { w: .Fill, h: .Hug, gap: 8.0 }) { mut v =>
+            look.button(mut v, "add", "Add a line")
+            v.on_click(.Below(.AddLine))
+            if !b.log.is_following() {
+                look.button(mut v, "end", if b.log.has_unseen(keys) { "New lines below" } else { "To the end" })
+                v.on_click(.Below(.ToEnd))
+            }
         }
     }
 }
 
-fn button(mut v: ui.View<Msg>, label: str, move msg: Msg) {
-    let face = v.style(ui.Style { bg: color(0x1a1a1d), hover_bg: color(0x222226), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(12.0) })
-    let words = ink(mut v, TEXT)
-    v.row(label, ui.Box { h: .Fill, align: .Center, style: face }) { mut v => v.text("label", label, words) }
-    v.on_click(move msg)
-}
-
-fn Below.waterfall(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = card(mut v, ui.Insets.all(5.0))
+pub fn Below.waterfall(b: Below, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let (surface, rows) = (look.card(mut v, 2.0), v.style(ui.Style { pad: look.sides(3.0) }))
+    let room = if sinew.Places.of(v.scope_id().child("waterfall")) is .Some(whole) { whole.w - 198.0 } else { 380.0 }
     v.col("waterfall", ui.Box { w: .Fill, h: .Hug, style: surface }) { mut v =>
         v.row("axis", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, align: .Center }) { mut v =>
-            v.spacer("names", .Fixed { pt: 180.0 }, .Fill)
-            let small = v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 11.0 } })
+            v.spacer("names", .Fixed { pt: 183.0 }, .Fill)
             let ticks = b.trace.ticks(b.spans)
             for at in 0..ticks.len() {
                 let tick = ticks[at].clone()
                 let next = if at + 1 < ticks.len() { ticks[at + 1].position } else { 100.0 }
-                let width = track(mut v, next - tick.position)
-                v.text_box(tick.label, tick.label, width, .Hug, small)
+                v.text_box(tick.label, tick.label, share(room, next - tick.position), .Hug, look.ink(mut v, look.MUTED, 12.0))
             }
         }
-        b.trace.rows(mut v, b.spans, ui.Box { w: .Fill, h: .Fixed { pt: 168.0 } }, { move event => .Below(.Trace(event)) }) { mut v =>
-            for row in sinew.visible_waterfall_rows(b.spans, b.trace.expanded) { b.span_row(mut v, row) }
+        b.trace.rows(mut v, b.spans, ui.Box { w: .Fill, h: .Fixed { pt: 200.0 }, style: rows }, { move event => .Below(.Trace(event)) }) { mut v =>
+            for row in sinew.visible_waterfall_rows(b.spans, b.trace.expanded) { b.span_row(mut v, row, room) }
         }
     }
 }
 
-fn track(mut v: ui.View<Msg>, percent: f64) -> ui.Sizing {
-    .Fixed { pt: (v.width() - 256.0) * percent.to_f32() / 100.0 }
-}
+fn share(room: f32, percent: f64) -> ui.Sizing { .Fixed { pt: room * percent.to_f32() / 100.0 } }
 
-fn Below.span_row(b: Below, mut v: ui.View<Msg>, row: sinew.WaterfallRow) needs { sinew.Places } {
+fn Below.span_row(b: Below, mut v: ui.View<Msg>, row: sinew.WaterfallRow, room: f32) needs { sinew.Places } {
     let (item, value) = (row.item.clone(), row.item.value.clone())
     let is_chosen = b.trace.value == .Some(value.clone())
-    let face = v.style(ui.Style { hover_bg: color(0x222226), bg: if is_chosen { color(0x2f3b57) } else { .None }, radius: 6.0, focus_for: v.scope_id().child(value) })
+    let face = v.style(ui.Style { hover_bg: look.color(look.BUTTON), bg: if is_chosen { look.color(look.TINT) } else { .None }, radius: 6.0, focus_for: v.scope_id().child(value) })
     let name = v.style(ui.Style { pad: ui.Insets { left: 6.0 + 16.0 * (row.level - 1).to_f32(), top: 0.0, right: 6.0, bottom: 0.0 }, radius: 6.0, focus_for: v.scope_id().child(value).child("name") })
     let cell = v.style(ui.Style { radius: 6.0, focus_for: v.scope_id().child(value).child("bar") })
-    let bar = v.style(ui.Style { bg: color(0x4668b8), radius: 3.0 })
-    let (label, quiet) = (ink(mut v, TEXT), v.style(ui.Style { color: color(MUTED), font: ui.Font { size_pt: 10.0 } }))
+    let bar = v.style(ui.Style { bg: look.color(look.ACCENT), radius: 3.0 })
     b.trace.row(mut v, value, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, style: face }, { move event => .Below(.Trace(event)) }) { mut v =>
         v.row("name", ui.Box { w: .Fixed { pt: 180.0 }, h: .Fill, gap: 6.0, align: .Center, style: name }) { mut v =>
-            v.row("arrow", ui.Box { align: .Center, justify: .Center, ..ui.Box.fixed(16.0, 16.0) }) { mut v => if item.children is .Some(_) { v.text("way", if b.trace.is_expanded(value) { "▼" } else { "▶" }, quiet) } }
+            v.row("arrow", ui.Box { align: .Center, justify: .Center, ..ui.Box.fixed(16.0, 16.0) }) { mut v => if item.children is .Some(_) { look.chevron(mut v, if b.trace.is_expanded(value) { .Bottom } else { .Right }) } }
             b.trace.indicator(v, value)
-            v.text("label", item.label, label)
+            look.words(mut v, "label", item.label)
         }
         b.trace.cell(mut v, value, "name") { move event => .Below(.Trace(event)) }
         v.row("bar", ui.Box { w: .Fill, h: .Fill, align: .Center, style: cell }) { mut v =>
             let place = b.trace.placement(b.spans, item)
-            let (gap, length) = (track(mut v, place.start), track(mut v, std.num.max(0.3, place.size)))
+            let (gap, length) = (share(room, place.start), share(room, std.num.max(0.3, place.size)))
             v.spacer("before", gap, .Fill)
             v.rect("span", ui.Box { w: length, h: .Fixed { pt: 10.0 }, style: bar })
         }
