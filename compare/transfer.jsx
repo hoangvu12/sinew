@@ -58,7 +58,8 @@ const { Root, Column, Card } = createParts(board, { root: "div", column: "div", 
 const row = (list) => list.join("+") || "-"
 let shown
 
-function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [], scroll }) {
+function Page({ todo, doing, done, group, fixed, limit, refuse, hidden = [], scroll, ring }) {
+  window.showsRing = ring
   if (scroll) holdFrames()
   const [value, setValue] = useState({ todo, doing: doing ?? [], done: done ?? [] })
   const without = (key) => Object.fromEntries(columns.map((list) => [list, value[list].filter((other) => other !== key)]))
@@ -113,7 +114,7 @@ window.snapshot = () => {
     done: row(shown.done),
     moving: row(moving),
     copy: copy ? [copy.x, copy.y].map(Math.round).join(",") : "-",
-    focus: copy ? "-" : partOf(document.activeElement),
+    focus: copy ? "-" : partOf(document.activeElement) + (window.showsRing && document.activeElement.matches(":focus-visible") ? " ring" : ""),
     said,
     events: takeReports(),
   }

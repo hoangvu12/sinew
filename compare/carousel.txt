@@ -133,6 +133,17 @@ do 3760 press next
 is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
 do 3760 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
+case the mouse leaves no outline
+set ring true
+set within 3
+do 16 press next
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
+do 16 frames 4
+is 2 of 5 previous+next | 1 -103,0 -33 / 2*- 207,0 67 | 8 | - | 2 of 5 | 200 | 5 2 | next | -
+do 80 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
+do 720 key Tab
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot2 ring | -
 case loop
 set loop true
 set within 3

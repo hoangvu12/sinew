@@ -54,6 +54,21 @@ do 562 key ArrowRight
 is ant | - | dog+fox | dog | - | dog | Dog, Done, position 1 of 2. | -
 do 611 press after
 is ant | dog | fox | - | - | after | Moved Dog back to Doing, position 1 of 1. | -
+case the mouse leaves no outline
+set todo ant,bee,cat
+set doing dog,eel
+set done fox
+set ring true
+do 315 press bee
+is ant+bee+cat | dog+eel | fox | - | - | bee | - | click bee
+do 382 move 100,80
+is ant+bee+cat | dog+eel | fox | - | - | bee | - | -
+do 498 down
+is ant+bee+cat | dog+eel | fox | - | - | ant | - | -
+do 547 move 260,100
+is bee+cat | dog+ant+eel | fox | ant | 200,80 | - | Ant, Doing, position 2 of 3. | -
+do 663 up
+is bee+cat | dog+ant+eel | fox | - | - | ant | Dropped Ant in Doing, position 2 of 3. | ant todo doing 1 ant<todo drag
 case right to left
 set todo ant,bee,cat
 set doing dog,eel

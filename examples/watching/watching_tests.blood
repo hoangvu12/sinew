@@ -12,7 +12,7 @@ test "an agent helps, asks before it deletes the account, and can be undone" {
     provide { sinew.Places.Live } {
         sinew.observe()
         sinew.ask_before_agents()
-        let window = sinew.test_window<State, Msg>(start(), 820.0, 480.0)
+        let window = sinew.test_window<State, Msg>(start(), 860.0, 520.0)
         window.heard = .Some(heard)
         play(mut window, [
             .Press { id: setting_id("Wi-Fi", "switch") }
@@ -29,6 +29,6 @@ test "an agent helps, asks before it deletes the account, and can be undone" {
         ])?
         std.test.assert_msg(window.page.is_deleted == false, "${window.page.is_deleted}")
         std.test.assert_msg(window.page.name.field.value == "Ana", "${window.page.name.field.value}")
-        std.test.assert_msg(window.page.log.contains("The app: Volume, 20 → 70"), std.text.join(window.page.log.clone(), "\n"))
+        std.test.assert_msg(window.page.log.contains("The app: Volume, 20 → 75"), std.text.join(window.page.log.clone(), "\n"))
     }
 }

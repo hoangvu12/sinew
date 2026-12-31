@@ -773,7 +773,6 @@ priv fn post_input(window: ui.Window, input: ui.Input) needs { ui.WindowHost } {
     let _ = match input {
         .Activate { id } => post_part(window, ui.engine.A11Y_ACT_PRESS, id)
         .Focus { id } => post_part(window, ui.engine.A11Y_ACT_FOCUS, id)
-        .Key { key: .Hotkey { id }, .. } => window.post_event(ui.engine.EV_HOTKEY, 0, id.to_i32(), 0)
         .Key { key, mods } => window.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(mods), key_code(key), 0)
         .Tick { .. } => window.post_event(ui.engine.EV_TICK, 0, 0, 0)
         _ => false

@@ -5,6 +5,7 @@ priv enum PanelsMsg {
     Panels(Resizable.Event)
     Inner(Resizable.Event)
     Show { panels: Vec<str> }
+    Widen { to: f32 }
     Disable
     Nothing
 }
@@ -13,6 +14,7 @@ priv struct PanelsPage {
     group: Resizable
     inner: Option<Resizable>
     direction: ui.Direction
+    width: f32
     log: Vec<str> = []
 }
 
@@ -49,7 +51,7 @@ priv fn PanelsPage.open(settings: Settings) -> PanelsPage {
     let inner = Resizable.new("nested", [ResizablePanel { id: "top" }, ResizablePanel { id: "bottom" }])
     inner.orientation = .Vertical
     inner.handle_size = 4.0
-    PanelsPage { group, inner: if settings.is_on("nested") { .Some(inner) } else { .None }, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    PanelsPage { group, inner: if settings.is_on("nested") { .Some(inner) } else { .None }, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }, width: if settings.is_given("wide") { parsed(settings.text("wide")).to_f32() } else { 404.0 } }
 }
 
 impl TestPage<PanelsMsg> for PanelsPage {
@@ -66,6 +68,7 @@ impl TestPage<PanelsMsg> for PanelsPage {
         let words = rest.split(" ")
         match word {
             "disable" => .Some(.Disable)
+            "wide" => .Some(.Widen { to: parsed(rest).to_f32() })
             "panels" => .Some(.Show { panels: rest.split(";") })
             "set" => .Some(.Panels(.Set { layout: [parsed(size) for size in rest.split("+")] }))
             "size" => .Some(.Panels(.SetPanel { panel: words[0].clone(), size: size_named(words[1]) }))
@@ -83,7 +86,7 @@ priv fn PanelsPage.draw(p: PanelsPage, mut v: ui.View<PanelsMsg>) needs { Places
         v.rect("before", ui.Box.fixed(20.0, 20.0))
         v.on_click(.Nothing)
         v.col("line", ui.Box { w: .Fill, h: .Fixed { pt: 224.0 }, pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-            v.col("way", ui.Box { w: .Fixed { pt: 404.0 }, h: .Fixed { pt: 204.0 }, style: inner }) { mut v =>
+            v.col("way", ui.Box { w: .Fixed { pt: p.width }, h: .Fixed { pt: 204.0 }, style: inner }) { mut v =>
                 p.group.group(mut v, ui.Box.fill(), { move e => .Panels(e) }) { mut v =>
                     for index in 0..p.group.panels.len() {
                         if index > 0 { p.group.handle(mut v, index - 1, "", { move e => .Panels(e) }) { mut v => v.space() } }
@@ -133,6 +136,7 @@ priv fn PanelsPage.on(mut p: PanelsPage, move msg: PanelsMsg, mut cmds: ui.Cmds<
         }
         .Inner(event) => p.on_inner(event, mut cmds)
         .Show { panels } => p.group.set_panels([panel_named(text) for text in panels])
+        .Widen { to } => p.width = to
         .Disable => p.group.disabled = true
         .Nothing => ()
     }

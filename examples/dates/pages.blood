@@ -1,95 +1,108 @@
 namespace dates
 
-fn boxed(mut v: ui.View<Msg>) -> ui.Box {
-    let face = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 8.0, pad: ui.Insets { left: 6.0, top: 0.0, right: 6.0, bottom: 0.0 } })
-    ui.Box { w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, gap: 2.0, style: face }
-}
-
-fn typed(mut v: ui.View<Msg>, key: str, width: f32) -> ui.FieldSpec {
-    ui.FieldSpec { w: .Fixed { pt: width }, h: .Fixed { pt: 32.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), color: color(TEXT), font: ui.Font { size_pt: 13.0 }, pad: ui.Insets { left: 6.0, top: 0.0, right: 4.0, bottom: 0.0 }, radius: 6.0, focus_for: v.scope_id().child(key) }) }
-}
-
-fn small_button(mut v: ui.View<Msg>, key: str, label: str, rgb: u32) {
-    let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 6.0, focus_for: v.scope_id().child(key), pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 } })
-    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", label, rgb) }
-}
-
 fn fields(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.col("fields", ui.Box { w: .Hug, h: .Hug, gap: 8.0 }) { mut v =>
-        words(mut v, "day title", "Day (${s.day.hint()})", MUTED)
-        v.row("day", boxed(mut v)) { mut v =>
-            let spec = typed(mut v, "field", 150.0)
-            s.day.text_field(mut v, "field", "Day", spec) { move event => .Day(event) }
-            small_button(mut v, "clear", "Clear", if s.day.is_empty() { FAINT } else { MUTED })
+    day_field(s, mut v)
+    trip_field(s, mut v)
+    meeting_field(s, mut v)
+    price_field(s, mut v)
+}
+
+fn titled(mut v: ui.View<Msg>, title: str, problem: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col(title, ui.Box { w: .Hug, h: .Hug, gap: 7.0 }) { mut v =>
+        look.words(mut v, "title", title, look.MUTED, 13.0)
+        body(mut v)
+        if !problem.is_empty() { look.words(mut v, "problem", problem, look.DANGER, 13.0) }
+    }
+}
+
+pub fn day_field(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v, .Fixed { pt: 190.0 })
+    titled(mut v, "Birthday", s.day.problem()) { mut v =>
+        v.row("day", look.frame(mut v, .Hug)) { mut v =>
+            s.day.text_field(mut v, "field", s.day.hint(), spec) { move event => .Day(event) }
+            v.describe_label("Birthday")
+            clear(mut v, s.day.is_empty())
             s.day.clear(mut v) { move event => .Day(event) }
-            small_button(mut v, "open", "Calendar", TEXT)
+            open(mut v)
             s.day.trigger(mut v) { move event => .Day(event) }
         }
-        words(mut v, "day problem", s.day.problem(), MUTED)
-        words(mut v, "trip title", "Trip (${s.trip.hint()})", MUTED)
-        v.row("trip", boxed(mut v)) { mut v =>
-            let (from, to) = (typed(mut v, "from", 110.0), typed(mut v, "to", 110.0))
+    }
+}
+
+pub fn trip_field(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let (from, to) = (look.field(mut v, .Fixed { pt: 120.0 }), look.field(mut v, .Fixed { pt: 120.0 }))
+    titled(mut v, "Trip", if s.trip.problem().is_empty() { s.trip.problem(true) } else { s.trip.problem() }) { mut v =>
+        v.row("trip", look.frame(mut v, .Hug)) { mut v =>
             s.trip.text_field(mut v, "from", "From", from) { move event => .Trip(event) }
-            words(mut v, "dash", "–", MUTED)
+            look.words(mut v, "dash", "–", look.MUTED)
             s.trip.text_field(mut v, "to", "To", to, true) { move event => .Trip(event) }
-            small_button(mut v, "clear", "Clear", if s.trip.is_empty() { FAINT } else { MUTED })
+            clear(mut v, s.trip.is_empty())
             s.trip.clear(mut v) { move event => .Trip(event) }
-            small_button(mut v, "open", "Calendar", TEXT)
+            open(mut v)
             s.trip.trigger(mut v) { move event => .Trip(event) }
         }
-        words(mut v, "trip problem", "${s.trip.problem()} ${s.trip.problem(true)}", MUTED)
-        words(mut v, "meeting title", "Meeting", MUTED)
-        v.row("meeting", boxed(mut v)) { mut v =>
+    }
+}
+
+fn clear(mut v: ui.View<Msg>, is_empty: bool) { look.quiet(mut v, "clear", "Clear", if is_empty { look.FAINT } else { look.MUTED }) }
+
+fn open(mut v: ui.View<Msg>) {
+    let face = v.style(ui.Style { hover_bg: look.color(look.LIT), radius: 6.0, focus_for: v.scope_id().child("open") })
+    v.row("open", ui.Box { align: .Center, justify: .Center, style: face, ..ui.Box.fixed(30.0, 26.0) }) { mut v =>
+        look.lines(mut v, "calendar", [(2.0, 3.5, 14.0, 3.5), (2.0, 7.0, 14.0, 7.0), (2.0, 14.0, 14.0, 14.0), (2.0, 3.5, 2.0, 14.0), (14.0, 3.5, 14.0, 14.0), (5.0, 1.5, 5.0, 3.5), (11.0, 1.5, 11.0, 3.5)], look.TEXT, 16.0)
+    }
+}
+
+pub fn meeting_field(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    titled(mut v, "Meeting", s.meeting.problem()) { mut v =>
+        let box = look.frame(mut v, .Hug)
+        v.row("meeting", ui.Box { pad: look.sides(6.0), ..box }) { mut v =>
             let at = 0u64
             for segment in s.meeting.segments() {
                 at += 1
                 if segment.unit is .Some(unit) {
-                    let spec = typed(mut v, "$unit", if unit is .Year { 44.0 } else { 32.0 })
+                    let spec = look.field(mut v, .Fixed { pt: if unit is .Year { 46.0 } else { 34.0 } }, 5.0)
                     s.meeting.segment(mut v, segment, spec) { move event => .Meeting(event) }
-                } else { words(mut v, "between $at", segment.text, MUTED) }
+                } else { look.words(mut v, "between $at", segment.text, look.MUTED) }
             }
         }
         s.meeting.root(mut v) { move event => .Meeting(event) }
-        words(mut v, "meeting problem", s.meeting.problem(), MUTED)
-        words(mut v, "price title", "Price", MUTED)
-        v.row("price", boxed(mut v)) { mut v =>
-            let spec = typed(mut v, "field", 150.0)
-            s.price.text_field(mut v, "field", "Price", spec) { move event => .Price(event) }
-        }
     }
 }
 
-fn surface(mut v: ui.View<Msg>, popup: sinew.Popup, direction: ui.Direction) -> ui.StyleId needs { sinew.Places } {
-    let shown = popup.progress(mut v, motion.SWIFT)
-    let (anchor_x, anchor_y) = popup.origin(mut v)
-    v.style(ui.Style {
-        bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 12.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
-        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y, pad: ui.Insets.all(14.0), direction
-    })
+pub fn price_field(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v, .Fixed { pt: 190.0 })
+    titled(mut v, "Price", "") { mut v =>
+        v.row("price", look.frame(mut v, .Hug)) { mut v => s.price.text_field(mut v, "field", "Price", spec) { move event => .Price(event) } }
+    }
 }
 
 fn popups(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let look = surface(mut v, s.day.popup, direction(s))
+    let style = look.popup(mut v, s.day.popup, 14.0)
     s.day.content(mut v, { move event => .Day(event) }) { mut v =>
-        v.col("card", ui.Box { w: .Hug, h: .Hug, gap: 10.0, style: look }) { mut v =>
-            v.row("bar", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 6.0 }) { mut v =>
-                words(mut v, "heading", s.day.calendar.heading(), TEXT)
-                v.space()
-                arrow(mut v, s.day.calendar, .Previous) { move event => .Day(.Calendar(event)) }
-                arrow(mut v, s.day.calendar, .Next) { move event => .Day(.Calendar(event)) }
+        v.col("card", ui.Box { w: .Hug, h: .Hug, style }) { mut v =>
+            facing(s, mut v) { mut v =>
+                v.row("bar", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 6.0 }) { mut v =>
+                    look.words(mut v, "heading", s.day.calendar.heading())
+                    v.space()
+                    arrow(mut v, s.day.calendar, .Previous) { move event => .Day(.Calendar(event)) }
+                    arrow(mut v, s.day.calendar, .Next) { move event => .Day(.Calendar(event)) }
+                }
+                month(mut v, s.day.calendar, 0) { move event => .Day(.Calendar(event)) }
             }
-            month(mut v, s.day.calendar, 0) { move event => .Day(.Calendar(event)) }
         }
     }
-    let wide_look = surface(mut v, s.trip.popup, direction(s))
+    let wide = look.popup(mut v, s.trip.popup, 14.0)
     s.trip.content(mut v, { move event => .Trip(event) }) { mut v =>
-        v.col("card", ui.Box { w: .Hug, h: .Hug, gap: 10.0, style: wide_look }) { mut v =>
-            two_months(mut v, s.trip.calendar) { move event => .Trip(.Calendar(event)) }
-            v.row("presets", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
-                let today = s.trip.calendar.today
-                for (label, nights) in [("Tonight", 1i64), ("3 nights", 3), ("A week", 7)] {
-                    small_button(mut v, label, label, TEXT)
-                    s.trip.preset(mut v, [today, std.time.add_days(today, nights)]) { move event => .Trip(event) }
+        v.col("card", ui.Box { w: .Hug, h: .Hug, style: wide }) { mut v =>
+            facing(s, mut v) { mut v =>
+                two_months(mut v, s.trip.calendar) { move event => .Trip(.Calendar(event)) }
+                v.row("presets", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+                    let today = s.trip.calendar.today
+                    for (label, nights) in [("Tonight", 1i64), ("3 nights", 3), ("A week", 7)] {
+                        look.quiet(mut v, label, label, look.TEXT)
+                        s.trip.preset(mut v, [today, std.time.add_days(today, nights)]) { move event => .Trip(event) }
+                    }
                 }
             }
         }
@@ -129,22 +142,30 @@ fn answers(s: State) -> str {
     all
 }
 
-fn language(s: State, mut v: ui.View<Msg>) {
-    words(mut v, "copy", "All of it as text: press here, then Ctrl+A and Ctrl+C", MUTED)
-    v.row("answer", ui.Box { h: .Fixed { pt: 36.0 }, ..boxed(mut v) }) { mut v =>
-        let spec = typed(mut v, "field", 900.0)
-        v.text_field("field", "All answers", s.answer, spec) { move edit => .Answer(edit) }
+const NAMES: [str; 5] = ["Yours", "German", "Japanese", "Arabic", "Vietnamese"]
+
+pub fn tongues(s: State, mut v: ui.View<Msg>) {
+    v.row("tongues", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
+        for at in 0..s.languages.len() {
+            look.button(mut v, "$at", NAMES[at], if at == s.language { .Held } else { .Plain })
+            v.on_click(.Language { at })
+        }
     }
+}
+
+fn language(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    tongues(s, mut v)
+    look.words(mut v, "copy", "All of it as text: press here, then Ctrl+A and Ctrl+C", look.MUTED, 13.0)
+    let spec = look.field(mut v)
+    v.row("answer", look.frame(mut v)) { mut v => v.text_field("field", "All answers", s.answer, spec) { move edit => .Answer(edit) } }
     v.row("languages", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>
         for at in 0..s.languages.len() {
             let locale = s.languages[at].clone()
             v.col("language $at", ui.Box { w: .Fill, h: .Hug, gap: 5.0 }) { mut v =>
-                small_button(mut v, "choose", if at == 0 { "Yours: ${locale.tag}" } else { locale.tag.clone() }, if at == s.language { ACCENT } else { TEXT })
-                v.on_click(.Language { at })
-                v.describe_label("Use ${locale.tag}")
+                look.words(mut v, "tag", locale.tag, look.TEXT, 13.0)
                 for (name, text) in facts(locale, s.visit.today) {
-                    v.text("$name title", name, v.style(ui.Style { color: color(FAINT), font: ui.Font { size_pt: 10.0 } }))
-                    v.text(name, text, v.style(ui.Style { color: color(TEXT), font: ui.Font { size_pt: 11.0 } }))
+                    look.words(mut v, "$name title", name, look.MUTED, 10.0)
+                    look.paragraph(mut v, name, text, look.TEXT, 11.0)
                 }
             }
         }

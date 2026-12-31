@@ -62,26 +62,28 @@ priv fn PopoverPage.draw(p: PopoverPage, mut v: ui.View<PopoverMsg>) needs { Pla
             place(mut v, "other", "Two", ui.Rect.new(400.0, 160.0, 100.0, 32.0)) { mut v => p.outer.trigger(mut v, "two") { move event => .Outer(event) } }
             placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Nothing)
         }
-        p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
-            v.stack("box", ui.Box.fixed(150.0, 110.0)) { mut v =>
-                if !p.is_untitled {
-                    place(mut v, "title", "Title", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v => p.outer.title(mut v) }
-                    place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
-                }
-                p.outer.arrow(mut v, ui.Size { w: 10.0, h: 10.0 }) { mut v, _ => v.space() }
-                if p.is_grouped {
-                    place(mut v, "left", "", ui.Rect.new(10.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[0]) { move event => .Align(event) } }
-                    place(mut v, "right", "", ui.Rect.new(40.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[1]) { move event => .Align(event) } }
-                }
-                if !p.is_empty {
-                    placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
-                    place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
-                    place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
+        v.scope("own messages", |move m: PopoverMsg| -> PopoverMsg { move m }) { mut v =>
+            p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
+                v.stack("box", ui.Box.fixed(150.0, 110.0)) { mut v =>
+                    if !p.is_untitled {
+                        place(mut v, "title", "Title", ui.Rect.new(80.0, 44.0, 60.0, 24.0)) { mut v => p.outer.title(mut v) }
+                        place(mut v, "description", "More", ui.Rect.new(80.0, 72.0, 60.0, 24.0)) { mut v => p.outer.description(mut v) }
+                    }
+                    p.outer.arrow(mut v, ui.Size { w: 10.0, h: 10.0 }) { mut v, _ => v.space() }
+                    if p.is_grouped {
+                        place(mut v, "left", "", ui.Rect.new(10.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[0]) { move event => .Align(event) } }
+                        place(mut v, "right", "", ui.Rect.new(40.0, 74.0, 20.0, 24.0)) { mut v => p.align.item(mut v, p.sides[1]) { move event => .Align(event) } }
+                    }
+                    if !p.is_empty {
+                        placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
+                        place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+                        place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
+                    }
                 }
             }
-        }
-        p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
-            v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+            p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
+                v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+            }
         }
     }
 }

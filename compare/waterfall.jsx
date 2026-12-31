@@ -11,7 +11,8 @@ const trace = [
 const long = [...trace, ...Array.from({ length: 30 }, (_, at) => span(`call${at}`, at * 10, 5))]
 const controller = createWaterfallController()
 
-function Page({ long: isLong, value: start = null, expanded: opened = [], refuses }) {
+function Page({ long: isLong, value: start = null, expanded: opened = [], refuses, ring }) {
+  window.showsRing = ring
   const [value, setValue] = useState(start)
   const [expanded, setExpanded] = useState(opened)
   const items = isLong ? long : trace
@@ -49,7 +50,7 @@ window.snapshot = () => {
   const list = document.querySelector("[role=treegrid]")
   const shown = [...list.querySelectorAll("[role=row]")].filter((row) => !row.hidden)
   return {
-    focus: partOf(document.activeElement),
+    focus: partOf(document.activeElement) + (window.showsRing && document.activeElement.matches(":focus-visible") ? " ring" : ""),
     rows: shown.slice(0, 8).map(partOf).join("+"),
     value: partOf(list.querySelector("[aria-selected=true]")),
     scroll: Math.round(list.scrollTop),

@@ -180,9 +180,9 @@ fn Toasts.height_before(t: Toasts, at: u64) -> f32 needs { Places } {
     sum
 }
 
-priv fn Toasts.sprung<Msg>(t: Toasts, mut v: ui.View<Msg>, name: str, target: f32, moves: bool) -> f32 {
+priv fn Toasts.sprung<Msg>(t: Toasts, mut v: ui.View<Msg>, name: str, target: f32, moves: bool) -> f32 needs { Places } {
     let .Some(token) = t.token else { return target }
-    v.spring(name, target, if moves { token } else { AT_ONCE })
+    v.spring(name, target, if moves { calm(token) } else { AT_ONCE })
 }
 
 priv fn Toasts.item<Msg: std.Storable>(t: Toasts, mut v: ui.View<Msg>, entry: ToastEntry) -> ToastItem needs { Places } {

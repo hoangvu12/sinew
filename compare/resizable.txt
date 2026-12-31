@@ -282,6 +282,19 @@ do 853 panels a start=20;d start=25;c
 is 139,40 242,40 | 25% 25% | - | - | - | - | - | -
 do 905 panels e start=20;f
 is 120,40 | 20% | - | - | - | - | - | -
+case there is no room at first
+set panels a,b
+set wide 0
+do 709 wide 404
+is 240,40 | 50% | - | - | - | - | - | -
+do 766 move 242,100
+is 240,40 | 50% | - | handle0 | - | ew | - | -
+do 878 down
+is 240,40 | 50% | - | handle0 | handle0 | ew | - | -
+do 928 move 282,100
+is 280,40 | 60% | - | handle0 | handle0 | ew | - | 52.5+47.5 drag mouse; 55+45 drag mouse; 57.5+42.5 drag mouse; 60+40 drag mouse
+do 1043 up
+is 280,40 | 60% | - | handle0 | - | ew | - | commit 60+40 drag mouse
 case disabled in a drag
 set panels a,b
 do 349 press before

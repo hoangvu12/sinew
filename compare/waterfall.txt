@@ -77,6 +77,15 @@ do 662 press page>arrow
 is page | page+script+paint | script | 0 | open none trigger-press
 do 712 activate paint
 is paint | page+script+paint | paint | 0 | value paint item-press
+case the mouse leaves no outline
+set expanded page
+set ring true
+do 225 press connect>arrow
+is connect | page+dns+connect+tls+reply+script+paint | - | 0 | open page+connect trigger-press
+do 291 press reply>size
+is reply>size | page+dns+connect+tls+reply+script+paint | reply | 0 | value reply item-press
+do 341 key ArrowUp
+is tls>size ring | page+dns+connect+tls+reply+script+paint | reply | 0 | -
 case typing
 set expanded page,connect
 do 276 press page

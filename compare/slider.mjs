@@ -14,6 +14,7 @@ const style = `
 const cases = [
   ["a thumb pressed off its center stays under the mouse", { values: [50] }, ["move 146,72", "down", "move 186,72", "move 2,72", "up"]],
   ["keys move it, and it is saved when they come up", { values: [50], largeStep: 20 }, ["key Tab", "key Tab", "key ArrowRight", "key ArrowDown", "key Shift+ArrowUp", "key PageDown", "hold ArrowRight", "hold ArrowRight", "release ArrowRight", "hold ArrowRight", "hold ArrowLeft", "release ArrowLeft", "key End", "key Home", "key ArrowLeft", "hold ArrowRight", "key Tab", "key Shift+Tab", "key Shift+Tab"]],
+  ["the mouse leaves no outline", { values: [20, 60], ring: true }, ["press 150,72", "move 80,72", "down", "move 100,72", "up"]],
   ["escape puts it back", { values: [50] }, ["move 100,72", "down", "move 200,72", "key Escape", "move 90,72", "up"]],
   ["two thumbs never pass each other", { values: [20, 60], minStepsBetweenThumbs: 10 }, ["press 100,72", "down", "move 200,72", "up", "press 220,72", "key Tab", "key Shift+Tab", "key End", "key Home"]],
   ["thumbs closer than they may be", { values: [3, 5], minStepsBetweenThumbs: 10 }, ["key Tab", "key Tab", "key ArrowRight"]],

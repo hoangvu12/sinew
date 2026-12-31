@@ -51,6 +51,19 @@ do 1257 key Shift+Tab
 is 40,70,2,4 | 32,62,20,20 | - | thumb0 | 1 | -
 do 1307 key Shift+Tab
 is 40,70,2,4 | 32,62,20,20 | - | before | 1 | -
+case the mouse leaves no outline
+set values 20,60
+set ring true
+do 277 press 150,72
+is 80,70,80,4 | 70,62,20,20 150,62,20,20 | - | thumb1 | 20 – 60 | -
+do 351 move 80,72
+is 80,70,80,4 | 70,62,20,20 150,62,20,20 | - | thumb1 | 20 – 60 | -
+do 462 down
+is 80,70,80,4 | 70,62,20,20 150,62,20,20 | thumb0 | thumb0 | 20 – 60 | -
+do 511 move 100,72
+is 100,70,60,4 | 90,62,20,20 150,62,20,20 | thumb0 | thumb0 | 30 – 60 | value 23+60 drag 0; value 25+60 drag 0; value 28+60 drag 0; value 30+60 drag 0
+do 628 up
+is 100,70,60,4 | 90,62,20,20 150,62,20,20 | - | thumb0 | 30 – 60 | commit 30+60 drag 0
 case escape puts it back
 set values 50
 do 439 move 100,72

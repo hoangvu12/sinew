@@ -231,14 +231,17 @@ pub fn Resizable.on<Msg>(mut r: Resizable, move event: Resizable.Event, mut cmds
 }
 
 priv fn Resizable.place(r: Resizable) -> Option<ui.Rect> needs { Places } {
-    let .Some(id) = Places.part_named(ui.key(r.name)) else { return .None }
-    Places.of(id)
+    let place = Places.of(Places.part_named(ui.key(r.name))?)?
+    if r.room_in(place) > 0.0 { .Some(place) } else { .None }
+}
+
+priv fn Resizable.room_in(r: Resizable, place: ui.Rect) -> f64 {
+    let length = if r.orientation is .Vertical { place.h } else { place.w }
+    (length - r.handle_size * (r.panels.len() - 1).to_f32()).to_f64()
 }
 
 priv fn Resizable.room(r: Resizable) -> f64 needs { Places } {
-    let place = r.place() ?? ui.Rect.zero()
-    let length = if r.orientation is .Vertical { place.h } else { place.w }
-    (length - r.handle_size * (r.panels.len() - 1).to_f32()).to_f64()
+    if r.place() is .Some(place) { r.room_in(place) } else { 0.0 }
 }
 
 priv fn Resizable.limits(r: Resizable) -> Vec<PanelLimits> needs { Places } {

@@ -279,7 +279,7 @@ pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Pl
 /// Blood takes focus from a fully transparent part.
 pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 needs { Places } {
     if p.is_open() && p.instant { return 1.0 }
-    let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, token)
+    let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, calm(token))
     std.num.max(shown, FAINTEST_FOCUSABLE)
 }
 
@@ -439,6 +439,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
     }
     if p.is_open() && has_holes(p) { p.cover_page(mut v, wrap) }
     let window = v.open_col(p.name, cover)
+    keep_at_root(mut v, p.name)
     p.bind_keys(mut v, wrap)
     if is_above { v.space() } else if is_beside { v.spacer("above", .Fill, .Fixed { pt: top }) }
     let frame = if is_beside { v.open_col(FRAME, ui.Box {}) } else { v.open_scroll(FRAME, ui.Box.fill()) }
@@ -486,23 +487,24 @@ priv fn Popup.cover_page<Msg>(p: Popup, mut v: ui.View<Msg>, wrap: (move Popup.E
     let edges: Vec<f32> = [0.0]
     for hole in holes { edges.append_move([hole.y, hole.y + hole.h]) }
     edges.sort_by { (a: f32, b: f32) -> Ordering => a.cmp(b) }
-    v.col(popup_cover_name(p), ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false, direction: .LeftToRight }) }) { mut v =>
-        for i in 0..edges.len() {
-            let is_last = i + 1 == edges.len()
-            let height = if is_last { 0.0 } else { edges[i + 1] - edges[i] }
-            if !is_last && height <= 0.0 { continue }
-            v.row("band$i", ui.Box { w: .Fill, h: if is_last { .Fill } else { .Fixed { pt: height } } }) { mut v =>
-                let x: f32 = 0.0
-                for hole in holes {
-                    if is_last || hole.y > edges[i] || hole.y + hole.h < edges[i + 1] || hole.x + hole.w <= x { continue }
-                    if hole.x > x { p.cover_tile(mut v, x, .Fixed { pt: hole.x - x }, wrap) }
-                    v.spacer("hole${hole.x}", .Fixed { pt: hole.x + hole.w - std.num.max(x, hole.x) }, .Fill)
-                    x = hole.x + hole.w
-                }
-                p.cover_tile(mut v, x, .Fill, wrap)
+    let cover = v.open_col(popup_cover_name(p), ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false, direction: .LeftToRight }) })
+    keep_at_root(mut v, popup_cover_name(p))
+    for i in 0..edges.len() {
+        let is_last = i + 1 == edges.len()
+        let height = if is_last { 0.0 } else { edges[i + 1] - edges[i] }
+        if !is_last && height <= 0.0 { continue }
+        v.row("band$i", ui.Box { w: .Fill, h: if is_last { .Fill } else { .Fixed { pt: height } } }) { mut v =>
+            let x: f32 = 0.0
+            for hole in holes {
+                if is_last || hole.y > edges[i] || hole.y + hole.h < edges[i + 1] || hole.x + hole.w <= x { continue }
+                if hole.x > x { p.cover_tile(mut v, x, .Fixed { pt: hole.x - x }, wrap) }
+                v.spacer("hole${hole.x}", .Fixed { pt: hole.x + hole.w - std.num.max(x, hole.x) }, .Fill)
+                x = hole.x + hole.w
             }
+            p.cover_tile(mut v, x, .Fill, wrap)
         }
     }
+    v.end(move cover)
 }
 
 priv fn Popup.cover_tile<Msg>(p: Popup, mut v: ui.View<Msg>, x: f32, width: ui.Sizing, wrap: (move Popup.Event) -> Msg) needs { Places } {
