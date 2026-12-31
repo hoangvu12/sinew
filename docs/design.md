@@ -226,6 +226,10 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A long list glides, and rows turn out higher on the way | The glide stops short | It goes the whole way | The same |
 | `scroll_to` in a log that follows its end | Does nothing until you call `release` | Lets go of the end | One call for what you want |
 | A press on an option of a scroll picker | Focus comes when it settles | Focus comes at once | That is how Blood does it |
+| A branch opens with everything in it | Reported twice | Reported once | One key is one change |
+| An agent picks in a tree that has only checkboxes | It can | It can't | A person can't either |
+| An agent opens or checks one of two items with the same label | Not compared | Refused, with the values to choose from | It would be a guess |
+| Your app draws its own words when a search finds nothing | Those are read out | "No results" is read out too, unless `Select.tells_results` is off | Sinew doesn't know what you draw |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
@@ -242,6 +246,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
+- Going from one item to another with the same label isn't told to who watches: it reads the words on the screen, and those stay the same.
 - A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
 - A long list doesn't notice that a row out of view got higher until the row is drawn.
 - A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.

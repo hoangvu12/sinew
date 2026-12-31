@@ -112,6 +112,9 @@ pub service Places {
     /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
     fn repeat_move()
     fn take_repeat() -> bool
+    /// Sends `key` once a drawn part that listens to it is on the screen.
+    fn wake(key: ui.KeyIn)
+    fn take_woken() -> Vec<ui.KeyIn>
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
@@ -267,6 +270,7 @@ priv struct Known {
     nudges: Map<ui.Id, Nudge> = Map.new()
     roll: Option<Roll> = .None
     repeats_move: bool = false
+    woken: Vec<ui.KeyIn> = []
     caret: Option<Caret> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
@@ -619,6 +623,12 @@ pub layer Places.Live: Places, System {
     fn repeat_move() {
         known.with { mut k => k.repeats_move = true }
     }
+    fn wake(key: ui.KeyIn) {
+        known.with { mut k => if !k.woken.contains(key) { k.woken.push(key) } }
+    }
+    fn take_woken() -> Vec<ui.KeyIn> {
+        known.with { mut k => std.mem.replace(mut k.woken, []) }
+    }
     fn take_repeat() -> bool {
         known.with { mut k =>
             let repeats = k.repeats_move
@@ -690,6 +700,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
+    if !scene.staged { for key in Places.take_woken() { inputs.push(.Key { key }) } }
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
     Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }

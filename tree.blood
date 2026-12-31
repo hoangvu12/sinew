@@ -282,7 +282,8 @@ pub fn Tree.rows<Msg>(t: Tree, mut v: ui.View<Msg>, items: [TreeItem], frame: ui
     let list = v.scope_id().child(t.roving.name)
     let shape = t.shape(items)
     scrolling_rows(mut v, t.roving.name, frame, t.scroll_to_revealed(), shape.keys.len(), body)
-    note_chosen(list, t.selection.values) { value => shape.label(value) }
+    if t.selects { note_chosen(list, t.selection.values) { value => shape.label(value) } }
+    note_tree(list, t.roving.name, shape.tree, t.expanded, if t.checkable { .Some((t.checked.clone(), t.check_strategy)) } else { .None }, v.rtl(), t.disabled) { value => shape.label(value) }
     if Places.last_member(ui.key(t.roving.name)) is .Some(last) && shape.tree.contains(last) && t.part(last) is .Some(id) {
         let near = shape.tree.ancestors(last)
         near.reverse()

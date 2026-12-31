@@ -11,6 +11,7 @@ const cases = [
   ["clear", { values: ["leek"] }, ["press clear", "press trigger", "key Enter", "press clear"]],
   ["the next page", { items: "towns", loop: false, loads: true }, ["press trigger", "key PageDown", "key ArrowDown", "add 20", "status idle", "key ArrowUp", "key ArrowDown", "move 80,250", "wheel 2000", "status error", "key PageDown", "status idle", "key PageDown", "key PageUp", "type 5", "key Backspace", "key PageDown"]],
   ["the last item that can be chosen", { loads: true }, ["press trigger", "type p", "key ArrowDown"]],
+  ["how many results are read out", { plain: true, filter: "none" }, ["press trigger", "type a", "wait 300", "type b", "wait 300", "wait 300", "results pear", "type c", "wait 700", "results", "type d", "wait 700", "key Backspace", "key Backspace", "key Backspace", "key Backspace", "wait 700", "type  ", "wait 700", "status loading", "type e", "wait 700", "wait 700", "results fig,plum", "status idle", "wait 1200", "type f", "key Escape", "wait 700"]],
   ["arrows scroll the list", { items: "towns", arrows: true, isRough: true, animated: true }, ["press trigger", "move down", "wait 1184", "move 80,250", "wait 160", "move down", "wait 1800", "move up", "wait 2600"]],
 ]
 

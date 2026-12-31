@@ -40,6 +40,7 @@ priv struct Control {
     is_popup_list: bool = false
     is_covered: bool = false
     held: Option<HeldNote> = .None
+    tree: Option<TreeNote> = .None
     content: ui.Id = ui.Id.none()
     path: Vec<ui.Id> = []
     parts: Vec<ui.Id> = []
@@ -63,6 +64,7 @@ priv struct PartNote {
     label: str = ""
     held: Option<HeldNote> = .None
     amount: Option<Amount> = .None
+    tree: Option<TreeNote> = .None
     is_secret: bool = false
     mark: AgentMark = AgentMark {}
 }
@@ -210,6 +212,17 @@ priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartN
     let note = notes.lookup(decl.id[at]) ?? PartNote {}
     if part.range is .None && is_choice_item(decl, said, members, at) {
         add_choice_item(decl, said, notes, members, at, mut controls, mut groups)
+        return
+    }
+    if note.tree is .Some(tree) {
+        let choice = new_control(decl, said, at, .Choice)
+        choice.label = words_at(decl, part.label)
+        choice.disabled = tree.is_disabled
+        if note.held is .Some(held) { choice.value = .Some(held.words.clone()) } else { choice.items = [row.label.clone() for row in tree.rows] }
+        choice.held = note.held
+        choice.tree = .Some(tree)
+        controls.push(choice)
+        groups.push(group_of(members, decl.id[at]) ?? decl.id[at])
         return
     }
     let kind: ControlKind = if part.range is .Some(_) { .Slider } else if note.opens is .Some(_) { .Opener } else {
