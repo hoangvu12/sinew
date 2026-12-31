@@ -354,7 +354,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.
 - A screen reader calls a slider, the cropper's selection and its handles "group".
-- Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
 - Going from one item to another with the same label isn't told to who watches: it reads the words on the screen, and those stay the same.

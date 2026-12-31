@@ -144,4 +144,4 @@ Without the package a `Locale` is American English and the app picks its own col
 
 ## 8. Right to left
 
-Give `sinew.layers` the direction `.RightToLeft`, and the same `direction` in the `ui.Style` of the page and of every popup's surface. Arrow keys, sliders and popup sides follow. `locale.is_right_to_left` says when; `dates` does it. Blood 0.0.28 still draws Arabic and Hebrew words backwards on Windows, and on Linux such text that wraps has its lines from bottom to top: tell the user before they plan on it. On Linux, give a line of Arabic a box twice as high as its letters, or their feet are cut off.
+Give `sinew.layers` the direction `.RightToLeft`, and the same `direction` in the `ui.Style` of the page and of every popup's surface. Arrow keys, sliders and popup sides follow. `locale.is_right_to_left` says when; `dates` does it. Blood 0.0.29 still draws Arabic and Hebrew words backwards on Windows, and on Linux such text that wraps has its lines from bottom to top: tell the user before they plan on it. On Linux, give a line of Arabic a box twice as high as its letters, or their feet are cut off.

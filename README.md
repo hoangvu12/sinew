@@ -8,7 +8,7 @@ A dropdown is a popup, arrow keys that move through a list, typing to jump to an
 
 ## Use it in your app
 
-With Blood 0.0.28, `package.blood` gets these lines. Then run `blood pkg lock`.
+With Blood 0.0.29, `package.blood` gets these lines. Then run `blood pkg lock`.
 
 ```blood
 deps: [
@@ -25,12 +25,12 @@ The two `caps` are for settings that Sinew saves and files that a person picks. 
 
 ```blood
 Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
-Grant { via: ["sinew.system", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
+Grant { via: ["sinew.system", "ui.desktop"], source: .Blood, allow_ffi: true }
 ```
 
 ## Try it
 
-With Blood 0.0.28:
+With Blood 0.0.29:
 
 ```sh
 cd examples
