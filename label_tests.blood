@@ -30,7 +30,7 @@ priv fn label_draw(p: LabelPage, mut v: ui.View<LabelMsg>) {
     }
 }
 
-priv fn label_on(mut p: LabelPage, msg: LabelMsg, mut cmds: ui.Cmds<LabelMsg>) {
+priv fn label_on(mut p: LabelPage, msg: LabelMsg, mut cmds: ui.Cmds<LabelMsg>) needs { Places } {
     match msg {
         .Control(event) => { let _ = p.agree.on(event) }
         .Label => {

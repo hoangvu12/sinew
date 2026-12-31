@@ -74,6 +74,7 @@ pub fn Tabs.propose(t: Tabs, move event: Tabs.Event, items: [Item]) -> Tabs.Chan
 
 /// Carries out what [[Tabs.propose]] returned.
 pub fn Tabs.apply<Msg>(mut t: Tabs, change: Tabs.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(_) { report(change.reason, change.source) }
     if change.value is .Some(value) {
         t.direction = t.direction_to(value)
         t.value = .Some(value.clone())

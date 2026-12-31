@@ -44,7 +44,7 @@ priv fn PaginationPage.draw_step(p: PaginationPage, mut v: ui.View<PaginationMsg
     p.pagination.step(mut v, step) { move event => .Pagination(event) }
 }
 
-priv fn PaginationPage.on(mut p: PaginationPage, msg: PaginationMsg) {
+priv fn PaginationPage.on(mut p: PaginationPage, msg: PaginationMsg) needs { Places } {
     let .Pagination(event) = msg
     let change = p.pagination.on(event)
     if change.page is .Some(page) { p.log.push("$page ${reason_word(change.reason)} ${source_word(change.source)}") }

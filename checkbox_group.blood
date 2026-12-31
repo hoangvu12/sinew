@@ -50,12 +50,13 @@ pub fn CheckboxGroup.propose(g: CheckboxGroup, event: CheckboxGroup.Event, items
 }
 
 /// Carries out what [[CheckboxGroup.propose]] returned.
-pub fn CheckboxGroup.apply(mut g: CheckboxGroup, change: CheckboxGroup.Change) {
+pub fn CheckboxGroup.apply(mut g: CheckboxGroup, change: CheckboxGroup.Change) needs { Places } {
+    report(change.reason, change.source)
     if change.values is .Some(values) { g.values = values.clone() }
 }
 
 /// [[CheckboxGroup.propose]] and [[CheckboxGroup.apply]] in one, for an app that refuses nothing.
-pub fn CheckboxGroup.on(mut g: CheckboxGroup, event: CheckboxGroup.Event, items: [Item]) -> CheckboxGroup.Change {
+pub fn CheckboxGroup.on(mut g: CheckboxGroup, event: CheckboxGroup.Event, items: [Item]) -> CheckboxGroup.Change needs { Places } {
     let change = g.propose(event, items)
     g.apply(change)
     change

@@ -145,6 +145,7 @@ pub fn DateInput.propose(d: DateInput, move event: DateInput.Event) -> DateInput
 
 /// Carries out what [[DateInput.propose]] returned. A refused change puts the parts back.
 pub fn DateInput.apply<Msg>(mut d: DateInput, move change: DateInput.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(_) { report(change.reason, change.source) }
     let value = change.value.clone() ?? d.value.clone()
     if change.focus is .Some(unit) { focus_field(part_name(d.name, unit), mut cmds) }
     d = change.next

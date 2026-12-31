@@ -279,6 +279,8 @@ pub fn Calendar.focused(c: Calendar) -> Option<std.time.Date> needs { Places } {
 /// drawn inside it.
 pub fn Calendar.grid<Msg>(c: Calendar, mut v: ui.View<Msg>, offset: u64, wrap: (move Calendar.Event) -> Msg) needs { Places } {
     v.describe_label(format_date(std.time.add_months(c.first_month(), offset.to_i64()), .Month))
+    let held = std.text.join([format_date(date, .Long, c.pattern) for date in c.values], ", ")
+    note_part(last_part(v)) { mut note => note.held = .Some(HeldNote { words: held.clone(), is_range: c.mode is .Range }) }
     if c.disabled { return }
     c.roving().join(mut v, RovingItem { key: "grid $offset", focusable: false })
     v.on_input_masked(ui.InputMask.of(.Leave)) { move _ => if c.anchor is .Some(_) { .Send(wrap(.PointerLeft)) } else { .Pass } }
@@ -289,7 +291,7 @@ pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, w
     let date = cell.date
     let selected = if c.day_state(date).selected && !cell.outside { ui.SELECTED } else { 0u8 }
     v.describe_label(format_date(date, .Long, c.pattern))
-    v.describe(selected | (if c.disabled { ui.DISABLED } else { 0u8 }), "")
+    v.describe(ui.SELECTABLE | selected | (if c.disabled { ui.DISABLED } else { 0u8 }), "")
     if c.disabled { return }
     c.roving().join(mut v, RovingItem {
         key: std.time.format_date(date), focusable: !cell.outside, preferred: date == c.preferred()
@@ -313,7 +315,7 @@ pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, w
 /// nothing left to turn to. Screen readers hear "Previous month" or "Next month", until you call
 /// `View.describe_label` after it.
 pub fn Calendar.step<Msg>(_c: Calendar, mut v: ui.View<Msg>, step: CalendarStep, wrap: (move Calendar.Event) -> Msg) {
-    v.describe_label("$step month")
+    v.describe_label(if step is .Next { "Next month" } else { "Previous month" })
     press_button(mut v, Calendar.Event.Step { step, source: .Mouse }, Calendar.Event.Step { step, source: .Keyboard }, wrap)
 }
 
@@ -355,7 +357,10 @@ pub fn Calendar.apply<Msg>(mut c: Calendar, change: Calendar.Change, mut cmds: u
     let is_unfinished = change.reason is .ItemPress && c.anchor is .Some(_) && change.anchor is .None
     c = change.next.clone()
     c.month = .Some(if is_refused { before } else { change.month ?? before })
-    if change.values is .Some(values) && !is_unfinished { c.values = values.clone() }
+    if change.values is .Some(values) && !is_unfinished {
+        report(change.reason, change.source)
+        c.values = values.clone()
+    }
     if change.anchor is .Some(anchor) {
         c.anchor = anchor
         c.range_goal = anchor
