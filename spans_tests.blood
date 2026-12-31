@@ -10,6 +10,7 @@ priv struct SpansPage {
     group: Spans
     spans: Vec<Span>
     draws: bool
+    scrolls: bool
     made: u64 = 0
     direction: ui.Direction
     log: Vec<str> = []
@@ -30,7 +31,7 @@ priv fn SpansPage.open(settings: Settings) -> SpansPage {
         let words = given.split(" ")
         spans.push(Span { id: words[0].clone(), track: words[1].clone(), start: parsed(words[2]), end: parsed(words[3]), disabled: words.len() > 4 })
     }
-    SpansPage { group, spans, draws: settings.is_on("draws"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    SpansPage { group, spans, draws: settings.is_on("draws"), scrolls: settings.is_on("scrolls"), direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 
 impl TestPage<SpansMsg> for SpansPage {
@@ -38,7 +39,7 @@ impl TestPage<SpansMsg> for SpansPage {
         let page = ui.key("page")
         if name == "before" { return page.child("before") }
         if name == "after" { return page.child("last").child("after") }
-        let tracks = page.child("line").child("tracks")
+        let tracks = (if p.scrolls { page.child("line").child("scroll") } else { page.child("line") }).child("tracks")
         for span in p.group.shown(p.spans) {
             if span.id == name { return tracks.child(span.track).child(name).child("reach").child("room").child("span") }
         }
@@ -64,8 +65,10 @@ priv fn SpansPage.draw(p: SpansPage, mut v: ui.View<SpansMsg>) needs { Places } 
         v.col("line", ui.Box { pad: ui.Insets { left: 40.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             if is_across {
                 v.col("tracks", ui.Box { w: .Fixed { pt: 200.0 }, style: inner }) { mut v => p.draw_tracks(mut v, ui.Box.fixed(200.0, 40.0)) }
+            } else if p.scrolls {
+                v.scroll("scroll", ui.Box.fixed(300.0, 120.0)) { mut v => p.draw_days(mut v, inner) }
             } else {
-                v.row("tracks", ui.Box { style: inner }) { mut v => p.draw_tracks(mut v, ui.Box.fixed(100.0, 200.0)) }
+                p.draw_days(mut v, inner)
             }
         }
         v.space()
@@ -75,6 +78,10 @@ priv fn SpansPage.draw(p: SpansPage, mut v: ui.View<SpansMsg>) needs { Places } 
             v.on_click(.Nothing)
         }
     }
+}
+
+priv fn SpansPage.draw_days(p: SpansPage, mut v: ui.View<SpansMsg>, style: ui.StyleId) needs { Places } {
+    v.row("tracks", ui.Box { w: .Hug, style }) { mut v => p.draw_tracks(mut v, ui.Box.fixed(100.0, 200.0)) }
 }
 
 priv fn SpansPage.draw_tracks(p: SpansPage, mut v: ui.View<SpansMsg>, box: ui.Box) needs { Places } {
@@ -117,7 +124,8 @@ priv fn action_word(action: SpanAction) -> str {
 
 priv fn SpansPage.on(mut p: SpansPage, move msg: SpansMsg, mut cmds: ui.Cmds<SpansMsg>) needs { Places } {
     let .Spans(event) = move msg else { return }
-    let change = p.group.on(event, mut p.spans)
+    let change = p.group.on(event, mut p.spans, mut cmds)
+    if change.clicked is .Some(id) { p.log.push("click $id") }
     if change.message is .Some(message) {
         Places.announce(spans_message(message), .Polite)
         if message.action is .Some(action) { p.log.push("${reason_word(change.reason)} ${action_word(action)} ${message.span.id}") }

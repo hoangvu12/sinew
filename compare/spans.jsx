@@ -1,8 +1,13 @@
 import { createChange, createSpans, definePrimitive, stackSpans } from "@ui-sdk/core"
 import { createParts } from "@ui-sdk/react/primitive"
+import { frames, holdFrames } from "./frames.jsx"
+import { Fragment } from "react"
 import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx"
 
+holdFrames()
+
 let made = 0
+let isDrawing = false
 let settings
 let spans
 
@@ -30,7 +35,7 @@ const plan = definePrimitive({
       size: given("size"),
       create: settings.draws ? (span) => ({ ...span, id: `new${made}` }) : undefined,
       disabled: (span) => span.locked,
-      createAutoScroll: false,
+      createAutoScroll: settings.scrolls ? {} : false,
     })
     return { spans }
   },
@@ -61,6 +66,7 @@ const tracks = ["mon", "tue", "wed"]
 function Page(given) {
   settings = given
   window.steps = {
+    frames,
     set: (words) => {
       const [id, start, end] = words.split(",")
       const patch = {}
@@ -71,18 +77,20 @@ function Page(given) {
     },
     remove: (id) => spans.remove(id),
   }
+  const Around = settings.scrolls ? "section" : Fragment
   return (
     <>
       <button data-part="before" />
+      <Around>
       <parts.Root data-part={settings.across ? "across" : "down"}>
         {({ shown }) => {
           window.shown = shown
           const lanes = stackSpans(shown)
           return [
-            ...tracks.map((track) => <parts.Track key={track} value={track} data-part={track} />),
+            ...tracks.map((track) => <parts.Track key={track} value={track} data-part={track} onPointerDown={(event) => (isDrawing = event.target === event.currentTarget)} />),
             ...shown.map((span) => (
               <div key={span.id} data-over={tracks.indexOf(span.track)}>
-                <parts.Span value={span.id} data-part={span.id} style={styleOf(spans.spanStyle(span, lanes.get(span.id)))}>
+                <parts.Span value={span.id} data-part={span.id} onClick={() => report(`click ${span.id}`)} style={styleOf(spans.spanStyle(span, lanes.get(span.id)))}>
                   <i data-span-edge="start" />
                   <i data-span-edge="end" />
                 </parts.Span>
@@ -91,10 +99,13 @@ function Page(given) {
           ]
         }}
       </parts.Root>
+      </Around>
       <button data-part="after" />
     </>
   )
 }
+
+for (const name of ["pointerup", "keydown"]) document.addEventListener(name, () => (isDrawing = false), true)
 
 window.snapshot = () => ({
   spans: window.shown.map((span) => {
@@ -103,7 +114,7 @@ window.snapshot = () => ({
     const word = ["dragging", "resizing", "drawing"].find((name) => element.hasAttribute(`data-${name}`)) ?? []
     return [span.id, span.track, `${span.start}-${span.end}`, rounded([x, y, width, height])].concat(word).join(" ")
   }).join("; ") || "-",
-  focus: partOf(document.activeElement),
+  focus: isDrawing ? "-" : partOf(document.activeElement),
   said: takeSaid(),
   events: takeReports(),
 })
