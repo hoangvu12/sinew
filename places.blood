@@ -185,6 +185,7 @@ pub fn Caret.is_empty(c: Caret) -> bool { c.anchor == c.head }
 pub struct KeptFocus {
     pub id: ui.Id
     pub is_from_pointer: bool
+    priv text_rev: Option<u64> = .None
 }
 
 /// What a scrolling part holds.
@@ -629,7 +630,7 @@ priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places
 
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let before = Places.followed_focus()
-    if scene.eph.pointer_focus || scene.focused() == before || !is_past(mut scene) { return false }
+    if scene.eph.pointer_focus || scene.focused() == before || scene.focused() == Places.moving_to() || !is_past(mut scene) { return false }
     let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
     for _ in 0..scene.node_count() {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
@@ -703,12 +704,15 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
         Places.keep_focus(.None)
         if !scene.focused().is_none() || scene.rect_of(before.id) is .None { return false }
         let _ = scene.eph.focus_to(before.id)
+        if text_rev_of(scene, before.id) != before.text_rev { let _ = ui.engine.place_field_focus(mut scene, before.id) }
         scene.eph.pointer_focus = before.is_from_pointer
         return true
     }
-    Places.keep_focus(.Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus }))
+    Places.keep_focus(.Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus, text_rev: text_rev_of(scene, scene.focused()) }))
     scene.eph.focus_to(ui.Id.none())
 }
+
+priv fn text_rev_of<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Option<u64> { .Some(ui.engine.current_field(scene, id)?.text_rev) }
 
 /// Notes where the parts of a runner's only window were just drawn, and draws it once more when
 /// something moved or [[System]] has a new answer. Takes focus from them while another window is in

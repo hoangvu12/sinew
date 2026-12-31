@@ -120,7 +120,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     }
     notice_opened(mut scene, stack, seen, mut next, mut told)
     if is_active {
-        notice_press(mut scene, stack, seen, mut next, mut told)
+        notice_press(mut scene, stack, seen, has_switched, mut next, mut told)
         notice_pointer(scene, stack, seen, mut next, mut told)
         if !scene.staged && Places.take_tab() is .Some(way) {
             let _ = Places.take_leave()
@@ -326,7 +326,7 @@ priv fn close_previews(stack: Stack, but: u64, focus_is_in: Vec<ui.Id>, path: Ve
     }
 }
 
-priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
+priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, has_switched: bool, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
     let held = if scene.eph.input_grip is .Some(grip) {
         ui.Id { bits: grip.owner.key }
     } else if scene.eph.grip is .Some(pick) {
@@ -336,7 +336,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     }
     let clicks = scene.eph.input_clicks
     let is_counted = clicks.has_last && clicks.last_ns != seen.pressed_ns
-    let has_focused = scene.eph.pointer_focus && scene.focused() != seen.focus
+    let has_focused = !has_switched && scene.eph.pointer_focus && scene.focused() != seen.focus
     next.is_held = !held.is_none()
     if is_counted { next.pressed_ns = clicks.last_ns }
     if (next.is_held && !seen.is_held) || is_counted || has_focused {
