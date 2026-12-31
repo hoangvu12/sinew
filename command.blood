@@ -1,0 +1,338 @@
+namespace sinew
+
+/// What happened on a command palette's parts. Hand it to [[Command.on]] or [[Command.propose]].
+pub enum Command.Event {
+    Input(Input.Event)
+    Key { key: ui.KeyIn }
+    Item { value: str, input: ui.InputEvent }
+    Run { value: str, reason: Reason, source: Source }
+    /// A press beside the commands, which leaves focus in the field.
+    ListPressed
+    Wheel { input: ui.InputEvent }
+    Glide { turn: u64 }
+    Shortcut(Shortcuts.Event)
+    /// The list shows what was found.
+    Listed
+    /// Nobody typed for half a second.
+    Paused { turn: u64, has_said_loading: bool }
+    WaitDue { turn: u64 }
+}
+
+/// What a command palette wants to change. Set `query` or `pages` to `.None` to refuse it.
+pub struct Command.Change {
+    /// The text in the field.
+    pub query: Option<str> = .None
+    /// The pages that are open, the one on top last.
+    pub pages: Option<Vec<str>> = .None
+    /// The command to run now. Call [[Command.Change.wait]] for one that takes time.
+    pub runs: Option<str> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    /// Whether the end of the list was reached, so a list that loads page by page loads the next
+    /// one. Said once for the same items, unless [[LoadMore.status]] says the last load failed.
+    pub loads_more: bool = false
+    priv next: Command
+    priv input: Option<Input.Change> = .None
+    priv below: Option<Vec<str>> = .None
+    priv takes_focus: bool = false
+    priv heard: Option<Shortcuts.Event> = .None
+    priv shortcuts: Vec<Shortcut<str>> = []
+    priv waits: bool = false
+    priv waits_for_results: bool = false
+    priv says: str = ""
+    priv glide_steps: u64 = 0
+}
+
+/// A field that searches a list of commands which is always there. Focus stays in the field: arrow
+/// keys move the highlight, and Enter runs the highlighted command. A command that others name as
+/// their `page` opens them as a page of their own, and Escape or Backspace goes back.
+pub struct Command {
+    pub input: Input
+    /// The best match is highlighted by itself. Set its `picks_first` to false to highlight nothing
+    /// before an arrow key does.
+    pub list: Listbox = Listbox { picks_first: true }
+    pub scroll: Scroll = Scroll {}
+    pub more: LoadMore = LoadMore {}
+    /// How the text finds commands. `.Everything` is for commands something else searched.
+    pub filter: Filter = .Fuzzy
+    /// The values of the commands that the first page shows while the field is empty, without their
+    /// groups, like the ones used last. Without any it shows all commands.
+    pub recent: Vec<str> = []
+    /// Whether an arrow key goes around the ends of the list.
+    pub wrap: bool = true
+    /// Whether a screen reader hears how many results there are, in English, once typing pauses.
+    /// Turn it off when a line beside the list says so already, or to say it in other words with
+    /// [[Places.announce]].
+    pub tells_results: bool = true
+    priv shortcuts: Shortcuts = Shortcuts {}
+    priv pages: Vec<str> = []
+    priv below: Vec<str> = []
+    priv pending: Vec<str> = []
+    priv failed: str = ""
+    priv typing_turn: u64 = 0
+    priv wait_turn: u64 = 0
+}
+
+/// A command palette on its first page. `name` tells it from the window's other fields.
+pub fn Command.new(name: str) -> Command {
+    Command { input: Input.new(name) }
+}
+
+/// The command whose page is shown, or `.None` on the first page.
+pub fn Command.page(c: Command) -> Option<str> {
+    if c.pages.is_empty() { .None } else { .Some(c.pages[c.pages.len() - 1].clone()) }
+}
+
+/// The ones of `commands` to draw: those on the page shown that match the text, best first.
+pub fn Command.items(c: Command, commands: [Item]) -> Vec<Item> {
+    let page = c.page() ?? ""
+    let query = c.input.field.value.clone()
+    if page.is_empty() && query.trim().is_empty() && !c.recent.is_empty() { return [Item { group: "", ..item.clone() } for item in items_for(c.recent, commands, [])] }
+    let on_page: Vec<Item> = [item.clone() for item in commands if item.page == page]
+    matching(on_page, query, c.filter)
+}
+
+/// Whether `value` is the highlighted one of `items`, the ones [[Command.items]] returned.
+pub fn Command.is_highlighted(c: Command, items: [Item], value: str) -> bool { c.list.is_highlighted(items, value) }
+
+/// Whether a command that takes time is still running. It can't start again until it is done.
+pub fn Command.is_pending(c: Command, value: str) -> bool { c.pending.contains(value) }
+
+/// Whether the command failed when it ran last.
+pub fn Command.has_failed(c: Command, value: str) -> bool { c.failed == value }
+
+/// Tells the palette that a command is done which [[Command.Change.wait]] said takes time.
+pub fn Command.finish(mut c: Command, value: str, has_failed: bool = false) {
+    c.pending.retain { held => held != value }
+    if has_failed { c.failed = value.clone() }
+}
+
+/// Opens pages from code, the one on top last, each with an empty field. Without any it is back on
+/// the first page, like for a dialog that opens again.
+pub fn Command.open_pages(mut c: Command, pages: [str]) {
+    c.pages = pages.to_vec()
+    c.below = ["" for _ in pages]
+    c.input.field.set("")
+    c.list.highlighted = .None
+    c.scroll = Scroll { padding: c.scroll.padding }
+}
+
+/// Marks the command in `runs` as one that takes time, so it can't start twice: call it before
+/// [[Command.apply]], and [[Command.finish]] once it is done.
+pub fn Command.Change.wait(mut c: Command.Change) { c.waits = true }
+
+/// What `event` would change, without changing it. `commands` are all of them, on every page.
+pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) -> Command.Change needs { Places } {
+    let change = Command.Change { next: c.clone() }
+    let items = c.items(commands)
+    let drawn = c.drawn()
+    if drawn is .Some(list) { scroll_settle(mut change.next.scroll, list) }
+    match move event {
+        .Input(e) => {
+            let edit = c.input.propose(move e)
+            change.query = edit.value.clone()
+            change.reason = .InputChange
+            change.source = .Keyboard
+            change.input = .Some(move edit)
+        }
+        .Key { key } => change.on_key(key, items, commands)
+        .Item { value, input } => match input.kind {
+            .Move => change.next.list.highlighted = .Some(value.clone())
+            .Focus => change.takes_focus = true
+            _ => if input.x >= 0.0 && input.y >= 0.0 && input.x < input.rect.w && input.y < input.rect.h { change.run(value, .ItemPress, .Mouse, commands) }
+        }
+        .Run { value, reason, source } => change.run(value, reason, source, commands)
+        .ListPressed => change.takes_focus = true
+        .Wheel { input } => if input.kind is .Wheel { dy, precise, .. } && drawn is .Some(list) { change.glide_steps = scroll_wheel(mut change.next.scroll, list, dy, precise) }
+        .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
+        .Shortcut(e) => {
+            change.heard = .Some(move e)
+            change.shortcuts = shortcuts_of(commands)
+        }
+        .Listed => {
+            if c.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
+            if c.list.index(items) is .Some(at) && c.list.highlighted != .Some(items[at].value.clone()) { change.reveal(items[at].value) }
+        }
+        .Paused { turn, has_said_loading } => if turn == c.typing_turn && !c.input.field.value.trim().is_empty() {
+            change.waits_for_results = c.more.status is .Loading
+            if !(change.waits_for_results && has_said_loading) { change.says = results_said(items, c.more.status) }
+        }
+        .WaitDue { turn } => if turn == c.wait_turn && !c.pending.is_empty() { change.says = "Loading" }
+    }
+    if drawn is .Some(list) && has_reached_end(c.scroll, change.next.scroll, list) {
+        change.loads_more = reached_end(mut change.next.more, result_count(items), c.input.field.value)
+    }
+    change
+}
+
+/// Carries out what [[Command.propose]] returned.
+pub fn Command.apply<Msg>(mut c: Command, move change: Command.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Command.Event) -> Msg) needs { Places } {
+    let has_turned = change.pages is .Some(_)
+    if change.below is .Some(_) && !has_turned { change.query = .None }
+    if change.query is .Some(_) || has_turned || change.runs is .Some(_) { report(change.reason, change.source) }
+    c = change.next
+    if change.pages is .Some(pages) {
+        c.pages = pages
+        c.below = change.below ?? []
+    }
+    if change.input is .Some(held) {
+        let edit = held
+        edit.value = change.query.clone()
+        c.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+    } else if change.query is .Some(text) {
+        c.input.field.set(text)
+    }
+    if change.query is .Some(_) || has_turned {
+        if c.list.picks_first || has_turned { c.list.highlighted = .None }
+        c.typing_turn += 1
+        cmds.after(std.time.millis(0), wrap(.Listed))
+        if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
+    }
+    if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }
+    if change.runs is .Some(value) && change.waits {
+        if c.pending.is_empty() {
+            c.wait_turn += 1
+            cmds.after(std.time.millis(LOADING_WAIT), wrap(.WaitDue { turn: c.wait_turn }))
+        }
+        c.pending.push(value.clone())
+    }
+    if change.heard is .Some(e) {
+        let runs = c.shortcuts.on(e, change.shortcuts, mut cmds) { move next => wrap(.Shortcut(next)) }
+        for value in runs { cmds.send(wrap(.Run { value: value.clone(), reason: .Shortcut, source: .Keyboard })) }
+    }
+    if change.takes_focus { c.input.focus(mut cmds) }
+    if !change.says.is_empty() { Places.announce(change.says, .Polite) }
+    for step in 1..=change.glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: c.scroll.turn })) }
+}
+
+/// [[Command.propose]] and [[Command.apply]] in one, for an app that refuses nothing.
+pub fn Command.on<Msg>(mut c: Command, move event: Command.Event, commands: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Command.Event) -> Msg) -> Command.Change needs { Places } {
+    let change = c.propose(move event, commands)
+    c.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Hears the commands' shortcuts while the part being drawn is there, whatever page and text hide
+/// them. Call it in the window's outermost part, or in the content of the popup the palette is in.
+pub fn Command.listen<Msg>(c: Command, mut v: ui.View<Msg>, commands: [Item], wrap: (move Command.Event) -> Msg) {
+    c.shortcuts.listen(mut v, shortcuts_of(commands)) { move e => wrap(.Shortcut(e)) }
+}
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn Command.text_field<Msg>(c: Command, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, commands: [Item], wrap: (move Command.Event) -> Msg) needs { Places } {
+    bare_field(c.input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
+    let shortcuts = shortcuts_of(commands)
+    v.on_input { move input =>
+        match input.kind {
+            .Focus => .Send(wrap(.Input(.Focused)))
+            .Key { key: pressed, .. } => if c.takes_key(pressed, input, shortcuts) { .Send(wrap(.Key { key: pressed })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws the list. Draw every one of [[Command.items]] with [[Command.item]] directly in `body`, and
+/// between them whatever else belongs there, such as a group's heading. It scrolls when `frame` is
+/// lower than what is in it.
+pub fn Command.rows<Msg>(c: Command, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, wrap: (move Command.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(c.input.name)
+    Places.name_part(rows_name(c), list)
+    scrolling_rows(mut v, c.input.name, frame, c.scroll, items.len, body)
+    Places.pass_over(list, .Always)
+    v.on_input_masked(ui.InputMask.of(.Down).with(.Wheel)) { move input =>
+        match input.kind {
+            .Down { .. } => .Send(wrap(.ListPressed))
+            .Wheel { .. } => if listbox_can_scroll(list) { .Send(wrap(.Wheel { input })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws one of the commands in the list.
+pub fn Command.item<Msg>(c: Command, mut v: ui.View<Msg>, items: [Item], item: Item, row: ui.Box, wrap: (move Command.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(item.value, row) { mut v => body(mut v) }
+    let id = last_part(v)
+    watch(id)
+    Places.pass_over(id, .Always)
+    let highlighted = if c.is_highlighted(items, item.value) { ui.SELECTED } else { 0u8 }
+    let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
+    v.describe(ui.SELECTABLE | highlighted | disabled, "")
+    v.on_click(wrap(.Run { value: item.value.clone(), reason: .ItemPress, source: .Virtual }))
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } => .Take
+            .Move | .Focus | .Up { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn rows_name(c: Command) -> ui.Id { ui.key("rows").child(c.input.name) }
+
+priv fn shortcuts_of(commands: [Item]) -> Vec<Shortcut<str>> {
+    [Shortcut { keys: item.shortcut.clone(), action: item.value.clone(), description: item.label.clone() } for item in commands if !item.shortcut.is_empty()]
+}
+
+priv fn Command.drawn(c: Command) -> Option<DrawnList> needs { Places } {
+    let .Some(list) = Places.part_named(rows_name(c)) else { return .None }
+    listbox_drawn(list)
+}
+
+priv fn Command.takes_key(c: Command, key: ui.KeyIn, input: ui.InputEvent, shortcuts: [Shortcut<str>]) -> bool {
+    match key {
+        .Up | .Down | .PageUp | .PageDown => true
+        .Enter => !shortcuts.any { shortcut => matches_shortcut(input, shortcut.keys) }
+        .Escape => c.input.is_filled() || !c.pages.is_empty()
+        .Backspace => !c.input.is_filled() && !c.pages.is_empty()
+        _ => false
+    }
+}
+
+priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, items: [Item], commands: [Item]) needs { Places } {
+    match key {
+        .Enter => if c.next.list.index(items) is .Some(at) { c.run(items[at].value, .ItemPress, .Keyboard, commands) }
+        .Escape if c.next.input.is_filled() => {
+            c.query = .Some("")
+            c.reason = .EscapeKey
+            c.source = .Keyboard
+        }
+        .Escape | .Backspace => c.go_back(if key is .Escape { .EscapeKey } else { .Back })
+        _ => if list_step(key) is .Some(step) {
+            c.next.list.move_by(items, step, c.next.wrap)
+            if c.next.list.highlighted is .Some(value) { c.reveal(value) }
+        }
+    }
+}
+
+priv fn Command.Change.reveal(mut c: Command.Change, value: str) needs { Places } {
+    if Places.part_named(rows_name(c.next)) is .Some(list) { scroll_reveal(mut c.next.scroll, list.child(value)) }
+}
+
+priv fn Command.Change.run(mut c: Command.Change, value: str, reason: Reason, source: Source, commands: [Item]) {
+    let .Some(at) = index_of(commands, value) else { return }
+    if commands[at].disabled || c.next.is_pending(value) { return }
+    c.reason = reason
+    c.source = source
+    if !commands.any({ item => item.page == value }) {
+        c.runs = .Some(value.clone())
+        if c.next.failed == value { c.next.failed = "" }
+        return
+    }
+    let (pages, below) = (c.next.pages.clone(), c.next.below.clone())
+    pages.push(value.clone())
+    below.push(c.next.input.field.value.clone())
+    c.turn_to(pages, below, "")
+}
+
+priv fn Command.Change.go_back(mut c: Command.Change, reason: Reason) {
+    c.reason = reason
+    c.source = .Keyboard
+    let last = c.next.pages.len() - 1
+    c.turn_to(c.next.pages[0..last].to_vec(), c.next.below[0..last].to_vec(), c.next.below[last].clone())
+}
+
+priv fn Command.Change.turn_to(mut c: Command.Change, pages: Vec<str>, below: Vec<str>, text: str) {
+    c.pages = .Some(pages.clone())
+    c.below = .Some(below.clone())
+    if text != c.next.input.field.value { c.query = .Some(text.clone()) }
+}

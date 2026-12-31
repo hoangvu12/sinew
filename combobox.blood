@@ -1,8 +1,5 @@
 namespace sinew
 
-priv const COUNT_DELAY_MS: i64 = 500
-priv const WAIT_DELAY_MS: i64 = 1000
-
 priv const CREATE: str = "sinew create"
 
 /// Which item a combobox highlights by itself, so that Enter chooses it.
@@ -34,7 +31,8 @@ pub enum Combobox.Event {
     Listed
     Closed
     TextKept
-    CountDue { turn: u64 }
+    /// Nobody typed for half a second.
+    Paused { turn: u64, has_said_loading: bool }
     WaitDue { turn: u64 }
     /// For your code: the item is there that [[Combobox.Change.wait]] waited for.
     Created
@@ -67,7 +65,7 @@ pub struct Combobox.Change {
     priv needs_values: bool = false
     priv closes_next: bool = false
     priv waits: bool = false
-    priv counts_again: bool = false
+    priv waits_for_results: bool = false
     priv says: str = ""
     priv glide_steps: u64 = 0
 }
@@ -105,6 +103,10 @@ pub struct Combobox {
     pub allows_custom: bool = false
     /// Whether a choice leaves the text, to choose several of the same results.
     pub keeps_query: bool = false
+    /// Whether a screen reader hears how many results there are, in English, once typing pauses.
+    /// Turn it off when a line beside the list says so already, or to say it in other words with
+    /// [[Places.announce]].
+    pub tells_results: bool = true
     /// How many values can be selected with `selection.multiple`.
     pub max_selected: Option<u64> = .None
     priv field_in_popup: bool = false
@@ -116,7 +118,6 @@ pub struct Combobox {
     priv closed_reason: Reason = .Imperative
     priv closed_source: Source = .Programmatic
     priv typing_turn: u64 = 0
-    priv has_said_loading: bool = false
 }
 
 /// A closed combobox with nothing selected. `name` tells it from the window's other fields and
@@ -234,12 +235,15 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
         }
         .Closed => change.put_text_back()
         .TextKept => if c.is_open() { change.close(.ItemPress, .Keyboard) }
-        .CountDue { turn } => if turn == c.typing_turn { change.say_count(result_count(items)) }
+        .Paused { turn, has_said_loading } => if turn == c.typing_turn && c.is_open() && !c.query().trim().is_empty() {
+            change.waits_for_results = c.more.status is .Loading
+            if !(change.waits_for_results && has_said_loading) { change.says = results_said(items, c.more.status) }
+        }
         .WaitDue { turn } => if c.creating is .Some(new) && new.is_waiting && new.turn == turn { change.says = "Loading" }
         .Created => change.finish_creating()
         .NotCreated => change.next.creating = .None
     }
-    if change.has_scrolled_to_end(c) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
+    if popup_drawn_list(c.popup, true) is .Some(list) && has_reached_end(c.scroll, change.next.scroll, list) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
     change
 }
 
@@ -269,16 +273,15 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     } else if query is .Some(text) {
         c.input.field.set(text)
     }
-    if query is .Some(_) { start_over(mut c.more) }
     if change.is_from_typing && query is .Some(_) {
         c.typing_turn += 1
         cmds.after(std.time.millis(0), wrap(.Listed))
-        cmds.after(std.time.millis(COUNT_DELAY_MS), wrap(.CountDue { turn: c.typing_turn }))
+        if c.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: false })) }
     }
-    if change.counts_again { cmds.after(std.time.millis(COUNT_DELAY_MS), wrap(.CountDue { turn: c.typing_turn })) }
+    if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: c.typing_turn, has_said_loading: true })) }
     if change.creates is .Some(text) {
         c.creating = if change.waits { .Some(Creating { turn: c.popup.turn, text, is_waiting: true }) } else { .None }
-        if change.waits { cmds.after(std.time.millis(WAIT_DELAY_MS), wrap(.WaitDue { turn: c.popup.turn })) }
+        if change.waits { cmds.after(std.time.millis(LOADING_WAIT), wrap(.WaitDue { turn: c.popup.turn })) }
     }
     change.popup.open = change.open
     c.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
@@ -746,26 +749,4 @@ priv fn Combobox.Change.put_text_back(mut c: Combobox.Change) {
         c.needs_values = true
     }
     c.write(label)
-}
-
-priv fn Combobox.Change.say_count(mut c: Combobox.Change, count: u64) {
-    if !c.next.is_open() || c.next.query().trim().is_empty() { return }
-    let is_loading = c.next.more.status is .Loading
-    c.counts_again = is_loading
-    if !(is_loading && c.next.has_said_loading) { c.says = if is_loading { "Loading" } else { results_text(count) } }
-    c.next.has_said_loading = is_loading
-}
-
-priv fn results_text(count: u64) -> str {
-    match count {
-        0 => "No results"
-        1 => "1 result"
-        _ => "$count results"
-    }
-}
-
-priv fn Combobox.Change.has_scrolled_to_end(c: Combobox.Change, before: Combobox) -> bool needs { Places } {
-    let .Some(drawn) = popup_drawn_list(before.popup, true) else { return false }
-    let offset = scroll_offset(c.next.scroll, drawn)
-    offset != before.scroll.offset && offset + drawn.view >= drawn.height - NEAR_END
 }

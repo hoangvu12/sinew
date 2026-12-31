@@ -1,0 +1,203 @@
+namespace sinew
+
+priv enum CommandMsg {
+    Palette(Command.Event)
+    Dialog(Popup.Event)
+    Food(Select.Event)
+    Keys(Shortcuts.Event)
+    Text(Input.Event)
+    Results { names: Vec<str> }
+    Status { status: LoadStatus }
+    Done { value: str, has_failed: bool }
+    Nothing
+}
+
+priv const SEARCH_KEYS: str = "mod+k"
+
+priv struct CommandPage {
+    palette: Command
+    commands: Vec<Item>
+    settings: Settings
+    dialog: Popup = dialog("search")
+    food: Select
+    field: Input
+    keys: Shortcuts = Shortcuts {}
+    log: Vec<str> = []
+}
+
+priv fn CommandPage.open(settings: Settings) -> CommandPage {
+    let commands: Vec<Item> = match settings.text("items") {
+        "groups" => [
+            Item { group: "Go to", value: "home", label: "Go home" }, Item { group: "Go to", value: "inbox", label: "Open inbox" }
+            Item { group: "Look", value: "theme", label: "Change theme" }, Item { group: "Look", value: "zoom", label: "Zoom in" }
+            Item { page: "theme", value: "light", label: "Light" }, Item { page: "theme", value: "dark", label: "Dark" }
+            Item { page: "theme", value: "more", label: "More" }, Item { page: "more", value: "dim", label: "Dim", shortcut: "mod+d" }
+        ]
+        "rows" => [Item { value: "row$at", label: "Row $at" } for at in 0..30u64]
+        _ => [
+            Item { value: "push", label: "Git push", shortcut: "mod+p" }, Item { value: "pull", label: "Git pull" }
+            Item { value: "stash", label: "Stash", disabled: true }, Item { value: "graph", label: "Open graph", keywords: ["tree"], shortcut: "mod+enter" }
+            Item { value: "settings", label: "Settings" }, Item { value: "set", label: "Set author" }
+        ]
+    }
+    let palette = Command.new("commands")
+    palette.scroll.padding = 4.0
+    palette.recent = settings.words("recent")
+    palette.wrap = settings.text("loop") != "false"
+    palette.list.picks_first = settings.text("auto") != "off"
+    if settings.text("filter") == "none" { palette.filter = .Everything }
+    palette.open_pages(settings.words("start"))
+    CommandPage { palette, commands, settings: settings.clone(), food: Select.new("food"), field: Input.new("field") }
+}
+
+priv fn CommandPage.is_in_dialog(p: CommandPage) -> bool { p.settings.is_on("inDialog") }
+
+impl TestPage<CommandMsg> for CommandPage {
+    fn part(p: CommandPage, name: str) -> ui.Id {
+        let page = ui.key(LAYERS).child("page")
+        let palette = if p.is_in_dialog() { popup_content_id(p.dialog).child("palette") } else { page.child("palette at").child("line").child("palette") }
+        match name {
+            "input" => palette.child(name)
+            "rows" => palette.child("commands")
+            "one" | "two" => popup_list_id(p.food.popup, false).child(name)
+            "before" | "field" | "food" | "trigger" | "after" => placed_id(page, name)
+            _ => palette.child("commands").child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
+        }
+    }
+
+    fn step(_p: CommandPage, word: str, rest: str) -> Option<CommandMsg> {
+        match word {
+            "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
+            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "finish" | "fail" => .Some(.Done { value: rest.clone(), has_failed: word == "fail" })
+            _ => .None
+        }
+    }
+}
+
+priv fn CommandPage.draw_palette(p: CommandPage, mut v: ui.View<CommandMsg>) needs { Places } {
+    let items = p.palette.items(p.commands)
+    let height: f32 = 8.0
+    for i in 0..items.len() { height += if starts_group(items, i) { 52.0 } else { 28.0 } }
+    v.col("palette", ui.Box { w: .Fixed { pt: 240.0 } }) { mut v =>
+        p.palette.text_field(mut v, "input", "Search commands", ui.FieldSpec { w: .Fill, h: .Fixed { pt: 32.0 } }, p.commands) { move e => .Palette(e) }
+        p.palette.rows(mut v, items, ui.Box { h: .Fixed { pt: std.num.min(height, 200.0) }, pad: ui.Insets.all(4.0) }, { move e => .Palette(e) }) { mut v =>
+            for i in 0..items.len() {
+                if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
+                p.palette.item(mut v, items, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Palette(e) }) { mut v => v.space() }
+            }
+        }
+    }
+}
+
+priv fn CommandPage.draw(p: CommandPage, mut v: ui.View<CommandMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        if p.is_in_dialog() { p.keys.listen(mut v, [Shortcut { keys: SEARCH_KEYS, action: "search" }]) { move e => .Keys(e) } } else { p.palette.listen(mut v, p.commands) { move e => .Palette(e) } }
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            at_point(mut v, "field", 40.0, 0.0) { mut v => p.field.text_field(mut v, "field", "Text", ui.FieldSpec { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 20.0 } }) { move e => .Text(e) } }
+            if p.is_in_dialog() {
+                place(mut v, "food", "Food", ui.Rect.new(160.0, 0.0, 60.0, 20.0)) { mut v => p.food.trigger(mut v) { move e => .Food(e) } }
+                place(mut v, "trigger", "Search", ui.Rect.new(240.0, 0.0, 60.0, 20.0)) { mut v => p.dialog.trigger(mut v) { move e => .Dialog(e) } }
+            } else {
+                at_point(mut v, "palette", 40.0, 60.0) { mut v => p.draw_palette(mut v) }
+            }
+            placed_button(mut v, "after", ui.Rect.new(600.0, 440.0, 20.0, 20.0), .Nothing)
+        }
+        p.food.content(mut v, meals(), ui.Box { w: .Fixed { pt: 60.0 } }, { move e => .Food(e) }) { mut v =>
+            for meal in meals() { p.food.item(mut v, meal, ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Food(e) }) { mut v => v.space() } }
+        }
+        p.dialog.content(mut v, { move e => .Dialog(e) }) { mut v =>
+            p.keys.listen(mut v, [Shortcut { keys: SEARCH_KEYS, action: "search" }]) { move e => .Keys(e) }
+            p.palette.listen(mut v, p.commands) { move e => .Palette(e) }
+            p.draw_palette(mut v)
+        }
+    }
+}
+
+priv fn meals() -> Vec<Item> { [food("one"), food("two")] }
+
+priv fn at_point<Msg>(mut v: ui.View<Msg>, name: str, x: f32, y: f32, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col("$name at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fill, .Fixed { pt: y })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: x }, .Fixed { pt: 0.0 })
+            body(mut v)
+        }
+    }
+}
+
+priv fn CommandPage.note_dialog(mut p: CommandPage, change: Popup.Change) {
+    if change.open is .Some(open) {
+        p.log.push("${if open { "open" } else { "close" }} ${reason_word(change.reason)}")
+        if open { p.palette.open_pages([]) }
+    }
+}
+
+priv fn CommandPage.on(mut p: CommandPage, move msg: CommandMsg, mut cmds: ui.Cmds<CommandMsg>) needs { Places } {
+    match move msg {
+        .Palette(event) => {
+            let change = p.palette.propose(move event, p.commands)
+            let why = reason_word(change.reason)
+            if change.pages is .Some(pages) { p.log.push("pages ${joined(pages, "/")} $why") }
+            if change.query is .Some(text) { p.log.push("query ${if text.is_empty() { "-" } else { text }} $why") }
+            if change.runs is .Some(value) {
+                p.log.push("run $value")
+                if p.settings.words("slow").contains(value) { change.wait() }
+                if p.is_in_dialog() { p.dialog.shut(mut cmds, .Action) { move e => .Dialog(e) } }
+            }
+            if change.loads_more && p.settings.is_on("loads") {
+                p.log.push("load")
+                change.next.more.status = .Loading
+            }
+            p.palette.apply(move change, mut cmds) { move e => .Palette(e) }
+        }
+        .Dialog(event) => p.note_dialog(p.dialog.on(move event, mut cmds) { move e => .Dialog(e) })
+        .Keys(event) => {
+            let runs = p.keys.on(move event, [Shortcut { keys: SEARCH_KEYS, action: "search" }], mut cmds) { move e => .Keys(e) }
+            for _ in runs { p.note_dialog(p.dialog.on(.Shortcut { id: p.part("trigger") }, mut cmds) { move e => .Dialog(e) }) }
+        }
+        .Food(event) => {
+            let change = p.food.on(move event, meals(), mut cmds) { move e => .Food(e) }
+            if change.open is .Some(open) { p.log.push("food ${if open { "open" } else { "close" }}") }
+        }
+        .Text(event) => { let _ = p.field.on(move event, mut cmds) { move e => .Text(e) } }
+        .Results { names } => p.commands = [Item { value: name.clone(), label: name.clone() } for name in names]
+        .Status { status } => p.palette.more.status = status
+        .Done { value, has_failed } => p.palette.finish(value, has_failed)
+        .Nothing => ()
+    }
+}
+
+priv fn CommandPage.snapshot(mut p: CommandPage, said: str, scene: ui.Scene<CommandMsg>) -> str needs { Places } {
+    let items = p.palette.items(p.commands)
+    let is_shown = !p.is_in_dialog() || p.dialog.is_open()
+    let highlighted = if is_shown && p.palette.list.index(items) is .Some(at) { items[at].value.clone() } else { "-" }
+    let rows: Vec<str> = []
+    for i in 0..items.len() {
+        if !is_shown { break }
+        if starts_group(items, i) { rows.push("heading:${items[i].group}") }
+        rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}${if p.palette.is_pending(items[i].value) { "…" } else { "" }}${if p.palette.has_failed(items[i].value) { "!" } else { "" }}")
+    }
+    let scroll = if is_shown && scene.rect_of(p.part("rows")) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { whole(rect.y + 4.0 - top.y) } else { 0i64 }
+    let text = p.palette.input.field.value.clone()
+    let focus = name_among(p, scene, ["before", "field", "food", "one", "two", "trigger", "input", "after"])
+    let line = "${if is_shown { "open" } else { "closed" }} | ${if p.food.is_open() { "food" } else { "-" }} | $focus | $highlighted | ${if text.is_empty() || !is_shown { "-" } else { text }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $scroll | $said | ${joined(p.log, "; ")}"
+    p.log.clear()
+    line
+}
+
+test "a command palette does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("command")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, CommandPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(said, w.scene)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

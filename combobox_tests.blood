@@ -32,6 +32,7 @@ priv fn ComboboxPage.open(settings: Settings) -> ComboboxPage {
     combobox.disabled = settings.is_on("disabled")
     combobox.wrap = settings.text("loop") != "false"
     combobox.scroll.padding = 4.0
+    combobox.tells_results = !settings.is_on("hasStatus")
     combobox.keeps_query = settings.is_on("keepQuery")
     combobox.allows_custom = settings.is_on("allowCustomValue")
     combobox.max_selected = if settings.is_given("maxSelected") { .Some(number(settings.text("maxSelected")).to_u64()) } else { .None }
@@ -41,7 +42,7 @@ priv fn ComboboxPage.open(settings: Settings) -> ComboboxPage {
         "selected" => .Some(.Selected)
         _ => .None
     }
-    if settings.is_on("animated") { combobox.popup.exit = std.time.millis(150) }
+    if settings.is_on("animated") { combobox.popup.exit = std.time.millis(500) }
     ComboboxPage { food: combobox, items, settings: settings.clone() }
 }
 

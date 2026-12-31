@@ -179,6 +179,11 @@ pub struct Item {
     pub selects_all: bool = false
     /// Choosing it makes a new item from what was typed. It is not a result either.
     pub creates: bool = false
+    /// The keys that run it from anywhere, like `"mod+p"`, in a [[Command]].
+    pub shortcut: str = ""
+    /// The page of a [[Command]] it is on: the value of the item that opens the page. Empty for the
+    /// first page.
+    pub page: str = ""
 }
 
 /// Whether the item at `index` is the first of its group, so the group's heading goes above it.
