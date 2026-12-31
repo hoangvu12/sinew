@@ -45,17 +45,19 @@ pub enum Notice {
 }
 
 /// A part that opens or closes a popup.
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct PopupPart {
     priv id: ui.Id
     priv popup: ui.Id
     priv role: PartRole
+    priv payload: str = ""
 }
 
 @derive(Copy, Eq)
 priv enum PartRole {
     Trigger
     Listener
+    Area
     Close
 }
 
@@ -91,6 +93,7 @@ priv struct Press {
     path: Vec<ui.Id>
     x: f32
     y: f32
+    is_right: bool = false
 }
 
 priv struct Stack {
@@ -158,9 +161,9 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
         if scene.rect_of(part.id) is .None {
             Places.forget_part(part)
         } else if part.role is .Close {
-            stack.closers.push(part)
-        } else {
-            stack.openers.push(part)
+            stack.closers.push(part.clone())
+        } else if !(part.role is .Area) {
+            stack.openers.push(part.clone())
         }
     }
     for id in Places.usable() { if scene.rect_of(id) is .Some(_) { stack.usable.push(id) } }
@@ -180,8 +183,8 @@ priv fn Stack.index(s: Stack, id: ui.Id) -> Option<u64> {
     .None
 }
 
-priv fn Stack.is_cover(s: Stack, id: ui.Id) -> bool {
-    for popup in s.popups { if popup_cover_id(popup) == id { return true } }
+priv fn Stack.is_cover(s: Stack, path: Vec<ui.Id>) -> bool {
+    for popup in s.popups { if path[0] == popup_cover_id(popup) || path.contains(ui.key(LAYERS).child(popup_cover_name(popup))) { return true } }
     false
 }
 
@@ -211,7 +214,7 @@ priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
     false
 }
 
-priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> {
+priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> needs { Places } {
     let beside: Vec<u64> = []
     for id in s.usable { if press.path.contains(id) { return beside } }
     let around = s.around(press.path)
@@ -221,7 +224,7 @@ priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> {
         i -= 1
         let popup = s.popups[i]
         if !is_among(open, s.ids[i]) { continue }
-        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path)
+        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path) || (press.is_right && area_at(popup, press.x, press.y) is .Some(_))
         if is_inside && is_preview(popup.kind) && !press.path.contains(s.ids[i]) { continue }
         if is_inside || (popup.kind is .Dialog && is_kept) { return beside }
         if keeps_press(popup) { is_kept = true }
@@ -340,10 +343,11 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
     if is_counted { next.pressed_ns = clicks.last_ns }
     if (next.is_held && !seen.is_held) || is_counted || has_focused {
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
-        let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y }
+        let is_right = if scene.eph.input_grip is .Some(grip) { grip.button is .Right } else { is_counted && clicks.last_button is .Right }
+        let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y, is_right }
         if part == ground_id() {
             let _ = scene.eph.focus_to(ui.Id.none())
-        } else if stack.is_cover(part) {
+        } else if !press.path.is_empty() && stack.is_cover(press.path) {
             focus_part(mut scene, seen.focus)
             scene.eph.pointer_focus = seen.is_from_pointer
         }
@@ -444,7 +448,7 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { 
             let is_stop = if focused is .Some(on) && on.group == member.group { on.id == id } else { tab_stop(members, member.group) is .Some(one) && one.id == id }
             if !is_stop { continue }
         }
-        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always { continue }
+        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(path_to(scene, id)) || Places.passing_of(id) is .Always { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
     stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) }

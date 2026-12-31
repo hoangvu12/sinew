@@ -351,7 +351,10 @@ pub layer Places.Live: Places, System {
         known.with { mut k => k.popup_parts.clone() }
     }
     fn draw_part(part: PopupPart) {
-        known.with { mut k => if !k.popup_parts.contains(part) { k.popup_parts.push(part) } }
+        known.with { mut k =>
+            k.popup_parts.retain { held => held.id != part.id || held.popup != part.popup || held.role != part.role }
+            k.popup_parts.push(part.clone())
+        }
     }
     fn forget_part(part: PopupPart) {
         known.with { mut k => k.popup_parts = k.popup_parts.filter { other => other != part } }
