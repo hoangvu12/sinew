@@ -247,6 +247,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
 | A refused change in a token field | The caret moves | The caret stays | Nothing was typed |
 | Shift and an arrow beside a token | Two presses to select it | One press | Chrome stops once at its edge |
+| The mouse is dragged into the middle of a token | All of it is selected at once | Half of it looks selected until you let go, then all of it | Moving the selection would end Blood's drag |
+| The mouse is dragged out below a field | Selects to the end | Selects as far as the mouse is to the side | That is how Blood does it |
+| A third quick press on a value edited in place | Everything stays selected | Places the caret | The second press opened the field, so it is the field's first |
 | A replaced character of a code is refused | The caret moves on | The caret stays | The same as in the other fields |
 | Shift and arrows in a code | Selects several boxes | The boxes don't show it | Blood doesn't tell when the selection changes by itself |
 | Digits in other scripts in a code | All become 0 to 9 | Arabic, Persian, Hindi, Bengali, Thai and wide digits do | Blood has no table for the others |
