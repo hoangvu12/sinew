@@ -1,0 +1,179 @@
+namespace sinew
+
+priv enum TraceMsg {
+    Trace(Waterfall.Event)
+    OpenAll
+    CloseAll
+    Reveal { value: str }
+    Pressed
+}
+
+priv struct TracePage {
+    trace: Waterfall
+    items: Vec<WaterfallItem>
+    settings: Settings
+    log: Vec<str> = []
+}
+
+priv const TRACE_CELLS: [str; 3] = ["name", "size", "bar"]
+
+priv fn span(value: str, start: f64, duration: f64, children: [WaterfallItem] = []) -> WaterfallItem {
+    WaterfallItem { value: value.clone(), label: value.clone(), start, duration, children: if children.is_empty() { .None } else { .Some(children.to_vec()) } }
+}
+
+priv fn TracePage.open(settings: Settings) -> TracePage {
+    let trace = Waterfall.new("trace")
+    if settings.is_given("value") { trace.value = .Some(settings.text("value")) }
+    trace.expanded = settings.words("expanded")
+    let items = [
+        span("page", 0.0, 1200.0, [span("dns", 0.0, 38.0), span("connect", 38.0, 62.5, [span("tls", 55.0, 45.0)]), span("reply", 100.5, 700.0)])
+        span("script", 820.0, 240.0, [span("parse", 830.0, 90.0)])
+        span("paint", 1100.0, 90.0)
+    ].to_vec()
+    if settings.is_on("long") { for at in 0..30u64 { items.push(span("call$at", at.to_f64() * 10.0, 5.0)) } }
+    TracePage { trace, items, settings: settings.clone() }
+}
+
+impl TestPage<TraceMsg> for TracePage {
+    fn part(_p: TracePage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" || name == "after" { return page.child(name) }
+        let words = name.split(">")
+        let row = page.child("trace").child(words[0])
+        if words.len() == 1 { row } else if words[1] == "arrow" { row.child("name").child("arrow") } else { row.child(words[1]) }
+    }
+
+    fn step(_p: TracePage, word: str, rest: str) -> Option<TraceMsg> {
+        match word {
+            "open_all" => .Some(.OpenAll)
+            "close_all" => .Some(.CloseAll)
+            "reveal" => .Some(.Reveal { value: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn TracePage.draw(p: TracePage, mut v: ui.View<TraceMsg>) needs { Places } {
+    layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(300.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Pressed)
+            p.trace.rows(mut v, p.items, ui.Box.fixed(300.0, 150.0), { move event => .Trace(event) }) { mut v =>
+                for row in visible_waterfall_rows(p.items, p.trace.expanded) { p.row(mut v, row.item.value) }
+            }
+            v.row("after", ui.Box.fixed(300.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Pressed)
+        }
+    }
+}
+
+priv fn TracePage.row(p: TracePage, mut v: ui.View<TraceMsg>, value: str) needs { Places } {
+    p.trace.row(mut v, value, ui.Box { h: .Fixed { pt: 30.0 } }, { move event => .Trace(event) }) { mut v =>
+        for cell in TRACE_CELLS {
+            v.row(cell, ui.Box { pad: ui.Insets { left: 30.0, top: 0.0, right: 0.0, bottom: 0.0 }, ..ui.Box.fixed(90.0, 30.0) }) { mut v =>
+                v.rect("arrow", ui.Box.fixed(20.0, 30.0))
+                if cell == "name" { p.trace.indicator(v, value) }
+            }
+            p.trace.cell(mut v, value, cell) { move event => .Trace(event) }
+        }
+    }
+}
+
+priv fn TracePage.on(mut p: TracePage, move msg: TraceMsg, mut cmds: ui.Cmds<TraceMsg>) needs { Places } {
+    match move msg {
+        .Trace(event) => {
+            let change = p.trace.propose(move event, p.items)
+            if change.value is .Some(value) { p.log.push("value $value ${reason_word(change.reason)}") }
+            if change.expanded is .Some(open) { p.log.push(opened(open, change.reason)) }
+            if p.settings.is_on("refuses") {
+                change.value = .None
+                change.expanded = .None
+            }
+            p.trace.apply(move change, mut cmds) { move event => .Trace(event) }
+        }
+        .Pressed => ()
+        .OpenAll => {
+            p.trace.expand_all(p.items, mut cmds) { move event => .Trace(event) }
+            p.log.push(opened(p.trace.expanded, .Imperative))
+        }
+        .CloseAll => {
+            p.trace.set_expanded([], p.items, mut cmds) { move event => .Trace(event) }
+            p.log.push(opened([], .Imperative))
+        }
+        .Reveal { value } => {
+            p.trace.reveal(value, p.items, mut cmds) { move event => .Trace(event) }
+            p.log.push(opened(p.trace.expanded, .Imperative))
+        }
+    }
+}
+
+priv fn opened(values: [str], reason: Reason) -> str {
+    "open ${if values.is_empty() { "none" } else { joined(values, "+") }} ${reason_word(reason)}"
+}
+
+priv fn TracePage.snapshot(mut w: TestWindow<TracePage, TraceMsg>) -> str needs { Places } {
+    let rows: Vec<str> = [row.item.value.clone() for row in visible_waterfall_rows(w.page.items, w.page.trace.expanded)]
+    let names: Vec<str> = ["before", "after"]
+    for row in rows {
+        names.push(row.clone())
+        for cell in TRACE_CELLS { names.push("$row>$cell") }
+    }
+    let first: Vec<str> = [rows[i].clone() for i in 0..std.num.min(8, rows.len())]
+    let events = joined(w.page.log, "; ")
+    w.page.log.clear()
+    let top = w.scene.rect_of(w.page.part("page"))
+    let scroll = if top is .Some(rect) { whole(30.0 - rect.y) } else { -1 }
+    "${name_of_focused(w, names)} | ${joined(first, "+")} | ${w.page.trace.value ?? "-"} | $scroll | $events"
+}
+
+priv fn range_of(text: str) -> (f64, f64) {
+    let ends = text.split(" ")
+    (number(ends[0]).to_f64(), number(ends[1]).to_f64())
+}
+
+priv fn spans_of(text: str) -> Vec<WaterfallItem> {
+    if text.is_empty() { return [] }
+    [span(one, parsed(one.split("+")[0]), parsed(one.split("+")[1])) for one in text.split(" ")]
+}
+
+priv fn time_answer(question: str, given: [str]) -> str {
+    match question {
+        "range" => {
+            let items = spans_of(given[0])
+            items[0].children = .Some(spans_of(given[1]))
+            let (start, end) = Waterfall.new("trace").axis(items)
+            "${exact(start)} ${exact(end)}"
+        }
+        "place" => {
+            let items = spans_of(given[0])
+            let place = span_placement(items[0].start, items[0].duration, range_of(given[1]))
+            "${exact(place.start)} ${exact(place.size)}"
+        }
+        "ticks" => joined(["${exact(tick.time)}=${tick.label}@${exact(tick.position)}" for tick in waterfall_ticks(range_of(given[0]), number(given[1]).to_u64(), .None)], " ")
+        "times" => joined([exact(time) for time in tick_times(range_of(given[0]), number(given[1]).to_u64())], " ")
+        "text" => format_time(parsed(given[0]), .None, parsed(given[0]))
+        _ => {
+            let items = [span("a", 0.0, 1.0, [span("b", 0.0, 1.0, [span("c", 0.0, 1.0)])]), span("d", 0.0, 1.0)]
+            joined(["${row.index}:${row.item.value}:${row.level}:${row.parent ?? "-"}" for row in visible_waterfall_rows(items, given[0].split(" "))], " ")
+        }
+    }
+}
+
+test "a waterfall does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("waterfall")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TracePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => TracePage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+test "a waterfall's times, ticks and rows are UI SDK's" {
+    provide { std.sys.Host } {
+        let found = table_differences("waterfall_time", { question, given => time_answer(question, given) })?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
