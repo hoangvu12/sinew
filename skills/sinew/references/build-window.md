@@ -19,10 +19,12 @@ To see and try a component, run the gallery in the clone: `cd examples && blood 
 | Search a list and choose one or several | `Combobox` | search |
 | Type free text with suggestions | `Autocomplete` | search |
 | Search and run commands | `Command` in a `dialog` | search |
-| Mention with @, / or # while typing | `TriggerMenu` | search |
+| Mention with @, / or # while typing | `TriggerMenu`, over several lines `TriggerMenu.with_textarea` | search |
 | Mix text with tokens | `TokenInput` | values |
 | Enter one line of text | `Input` with `Field` | starter, values |
-| Go back to earlier lines with ArrowUp | `InputHistory` | values |
+| Enter several lines of text | `Textarea` with `Field` | values |
+| Write and send messages | `TriggerMenu.with_textarea` with `submit_shortcut` and `InputHistory` | search |
+| Go back to earlier texts with ArrowUp | `InputHistory` | values, search |
 | Enter a number | `NumberInput` (money: a step of 0.01) | values |
 | Enter a password or a one-time code | `PasswordInput`, `OtpInput` | values |
 | Enter a date or a time | `DateInput` | values |
@@ -51,7 +53,7 @@ To see and try a component, run the gallery in the clone: `cd examples && blood 
 | Browse folders | `Tree` | lists |
 | Read or edit a table | Rows you draw in `v.scroll`; `CellRangeSelection` for cells like a sheet | starter; focus |
 | Scroll through thousands of rows | `Virtualizer` | lists/below.blood |
-| Edit a text in its place | `InlineEdit` | lists/below.blood |
+| Edit a text in its place | `InlineEdit`, for several lines `InlineEdit.with_textarea` | lists/below.blood |
 | Follow events in order, or timings | `Timeline`, `Waterfall` | lists/below.blood |
 | Reorder a list, a board or an outline by dragging | `Reorder`, `Transfer`, `TreeReorder` | drag |
 | Pan, zoom and connect things on a canvas | `Viewport`, `Connect`, `Lasso` | drag, focus |
@@ -63,7 +65,7 @@ To see and try a component, run the gallery in the clone: `cd examples && blood 
 | See progress or a measurement | `Progress`, `Meter` | ground |
 | See a person's picture or initials | `Avatar` | ground |
 
-Not in Sinew: a text field of several lines (Blood can't edit one), several windows, a divider (draw a `v.rect`). When nothing fits, build that one piece with [create-component.md](create-component.md).
+Not in Sinew: several windows, a divider (draw a `v.rect`). When nothing fits, build that one piece with [create-component.md](create-component.md).
 
 ## 2. Put it together
 

@@ -10,7 +10,6 @@ Names keep UI SDK's words in Blood's spelling: `createRovingFocus` becomes `Rovi
 Planned:
 
 - Phones: the keyboard on the screen, two fingers, and menus, lists and calendars that open as a sheet on a small screen.
-- Fields of several lines, once Blood can edit them on the desktop.
 
 ## Behaviors
 
@@ -67,7 +66,7 @@ Planned:
 |---|---|
 | `createListbox` | Done, with filtering. Loading page by page is `LoadMore` |
 | `createVirtualizer`, `createStickToBottom` | Done, both in `Virtualizer`, up and down. Blood's own list doesn't go sideways |
-| `bindScrollPicker`, `createInlineEdit` | Done, as `ScrollPicker` and `InlineEdit`, up and down and for one line |
+| `bindScrollPicker`, `createInlineEdit` | Done, as `ScrollPicker`, up and down, and `InlineEdit`, for one line or several |
 | `createAsyncOptions` | Left out. It runs web requests. Your app loads, and sets `LoadMore.status` |
 | `createTreeCollection`, `treeDataNodes`, `treeFromPaths`, `visibleTreeRows`, `treeCheckedStates`, `toggleTreeChecked` | Done |
 
@@ -169,11 +168,11 @@ Planned:
 | `separator` | Left out. Draw a line and call `v.decorative()`: Blood can't tell a screen reader that it is a separator |
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |
 | `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
-| `textarea` | Waits for Blood, which can't edit several lines on the desktop |
+| `textarea` | Done |
 | `slider`, `resizable`, `scroll-area` | Done |
 | `menu`, `menubar`, `navigation-menu` | Done. As a sheet on small screens: left out until phones |
 | `command`, `combobox`, `autocomplete` | Done. As a sheet on small screens: left out until phones |
-| `trigger-menu` | Done for fields of one line. Several lines wait for Blood |
+| `trigger-menu` | Done, for one line and for several |
 | `calendar`, `date-picker` | Done. Dates that can't be picked are listed, not asked from a function. As a sheet on small screens: left out until phones |
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
 | `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |
