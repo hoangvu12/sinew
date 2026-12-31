@@ -11,12 +11,15 @@ A dropdown is a popup, arrow keys that move through a list, typing to jump to an
 With Blood 0.0.28:
 
 ```sh
-cd examples/dropdown
-blood build
+cd examples
+blood build gallery.main -o gallery
 ```
+
+That is the gallery, with every component to press and try. The others are smaller: `blood build dropdown.main -o dropdown`.
 
 | Example | Shows |
 |---|---|
+| [gallery](examples/gallery/gallery.blood) | Every component on a page of its own |
 | [dropdown](examples/dropdown/dropdown.blood) | Dropdowns, short, long, and for several items |
 | [popups](examples/popups/popups.blood) | Popovers, tooltips, dialogs, and one inside another |
 | [ground](examples/ground/ground.blood) | Buttons, switches, a form, saved settings and undo |
@@ -33,7 +36,7 @@ blood build
 | [sheets](examples/sheets/sheets.blood) | Short messages in a corner, drawers, and slides |
 | [watching](examples/watching/watching.blood) | A log of every change, and an agent that asks first |
 
-Each is one file with all its colors, sizes and movement in it, to copy and change.
+To start from one, copy its folder and [`examples/look`](examples/look/look.blood), which holds the colors, sizes and buttons, and change both.
 
 ## How it works
 

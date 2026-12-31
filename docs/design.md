@@ -92,7 +92,9 @@ Reading whether Windows is light or dark, and whether the computer has a mouse, 
 - `package.blood` gets `Dep { name: "sinew.windows", allow_ffi: true }`.
 - `main` provides `sinew.windows.Api, sinew.windows.Live` inside `sinew.Places.Live`.
 
-`Places.set_light(true)` makes the title bar and the focus outline fit a light page. [The settings page](../examples/ground/ground.blood) does all of this.
+Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what Windows says, and keeps the choice.
+
+When the person asked Windows for fewer animations, what Sinew moves changes at once instead. For your own springs, `v.spring(key, target, sinew.calm(token))` does the same.
 
 `sinew.windows.locale()` gives the `Locale` of the person's own settings, and `sinew.windows.locale("de-DE")` that of a language: names of months and days, the order of a date, 12 or 24 hours, the signs in a number. Calendars, date and number fields take it. For a language read from the right, `is_right_to_left` says so, and you give `layers` and your popups that direction. [The dates page](../examples/dates/dates.blood) does this.
 
