@@ -28,7 +28,7 @@ const cases = [
   ["the closing list keeps its rows", { animated: true }, ["press input", "type @a", "wait 600", "key Enter", "wait 100", "wait 700"]],
   ["several lines", { lines: true, sends: "enter" }, ["press input", "type hello", "key Shift+Enter", "type @an", "key ArrowDown", "key Enter", "type /", "key Shift+Enter", "type @", "key ArrowUp", "key Escape", "key ArrowUp", "key Home", "type @b", "key Home", "key ArrowDown", "key ArrowDown", "type @", "key Shift+Enter", "key Enter"]],
   ["a list on a wrapped line", { lines: true, sends: "mod+enter" }, ["press input", "type alpha beta gamma delta epsilon @b", "wait 500", "key Control+Enter", "key ArrowLeft", "key ArrowRight", "type e", "key Enter", "key Enter", "type @", "key End", "key Control+Enter"]],
-  ["arguments over several lines", { lines: true, sends: "enter" }, ["press input", "type /note", "key Enter", "type buy", "key Shift+Enter", "type milk", "key ArrowUp", "key ArrowDown", "key Shift+Enter", "type /", "wait 500", "key Shift+Enter", "key Enter"]],
+  ["arguments over several lines", { lines: true, sends: "mod+enter" }, ["press input", "type /note", "key Enter", "type buy", "key Shift+Enter", "type milk", "key ArrowUp", "key ArrowDown", "key Shift+Enter", "type /", "wait 500", "key Shift+Enter", "key Enter", "type /note", "key Enter", "type tea", "key Enter", "key Enter"]],
   ["the keys of a Mac", { platform: "apple" }, ["press input", "type @", "key Control+n", "key Control+n", "key Control+p", "key Meta+ArrowDown"]],
 ]
 

@@ -21,7 +21,7 @@ export default {
   },
   cases: [
     ["undoing", {}, ["press field", "type one two", "key Backspace", "type x", "key Enter", "type y", "key Control+z", "key Control+y", "key Control+z", "key Control+y", "key ArrowLeft", "type a", "key ArrowLeft", "type b", "key Control+z", "key Control+z", "key Control+Shift+Home", "type z", "key Control+z"]],
-    ["paging", { value: lines(30) }, ["key Tab", "key Tab", "key ArrowRight", "key ArrowRight", "key PageDown", "key PageDown", "key Shift+PageUp", "key ArrowRight", "key Control+End", "key PageUp", "key PageDown", "key PageDown", "key ArrowUp", "key Home", "key PageDown", "key Control+Home", "key PageDown", "key PageUp"]],
+    ["paging", { value: lines(30) }, ["key Tab", "key Tab", "key ArrowRight", "key ArrowRight", "key PageDown", "key PageDown", "key Shift+PageUp", "key ArrowRight", "key Control+End", "key PageUp", "key PageDown", "key PageDown", "key PageUp", "key ArrowUp", "key ArrowDown", "key ArrowDown", "key Home", "key PageDown", "key Control+Home", "key PageDown", "key PageUp", "key ArrowRight", "key PageUp"]],
     ["wrapped rows", { value: "alpha beta gamma delta epsilon zeta eta theta" }, ["press field", "key End", "key ArrowDown", "key Home", "key Shift+End", "key ArrowDown", "key ArrowUp", "key Control+Shift+End"]],
     ["dragging", { value: lines(12) }, ["move 45,108", "down", "move 80,140", "move 80,190", "wait 1500", "up"]],
     ["read-only", { value: "one/two", readOnly: true, clears: true, shortcut: "enter" }, ["press 60,108", "type x", "key Enter", "key Escape", "double 45,108"]],

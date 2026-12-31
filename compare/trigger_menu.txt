@@ -797,33 +797,43 @@ do 2979 key Control+Enter
 is closed | input | - | alpha beta gamma delta epsilon @Ben \@ | 38,38 | - | 0 | - | - | - | submit
 case arguments over several lines
 set lines true
-set sends enter
-do 1622 press input
+set sends mod+enter
+do 1685 press input
 is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
-do 1775 type /note
+do 1805 type /note
 is open | input | note | /note | 5,5 | note | 0 | 0,120,160,36 | - | - | open input-change; query n input-change; query no input-change; query not input-change; query note input-change
-do 1933 key Enter
+do 1969 key Enter
 is closed | input | - | /Note  | 6,6 | - | 0 | - | <text> at 6 | - | query - item-press text; close
-do 2001 type buy
+do 2024 type buy
 is closed | input | - | /Note buy | 9,9 | - | 0 | - | - | - | query b input-change text; query bu input-change text; query buy input-change text
-do 2063 key Shift+Enter
+do 2086 key Shift+Enter
 is closed | input | - | /Note buy\ | 10,10 | - | 0 | - | - | - | -
-do 2120 type milk
+do 2137 type milk
 is closed | input | - | /Note buy\milk | 14,14 | - | 0 | - | - | - | -
-do 2177 key ArrowUp
+do 2184 key ArrowUp
 is closed | input | - | /Note buy\milk | 4,4 | - | 0 | - | - | - | -
-do 2227 key ArrowDown
+do 2234 key ArrowDown
 is closed | input | - | /Note buy\milk | 14,14 | - | 0 | - | - | - | -
-do 2277 key Shift+Enter
+do 2283 key Shift+Enter
 is closed | input | - | /Note buy\milk\ | 15,15 | - | 0 | - | - | - | -
-do 2329 type /
+do 2335 type /
 is open | input | clear | /Note buy\milk\/ | 16,16 | clear,model,note,go,ask | 0 | 0,152,160,148 | - | - | open input-change
-do 2381 wait 500
+do 2383 wait 500
 is open | input | clear | /Note buy\milk\/ | 16,16 | clear,model,note,go,ask | 0 | 0,152,160,148 | - | 5 suggestions. Up and Down to choose, Enter to insert | -
-do 2926 key Shift+Enter
+do 2934 key Shift+Enter
 is closed | input | - | /Note buy\milk\/\ | 17,17 | - | 0 | - | - | - | close input-change
-do 2977 key Enter
-is closed | input | - | /Note buy\milk\/\ | 17,17 | - | 0 | - | - | - | submit
+do 2982 key Enter
+is closed | input | - | /Note buy\milk\/\\ | 18,18 | - | 0 | - | - | - | -
+do 3033 type /note
+is open | input | note | /Note buy\milk\/\\/note | 23,23 | note | 0 | 0,184,160,36 | - | - | open input-change; query n input-change; query no input-change; query not input-change; query note input-change
+do 3082 key Enter
+is closed | input | - | /Note buy\milk\/\\/Note  | 24,24 | - | 0 | - | <text> at 6 | - | query - item-press text; close
+do 3132 type tea
+is closed | input | - | /Note buy\milk\/\\/Note tea | 27,27 | - | 0 | - | - | - | query t input-change text; query te input-change text; query tea input-change text
+do 3182 key Enter
+is closed | input | - | /Note buy\milk\/\\/Note tea  | 28,28 | - | 0 | - | - | - | choose / note note 18-28 text=tea
+do 3232 key Enter
+is closed | input | - | /Note buy\milk\/\\/Note tea \ | 29,29 | - | 0 | - | - | - | -
 case the keys of a Mac
 set platform apple
 do 1723 press input
