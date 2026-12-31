@@ -26,10 +26,10 @@ const style = `
 const spans = ["a mon 2 6", "b mon 10 14", "c tue 5 8", "d wed 2 4 locked"]
 
 const cases = [
-  ["a drag moves one along its track and to others", { spans }, ["move 90,80", "down", "move 90,82", "up", "down", "key Escape", "up", "down", "move 90,111", "move 210,112", "move 700,400", "move 140,50", "move 210,50", "up", "move 90,152", "down", "move 210,152", "key ArrowDown", "key Escape", "up"]],
+  ["a drag moves one along its track and to others", { spans }, ["move 90,80", "down", "move 90,82", "up", "down", "window away", "window active", "move 90,80", "down", "move 90,111", "move 210,112", "move 700,400", "move 140,50", "move 210,50", "up", "move 90,152", "down", "move 210,152", "key ArrowDown", "key Escape", "up"]],
   ["edges make one longer and shorter", { spans, minSize: 2, maxSize: 7 }, ["move 90,98", "down", "move 90,134", "move 90,200", "move 90,50", "up", "move 90,142", "down", "move 90,114", "move 90,46", "move 90,230", "up", "move 290,78", "down", "move 290,118", "up"]],
   ["a drag on an empty stretch draws one", { spans, draws: true, size: 3 }, ["key Tab", "key Tab", "move 210,148", "down", "move 210,169", "move 210,128", "up", "press 190,236", "move 210,60", "down", "move 210,72", "key Escape", "up"]],
-  ["a click makes none, and nothing is drawn over another", { spans: [...spans, "e wed 3 6"], draws: true, overlap: false }, ["press 190,217", "move 90,104", "down", "move 90,136", "move 90,152", "up", "move 90,72", "down", "move 90,84", "move 90,152", "up", "move 310,84", "down", "move 310,88", "up", "set b,4,8"]],
+  ["a click makes none, and nothing is drawn over another", { spans: [...spans, "e wed 3 6"], draws: true, overlap: false }, ["press 190,217", "move 90,104", "down", "move 90,136", "move 90,152", "up", "move 90,72", "down", "move 90,84", "move 90,152", "up", "move 310,84", "down", "move 310,60", "up", "set b,4,8"]],
   ["held near the edge of what it is in, a drag scrolls it", { spans, scrolls: true }, ["move 90,80", "down", "move 90,140", "frames 3", "up"]],
   ["one that goes away while it is dragged stays away", { spans }, ["move 90,80", "down", "move 90,100", "remove a", "move 90,120", "up"]],
   ["keys", { spans }, ["key Tab", "key Tab", "key ArrowDown", "key ArrowUp", "key Shift+ArrowDown", "key Shift+ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft", "key ArrowUp", "key ArrowUp", "key ArrowUp", "key Control+ArrowDown", "key Delete", "press before", "key Tab", "key Tab", "key Backspace"]],

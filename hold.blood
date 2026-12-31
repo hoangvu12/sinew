@@ -49,6 +49,10 @@ priv struct HoldPress {
     count: u64 = 0
 }
 
+pub fn Hold.new() -> Hold {
+    Hold {}
+}
+
 pub fn Hold.is_pressed(h: Hold) -> bool {
     h.press is .Some(_)
 }

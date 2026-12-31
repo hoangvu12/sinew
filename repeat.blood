@@ -21,6 +21,10 @@ pub struct Repeat {
     priv source: Source = .Mouse
 }
 
+pub fn Repeat.new() -> Repeat {
+    Repeat {}
+}
+
 pub fn Repeat.bind<Msg>(r: Repeat, mut v: ui.View<Msg>, wrap: (move Hold.Event) -> Msg) {
     r.hold.bind(mut v, wrap)
 }

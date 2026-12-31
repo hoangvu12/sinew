@@ -486,7 +486,7 @@ priv fn Spans.Change.on_mouse(mut c: Spans.Change, s: Spans, spans: [Span], inpu
                 if was_dragging && !(grab.action is .Draw) { c.say(.None, grab.span) }
                 return
             }
-            if dropped is .Some(draft) { c.commit(s, spans, draft.span, draft.action) } else if !was_dragging { c.click(s, spans, move grab) }
+            if dropped is .Some(draft) { c.commit(s, spans, draft.span, draft.action) } else { c.click(s, spans, move grab) }
         }
         .Nothing => ()
     }
