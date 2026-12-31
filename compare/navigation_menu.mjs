@@ -26,7 +26,7 @@ const cases = [
   ["the current page", { current: true, follow: true, ...waits }, ["press guides", "press guides", "move docs", away, "wait 450", "move more", "wait 450", "move docs", "wait 450", away]],
   ["from code", {}, ["focus", "open parts", "focus", "open docs", "open nothing", "open guides", "shut", "focus more"]],
   ["the window loses focus", {}, ["press guides", "window away", "window active"]],
-  ["one inside another", { nested: true }, ["press parts", "press overlays", "press forms", "press field", "wait 400", "press parts", "press overlays", tab, "key Escape", down, "key Escape", "wait 400", "press parts", "press forms", "press guides"]],
+  ["one inside another", { nested: true, ...waits }, ["press parts", "press overlays", "press forms", "press field", "wait 400", "press parts", "press overlays", tab, "key Escape", down, "key Escape", "wait 400", "press parts", "move forms", "wait 450", "move guides"]],
   ["panels that slide", { slides: true, animated: true }, ["press guides", "wait 20", "press parts", "wait 20", "press guides", "wait 20", "press more", "wait 20", "wait 400", "key Escape", "wait 60", "wait 400"]],
 ]
 
