@@ -57,7 +57,7 @@ pub fn Input.propose(i: Input, move event: Input.Event) -> Input.Change needs { 
             change.takes_focus = true
         }
         .Surroundings => change.takes_focus = !i.disabled
-        .Focused => change.is_settling = true
+        .Focused => change.is_settling = !is_given_back(i)
         .Settled => if Places.is_focus_from_keyboard() { change.next.select_all() }
     }
     change
@@ -97,6 +97,10 @@ pub fn Input.text_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str
     bare_field(i, mut v, key, label, spec) { move e => wrap(move e) }
     v.on_input { move input => if input.kind is .Focus { .Send(wrap(.Focused)) } else { .Pass } }
     if i.escape_clears && i.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { source: .Keyboard })) }
+}
+
+priv fn is_given_back(i: Input) -> bool needs { Places } {
+    Places.part_named(field_name(i.name)) == .Some(Places.moving_to()) && Places.moving_to() == Places.followed_focus()
 }
 
 priv fn bare_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) needs { Places } {
