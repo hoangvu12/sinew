@@ -38,6 +38,8 @@ pub struct TestWindow<Page, Msg> {
     pub page: Page
     /// What a screen reader was told to say, like [[Places.announce]] does.
     pub said: Vec<str> = []
+    /// What the app gives [[run_watched]] as `heard`, for an app that watches its window.
+    pub heard: Option<fn(move WindowEvent) -> Option<Msg>> = .None
     priv scene: ui.Scene<Msg>
     priv shell: ui.FakeShell = ui.FakeShell {}
     priv now_ns: u64 = 1_000_000_000
@@ -214,8 +216,16 @@ priv fn settle<P, Msg: std.Clone + std.Storable>(
             let text = Places.take_announcement(priority)
             if !text.is_empty() { w.said.push(text) }
         }
+        let has_told = false
+        if w.heard is .Some(_) {
+            for event in move take_events() {
+                let .Some(msg) = hear(w.heard, move event) else { continue }
+                pump_all(mut w, ui.engine.InputDriver.for_dispatch(0), .On { msg: move msg }, draw, on)
+                has_told = true
+            }
+        }
         for input in looked.inputs { route(mut w, input, draw, on) }
-        if looked.has_changed { w.scene.invalidate() } else if looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
+        if looked.has_changed { w.scene.invalidate() } else if !has_told && looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
     }
 }
 
@@ -291,6 +301,10 @@ priv fn key_called(name: str) -> Option<ui.KeyIn> {
             .F { n: n.to_u8() }
         }
     })
+}
+
+priv fn hear<Msg>(heard: Option<fn(move WindowEvent) -> Option<Msg>>, move event: WindowEvent) -> Option<Msg> {
+    if heard is .Some(tell) { tell(move event) } else { .None }
 }
 
 priv fn focused_part<Msg>(scene: ui.Scene<Msg>) -> ui.Id needs { Places } {

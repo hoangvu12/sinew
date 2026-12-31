@@ -235,16 +235,16 @@ pub fn run_watched<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-    heard: (WindowEvent) -> Option<Msg>,
+    heard: (move WindowEvent) -> Option<Msg>,
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
     observe()
     run_telling(title, w, h, move state, draw, on, heard)
 }
 
-priv fn tell_events<Msg: std.Storable>(mut scene: ui.Scene<Msg>, heard: (WindowEvent) -> Option<Msg>) -> bool needs { Places } {
+priv fn tell_events<Msg: std.Storable>(mut scene: ui.Scene<Msg>, heard: (move WindowEvent) -> Option<Msg>) -> bool needs { Places } {
     let has_told = false
-    for event in take_events() {
-        if heard(event) is .Some(msg) {
+    for event in move take_events() {
+        if heard(move event) is .Some(msg) {
             scene.later.push(ui.engine.Later { due_ns: scene.now_ns, msg: move msg })
             has_told = true
         }

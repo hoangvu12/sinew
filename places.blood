@@ -760,7 +760,7 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
-    run_telling(title, w, h, move state, draw, on, { _ => .None })
+    run_telling(title, w, h, move state, draw, on, { move _ => .None })
 }
 
 @inline
@@ -771,7 +771,7 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-    heard: (WindowEvent) -> Option<Msg>,
+    heard: (move WindowEvent) -> Option<Msg>,
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()

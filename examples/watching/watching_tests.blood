@@ -1,0 +1,34 @@
+namespace watching
+
+fn setting_id(title: str, part: str) -> ui.Id { ui.key("layers").child("page").child("settings").child(title).child(part) }
+
+fn side_id() -> ui.Id { ui.key("layers").child("page").child("side") }
+
+fn play(mut window: sinew.TestWindow<State, Msg>, move acts: Vec<sinew.TestAct<Msg>>) needs { sinew.Places } fails { sinew.TestProblem } {
+    window.play(move acts, { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })?
+}
+
+test "an agent helps, asks before it deletes the account, and can be undone" {
+    provide { sinew.Places.Live } {
+        sinew.observe()
+        sinew.ask_before_agents()
+        let window = sinew.test_window<State, Msg>(start(), 820.0, 480.0)
+        window.heard = .Some(heard)
+        play(mut window, [
+            .Press { id: setting_id("Wi-Fi", "switch") }
+            .Drag { id: setting_id("Volume", "volume"), x: 60.0, y: 0.0 }
+            .Press { id: side_id().child("buttons").child("help") }
+            .Wait { time: std.time.seconds(3) }
+        ])?
+        std.test.assert_msg(window.page.question == "An agent wants to press Delete account. Deletes your account for good.", "${window.page.question}")
+        std.test.assert_msg(window.page.name.field.value == "Bo Li", "${window.page.name.field.value}")
+        play(mut window, [
+            .Press { id: side_id().child("question").child("answers").child("refuse") }
+            .Press { id: side_id().child("buttons").child("take back") }
+            .Wait { time: std.time.seconds(3) }
+        ])?
+        std.test.assert_msg(window.page.is_deleted == false, "${window.page.is_deleted}")
+        std.test.assert_msg(window.page.name.field.value == "Ana", "${window.page.name.field.value}")
+        std.test.assert_msg(window.page.log.contains("The app: Volume, 20 → 70"), std.text.join(window.page.log.clone(), "\n"))
+    }
+}
