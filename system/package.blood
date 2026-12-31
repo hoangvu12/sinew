@@ -10,8 +10,8 @@ Package {
             "blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState", "GetUserDefaultLocaleName", "GetLocaleInfoEx", "GetActiveWindow", "EnableWindow", "SetForegroundWindow", "sinew_win_*", "sinew_linux_*", "sinew_mac_*"
         ]
         linux: Link {
-            c_sources: ["linux/desk.c", "linux/portal.c", "linux/x11.c", "linux/wayland.c", "linux/pointers.c", "linux/language.c", "unicode/patterns.c"]
-            c_flags: ["-std=c23", "-Wall", "-Wextra"]
+            c_sources: ["linux/desk.c", "linux/portal.c", "linux/x11.c", "linux/wayland.c", "linux/pointers.c", "linux/language.c", "linux/letters.c", "unicode/patterns.c"]
+            c_flags: ["-std=c23", "-Wall", "-Wextra", "-I/usr/include/freetype2", "-I/usr/include/harfbuzz", "-I/usr/local/include"]
             libs: ["dl"]
         }
         macos: Link {

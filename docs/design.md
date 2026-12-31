@@ -113,6 +113,7 @@ On Windows and Macs everything comes with the system. On Linux the answers come 
 | Language | ICU, which GNOME and KDE bring. The language doesn't have to be installed | English |
 | Pasted files and pictures | X11, or Wayland where it lets apps see the clipboard. On GNOME through XWayland | No files. Text can still be pasted |
 | Dropped files | X11 | See [Not solved yet](#not-solved-yet) |
+| Letters that Blood's own font lacks, like Japanese or Thai | The installed fonts, picked with Fontconfig in the person's language | Boxes |
 | Mouse or touch | The kernel's list of input devices | Unknown |
 
 ## Watching a window, and letting an agent use it
@@ -345,7 +346,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the words are right, but digits in the same line are drawn backwards, so "31" reads "13", and the feet of some letters are cut off.
-- On Linux, Japanese, Chinese, Korean, Thai and other scripts show as boxes, even with their fonts installed: Blood looks for a missing letter only in DejaVu Sans or Noto Sans.
 - A read-only text field can't be selected or copied.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken. As a pasted picture only PNG is read, on a Mac also TIFF.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
