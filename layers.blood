@@ -77,7 +77,6 @@ priv enum PartRole {
 pub struct Seen {
     priv focus: ui.Id = ui.Id.none()
     priv focus_is_in: Vec<ui.Id> = []
-    priv restores: Option<KeptFocus> = .None
     priv is_from_pointer: bool = false
     priv is_held: bool = false
     priv pressed_ns: u64 = 0
@@ -126,9 +125,8 @@ priv struct Stop {
 
 priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
     let seen = Places.seen()
-    if seen.restores is .Some(kept) && scene.focused() == kept.id { scene.eph.pointer_focus = kept.is_from_pointer }
     let stack = stack_of(mut scene, seen)
-    let next = Seen { restores: .None, ..seen.clone() }
+    let next = seen.clone()
     let told: Vec<ui.Input> = []
     if has_switched && !is_active {
         for i in 0..stack.ids.len() { if closes_with_window(stack.popups[i].kind) { tell(mut told, stack.ids[i], .WindowLeft) } }

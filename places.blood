@@ -844,7 +844,7 @@ priv struct Looked {
     inputs: Vec<ui.Input>
 }
 
-priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
+priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
     if scene.staged { return Looked { has_changed: false, inputs: [] } }
     let marks = Places.marks()
     for id in Places.tracked() { if !marks.any({ mark => id == mark.id || id == mark.id.child(CARET) }) { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) } }
@@ -857,13 +857,11 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let has_recovered = is_active && recover_lost(mut scene)
     let has_passed = tab_past(mut scene)
     let (has_changed, inputs) = look_at_popups(mut scene, is_active, has_switched)
-    let is_told = !inputs.is_empty()
     let has_moved = is_active && rove(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
     let holder = Places.take_holder()
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
-    if is_told { Places.see(Seen { restores: .Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus }), ..Places.seen() }) }
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
     let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
@@ -875,9 +873,16 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
     for key in Places.take_woken() { inputs.push(.Key { key }) }
+    for input in inputs { if input is .Key { key, .. } { tell_part(mut scene, key) } }
+    inputs.retain { input => input is .Tick { .. } }
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
     Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }
+}
+
+priv fn tell_part<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, key: ui.KeyIn) {
+    let .Some((block, at)) = ui.bound_key_slot(scene, key, ui.Mods {}) else { return }
+    scene.later.push(ui.engine.Later { due_ns: scene.now_ns, msg: scene.bindings[block].msgs[at.to_u64()].clone() })
 }
 
 priv fn rect_in_view<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> ui.Rect {
@@ -1097,7 +1102,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
     !runner.should_exit()
 }
 
-priv fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System, Files } {
+priv fn look<WinId: std.Eq, Msg: std.Clone + std.Storable>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System, Files } {
     Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
     let drops = Places.file_drops()
     Places.note_file_drops(FileDrops { drag: Files.drag(runner.window_handle(id), drops.zones), clipboard: Files.clipboard(), ..drops })
