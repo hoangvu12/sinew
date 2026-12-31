@@ -210,6 +210,8 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
             if !is_member && !is_past(mut scene) { break }
             let _ = scene.eph.focus_to(ui.tab_focus(scene, way is .Back))
         }
+        let is_still_inside = member_at(members, scene.focused()) is .Some(on) && on.group == group
+        if is_still_inside && tab_stop(members, group) is .Some(stop) { let _ = scene.eph.focus_to(stop.id) }
     }
     if Places.awaited() is .Some(awaited) {
         let ready = members.find_index { member => member.group == awaited.group && member.key == awaited.key && member.focusable }

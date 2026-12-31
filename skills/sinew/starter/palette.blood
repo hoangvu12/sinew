@@ -1,0 +1,67 @@
+namespace starter
+
+@derive(Eq)
+enum Palette.Event {
+    Grid(sinew.GridFocus.Event)
+    Activated { cell: sinew.GridCell }
+}
+
+@derive(Eq)
+struct Palette.Change {
+    value: Option<str>
+    focus: sinew.GridFocus.Change
+}
+
+@derive(Eq)
+struct Palette {
+    colors: Vec<sinew.Item>
+    value: str
+    grid: sinew.GridFocus
+}
+
+fn Palette.new(name: str, move colors: Vec<sinew.Item>, cols: u64) -> Palette {
+    let rows = (colors.len() + cols - 1) / cols
+    Palette { value: colors[0].value.clone(), grid: sinew.GridFocus { name: name.clone(), rows, cols, active: .Some(sinew.GridCell { row: 0, col: 0 }) }, colors: move colors }
+}
+
+fn Palette.color_at(p: Palette, cell: sinew.GridCell) -> Option<sinew.Item> {
+    p.colors.get_cloned(cell.row * p.grid.cols + cell.col)
+}
+
+fn Palette.is_off(p: Palette, cell: sinew.GridCell) -> bool {
+    if p.color_at(cell) is .Some(found) { found.disabled } else { true }
+}
+
+fn Palette.propose(p: Palette, event: Palette.Event) -> Palette.Change {
+    let pressed = match event {
+        .Activated { cell } => cell
+        .Grid(.Pressed { cell, .. }) => cell
+        .Grid(moved) => return Palette.Change { value: .None, focus: p.grid.propose(moved) { cell => p.is_off(cell) } }
+    }
+    let focus = p.grid.propose(.Pressed { cell: pressed, shift: false }) { cell => p.is_off(cell) }
+    let value: Option<str> = if focus.to is .Some(cell) && p.color_at(cell) is .Some(found) { .Some(found.value.clone()) } else { .None }
+    Palette.Change { value, focus }
+}
+
+fn Palette.apply<Msg>(mut p: Palette, change: Palette.Change, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    if change.value is .Some(value) { p.value = value.clone() }
+    p.grid.apply(change.focus, mut cmds)
+}
+
+fn Palette.on<Msg>(mut p: Palette, event: Palette.Event, mut cmds: ui.Cmds<Msg>) -> Palette.Change needs { sinew.Places } {
+    let change = p.propose(event)
+    p.apply(change, mut cmds)
+    change
+}
+
+fn Palette.cell<Msg>(p: Palette, mut v: ui.View<Msg>, cell: sinew.GridCell, wrap: (move Palette.Event) -> Msg) needs { sinew.Places } {
+    let .Some(found) = p.color_at(cell) else { return }
+    v.describe_label(found.label)
+    v.describe(ui.SELECTABLE | (if found.value == p.value { ui.SELECTED } else { 0u8 }) | (if found.disabled { ui.DISABLED } else { 0u8 }), "")
+    if found.disabled {
+        p.grid.join(mut v, cell, false)
+        return
+    }
+    v.on_click(wrap(.Activated { cell }))
+    p.grid.cell(mut v, cell) { move event => wrap(.Grid(move event)) }
+}

@@ -217,7 +217,8 @@ pub fn DatePicker.content<Msg: std.Storable>(p: DatePicker, mut v: ui.View<Msg>,
     popup.content(mut v, { move event => wrap(.Popup(event)) }) { mut v => body(mut v) }
 }
 
-/// Makes the part drawn last the button that clears the dates and focuses the field.
+/// Makes the part drawn last the button that clears the dates and focuses the field. Leave the
+/// button out while [[DatePicker.is_empty]].
 pub fn DatePicker.clear<Msg>(p: DatePicker, mut v: ui.View<Msg>, wrap: (move DatePicker.Event) -> Msg) {
     if p.can_select([]) {
         press_button(mut v, DatePicker.Event.Clear { source: .Mouse }, DatePicker.Event.Clear { source: .Keyboard }, wrap)
