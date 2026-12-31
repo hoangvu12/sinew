@@ -1,18 +1,18 @@
 namespace dates
 
 @derive(Copy, Eq)
-enum Which {
+pub enum Which {
     Visit
     Stay
 }
 
 @derive(Copy, Eq)
-enum List {
+pub enum List {
     Month
     Year
 }
 
-enum Msg {
+pub enum Msg {
     Calendar { which: Which, event: sinew.Calendar.Event }
     Choice { list: List, event: sinew.Select.Event }
     Tab(sinew.Tabs.Event)
@@ -24,7 +24,7 @@ enum Msg {
     Answer(ui.FieldChange)
 }
 
-struct State {
+pub struct State {
     visit: sinew.Calendar
     stay: sinew.Calendar
     month: sinew.Select
@@ -40,20 +40,9 @@ struct State {
     answer: ui.TextField
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const FAINT: u32 = 0x55555c
-const LINE: u32 = 0x2e2e33
-const SURFACE: u32 = 0x1a1a1d
-const RAISED: u32 = 0x2b2b30
-const ACCENT: u32 = 0x5b8def
-const TINT: u32 = 0x223150
-
 fn direction(s: State) -> ui.Direction { if s.visit.locale.is_right_to_left { .RightToLeft } else { .LeftToRight } }
 
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
+pub fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
     let visit = sinew.Calendar.new("visit", today)
     visit.weekday_format = .TwoLetter
     visit.min = .Some(today)
@@ -89,6 +78,7 @@ fn start(today: std.time.Date, move languages: Vec<sinew.Locale>) -> State {
         price: sinew.NumberInput.new("price", .Some(1234.5), sinew.NumberRange { min: 0.0, step: 0.5 }), answer: ui.TextField {}, languages
     }
     s.speak(0)
+    s.follow_month()
     s
 }
 
@@ -112,63 +102,69 @@ fn chooser(name: str) -> sinew.Select {
     select
 }
 
-fn words(mut v: ui.View<Msg>, key: str, text: str, rgb: u32) {
-    v.text(key, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: 13.0 } }))
-}
-
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 22.0, style: v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0), direction: direction(s) }) }) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
             v.row("tabs", ui.Box { w: .Hug, h: .Hug, gap: 6.0 }) { mut v =>
                 for page in s.pages {
-                    let is_on = s.tabs.is_selected(page.value)
-                    let face = v.style(ui.Style { bg: if is_on { color(RAISED) } else { .None }, radius: 7.0, focus_for: v.scope_id().child(page.value), pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 } })
-                    v.row(page.value, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, style: face }) { mut v => words(mut v, "name", page.label, if is_on { TEXT } else { MUTED }) }
+                    look.button(mut v, page.value, page.label, if s.tabs.is_selected(page.value) { .Held } else { .Plain })
                     s.tabs.tab(mut v, page) { move event => .Tab(event) }
                 }
             }
-            match s.tabs.value ?? "" {
-                "Fields" => fields(s, mut v)
-                "Language" => language(s, mut v)
-                _ => calendars(s, mut v)
+            facing(s, mut v) { mut v =>
+                match s.tabs.value ?? "" {
+                    "Fields" => fields(s, mut v)
+                    "Language" => language(s, mut v)
+                    _ => v.row("calendars", ui.Box { w: .Fill, h: .Hug, gap: 44.0 }) { mut v =>
+                        v.col("one", ui.Box { w: .Hug }) { mut v => look.example(mut v, "Visit, on a weekday") { mut v => visit(s, mut v) } }
+                        v.col("range", ui.Box { w: .Hug }) { mut v => look.example(mut v, "Stay, 2 to 15 days") { mut v => stay(s, mut v) } }
+                    }
+                }
             }
         }
-        choices(mut v, s.month, s.visit.month_choices(), .Month, direction(s))
-        choices(mut v, s.year, s.visit.year_choices(), .Year, direction(s))
-        popups(s, mut v)
+        above(s, mut v)
     }
 }
 
-fn calendars(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("calendars", ui.Box { w: .Fill, h: .Hug, gap: 44.0 }) { mut v =>
-        v.col("visit", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
-            words(mut v, "title", "Visit", MUTED)
-            v.row("bar", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
-                let (months, years) = (s.visit.month_choices(), s.visit.year_choices())
-                chosen(mut v, "month", s.month.labels(months))
-                s.month.trigger(mut v) { move event => .Choice { list: .Month, event } }
-                v.describe_label("Month, ${std.text.join(s.month.labels(months), "")}")
-                chosen(mut v, "year", s.year.labels(years))
-                s.year.trigger(mut v) { move event => .Choice { list: .Year, event } }
-                v.describe_label("Year, ${std.text.join(s.year.labels(years), "")}")
-                v.space()
-                arrow(mut v, s.visit, .Previous) { move event => .Calendar { which: .Visit, event } }
-                arrow(mut v, s.visit, .Next) { move event => .Calendar { which: .Visit, event } }
-            }
-            month(mut v, s.visit, 0) { move event => .Calendar { which: .Visit, event } }
-            words(mut v, "result", if s.visit.values.is_empty() { "Pick a weekday" } else { sinew.format_date(s.visit.values[0], .Long, s.visit.locale) }, TEXT)
+pub fn facing(s: State, mut v: ui.View<Msg>, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col("facing", ui.Box { w: .Fill, h: .Hug, gap: 24.0, style: v.style(ui.Style { direction: direction(s) }) }) { mut v => body(mut v) }
+}
+
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    choices(mut v, s.month, s.visit.month_choices(), .Month, direction(s))
+    choices(mut v, s.year, s.visit.year_choices(), .Year, direction(s))
+    popups(s, mut v)
+}
+
+pub fn visit(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.col("visit", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
+        v.row("bar", ui.Box { w: .Fill, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+            let (months, years) = (s.visit.month_choices(), s.visit.year_choices())
+            look.button(mut v, "month", std.text.join(s.month.labels(months), ""))
+            s.month.trigger(mut v) { move event => .Choice { list: .Month, event } }
+            v.describe_label("Month, ${std.text.join(s.month.labels(months), "")}")
+            look.button(mut v, "year", std.text.join(s.year.labels(years), ""))
+            s.year.trigger(mut v) { move event => .Choice { list: .Year, event } }
+            v.describe_label("Year, ${std.text.join(s.year.labels(years), "")}")
+            v.space()
+            arrow(mut v, s.visit, .Previous) { move event => .Calendar { which: .Visit, event } }
+            arrow(mut v, s.visit, .Next) { move event => .Calendar { which: .Visit, event } }
         }
-        v.col("stay", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
-            words(mut v, "title", "Stay", MUTED)
-            two_months(mut v, s.stay) { move event => .Calendar { which: .Stay, event } }
-            words(mut v, "result", stay_text(s.stay), TEXT)
-        }
+        month(mut v, s.visit, 0) { move event => .Calendar { which: .Visit, event } }
+        look.words(mut v, "result", if s.visit.values.is_empty() { "No day picked" } else { sinew.format_date(s.visit.values[0], .Long, s.visit.locale) }, look.MUTED)
+    }
+}
+
+pub fn stay(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.col("stay", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
+        two_months(mut v, s.stay) { move event => .Calendar { which: .Stay, event } }
+        look.words(mut v, "result", stay_text(s.stay), look.MUTED)
     }
 }
 
 fn two_months(mut v: ui.View<Msg>, calendar: sinew.Calendar, wrap: (move sinew.Calendar.Event) -> Msg) needs { sinew.Places } {
     v.row("bar", ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 6.0 }) { mut v =>
-        words(mut v, "heading", calendar.heading(), TEXT)
+        look.words(mut v, "heading", calendar.heading())
         v.space()
         arrow(mut v, calendar, .Previous, wrap)
         arrow(mut v, calendar, .Next, wrap)
@@ -185,17 +181,10 @@ fn stay_text(stay: sinew.Calendar) -> str {
 }
 
 fn arrow(mut v: ui.View<Msg>, calendar: sinew.Calendar, step: sinew.CalendarStep, wrap: (move sinew.Calendar.Event) -> Msg) {
-    let rgb = if calendar.can_step(step) { TEXT } else { FAINT }
-    let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 7.0, focus_for: v.scope_id().child("$step") })
-    v.row("$step", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: face }) { mut v =>
-        let points_right = (step is .Next) != v.rtl()
-        v.canvas("arrow", ui.Size { w: 12.0, h: 12.0 }) { mut c, _ =>
-            let pen = ui.canvas.StrokeStyle { width: 1.5, ink: ui.Color.from_rgb(rgb, 1.0), caps: ui.CAP_ROUND }
-            let (tip, back) = if points_right { (8.0f32, 4.5f32) } else { (4.0f32, 7.5f32) }
-            c.line(ui.canvas.Pt.new(back, 2.5), ui.canvas.Pt.new(tip, 6.0), pen)
-            c.line(ui.canvas.Pt.new(tip, 6.0), ui.canvas.Pt.new(back, 9.5), pen)
-        }
-    }
+    let points_right = (step is .Next) != v.rtl()
+    let is_possible = calendar.can_step(step)
+    let face = v.style(ui.Style { hover_bg: if is_possible { look.color(look.LIT) } else { .None }, radius: 7.0, focus_for: v.scope_id().child("$step") })
+    v.row("$step", ui.Box { align: .Center, justify: .Center, style: face, ..ui.Box.fixed(32.0, 32.0) }) { mut v => look.chevron(mut v, if points_right { .Right } else { .Left }, if is_possible { look.TEXT } else { look.FAINT }) }
     calendar.step(mut v, step, wrap)
 }
 
@@ -203,7 +192,7 @@ fn month(mut v: ui.View<Msg>, calendar: sinew.Calendar, offset: u64, wrap: (move
     v.col("month $offset", ui.Box { w: .Hug, h: .Hug, gap: 2.0 }) { mut v =>
         v.row("weekdays", ui.Box { w: .Hug, h: .Hug }) { mut v =>
             for head in calendar.weekdays() {
-                v.row(head.name, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center }) { mut v => words(mut v, "name", head.label, FAINT) }
+                v.row(head.name, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 28.0 }, align: .Center, justify: .Center }) { mut v => look.words(mut v, "name", head.label, look.MUTED, 12.0) }
                 v.describe_label(head.name)
             }
         }
@@ -217,48 +206,33 @@ fn month(mut v: ui.View<Msg>, calendar: sinew.Calendar, offset: u64, wrap: (move
 }
 
 fn day(mut v: ui.View<Msg>, calendar: sinew.Calendar, cell: sinew.CalendarCell, wrap: (move sinew.Calendar.Event) -> Msg) needs { sinew.Places } {
-    let look = calendar.day_state(cell.date)
+    let day = calendar.day_state(cell.date)
     let key = sinew.format_date(cell.date)
     if cell.hidden {
         v.row(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 34.0 } }) { mut v => v.space() }
         return
     }
-    let is_end = look.range_start || look.range_end || (look.selected && !look.in_range)
+    let is_end = day.range_start || day.range_end || (day.selected && !day.in_range)
     let face = v.style(ui.Style {
-        bg: if is_end { color(ACCENT) } else if look.in_range { color(TINT) } else { .None }
-        hover_bg: if look.disabled || look.selected { .None } else { color(RAISED) }
-        border: color(if look.today && !is_end { MUTED } else { 0x111113 }), border_w: if look.today && !is_end { 1.0 } else { 0.0 }
-        radius: if look.in_range && !is_end { 0.0 } else { 8.0 }, focus_for: v.scope_id().child(key)
+        bg: if is_end { look.color(look.ACCENT) } else if day.in_range { look.color(look.TINT) } else { .None }
+        hover_bg: if day.disabled || day.selected { .None } else { look.color(look.LIT) }
+        border: look.color(if day.today && !is_end { look.MUTED } else { look.PAGE }), border_w: if day.today && !is_end { 1.0 } else { 0.0 }
+        radius: if day.in_range && !is_end { 0.0 } else { 8.0 }, focus_for: v.scope_id().child(key)
     })
     v.row(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center, style: face }) { mut v =>
-        words(mut v, "number", calendar.day_label(cell.date), if look.disabled { FAINT } else if cell.outside { MUTED } else { TEXT })
+        look.words(mut v, "number", calendar.day_label(cell.date), if day.disabled { look.FAINT } else if is_end { look.ON_ACCENT } else if cell.outside { look.MUTED } else { look.TEXT })
     }
     calendar.day(mut v, cell, wrap)
 }
 
-fn chosen(mut v: ui.View<Msg>, key: str, labels: [str]) {
-    let face = v.style(ui.Style {
-        bg: color(SURFACE), hover_bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 7.0, focus_for: v.scope_id().child(key)
-        pad: ui.Insets { left: 11.0, top: 0.0, right: 11.0, bottom: 0.0 }
-    })
-    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, style: face }) { mut v => words(mut v, "value", std.text.join(labels.to_vec(), ""), TEXT) }
-}
-
 fn choices(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], list: List, direction: ui.Direction) needs { sinew.Places } {
-    let shown = select.popup.progress(mut v, motion.SWIFT)
-    let (anchor_x, anchor_y) = select.popup.origin(mut v)
-    let surface = v.style(ui.Style {
-        bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
-        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y, direction
-    })
-    select.content(mut v, items, ui.Box { w: .Fixed { pt: 130.0 }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Choice { list, event } }) { mut v =>
+    let surface = look.popup(mut v, select.popup)
+    let facing = v.style(ui.Style { direction })
+    select.content(mut v, items, ui.Box { w: .Fixed { pt: 150.0 }, style: surface }, { move event => .Choice { list, event } }) { mut v =>
         for item in items {
-            let row = v.style(ui.Style {
-                bg: if select.list.is_highlighted(items, item.value) { color(RAISED) } else { .None }, radius: 6.0
-                pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 }
-            })
-            select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, style: row }, { move event => .Choice { list, event } }) { mut v =>
-                words(mut v, "label", item.label, if item.disabled { FAINT } else { TEXT })
+            let row = v.style(ui.Style { bg: if select.list.is_highlighted(items, item.value) { look.color(look.LIT) } else { .None }, radius: 6.0, pad: look.sides(9.0) })
+            select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => .Choice { list, event } }) { mut v =>
+                v.row("facing", ui.Box { w: .Fill, h: .Hug, style: facing }) { mut v => look.words(mut v, "label", item.label, if item.disabled { look.FAINT } else { look.TEXT }) }
             }
         }
     }
@@ -269,7 +243,7 @@ fn State.follow_month(mut s: State) {
     s.year.selection.values = [s.visit.year_choice()]
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Calendar { which, event } => {
             let _ = if which is .Visit { s.visit.on(event, mut cmds) } else { s.stay.on(event, mut cmds) }
@@ -299,8 +273,6 @@ pub fn main() -> u8 {
         let own = sinew.windows.locale()
         let languages: Vec<sinew.Locale> = [own]
         languages.append_move([sinew.windows.locale(tag) for tag in ["de-DE", "ja-JP", "ar-EG", "vi-VN"]])
-        let state = start(now.date, move languages)
-        state.follow_month()
-        sinew.run("Sinew dates", 1180.0, 800.0, state, { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew dates", 1180.0, 800.0, start(now.date, move languages), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

@@ -9,15 +9,18 @@ struct CropPage {
 }
 
 const HANDLES: [sinew.ResizeHandle; 8] = [.N, .E, .S, .W, .Ne, .Nw, .Se, .Sw]
-const PREVIEW: f32 = 150.0
+const PREVIEW: f32 = 110.0
 
-fn start_crop() -> CropPage {
+fn start_crop() -> CropPage needs { sinew.Places } {
     let photo = landscape(640, 400)
     let cropper = sinew.ImageCropper.new("photo")
     cropper.padding = ui.Insets.all(12.0)
     cropper.min_width = 32
     cropper.min_height = 32
-    CropPage { cropper, photo }
+    let page = CropPage { cropper, photo }
+    let cmds = ui.Cmds.new<Msg>()
+    page.on(.Loaded { width: page.photo.w, height: page.photo.h }, mut cmds)
+    page
 }
 
 fn landscape(w: u32, h: u32) -> image.Image {
@@ -61,53 +64,55 @@ fn CropPage.paint(mut c: CropPage) needs { sinew.Places } {
     }
 }
 
-fn draw_crop(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn crop(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let c = s.crop.cropper.clone()
     let is_frame = c.mode is .Frame
-    v.row("crop", ui.Box { w: .Fill, h: .Fill, gap: 24.0 }) { mut v =>
-        v.col("left", ui.Box { w: .Hug, gap: 14.0 }) { mut v =>
-            let face = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 12.0 })
-            c.viewport(mut v, ui.Box { w: .Fixed { pt: 560.0 }, h: .Fixed { pt: 400.0 }, style: face }, { move e => .Crop(e) }) { mut v =>
-                c.picture(mut v, "The photo to crop") { mut v, move size => v.image("photo", size, sinew.Places.picture("photo")) }
-                c.selection(mut v, "Crop", { move e => .Crop(e) }) { mut v => draw_grid(mut v, is_frame) }
-                for handle in HANDLES {
-                    c.handle(mut v, handle, ui.Size { w: 14.0, h: 14.0 }, sinew.crop_handle_label(handle), { move e => .Crop(e) }) { mut v =>
-                        v.rect("dot", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(TEXT), border: color(PAGE), border_w: 2.0, radius: 7.0, focus_for: v.scope_id() }) })
-                    }
+    v.col("crop", ui.Box { w: .Hug, h: .Hug, gap: 14.0 }) { mut v =>
+        let face = look.card(mut v, 0.0)
+        c.viewport(mut v, ui.Box { style: face, ..ui.Box.fixed(560.0, 350.0) }, { move e => .Crop(e) }) { mut v =>
+            c.picture(mut v, "The photo to crop") { mut v, move size => v.image("photo", size, sinew.Places.picture("photo")) }
+            c.selection(mut v, "Crop", { move e => .Crop(e) }) { mut v => draw_grid(mut v, is_frame) }
+            for handle in HANDLES {
+                c.handle(mut v, handle, ui.Size { w: 14.0, h: 14.0 }, sinew.crop_handle_label(handle), { move e => .Crop(e) }) { mut v =>
+                    v.rect("dot", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(look.TEXT), border: look.color(look.PAGE), border_w: 2.0, radius: 7.0, focus_for: v.scope_id() }) })
                 }
             }
-            v.row("tools", ui.Box { w: .Hug, align: .Center, gap: 8.0 }) { mut v =>
-                button(mut v, "rotate", "Turn")
-                c.rotate_part(mut v) { move e => .Crop(e) }
-                button(mut v, "flip", "Mirror")
-                c.flip_part(mut v, { move e => .Crop(e) })
-                button(mut v, "flip down", "Upside down")
-                c.flip_part(mut v, { move e => .Crop(e) }, true)
-                draw_zoom(c.zoom_slider(), mut v)
-            }
         }
-        v.col("side", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
-            words(mut v, "result", "What is kept", MUTED, 13.0)
-            if s.crop.preview is .Some(crop) {
-                let larger = std.num.max(crop.width, crop.height).to_f32()
-                v.image("preview", ui.Size { w: PREVIEW * crop.width.to_f32() / larger, h: PREVIEW * crop.height.to_f32() / larger }, sinew.Places.picture("cropped photo"))
-                v.describe_image("The cropped photo")
+        v.row("tools", ui.Box { w: .Hug, align: .Center, gap: 8.0 }) { mut v =>
+            look.button(mut v, "rotate", "Turn")
+            c.rotate_part(mut v) { move e => .Crop(e) }
+            look.button(mut v, "flip", "Mirror")
+            c.flip_part(mut v, { move e => .Crop(e) })
+            look.button(mut v, "flip down", "Upside down")
+            c.flip_part(mut v, { move e => .Crop(e) }, true)
+            draw_zoom(c.zoom_slider(), mut v)
+        }
+        v.row("result", ui.Box { w: .Hug, h: .Fixed { pt: PREVIEW }, align: .Center, gap: 18.0 }) { mut v =>
+            v.row("preview room", ui.Box { align: .Center, justify: .Center, ..ui.Box.fixed(PREVIEW, PREVIEW) }) { mut v =>
+                if s.crop.preview is .Some(crop) {
+                    let larger = std.num.max(crop.width, crop.height).to_f32()
+                    v.image("preview", ui.Size { w: PREVIEW * crop.width.to_f32() / larger, h: PREVIEW * crop.height.to_f32() / larger }, sinew.Places.picture("cropped photo"))
+                    v.describe_image("The cropped photo")
+                }
             }
-            words(mut v, "size", c.text(), TEXT, 13.0)
-            button(mut v, "mode", if is_frame { "Free crop" } else { "Profile picture" })
-            v.on_click(.CropMode)
-            if s.photos.files.is_empty() { return }
-            button(mut v, "use", "Use my first photo")
-            v.on_click(.UsePhoto)
+            v.col("facts", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+                look.words(mut v, "size", c.text(), look.MUTED)
+                look.button(mut v, "mode", if is_frame { "Crop freely" } else { "Crop to a circle" })
+                v.on_click(.CropMode)
+            }
+            if !s.photos.files.is_empty() {
+                look.button(mut v, "use", "Use my first photo")
+                v.on_click(.UsePhoto)
+            }
         }
     }
 }
 
 fn draw_grid(mut v: ui.View<Msg>, is_frame: bool) {
-    let edge = v.style(ui.Style { border: color(TEXT), border_w: 2.0, radius: if is_frame { 999.0 } else { 0.0 }, focus_for: v.scope_id() })
+    let edge = v.style(ui.Style { border: look.color(look.TEXT), border_w: 2.0, radius: if is_frame { 999.0 } else { 0.0 }, focus_for: v.scope_id() })
     v.rect("edge", ui.Box { w: .Fill, h: .Fill, style: edge })
     if is_frame { return }
-    let line = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(TEXT, 0.35)) })
+    let line = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(look.TEXT, 0.35)) })
     v.row("columns", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         for at in 0..3u64 {
             if at > 0 { v.rect("line $at", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: line }) }
@@ -123,20 +128,19 @@ fn draw_grid(mut v: ui.View<Msg>, is_frame: bool) {
 }
 
 fn draw_zoom(zoom: sinew.Slider, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("zoom", ui.Box { w: .Hug, h: .Fixed { pt: 34.0 }, align: .Center, gap: 12.0, pad: sides(12.0) }) { mut v =>
-        words(mut v, "label", "Zoom", MUTED, 13.0)
-        zoom.control(mut v, ui.Box { w: .Fixed { pt: 150.0 }, h: .Fixed { pt: 24.0 }, justify: .Center }, { move e => .Crop(.Zoom(e)) }) { mut v =>
-            let line = v.style(ui.Style { bg: color(LINE), radius: 2.0 })
+    let (line, filled) = (look.bar(mut v, look.LINE), look.bar(mut v, look.ACCENT))
+    v.row("zoom", ui.Box { w: .Hug, h: .Fixed { pt: look.HEIGHT }, align: .Center, gap: 12.0, pad: look.sides(12.0) }) { mut v =>
+        look.words(mut v, "label", "Zoom", look.MUTED, 13.0)
+        zoom.control(mut v, ui.Box { justify: .Center, ..ui.Box.fixed(150.0, 24.0) }, { move e => .Crop(.Zoom(e)) }) { mut v =>
             zoom.track(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 4.0 }, style: line }) { mut v =>
-                let filled = v.style(ui.Style { bg: color(ACCENT), radius: 2.0 })
                 zoom.indicator(mut v, filled)
-                zoom.thumb(mut v, 0, ui.Size { w: 16.0, h: 16.0 }, "Zoom", { move e => .Crop(.Zoom(e)) }) { mut v => dot(mut v, color(TEXT)) }
+                zoom.thumb(mut v, 0, ui.Size { w: 18.0, h: 18.0 }, "Zoom", { move e => .Crop(.Zoom(e)) }) { mut v => look.knob(mut v) }
             }
         }
-        words(mut v, "value", zoom.text(), TEXT, 13.0)
+        look.words(mut v, "value", zoom.text(), look.MUTED, 13.0)
     }
 }
 
 fn dot(mut v: ui.View<Msg>, fill: Option<ui.Color>) {
-    v.rect("dot", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: fill, border: color(TEXT), border_w: 2.0, radius: 8.0, focus_for: v.scope_id() }) })
+    v.rect("dot", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: fill, border: look.color(look.TEXT), border_w: 2.0, radius: 9.0, focus_for: v.scope_id() }) })
 }

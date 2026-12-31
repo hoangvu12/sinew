@@ -6,7 +6,7 @@ struct ColorPage {
     painted: Option<sinew.Color> = .None
 }
 
-const AREA_W: f32 = 320.0
+const AREA_W: f32 = 280.0
 const AREA_H: f32 = 200.0
 const STOPS: u64 = 37
 const SWATCHES: [str; 8] = ["#ef4444", "#f59e0b", "#84cc16", "#10b981", "#0ea5e9", "#6366f1", "#d946ef", "#71717a"]
@@ -37,13 +37,13 @@ fn channels_of(space: sinew.ColorPicker.Space) -> [sinew.ColorChannel; 4] {
     }
 }
 
-fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+pub fn colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let p = s.colors.picker.clone()
     let shown: Option<ui.Color> = .Some(sinew.paint_of(p.shown_color()))
     let ring = ui.Size { w: 18.0, h: 18.0 }
-    v.row("colors", ui.Box { w: .Fill, h: .Fill, gap: 28.0 }) { mut v =>
+    v.row("colors", ui.Box { w: .Fill, h: .Fill, gap: 24.0 }) { mut v =>
         v.col("pick", ui.Box { w: .Fixed { pt: AREA_W }, gap: 16.0 }) { mut v =>
-            let surface = v.style(ui.Style { bg: color(SURFACE) })
+            let surface = v.style(ui.Style { bg: look.color(look.SURFACE) })
             p.area(mut v, ui.Box { w: .Fill, h: .Fixed { pt: AREA_H }, style: surface }, { move e => .Color(e) }) { mut v =>
                 v.image("picture", ui.Size { w: AREA_W, h: AREA_H }, sinew.Places.picture("color area"))
                 p.area_thumb(mut v, ring, { move e => .Color(e) }) { mut v => dot(mut v, shown) }
@@ -52,7 +52,7 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 strip(mut v, if p.space is .Srgb { p.track_colors(STOPS) } else { p.hue_colors(STOPS) })
                 p.slider_thumb(mut v, ring, { move e => .Color(e) }) { mut v => dot(mut v, .None) }
             }
-            let behind = v.style(ui.Style { bg: color(LINE) })
+            let behind = v.style(ui.Style { bg: look.color(look.LINE) })
             p.slider(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, style: behind }, { move e => .Color(e) }, { mut v =>
                 strip(mut v, p.track_colors(2, .Some(.Alpha)))
                 p.slider_thumb(mut v, ring, { move e => .Color(e) }, { mut v => dot(mut v, .None) }, .Some(.Alpha))
@@ -60,7 +60,7 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             v.row("swatches", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
                 for swatch in SWATCHES {
                     let .Some(paint) = sinew.parse_color(swatch) else { continue }
-                    let face = v.style(ui.Style { bg: .Some(sinew.paint_of(paint)), border: color(if p.is_selected(swatch) { TEXT } else { PAGE }), border_w: 2.0, radius: 8.0, focus_for: v.scope_id().child(swatch) })
+                    let face = v.style(ui.Style { bg: .Some(sinew.paint_of(paint)), border: look.color(if p.is_selected(swatch) { look.TEXT } else { look.PAGE }), border_w: 2.0, radius: 8.0, focus_for: v.scope_id().child(swatch) })
                     v.rect(swatch, ui.Box { w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 }, style: face })
                     p.swatch(mut v, swatch) { move e => .Color(e) }
                 }
@@ -69,29 +69,27 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.col("values", ui.Box { w: .Fill, gap: 12.0 }) { mut v =>
             v.row("spaces", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
                 for (name, label, _) in SPACES {
-                    let face = v.style(ui.Style { bg: color(if s.colors.space.is_checked(name) { ACCENT } else { RAISED }), radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(name) })
-                    v.row(name, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", label, if s.colors.space.is_checked(name) { PAGE } else { TEXT }, 13.0) }
+                    look.button(mut v, name, label, if s.colors.space.is_checked(name) { .Held } else { .Plain })
                     s.colors.space.item(mut v, sinew.Item { value: name.clone(), label: label.clone() }) { move e => .Space(e) }
                 }
             }
             v.row("now", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v =>
-                v.rect("sample", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 44.0 }, style: v.style(ui.Style { bg: shown, border: color(LINE), border_w: 1.0, radius: 10.0 }) })
+                v.rect("sample", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 44.0 }, style: v.style(ui.Style { bg: shown, border: look.color(look.LINE), border_w: 1.0, radius: 10.0 }) })
                 p.sample(mut v)
-                words(mut v, "name", sinew.describe_color(p.shown_color()), TEXT, 15.0)
+                look.words(mut v, "name", sinew.describe_color(p.shown_color()))
             }
-            words(mut v, "color label", "Color", MUTED, 13.0)
-            let wide = field_spec(mut v, 260.0, false)
-            p.text_field(mut v, "color", "Color", wide) { move e => .Color(e) }
+            let wide = look.field(mut v)
+            v.row("whole", look.frame(mut v, .Fixed { pt: 286.0 })) { mut v => p.text_field(mut v, "color", "Color", wide) { move e => .Color(e) } }
             v.row("channels", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
                 for channel in channels_of(p.space) {
                     v.col("$channel", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
-                        words(mut v, "label", "$channel".replace("ColorChannel.", ""), MUTED, 12.0)
-                        let narrow = field_spec(mut v, 76.0, false)
-                        p.channel_field(mut v, "field", channel, narrow) { move e => .Color(e) }
+                        look.words(mut v, "label", "$channel".replace("ColorChannel.", ""), look.MUTED, 12.0)
+                        let narrow = look.field(mut v, .Fill, 8.0)
+                        v.row("frame", look.frame(mut v, .Fixed { pt: 64.0 })) { mut v => p.channel_field(mut v, "field", channel, narrow) { move e => .Color(e) } }
                     }
                 }
             }
-            words(mut v, "edge", if p.is_out_of_gamut() { "No screen shows this color. The value is the nearest one." } else { " " }, MUTED, 13.0)
+            look.paragraph(mut v, "edge", if p.is_out_of_gamut() { "No screen shows this color. The value is the nearest one." } else { " " }, look.MUTED, 13.0)
         }
     }
 }

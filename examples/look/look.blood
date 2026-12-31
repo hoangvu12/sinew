@@ -1,0 +1,188 @@
+namespace look
+
+pub const PAGE: u32 = 0x111113
+pub const SURFACE: u32 = 0x1a1a1d
+pub const BUTTON: u32 = 0x26262a
+pub const LIT: u32 = 0x303035
+pub const LINE: u32 = 0x3a3a41
+pub const EDGE: u32 = 0x66666f
+pub const TEXT: u32 = 0xededef
+pub const MUTED: u32 = 0x9a9aa3
+pub const HINT: u32 = 0x8b8b93
+pub const FAINT: u32 = 0x5a5a61
+pub const ACCENT: u32 = 0x6e8bff
+pub const ON_ACCENT: u32 = 0x0b0f1a
+pub const TINT: u32 = 0x26324f
+pub const DANGER: u32 = 0xf08a8a
+pub const GOOD: u32 = 0x5cc98a
+pub const HEIGHT: f32 = 34.0
+
+@derive(Copy, Eq)
+pub enum Fill {
+    Plain
+    Strong
+    Danger
+    Held
+    Off
+}
+
+pub fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+pub fn sides(x: f32) -> ui.Insets { ui.Insets { left: x, top: 0.0, right: x, bottom: 0.0 } }
+
+pub fn ink<Msg>(mut v: ui.View<Msg>, rgb: u32 = TEXT, size: f32 = 14.0) -> ui.StyleId {
+    v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: size } })
+}
+
+pub fn words<Msg>(mut v: ui.View<Msg>, key: str, text: str, rgb: u32 = TEXT, size: f32 = 14.0) {
+    v.text(key, text, ink(mut v, rgb, size))
+}
+
+pub fn paragraph<Msg>(mut v: ui.View<Msg>, key: str, text: str, rgb: u32 = TEXT, size: f32 = 14.0) {
+    v.text_box(key, text, .Fill, .Hug, ink(mut v, rgb, size))
+}
+
+pub fn page<Msg>(mut v: ui.View<Msg>) -> ui.StyleId needs { sinew.Places } {
+    sinew.Places.set_light(false)
+    v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(28.0) })
+}
+
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: Fill = .Plain, w: ui.Sizing = .Hug) {
+    let (bg, lit, line, text): (u32, u32, u32, u32) = match fill {
+        .Plain => (BUTTON, LIT, LINE, TEXT)
+        .Strong => (ACCENT, 0x8299ff, ACCENT, ON_ACCENT)
+        .Danger => (DANGER, 0xf5a3a3, DANGER, ON_ACCENT)
+        .Held => (TINT, TINT, ACCENT, TEXT)
+        .Off => (PAGE, PAGE, LINE, FAINT)
+    }
+    let face = v.style(ui.Style { bg: color(bg), hover_bg: color(lit), pressed_bg: color(lit), border: color(line), border_w: 1.0, radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(key) })
+    v.row(key, ui.Box { w, h: .Fixed { pt: HEIGHT }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", label, text) }
+}
+
+pub fn quiet<Msg>(mut v: ui.View<Msg>, key: str, label: str, rgb: u32 = MUTED) {
+    let face = v.style(ui.Style { hover_bg: color(LIT), radius: 6.0, pad: sides(9.0), focus_for: v.scope_id().child(key) })
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", label, rgb, 13.0) }
+}
+
+pub fn items(names: [str]) -> Vec<sinew.Item> { [sinew.Item { value: name.clone(), label: name.clone() } for name in names] }
+
+pub fn segments<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, group: sinew.ToggleGroup, choices: [sinew.Item], wrap: (move sinew.ToggleGroup.Event) -> Msg) needs { sinew.Places } {
+    v.row(key, ui.Box { w: .Hug, gap: 2.0, style: v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 9.0, pad: ui.Insets.all(3.0) }) }) { mut v =>
+        for choice in choices {
+            let is_on = group.is_pressed(choice.value)
+            let face = v.style(ui.Style { bg: if is_on { color(LINE) } else { .None }, radius: 6.0, pad: sides(14.0), focus_for: v.scope_id().child(choice.value) })
+            v.row(choice.value, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", choice.label, if is_on { TEXT } else { MUTED }) }
+            group.item(mut v, choice, wrap)
+        }
+    }
+    v.describe_label(key)
+}
+
+pub fn progress<Msg>(mut v: ui.View<Msg>, key: str, percent: f64, w: f32 = 240.0) needs { sinew.Places } {
+    v.row(key, ui.Box { style: v.style(ui.Style { bg: color(LINE), radius: 4.0 }), ..ui.Box.fixed(w, 8.0) }) { mut v =>
+        let filled = v.spring("filled", percent.to_f32() / 100.0, sinew.calm(motion.SWIFT))
+        v.rect("fill", ui.Box { style: v.style(ui.Style { bg: color(ACCENT), radius: 4.0 }), ..ui.Box.fixed(w * filled, 8.0) })
+    }
+}
+
+pub fn ring<Msg>(mut v: ui.View<Msg>, key: str, radius: f32 = 6.0) -> ui.StyleId {
+    v.style(ui.Style { radius, focus_for: v.scope_id().child(key) })
+}
+
+pub fn frame<Msg>(mut v: ui.View<Msg>, w: ui.Sizing = .Fill) -> ui.Box {
+    ui.Box { w, h: .Fixed { pt: HEIGHT + 2.0 }, align: .Center, style: v.style(ui.Style { bg: color(SURFACE), border: color(EDGE), border_w: 1.0, radius: 8.0 }) }
+}
+
+pub fn field<Msg>(mut v: ui.View<Msg>, w: ui.Sizing = .Fill, pad: f32 = 11.0) -> ui.FieldSpec {
+    ui.FieldSpec { w, h: .Fixed { pt: HEIGHT }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), font: ui.Font { size_pt: 14.0 }, pad: sides(pad) }) }
+}
+
+pub fn card<Msg>(mut v: ui.View<Msg>, pad: f32 = 5.0) -> ui.StyleId {
+    v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(pad) })
+}
+
+pub fn popup<Msg>(mut v: ui.View<Msg>, p: sinew.Popup, pad: f32 = 5.0) -> ui.StyleId needs { sinew.Places } {
+    let shown = p.progress(mut v, motion.SWIFT)
+    let (anchor_x, anchor_y) = p.origin(mut v)
+    v.style(ui.Style {
+        bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(pad), shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
+        opacity: shown, scale: 0.96 + 0.04 * shown, anchor_x, anchor_y
+    })
+}
+
+pub fn dim(shown: f32) -> ui.Style { ui.Style { bg: color(0x000000), opacity: 0.55 * shown } }
+
+pub fn lines<Msg>(mut v: ui.View<Msg>, key: str, all: [(f32, f32, f32, f32)], rgb: u32 = TEXT, size: f32 = 14.0) {
+    let drawn = all.to_vec()
+    v.canvas(key, ui.Size { w: size, h: size }) { mut c, _ =>
+        let pen = ui.canvas.StrokeStyle { width: 1.6, ink: ui.Color.from_rgb(rgb, 1.0), caps: ui.CAP_ROUND }
+        for (from_x, from_y, to_x, to_y) in drawn { c.line(ui.canvas.Pt.new(from_x, from_y), ui.canvas.Pt.new(to_x, to_y), pen) }
+    }
+}
+
+pub fn bar<Msg>(mut v: ui.View<Msg>, rgb: u32) -> ui.StyleId { v.style(ui.Style { bg: color(rgb), radius: 2.0 }) }
+
+pub fn knob<Msg>(mut v: ui.View<Msg>) {
+    v.rect("knob", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(TEXT), radius: 9.0, focus_for: v.scope_id() }) })
+}
+
+pub fn chevron<Msg>(mut v: ui.View<Msg>, side: sinew.Side, rgb: u32 = MUTED) {
+    lines(mut v, "chevron", match side {
+        .Bottom | .Start | .End => [(3.5, 5.5, 7.0, 9.0), (7.0, 9.0, 10.5, 5.5)]
+        .Top => [(3.5, 8.5, 7.0, 5.0), (7.0, 5.0, 10.5, 8.5)]
+        .Left => [(8.5, 3.5, 5.0, 7.0), (5.0, 7.0, 8.5, 10.5)]
+        .Right => [(5.5, 3.5, 9.0, 7.0), (9.0, 7.0, 5.5, 10.5)]
+    }, rgb)
+}
+
+pub fn mark<Msg>(mut v: ui.View<Msg>, held: sinew.CheckedState, rgb: u32 = TEXT) {
+    v.row("mark", ui.Box { align: .Center, justify: .Center, ..ui.Box.fixed(14.0, 14.0) }) { mut v =>
+        match held {
+            .Checked => lines(mut v, "check", [(2.5, 7.5, 5.5, 10.5), (5.5, 10.5, 11.5, 3.5)], rgb)
+            .Indeterminate => lines(mut v, "some", [(3.0, 7.0, 11.0, 7.0)], rgb)
+            .Unchecked => ()
+        }
+    }
+}
+
+pub fn check_box<Msg>(mut v: ui.View<Msg>, key: str, held: sinew.CheckedState) {
+    let is_empty = held is .Unchecked
+    let face = v.style(ui.Style { bg: color(if is_empty { SURFACE } else { ACCENT }), border: color(if is_empty { EDGE } else { ACCENT }), border_w: 1.0, radius: 5.0, focus_for: v.scope_id().child(key) })
+    v.row(key, ui.Box { align: .Center, justify: .Center, style: face, ..ui.Box.fixed(18.0, 18.0) }) { mut v => mark(mut v, held, ON_ACCENT) }
+}
+
+pub fn dot<Msg>(mut v: ui.View<Msg>, is_on: bool) {
+    v.rect("dot", ui.Box { style: v.style(ui.Style { border: color(if is_on { ACCENT } else { EDGE }), border_w: if is_on { 5.0 } else { 1.5 }, radius: 8.0 }), ..ui.Box.fixed(16.0, 16.0) })
+}
+
+pub fn switch<Msg>(mut v: ui.View<Msg>, key: str, is_on: bool) needs { sinew.Places } {
+    let along = v.spring("$key along", if is_on { 1.0 } else { 0.0 }, sinew.calm(motion.SWIFT))
+    let track = v.style(ui.Style { bg: color(if is_on { ACCENT } else { EDGE }), radius: 11.0, pad: ui.Insets { left: 3.0 + 16.0 * along, top: 3.0, right: 0.0, bottom: 0.0 }, focus_for: v.scope_id().child(key) })
+    v.row(key, ui.Box { style: track, ..ui.Box.fixed(38.0, 22.0) }) { mut v =>
+        v.rect("thumb", ui.Box { style: v.style(ui.Style { bg: color(0xffffff), radius: 8.0 }), ..ui.Box.fixed(16.0, 16.0) })
+    }
+}
+
+pub fn scroll_bars<Msg: std.Storable>(mut v: ui.View<Msg>, area: sinew.ScrollArea, wrap: (move sinew.ScrollArea.Event) -> Msg) needs { sinew.Places } {
+    for axis in [sinew.ScrollArea.Axis.Vertical, .Horizontal] {
+        let track = v.style(ui.Style { opacity: v.spring("bar $axis", if area.is_bar_shown(axis) { 1.0 } else { 0.0 }, sinew.calm(motion.SWIFT)) })
+        if area.is_dragging(axis) {
+            area.bar(mut v, axis, track, wrap) { mut v => thumb(mut v, MUTED) }
+        } else {
+            area.bar(mut v, axis, track, wrap) { mut v => thumb(mut v, 0x55555d) }
+        }
+    }
+}
+
+fn thumb<Msg>(mut v: ui.View<Msg>, rgb: u32) {
+    v.row("inset", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(3.0) }) { mut v =>
+        v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(rgb), radius: 3.0 }) })
+    }
+}
+
+pub fn example<Msg>(mut v: ui.View<Msg>, title: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col(title, ui.Box { w: .Fill, h: .Hug, gap: 12.0 }) { mut v =>
+        words(mut v, "title", title, MUTED, 13.0)
+        body(mut v)
+    }
+}

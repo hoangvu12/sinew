@@ -8,14 +8,14 @@ enum Which {
 }
 
 @derive(Eq)
-enum Msg {
+pub enum Msg {
     Menu { which: Which, event: sinew.Menu.Event }
     Bar(sinew.Menubar.Event)
     Site(sinew.NavigationMenu.Event)
     Exported
 }
 
-struct State {
+pub struct State {
     site: sinew.NavigationMenu
     bar: sinew.Menubar
     file: sinew.Menu
@@ -23,15 +23,7 @@ struct State {
     last: str = "Nothing chosen yet"
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const LINE: u32 = 0x2e2e33
-const SURFACE: u32 = 0x1a1a1d
-const LIT: u32 = 0x2f2f36
-const DANGER: u32 = 0xf08a8a
 const FILES: [str; 3] = ["Budget.xlsx", "Notes.md", "Photo.png"]
-
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
 
 fn file_items() -> Vec<sinew.MenuItem> {
     let older = sinew.MenuItem { value: "older", label: "Older", kind: .Submenu, items: [sinew.MenuItem { value: "plan", label: "Plan.md" }, sinew.MenuItem { value: "draft", label: "Draft.md" }] }
@@ -51,7 +43,7 @@ fn file_items() -> Vec<sinew.MenuItem> {
 }
 
 fn row_items() -> Vec<sinew.MenuItem> {
-    let folders = [sinew.MenuItem { value: "folder $at", label: "Folder $at" } for at in 1..=30u64]
+    let folders = [sinew.MenuItem { value: name.clone(), label: name.clone() } for name in ["Accounts", "Archive", "Birthday", "Bills", "Books", "Car", "Contracts", "Drawings", "Family", "Garden", "Health", "House", "Insurance", "Invoices", "Kitchen", "Letters", "Maps", "Music", "Photos", "Plans", "Projects", "Receipts", "Recipes", "School", "Taxes", "Tickets", "Travel", "Videos", "Wedding", "Work"]]
     [
         sinew.MenuItem { value: "open", label: "Open" }
         sinew.MenuItem { value: "move", label: "Move to", kind: .Submenu, items: folders }
@@ -78,7 +70,7 @@ fn site_links(item: str) -> Vec<str> {
     }
 }
 
-fn start() -> State {
+pub fn start() -> State {
     let site = sinew.NavigationMenu.new("site")
     site.current = .Some("Docs")
     site.popup.exit = std.time.millis(140)
@@ -96,48 +88,54 @@ fn start() -> State {
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        s.bar.listen(mut v, bar_menus()) { move event => .Bar(event) }
-        s.file.listen(mut v, file_items()) { move event => .Menu { which: .File, event } }
-        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(14.0) })
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
-            site_list(s, mut v)
-            v.row("bar", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
-                for menu in bar_menus() {
-                    let is_open = s.bar.open_menu() == .Some(menu.value.clone())
-                    let title = v.style(ui.Style { bg: if is_open { color(LIT) } else { .None }, hover_bg: color(LIT), radius: 6.0, opacity: if menu.disabled { 0.45 } else { 1.0 } })
-                    v.row(menu.value, ui.Box { w: .Hug, h: .Fixed { pt: 26.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: title }) { mut v => text(mut v, "label", menu.label, TEXT) }
-                    s.bar.trigger(mut v, menu) { move event => .Bar(event) }
-                }
-            }
-            let face = v.style(ui.Style { bg: color(0x26262a), hover_bg: color(0x303035), pressed_bg: color(0x303035), border: color(LINE), border_w: 1.0, radius: 8.0 })
-            v.row("file", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", "File", TEXT) }
-            s.file.trigger(mut v) { move event => .Menu { which: .File, event } }
-            v.col("files", ui.Box { w: .Fixed { pt: 260.0 }, h: .Hug, gap: 4.0 }) { mut v =>
-                for name in FILES {
-                    let is_marked = s.row.is_open() && s.row.popup.payload == name
-                    let line = v.style(ui.Style { bg: if is_marked { color(LIT) } else { .None }, hover_bg: color(0x1d1d21), radius: 6.0 })
-                    v.row(name, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: line }) { mut v => text(mut v, "name", name, TEXT) }
-                    s.row.area(mut v, name) { move event => .Menu { which: .Row, event } }
-                }
-            }
-            text(mut v, "last", s.last, MUTED)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
+            site(s, mut v)
+            bar(s, mut v)
+            look.example(mut v, "Press it, or Ctrl+N and Ctrl+E") { mut v => file(s, mut v) }
+            look.example(mut v, "Right-click a file") { mut v => files(s, mut v) }
+            last(s, mut v)
         }
-        if s.site.indicator() is .Some(over) {
-            let (x, w) = (v.spring("line x", over.x, motion.SWIFT), v.spring("line w", over.w, motion.SWIFT))
-            sinew.placed(mut v, "line", ui.Rect.new(x + 10.0, over.bottom() - 2.0, w - 20.0, 2.0)) { mut v => v.rect("ink", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(TEXT), radius: 1.0 }) }) }
-        }
-        site_panels(s, mut v)
-        menu(mut v, s.file, file_items(), .File)
-        menu(mut v, s.row, row_items(), .Row)
-        menu(mut v, s.bar.menu, s.bar.open_items(bar_menus()), .Bar)
+        above(s, mut v)
     }
 }
 
-fn site_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("site", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
+pub fn last(s: State, mut v: ui.View<Msg>) { look.words(mut v, "last", s.last, look.MUTED) }
+
+fn title(mut v: ui.View<Msg>, name: str, label: str, is_open: bool, disabled: bool = false) {
+    let face = v.style(ui.Style { bg: if is_open { look.color(look.LIT) } else { .None }, hover_bg: if disabled { .None } else { look.color(look.LIT) }, radius: 6.0, focus_for: v.scope_id().child(name) })
+    v.row(name, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, pad: look.sides(11.0), style: face }) { mut v => look.words(mut v, "label", label, if disabled { look.FAINT } else { look.TEXT }) }
+}
+
+pub fn bar(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("bar", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
+        for menu in bar_menus() {
+            title(mut v, menu.value, menu.label, s.bar.open_menu() == .Some(menu.value.clone()), menu.disabled)
+            s.bar.trigger(mut v, menu) { move event => .Bar(event) }
+        }
+    }
+}
+
+pub fn file(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    look.button(mut v, "file", "File")
+    s.file.trigger(mut v) { move event => .Menu { which: .File, event } }
+}
+
+pub fn files(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let style = look.card(mut v)
+    v.col("files", ui.Box { w: .Fixed { pt: 300.0 }, h: .Hug, style }) { mut v =>
+        for name in FILES {
+            let is_marked = s.row.is_open() && s.row.popup.payload == name
+            let line = v.style(ui.Style { bg: if is_marked { look.color(look.LIT) } else { .None }, hover_bg: look.color(look.BUTTON), radius: 6.0, focus_for: v.scope_id().child(name) })
+            v.row(name, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, pad: look.sides(10.0), style: line }) { mut v => look.words(mut v, "name", name) }
+            s.row.area(mut v, name) { move event => .Menu { which: .Row, event } }
+        }
+    }
+}
+
+pub fn site(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("site", ui.Box { w: .Hug, h: .Fixed { pt: 36.0 }, gap: 2.0 }) { mut v =>
         for item in ["Product", "Docs", "Learn", "Pricing"] {
-            let face = v.style(ui.Style { hover_bg: color(LIT), radius: 6.0 })
-            v.row(item, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", item, TEXT) }
+            title(mut v, item, item, false)
             if site_links(item).is_empty() {
                 s.site.link(mut v, item) { move event => .Site(event) }
             } else {
@@ -148,18 +146,31 @@ fn site_list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.site.list(mut v) { move event => .Site(event) }
 }
 
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    s.bar.listen(mut v, bar_menus()) { move event => .Bar(event) }
+    s.file.listen(mut v, file_items()) { move event => .Menu { which: .File, event } }
+    if s.site.indicator() is .Some(over) {
+        let (x, w) = (v.spring("line x", over.x, sinew.calm(motion.SWIFT)), v.spring("line w", over.w, sinew.calm(motion.SWIFT)))
+        sinew.placed(mut v, "line", ui.Rect.new(x + 11.0, over.bottom() + 2.0, w - 22.0, 2.0)) { mut v => v.rect("ink", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: look.color(look.ACCENT), radius: 1.0 }) }) }
+    }
+    site_panels(s, mut v)
+    menu(mut v, s.file, file_items(), .File)
+    menu(mut v, s.row, row_items(), .Row)
+    menu(mut v, s.bar.menu, s.bar.open_items(bar_menus()), .Bar)
+}
+
 fn site_panels(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let shown = s.site.popup.progress(mut v, motion.SWIFT)
-    let surface = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4, opacity: shown, clip_children: true })
+    let surface = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4, opacity: shown, clip_children: true })
     s.site.content(mut v, ui.Box { style: surface }, { move event => .Site(event) }) { mut v =>
         for panel in s.site.panels() {
-            let seen = v.spring("${panel.value} seen", if panel.is_leaving { 0.0 } else { 1.0 }, motion.SWIFT)
+            let seen = v.spring("${panel.value} seen", if panel.is_leaving { 0.0 } else { 1.0 }, sinew.calm(motion.SWIFT))
             s.site.panel(mut v, panel, { move event => .Site(event) }) { mut v =>
                 let room = v.style(ui.Style { pad: ui.Insets.all(8.0), opacity: seen })
                 v.col("links", ui.Box { w: .Fixed { pt: if panel.value == "Product" { 240.0 } else { 180.0 } }, style: room }) { mut v =>
                     for link in site_links(panel.value) {
-                        let face = v.style(ui.Style { hover_bg: color(LIT), radius: 6.0 })
-                        v.row(link, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", link, TEXT) }
+                        let face = v.style(ui.Style { hover_bg: look.color(look.LIT), radius: 6.0, focus_for: v.scope_id().child(link) })
+                        v.row(link, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, pad: look.sides(10.0), style: face }) { mut v => look.words(mut v, "label", link) }
                         s.site.link(mut v, link) { move event => .Site(event) }
                     }
                 }
@@ -168,19 +179,10 @@ fn site_panels(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
 }
 
-fn text(mut v: ui.View<Msg>, key: str, says: str, ink: u32) {
-    v.text(key, says, v.style(ui.Style { color: color(ink), font: ui.Font { size_pt: 13.0 } }))
-}
-
 fn menu(mut v: ui.View<Msg>, m: sinew.Menu, items: Vec<sinew.MenuItem>, which: Which) needs { sinew.Places } {
     for list in m.lists(items) {
-        let shown = list.popup.progress(mut v, motion.SWIFT)
-        let (anchor_x, anchor_y) = list.popup.origin(mut v)
-        let style = v.style(ui.Style {
-            bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 9.0, pad: ui.Insets.all(5.0)
-            shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4, opacity: shown, scale: 0.97 + 0.03 * shown, anchor_x, anchor_y
-        })
-        m.content(mut v, list, ui.Box { w: .Fixed { pt: 200.0 }, style }, { move event => .Menu { which, event } }) { mut v =>
+        let style = look.popup(mut v, list.popup)
+        m.content(mut v, list, ui.Box { w: .Fixed { pt: 230.0 }, style }, { move event => .Menu { which, event } }) { mut v =>
             for item in list.items { row(mut v, m, item, which) }
         }
     }
@@ -188,34 +190,50 @@ fn menu(mut v: ui.View<Msg>, m: sinew.Menu, items: Vec<sinew.MenuItem>, which: W
 
 fn row(mut v: ui.View<Msg>, m: sinew.Menu, item: sinew.MenuItem, which: Which) needs { sinew.Places } {
     if item.kind is .Separator {
-        m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 9.0 }, align: .Center }, { move event => .Menu { which, event } }) { mut v => v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: color(LINE) }) }) }
+        m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 9.0 }, align: .Center }, { move event => .Menu { which, event } }) { mut v => v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: look.color(look.LINE) }) }) }
         return
     }
     let is_lit = m.is_highlighted(item.value) && !item.disabled
-    let face = v.style(ui.Style { bg: if is_lit { color(LIT) } else { .None }, radius: 6.0, opacity: if item.disabled { 0.45 } else { 1.0 } })
-    let ink = if item.destructive { DANGER } else if item.kind is .Label { MUTED } else { TEXT }
-    m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 }, gap: 8.0, style: face }, { move event => .Menu { which, event } }) { mut v =>
-        if item.kind is .Checkbox | .Radio { .. } { v.row("mark at", ui.Box { w: .Fixed { pt: 14.0 } }) { mut v => if m.is_checked(item.value) { text(mut v, "mark", "✓", TEXT) } } }
-        text(mut v, "label", item.label, ink)
+    let face = v.style(ui.Style { bg: if is_lit { look.color(look.LIT) } else { .None }, radius: 6.0 })
+    let ink = if item.disabled { look.FAINT } else if item.destructive { look.DANGER } else if item.kind is .Label { look.MUTED } else { look.TEXT }
+    m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, pad: look.sides(8.0), gap: 8.0, style: face }, { move event => .Menu { which, event } }) { mut v =>
+        if item.kind is .Checkbox | .Radio { .. } { look.mark(mut v, if m.is_checked(item.value) { .Checked } else { .Unchecked }) }
+        look.words(mut v, "label", item.label, ink)
         v.space()
-        let note = if item.kind is .Submenu { "›" } else if m.is_pending(item.value) { "…" } else { sinew.format_shortcut(item.shortcut) }
-        text(mut v, "note", note, MUTED)
+        if item.kind is .Submenu { look.chevron(mut v, .Right) } else { look.words(mut v, "note", if m.is_pending(item.value) { "…" } else { sinew.format_shortcut(item.shortcut) }, look.MUTED, 13.0) }
     }
 }
 
-fn on_bar(mut s: State, move event: sinew.Menubar.Event, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
-    let change = s.bar.on(move event, bar_menus(), mut cmds) { move event => .Bar(event) }
-    if change.menu.chosen is .Some(value) { s.last = "Chose $value" }
-    if change.menu.checked is .Some(check) { s.last = "${check.value} is ${if check.is_checked { "on" } else { "off" }}" }
+fn label_of(value: str) -> str {
+    let all = file_items()
+    all.append_move(row_items())
+    for menu in bar_menus() { all.append_move(menu.items.clone()) }
+    named(all, value) ?? value
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+fn named(items: [sinew.MenuItem], value: str) -> Option<str> {
+    for item in items {
+        if item.value == value { return .Some(item.label.clone()) }
+        if named(item.items, value) is .Some(label) { return .Some(label) }
+    }
+    .None
+}
+
+fn said(value: str) -> str { "Chose \"${label_of(value)}\"" }
+
+fn on_bar(mut s: State, move event: sinew.Menubar.Event, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    let change = s.bar.on(move event, bar_menus(), mut cmds) { move event => .Bar(event) }
+    if change.menu.chosen is .Some(value) { s.last = said(value) }
+    if change.menu.checked is .Some(check) { s.last = "${label_of(check.value)}: ${if check.is_checked { "on" } else { "off" }}" }
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Menu { which, event } => match which {
             .File => on_file(mut s, move event, mut cmds)
             .Row => {
                 let change = s.row.on(move event, row_items(), mut cmds) { move event => .Menu { which: .Row, event } }
-                if change.chosen is .Some(value) { s.last = "$value: ${s.row.popup.payload}" }
+                if change.chosen is .Some(value) { s.last = if value == "open" || value == "delete" { "${label_of(value)}: ${s.row.popup.payload}" } else { "Moved ${s.row.popup.payload} to $value" } }
             }
             .Bar => on_bar(mut s, .Menu(move event), mut cmds)
         }
@@ -236,8 +254,8 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
 
 fn on_file(mut s: State, move event: sinew.Menu.Event, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     let change = s.file.propose(move event, file_items())
-    if change.chosen is .Some(value) { s.last = if value == "export" { "Exporting" } else { "Chose $value" } }
-    if change.checked is .Some(check) { s.last = "${check.value} is ${if check.is_checked { "on" } else { "off" }}" }
+    if change.chosen is .Some(value) { s.last = if value == "export" { "Exporting…" } else { said(value) } }
+    if change.checked is .Some(check) { s.last = "${label_of(check.value)}: ${if check.is_checked { "on" } else { "off" }}" }
     if change.chosen == .Some("export") {
         change.wait()
         cmds.after(std.time.millis(1500), .Exported)
@@ -247,6 +265,6 @@ fn on_file(mut s: State, move event: sinew.Menu.Event, mut cmds: ui.Cmds<Msg>) n
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew menus", 560.0, 500.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew menus", 560.0, 540.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

@@ -1,6 +1,6 @@
 namespace focus
 
-enum Msg {
+pub enum Msg {
     Tab(sinew.Tabs.Event)
     Shortcut(sinew.Shortcuts.Event)
     Plan(sinew.RadioGroup.Event)
@@ -9,7 +9,7 @@ enum Msg {
     Bar(sinew.RovingFocus.Event)
     Align(sinew.RadioGroup.Event)
     Mark(sinew.ToggleGroup.Event)
-    Nothing
+    Share
     Typed(ui.FieldChange)
     Question(sinew.Accordion.Event)
     More(sinew.Collapsible.Event)
@@ -19,10 +19,10 @@ enum Msg {
     Lasso(sinew.Lasso.Event)
     Card(sinew.RovingFocus.Event)
     Pressed { card: str }
-    Remove
+    Plant
 }
 
-struct State {
+pub struct State {
     tabs: sinew.Tabs
     pages: Vec<sinew.Item>
     shortcuts: sinew.Shortcuts
@@ -43,14 +43,11 @@ struct State {
     around: sinew.RovingFocus
     cards: Vec<sinew.Item>
     selected: Vec<str>
+    is_shared: bool = false
 }
 
-fn items(names: [str]) -> Vec<sinew.Item> {
-    [sinew.Item { value: name.clone(), label: name.clone() } for name in names]
-}
-
-fn start() -> State {
-    let pages = items(PAGES)
+pub fn start() -> State {
+    let pages = look.items(PAGES)
     let plan = sinew.RadioGroup.new("plan")
     plan.value = .Some("Free")
     let view = sinew.RadioGroup.new("view")
@@ -72,10 +69,10 @@ fn start() -> State {
         steps: sinew.Stepper.new("checkout")
         checkout: [sinew.StepperItem { value: name.clone(), disabled: name == "Gift" } for name in ["Cart", "Address", "Gift", "Payment", "Done"]]
         results: sinew.Pagination { page: 5, page_count: 12 }
-        sheet: sinew.CellRangeSelection.new(sinew.GridFocus { name: "sheet", rows: 7, cols: 5 })
+        sheet: sinew.CellRangeSelection.new(sinew.GridFocus { name: "sheet", rows: 6, cols: 5 })
         lasso: sinew.Lasso.new("board")
         around: sinew.RovingFocus { name: "cards", orientation: .Spatial }
-        cards: items(CARDS)
+        cards: look.items(CARDS)
         selected: []
     }
 }
@@ -90,18 +87,18 @@ const PAGES: [str; 4] = ["Choices", "Steps", "Sheet", "Board"]
 const MARKS: [str; 2] = ["Bold", "Italic"]
 const CARDS: [str; 6] = ["Oak", "Elm", "Ash", "Fir", "Yew", "Bay"]
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Tab(event) => {
             let _ = s.tabs.on(event, s.pages, mut cmds)
-            s.follow_page()
+            s.selected = []
         }
         .Shortcut(event) => {
             let actions = s.shortcuts.on(event, shortcuts(), mut cmds) { move event => .Shortcut(event) }
             for action in actions {
                 if action == "remove" { s.remove() } else {
                     s.tabs.value = .Some(action.clone())
-                    s.follow_page()
+                    s.selected = []
                 }
             }
         }
@@ -113,8 +110,8 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
             let change = s.align.on(event.clone(), mut cmds)
             if event is .Key(pressed) && change.focus is .Some(moved) { s.enter_field(moved, pressed) }
         }
-        .Mark(event) => { let _ = s.marks.on(event, items(MARKS), mut cmds) }
-        .Nothing => ()
+        .Mark(event) => { let _ = s.marks.on(event, look.items(MARKS), mut cmds) }
+        .Share => s.is_shared = true
         .Typed(change) => { let _ = s.find.apply_change(change) }
         .Question(event) => { let _ = s.questions.on(event, mut cmds) { move event => .Question(event) } }
         .More(event) => { let _ = s.more.on(event, mut cmds) { move event => .More(event) } }
@@ -130,12 +127,9 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
         }
         .Card(event) => { let _ = s.around.on(event, mut cmds) }
         .Pressed { card } => s.selected = [card]
-        .Remove => s.remove()
+        .Plant => s.cards = look.items(CARDS)
     }
-}
-
-fn State.follow_page(mut s: State) {
-    s.shortcuts.set_scope("Board", s.tabs.is_selected("Board"))
+    s.shortcuts.set_scope("Board", !s.selected.is_empty())
 }
 
 fn State.enter_field(mut s: State, moved: sinew.RovingFocus.Change, event: sinew.RovingFocus.Event) {
@@ -150,6 +144,6 @@ fn State.remove(mut s: State) {
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew focus", 640.0, 560.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew focus", 680.0, 600.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

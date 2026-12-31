@@ -1,6 +1,6 @@
 namespace values
 
-enum Msg {
+pub enum Msg {
     Name(sinew.Input.Event)
     Password(sinew.PasswordInput.Event)
     Price(sinew.NumberInput.Event)
@@ -17,7 +17,7 @@ enum Msg {
     Focus { name: str }
 }
 
-struct State {
+pub struct State {
     name: sinew.Input
     password: sinew.PasswordInput
     price: sinew.NumberInput
@@ -32,23 +32,9 @@ struct State {
     color: sinew.Input
 }
 
-const PAGE: u32 = 0x111113
-const SURFACE: u32 = 0x1a1a1d
-const RAISED: u32 = 0x2b2b30
-const LINE: u32 = 0x3a3a41
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x9a9aa3
-const ACCENT: u32 = 0x6d8fd8
-const CHIP: u32 = 0x2f4270
-const DANGER: u32 = 0xf08a8a
-const HEIGHT: f32 = 36.0
 const PEOPLE: [str; 7] = ["Ada Lovelace", "Édith Piaf", "Grace Hopper", "Katherine Johnson", "Linus Pauling", "Marie Curie", "Zoë Quinn"]
 
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn sides(x: f32) -> ui.Insets { ui.Insets { left: x, top: 0.0, right: x, bottom: 0.0 } }
-
-fn start(today: std.time.Date) -> State {
+pub fn start(today: std.time.Date) -> State {
     let name = sinew.Input.new("name", "Ada")
     name.escape_clears = true
     let price = sinew.NumberInput.new("price", .Some(1250.0), sinew.NumberRange { min: 0.0, max: 5000.0, step: 5.0 }, sinew.NumberFormat { style: .Currency { symbol: "$" } })
@@ -59,103 +45,105 @@ fn start(today: std.time.Date) -> State {
     State {
         name, password: sinew.PasswordInput.new("password", "hunter2"), price, day, hour: sinew.DateInput.for_time("hour", today)
         code: sinew.OtpInput.new("code"), note: sinew.TokenInput.new("note", [.Text("Ask "), .Token(ada), .Text(" about it")])
-        command: sinew.Input.new("command"), history: sinew.InputHistory.new(), find: sinew.Input.new("find"), color: sinew.Input.new("color", "#6d8fd8")
+        command: sinew.Input.new("command"), history: sinew.InputHistory.new(), find: sinew.Input.new("find"), color: sinew.Input.new("color", "#6e8bff")
     }
 }
 
-fn words(mut v: ui.View<Msg>, name: str, text: str, rgb: u32, size: f32) {
-    v.text(name, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: size } }))
-}
-
-fn field(width: ui.Sizing, mut v: ui.View<Msg>, pad: f32 = 10.0, ink: u32 = TEXT) -> ui.FieldSpec {
-    ui.FieldSpec { w: width, h: .Fixed { pt: HEIGHT - 2.0 }, style: v.style(ui.Style { bg: .Some(ui.Color.clear()), color: color(ink), font: ui.Font { size_pt: 15.0 }, pad: sides(pad) }) }
-}
-
-fn frame(mut v: ui.View<Msg>) -> ui.Box {
-    ui.Box { w: .Fill, h: .Fixed { pt: HEIGHT }, align: .Center, style: v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 8.0 }) }
-}
-
-fn button(mut v: ui.View<Msg>, key: str, label: str) {
-    let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 6.0, pad: sides(10.0), focus_for: v.scope_id().child(key) })
-    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: HEIGHT - 8.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", label, MUTED, 14.0) }
-}
-
-fn title(mut v: ui.View<Msg>, name: str, text: str) {
-    v.row("title $name", ui.Box { w: .Hug }) { mut v => words(mut v, "words", text, MUTED, 13.0) }
-    sinew.label(mut v, .Focus { name: name.clone() })
+fn titled(mut v: ui.View<Msg>, name: str, text: str, body: (mut ui.View<Msg>) -> ()) -> () {
+    v.col("$name field", ui.Box { w: .Fixed { pt: 340.0 }, gap: 7.0 }) { mut v =>
+        v.row("title", ui.Box { w: .Hug }) { mut v => look.words(mut v, "words", text, look.MUTED, 13.0) }
+        sinew.label(mut v, .Focus { name: name.clone() })
+        body(mut v)
+    }
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let page = v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(24.0) })
-    let wide = field(.Fill, mut v)
-    let faint = field(.Fill, mut v, 10.0, MUTED)
-    v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 28.0, style: page }) { mut v =>
-        v.col("left", ui.Box { w: .Fixed { pt: 340.0 }, gap: 6.0 }) { mut v =>
-            title(mut v, "name", "Name")
-            v.row("name", frame(mut v)) { mut v =>
-                s.name.text_field(mut v, "field", "Name", wide) { move e => .Name(e) }
-                if s.name.can_clear() {
-                    button(mut v, "clear", "×")
-                    s.name.clear(mut v) { move e => .Name(e) }
-                }
-            }
-            s.name.group(mut v) { move e => .Name(e) }
-            title(mut v, "password", "Password")
-            v.row("password", frame(mut v)) { mut v =>
-                s.password.text_field(mut v, "field", "Password", wide) { move e => .Password(e) }
-                button(mut v, "toggle", if s.password.is_visible { "Hide" } else { "Show" })
-                s.password.toggle(mut v) { move e => .Password(e) }
-            }
-            s.password.group(mut v) { move e => .Password(e) }
-            v.row("scrub", ui.Box { w: .Hug }) { mut v => words(mut v, "words", "Price  ↔ drag here", MUTED, 13.0) }
-            s.price.scrub_area(mut v, false, 4.0) { move e => .Price(e) }
-            v.row("price", frame(mut v)) { mut v =>
-                s.price.text_field(mut v, "field", "Price", wide) { move e => .Price(e) }
-                button(mut v, "less", "−")
-                s.price.button(mut v, false) { move e => .Price(e) }
-                button(mut v, "more", "+")
-                s.price.button(mut v, true) { move e => .Price(e) }
-            }
-            title(mut v, "day", "Day and time")
-            v.row("when", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
-                parts(s.day, "day", mut v) { move e => .Day(e) }
-                parts(s.hour, "hour", mut v) { move e => .Hour(e) }
-            }
-            words(mut v, "problem", if s.day.problem().is_empty() && s.day.value is .Some(day) { day.clone() } else { s.day.problem() }, if s.day.problem().is_empty() { MUTED } else { DANGER }, 13.0)
-            title(mut v, "code", "Code")
-            code(s.code, mut v)
+    v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 48.0, style: look.page(mut v) }) { mut v =>
+        v.col("left", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
+            name(s, mut v)
+            password(s, mut v)
+            price(s, mut v)
+            day(s, mut v)
+            hour(s, mut v)
+            code(s, mut v)
         }
-        v.col("right", ui.Box { w: .Fill, gap: 6.0 }) { mut v =>
-            title(mut v, "note", "Note")
-            note(s.note, mut v)
-            words(mut v, "note text", sinew.token_text(s.note.value()), MUTED, 12.0)
-            title(mut v, "command", "Command: Enter runs it, Up brings earlier ones back")
-            v.row("command", frame(mut v)) { mut v =>
-                s.command.text_field(mut v, "field", "Command", if s.command.is_filled() { wide } else { faint }) { move e => .Command(e) }
-                v.on_key(.Enter, ui.Mods {}, .Run)
-                v.on_key(.Up, ui.Mods {}, .Recall { key: .Up })
-                v.on_key(.Down, ui.Mods {}, .Recall { key: .Down })
-            }
-            words(mut v, "commands", "Ran: ${std.text.join(s.commands, ", ")}", MUTED, 13.0)
-            title(mut v, "color", "Color")
-            swatch(s.color, mut v)
-            title(mut v, "find", "Find a person")
-            v.row("find", frame(mut v)) { mut v => s.find.text_field(mut v, "field", "Name", if s.find.is_filled() { wide } else { faint }) { move e => .Find(e) } }
-            for person in PEOPLE { found(person, s.find.field.value, mut v) }
+        v.col("right", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
+            note(s, mut v)
+            command(s, mut v)
+            swatch(s, mut v)
+            find(s, mut v)
         }
     }
 }
 
+pub fn name(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    titled(mut v, "name", "Name") { mut v =>
+        v.row("name", look.frame(mut v)) { mut v =>
+            s.name.text_field(mut v, "field", "Name", spec) { move e => .Name(e) }
+            if s.name.can_clear() {
+                look.quiet(mut v, "clear", "×")
+                v.describe_label("Clear the name")
+                s.name.clear(mut v) { move e => .Name(e) }
+                v.spacer("end", .Fixed { pt: 5.0 }, .Fill)
+            }
+        }
+        s.name.group(mut v) { move e => .Name(e) }
+    }
+}
+
+pub fn password(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    titled(mut v, "password", "Password") { mut v =>
+        v.row("password", look.frame(mut v)) { mut v =>
+            s.password.text_field(mut v, "field", "Password", spec) { move e => .Password(e) }
+            look.quiet(mut v, "toggle", if s.password.is_visible { "Hide" } else { "Show" })
+            s.password.toggle(mut v) { move e => .Password(e) }
+            v.spacer("end", .Fixed { pt: 5.0 }, .Fill)
+        }
+        s.password.group(mut v) { move e => .Password(e) }
+    }
+}
+
+pub fn price(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    v.col("price field", ui.Box { w: .Fixed { pt: 340.0 }, gap: 7.0 }) { mut v =>
+        v.row("scrub", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+            look.words(mut v, "words", "Price", look.MUTED, 13.0)
+            look.lines(mut v, "ways", [(1.0, 7.0, 13.0, 7.0), (1.0, 7.0, 4.0, 4.0), (1.0, 7.0, 4.0, 10.0), (13.0, 7.0, 10.0, 4.0), (13.0, 7.0, 10.0, 10.0)], look.MUTED)
+        }
+        s.price.scrub_area(mut v, false, 4.0) { move e => .Price(e) }
+        v.row("price", look.frame(mut v)) { mut v =>
+            s.price.text_field(mut v, "field", "Price", spec) { move e => .Price(e) }
+            look.quiet(mut v, "less", "−")
+            s.price.button(mut v, false) { move e => .Price(e) }
+            look.quiet(mut v, "more", "+")
+            s.price.button(mut v, true) { move e => .Price(e) }
+            v.spacer("end", .Fixed { pt: 5.0 }, .Fill)
+        }
+    }
+}
+
+pub fn day(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    titled(mut v, "day", "Delivery day") { mut v =>
+        parts(s.day, "day", mut v) { move e => .Day(e) }
+        let problem = s.day.problem()
+        look.words(mut v, "problem", if problem.is_empty() && s.day.value is .Some(day) { day.clone() } else { problem.clone() }, if problem.is_empty() { look.MUTED } else { look.DANGER }, 13.0)
+    }
+}
+
+pub fn hour(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    titled(mut v, "hour", "From") { mut v => parts(s.hour, "hour", mut v) { move e => .Hour(e) } }
+}
+
 fn parts(d: sinew.DateInput, key: str, mut v: ui.View<Msg>, wrap: (move sinew.DateInput.Event) -> Msg) needs { sinew.Places } {
-    let box = frame(mut v)
-    box.style = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(6.0) })
-    v.row(key, box) { mut v =>
+    let box = look.frame(mut v)
+    v.row(key, ui.Box { pad: look.sides(6.0), ..box }) { mut v =>
         let at = 0u64
         for segment in d.segments() {
             at += 1
-            if segment.unit is .None { words(mut v, "between $at", segment.text, MUTED, 15.0) } else {
-                let width: f32 = if segment.unit is .Some(.Year) { 48.0 } else { 32.0 }
-                let spec = field(.Fixed { pt: width }, mut v, 4.0, if segment.text.is_empty() { MUTED } else { TEXT })
+            if segment.unit is .None { look.words(mut v, "between $at", segment.text, look.MUTED) } else {
+                let spec = look.field(mut v, .Fixed { pt: if segment.unit is .Some(.Year) { 46.0 } else { 34.0 } }, 5.0)
                 d.segment(mut v, segment, spec, wrap)
             }
         }
@@ -163,70 +151,103 @@ fn parts(d: sinew.DateInput, key: str, mut v: ui.View<Msg>, wrap: (move sinew.Da
     d.root(mut v, wrap)
 }
 
-fn code(o: sinew.OtpInput, mut v: ui.View<Msg>) needs { sinew.Places } {
-    o.root(mut v, "code", "Code", ui.Box { w: .Hug, h: .Fixed { pt: 44.0 } }, { move e => .Code(e) }) { mut v =>
-        v.row("slots", ui.Box { gap: 8.0 }) { mut v =>
-            let at = 0u64
-            for slot in o.slots() {
-                let face = v.style(ui.Style { bg: color(SURFACE), border: color(if slot.is_active { ACCENT } else { LINE }), border_w: if slot.is_active { 2.0 } else { 1.0 }, radius: 8.0 })
-                v.row("slot$at", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 44.0 }, align: .Center, justify: .Center, style: face }) { mut v =>
-                    if slot.has_caret { v.rect("caret", ui.Box { w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 20.0 }, style: v.style(ui.Style { bg: color(TEXT) }) }) } else { words(mut v, "letter", slot.text, TEXT, 18.0) }
+pub fn code(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let o = s.code.clone()
+    titled(mut v, "code", "The code we sent you") { mut v =>
+        o.root(mut v, "code", "Code", ui.Box { w: .Hug, h: .Fixed { pt: 44.0 } }, { move e => .Code(e) }) { mut v =>
+            v.row("slots", ui.Box { gap: 8.0 }) { mut v =>
+                let at = 0u64
+                for slot in o.slots() {
+                    let face = v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(if slot.is_active { look.ACCENT } else { look.EDGE }), border_w: if slot.is_active { 2.0 } else { 1.0 }, radius: 8.0 })
+                    v.row("slot$at", ui.Box { align: .Center, justify: .Center, style: face, ..ui.Box.fixed(40.0, 44.0) }) { mut v =>
+                        if slot.has_caret { v.rect("caret", ui.Box { style: v.style(ui.Style { bg: look.color(look.TEXT) }), ..ui.Box.fixed(1.5, 20.0) }) } else { look.words(mut v, "letter", slot.text, look.TEXT, 18.0) }
+                    }
+                    o.slot(v, at)
+                    at += 1
                 }
-                o.slot(v, at)
-                at += 1
             }
         }
     }
 }
 
-fn note(t: sinew.TokenInput, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("note", frame(mut v)) { mut v =>
-        v.stack("text", ui.Box { w: .Fill, h: .Fixed { pt: HEIGHT - 2.0 } }) { mut v =>
-            v.row("chips", ui.Box { h: .Fill, align: .Center, style: v.style(ui.Style { pad: sides(10.0) }) }) { mut v =>
-                let at = 0u64
-                for part in t.value() {
-                    at += 1
-                    let (text, back) = match part { .Text(text) => (text.clone(), ui.Color.clear()), .Token(token) => (token.label.clone(), ui.Color.from_rgb(CHIP, 1.0)) }
-                    v.row("part$at", ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(back), radius: 5.0 }) }) { mut v =>
-                        v.text("text", text, v.style(ui.Style { color: .Some(ui.Color.clear()), font: ui.Font { size_pt: 15.0 } }))
+pub fn note(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let t = s.note.clone()
+    let spec = look.field(mut v)
+    titled(mut v, "note", "Message") { mut v =>
+        v.row("note", look.frame(mut v)) { mut v =>
+            v.stack("text", ui.Box { w: .Fill, h: .Fixed { pt: look.HEIGHT }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+                let room = sinew.Places.of(v.scope_id())
+                v.row("chips", ui.Box { h: .Fill, align: .Center, pad: look.sides(11.0) }) { mut v =>
+                    let last = sinew.Places.of(v.scope_id().child("part${t.value().len()}"))
+                    let fits = if last is .Some(part) && room is .Some(field) { part.right() < field.right() - 12.0 } else { true }
+                    let at = 0u64
+                    for part in t.value() {
+                        at += 1
+                        let (text, back) = match part { .Text(text) => (text.clone(), ui.Color.clear()), .Token(token) => (token.label.clone(), ui.Color.from_rgb(0x3a4c80, if fits { 1.0 } else { 0.0 })) }
+                        v.row("part$at", ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, align: .Center, style: v.style(ui.Style { bg: .Some(back), radius: 5.0 }) }) { mut v =>
+                            v.text("text", text, v.style(ui.Style { color: .Some(ui.Color.clear()), font: ui.Font { size_pt: 14.0 } }))
+                        }
                     }
                 }
+                t.text_field(mut v, "field", "Message", spec) { move e => .Note(e) }
             }
-            let spec = field(.Fill, mut v)
-            t.text_field(mut v, "field", "Note", spec) { move e => .Note(e) }
+            look.quiet(mut v, "mention", "Mention Grace")
+            v.on_click(.Mention)
+            v.spacer("end", .Fixed { pt: 5.0 }, .Fill)
         }
-        button(mut v, "mention", "@")
-        v.on_click(.Mention)
+        look.paragraph(mut v, "note text", sinew.token_text(t.value()), look.MUTED, 13.0)
     }
 }
 
-fn swatch(i: sinew.Input, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let read = sinew.parse_color(i.field.value)
-    v.row("color", frame(mut v)) { mut v =>
-        let spec = field(.Fixed { pt: 130.0 }, mut v)
-        i.text_field(mut v, "field", "Color", spec) { move e => .Color(e) }
-        if read is .Some(shown) {
-            v.rect("swatch", ui.Box { w: .Fixed { pt: 22.0 }, h: .Fixed { pt: 22.0 }, style: v.style(ui.Style { bg: .Some(sinew.paint_of(shown)), radius: 5.0 }) })
-            words(mut v, "as oklch", "  ${sinew.format_color(shown, .In(.Oklch), 2)}", MUTED, 13.0)
-        } else {
-            words(mut v, "problem", "Not a color", DANGER, 13.0)
+pub fn command(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    titled(mut v, "command", "Command") { mut v =>
+        v.row("command", look.frame(mut v)) { mut v =>
+            s.command.text_field(mut v, "field", "Type one and press Enter", spec) { move e => .Command(e) }
+            v.on_key(.Enter, ui.Mods {}, .Run)
+            v.on_key(.Up, ui.Mods {}, .Recall { key: .Up })
+            v.on_key(.Down, ui.Mods {}, .Recall { key: .Down })
         }
+        for at in 0..std.num.min(s.commands.len(), 4) { look.words(mut v, "ran$at", s.commands[s.commands.len() - 1 - at], look.MUTED, 13.0) }
+    }
+}
+
+pub fn swatch(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let read = sinew.parse_color(s.color.field.value)
+    let spec = look.field(mut v)
+    titled(mut v, "color", "Color") { mut v =>
+        v.row("color", look.frame(mut v)) { mut v =>
+            s.color.text_field(mut v, "field", "#6e8bff, tomato, or rgb(110 139 255)", spec) { move e => .Color(e) }
+            if read is .Some(shown) {
+                v.rect("swatch", ui.Box { style: v.style(ui.Style { bg: .Some(sinew.paint_of(shown)), radius: 5.0 }), ..ui.Box.fixed(22.0, 22.0) })
+                v.spacer("end", .Fixed { pt: 7.0 }, .Fill)
+            }
+        }
+        if read is .Some(shown) { look.words(mut v, "read", sinew.format_color(shown, .In(.Oklch), 2), look.MUTED, 13.0) } else { look.words(mut v, "read", "Not a color", look.DANGER, 13.0) }
+    }
+}
+
+pub fn find(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    titled(mut v, "find", "People") { mut v =>
+        v.row("find", look.frame(mut v)) { mut v => s.find.text_field(mut v, "field", "Find a person", spec) { move e => .Find(e) } }
+        for person in PEOPLE { found(person, s.find.field.value, mut v) }
     }
 }
 
 fn found(person: str, query: str, mut v: ui.View<Msg>) {
     let ranges = sinew.match_ranges(person, query, .Contains)
     if !query.is_empty() && ranges.is_empty() { return }
-    v.row(person, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, align: .Center }) { mut v =>
+    v.row(person, ui.Box { w: .Hug, h: .Fixed { pt: 22.0 }, align: .Center, pad: look.sides(11.0) }) { mut v =>
         let at = 0u64
         for segment in sinew.match_segments(person, ranges) {
             at += 1
-            words(mut v, "piece$at", segment.text, if segment.is_match { ACCENT } else { TEXT }, 14.0)
+            look.words(mut v, "piece$at", segment.text, if segment.is_match { look.ACCENT } else { look.TEXT })
         }
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Name(event) => { let _ = s.name.on(move event, mut cmds) { move e => .Name(e) } }
         .Password(event) => { let _ = s.password.on(move event, mut cmds) { move e => .Password(e) } }
@@ -256,6 +277,7 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
             "name" => s.name.focus(mut cmds)
             "password" => s.password.input.focus(mut cmds)
             "day" => s.day.focus(mut cmds)
+            "hour" => s.hour.focus(mut cmds)
             "code" => s.code.focus(mut cmds)
             "note" => s.note.focus(mut cmds)
             "command" => s.command.focus(mut cmds)
@@ -268,6 +290,6 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live } {
         let now = std.time.local(std.sys.Clock.wall()) catch { _ => return 1 }
-        sinew.run("Sinew values", 860.0, 560.0, start(now.date), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew values", 790.0, 600.0, start(now.date), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

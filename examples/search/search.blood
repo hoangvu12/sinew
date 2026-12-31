@@ -1,6 +1,6 @@
 namespace search
 
-enum Msg {
+pub enum Msg {
     People(sinew.Combobox.Event)
     City(sinew.Autocomplete.Event)
     Note(sinew.TriggerMenu.Event)
@@ -9,27 +9,18 @@ enum Msg {
     Keys(sinew.Shortcuts.Event)
 }
 
-struct State {
+pub struct State {
     people: sinew.Combobox
     city: sinew.Autocomplete
     note: sinew.TriggerMenu
     palette: sinew.Command
     dialog: sinew.Popup
     keys: sinew.Shortcuts
-    done: str
+    done: str = ""
+    sent: str = ""
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const FAINT: u32 = 0x55555c
-const LINE: u32 = 0x2e2e33
-const SURFACE: u32 = 0x1a1a1d
-const RAISED: u32 = 0x2b2b30
 const OPEN_PALETTE: str = "mod+k"
-
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn named(names: [str]) -> Vec<sinew.Item> { [sinew.Item { value: name.clone(), label: name.clone() } for name in names] }
 
 fn team() -> Vec<sinew.Item> {
     [
@@ -42,7 +33,7 @@ fn team() -> Vec<sinew.Item> {
     ]
 }
 
-fn cities() -> Vec<sinew.Item> { named(["Barcelona", "Berlin", "Bogotá", "Brisbane", "Hanoi", "Havana", "Helsinki", "Lagos", "Lima", "Lisbon", "London", "Oslo", "Osaka", "Ottawa", "Toronto"]) }
+fn cities() -> Vec<sinew.Item> { look.items(["Barcelona", "Berlin", "Bogotá", "Brisbane", "Hanoi", "Havana", "Helsinki", "Lagos", "Lima", "Lisbon", "London", "Oslo", "Osaka", "Ottawa", "Toronto"]) }
 
 fn actions() -> Vec<sinew.Item> {
     [
@@ -70,7 +61,7 @@ fn triggers() -> Vec<sinew.Trigger> {
     ]
 }
 
-fn start() -> State {
+pub fn start() -> State {
     let people = sinew.Combobox.new("people")
     people.selection.multiple = true
     let city = sinew.Autocomplete.new("city")
@@ -86,136 +77,145 @@ fn start() -> State {
     city.scroll.padding = 5.0
     note.scroll.padding = 5.0
     palette.scroll.padding = 6.0
-    State { people, city, note, palette, dialog, keys: sinew.Shortcuts.new(), done: "" }
+    State { people, city, note, palette, dialog, keys: sinew.Shortcuts.new() }
 }
-
-fn words(mut v: ui.View<Msg>, key: str, text: str, rgb: u32) {
-    v.text(key, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: 13.0 } }))
-}
-
-fn field(width: ui.Sizing) -> ui.FieldSpec { ui.FieldSpec { w: width, h: .Fixed { pt: 36.0 }, font: .Some(ui.Font { size_pt: 14.0 }) } }
-
-fn panel_style(mut v: ui.View<Msg>, popup: sinew.Popup) -> ui.StyleId needs { sinew.Places } {
-    let shown = popup.progress(mut v, motion.SWIFT)
-    let (anchor_x, anchor_y) = popup.origin(mut v)
-    v.style(ui.Style {
-        bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 10.0, shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4
-        opacity: shown, scale: 0.97 + 0.03 * shown, anchor_x, anchor_y
-    })
-}
-
-fn row_box(mut v: ui.View<Msg>, is_highlighted: bool) -> ui.Box {
-    let style = v.style(ui.Style { bg: if is_highlighted { color(RAISED) } else { .None }, radius: 6.0, pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 } })
-    ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, gap: 8.0, style }
-}
-
-fn heading(mut v: ui.View<Msg>, items: [sinew.Item], at: u64) {
-    if !sinew.starts_group(items, at) { return }
-    let style = v.style(ui.Style { pad: ui.Insets { left: 9.0, top: 6.0, right: 9.0, bottom: 0.0 } })
-    v.row("heading ${items[at].group}", ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, style }) { mut v => words(mut v, "name", items[at].group, MUTED) }
-}
-
-fn label(mut v: ui.View<Msg>, item: sinew.Item) { words(mut v, "label", item.label, if item.disabled { FAINT } else { TEXT }) }
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let people = sinew.matching(team(), s.people.query(), .Contains)
-    let cities = sinew.matching(cities(), s.city.query(), .StartsWith)
-    let mentions = s.note.items()
-    let commands = s.palette.items(actions())
     sinew.layers(mut v) { mut v =>
-        s.keys.listen(mut v, [sinew.Shortcut { keys: OPEN_PALETTE, action: "palette" }]) { move e => .Keys(e) }
-        s.palette.listen(mut v, actions()) { move e => .Palette(e) }
-        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0) })
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: page }) { mut v =>
-            words(mut v, "people title", "People", MUTED)
-            draw_people(s, mut v)
-            words(mut v, "city title", "City", MUTED)
-            s.city.text_field(mut v, "city", "Type a city", field(.Fixed { pt: 420.0 })) { move e => .City(e) }
-            words(mut v, "note title", "Note, with @ for people and / for commands", MUTED)
-            s.note.text_field(mut v, "note", "Write a note", field(.Fixed { pt: 420.0 })) { move e => .Note(e) }
-            let button = v.style(ui.Style { bg: color(SURFACE), hover_bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child("palette"), pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 } })
-            v.row("palette", ui.Box { w: .Hug, h: .Fixed { pt: 34.0 }, align: .Center, gap: 12.0, style: button }) { mut v =>
-                words(mut v, "label", "All commands", TEXT)
-                words(mut v, "keys", "Ctrl+K", MUTED)
-            }
-            s.dialog.trigger(mut v) { move e => .Dialog(e) }
-            words(mut v, "done", s.done, MUTED)
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
+            look.example(mut v, "People") { mut v => people(s, mut v) }
+            look.example(mut v, "City") { mut v => city(s, mut v) }
+            look.example(mut v, "Note, with @ for people and / for commands") { mut v => note(s, mut v) }
+            palette(s, mut v)
         }
-        let people_style = panel_style(mut v, s.people.popup)
-        s.people.panel(mut v, ui.Box { w: .Fixed { pt: 260.0 }, style: people_style }, { move e => .People(e) }) { mut v =>
-            if people.is_empty() { nothing(mut v) }
-            s.people.rows(mut v, people, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }) { mut v =>
-                for at in 0..people.len() {
-                    heading(mut v, people, at)
-                    let row = row_box(mut v, s.people.highlighted(people) == .Some(at))
-                    s.people.item(mut v, people[at], row, { move e => .People(e) }) { mut v =>
-                        label(mut v, people[at])
-                        v.space()
-                        if s.people.selection.values.contains(people[at].value) { words(mut v, "mark", "✓", TEXT) }
-                    }
-                }
-            }
-        }
-        let city_style = panel_style(mut v, s.city.popup)
-        s.city.panel(mut v, ui.Box { w: .Fixed { pt: 260.0 }, style: city_style }, { move e => .City(e) }) { mut v =>
-            s.city.rows(mut v, cities, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }) { mut v =>
-                for at in 0..cities.len() {
-                    let row = row_box(mut v, s.city.highlighted(cities) == .Some(at))
-                    s.city.item(mut v, cities, cities[at], row, { move e => .City(e) }) { mut v => label(mut v, cities[at]) }
-                }
-            }
-        }
-        let note_style = panel_style(mut v, s.note.popup)
-        s.note.panel(mut v, ui.Box { w: .Fixed { pt: 220.0 }, style: note_style }, { move e => .Note(e) }) { mut v =>
-            s.note.rows(mut v, mentions, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }, { move e => .Note(e) }) { mut v =>
-                for at in 0..mentions.len() {
-                    heading(mut v, mentions, at)
-                    let row = row_box(mut v, s.note.is_highlighted(mentions, mentions[at].value))
-                    s.note.item(mut v, mentions, mentions[at], row, { move e => .Note(e) }) { mut v => label(mut v, mentions[at]) }
-                }
-            }
-        }
-        s.note.ghost(mut v) { mut v => v.text("hint", s.note.hint(), v.style(ui.Style { color: color(FAINT), font: ui.Font { size_pt: 14.0 } })) }
-        draw_palette(s, mut v, commands)
+        above(s, mut v)
     }
 }
 
-fn nothing(mut v: ui.View<Msg>) {
-    v.row("nothing", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v => words(mut v, "text", "Nobody by that name", MUTED) }
-}
+fn found_people(s: State) -> Vec<sinew.Item> { sinew.matching(team(), s.people.query(), .Contains) }
 
-fn draw_people(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    v.row("people", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+fn found_cities(s: State) -> Vec<sinew.Item> { sinew.matching(cities(), s.city.query(), .StartsWith) }
+
+pub fn people(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let frame = look.frame(mut v, .Fixed { pt: 560.0 })
+    let spec = look.field(mut v)
+    v.row("people", ui.Box { gap: 5.0, pad: look.sides(5.0), ..frame }) { mut v =>
         for person in s.people.chosen() {
-            let face = v.style(ui.Style { bg: color(RAISED), radius: 7.0, focus_for: v.scope_id().child(person.value), pad: ui.Insets { left: 9.0, top: 0.0, right: 4.0, bottom: 0.0 } })
-            v.row(person.value, ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, align: .Center, gap: 2.0, style: face }) { mut v =>
-                label(mut v, person)
-                v.row("remove", ui.Box { w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 }, align: .Center, justify: .Center }) { mut v => words(mut v, "cross", "×", MUTED) }
+            let face = v.style(ui.Style { bg: look.color(look.LIT), radius: 6.0, focus_for: v.scope_id().child(person.value), pad: ui.Insets { left: 9.0, top: 0.0, right: 3.0, bottom: 0.0 } })
+            v.row(person.value, ui.Box { w: .Hug, h: .Fixed { pt: 26.0 }, align: .Center, gap: 2.0, style: face }) { mut v =>
+                look.words(mut v, "label", person.label)
+                v.row("remove", ui.Box { align: .Center, justify: .Center, ..ui.Box.fixed(20.0, 20.0) }) { mut v => look.words(mut v, "cross", "×", look.MUTED) }
                 s.people.remove(mut v, person) { move e => .People(e) }
             }
             s.people.chip(mut v, person) { move e => .People(e) }
         }
-        s.people.text_field(mut v, "input", "Add someone", field(.Fill)) { move e => .People(e) }
+        s.people.text_field(mut v, "input", "Add someone", spec) { move e => .People(e) }
     }
     s.people.chips(mut v) { move e => .People(e) }
 }
 
-fn draw_palette(s: State, mut v: ui.View<Msg>, commands: [sinew.Item]) needs { sinew.Places } {
-    let shown = s.dialog.progress(mut v, motion.SWIFT)
+pub fn city(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    v.row("city", look.frame(mut v, .Fixed { pt: 340.0 })) { mut v => s.city.text_field(mut v, "field", "Type a city", spec) { move e => .City(e) } }
+}
+
+pub fn note(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let spec = look.field(mut v)
+    v.row("note", look.frame(mut v, .Fixed { pt: 560.0 })) { mut v => s.note.text_field(mut v, "field", "Write a note", spec) { move e => .Note(e) } }
+    look.words(mut v, "sent", s.sent, look.MUTED)
+}
+
+pub fn palette(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let face = v.style(ui.Style { bg: look.color(look.BUTTON), hover_bg: look.color(look.LIT), border: look.color(look.LINE), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child("palette"), pad: look.sides(12.0) })
+    v.row("palette", ui.Box { w: .Hug, h: .Fixed { pt: look.HEIGHT }, align: .Center, gap: 12.0, style: face }) { mut v =>
+        look.words(mut v, "label", "All commands")
+        look.words(mut v, "keys", sinew.format_shortcut(OPEN_PALETTE), look.MUTED, 13.0)
+    }
+    s.dialog.trigger(mut v) { move e => .Dialog(e) }
+    sinew.Places.name_part(ui.key("palette button"), v.last_id())
+    look.words(mut v, "done", s.done, look.MUTED)
+}
+
+fn row_box(mut v: ui.View<Msg>, is_highlighted: bool) -> ui.Box {
+    let style = v.style(ui.Style { bg: if is_highlighted { look.color(look.LIT) } else { .None }, radius: 6.0, pad: look.sides(10.0) })
+    ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, gap: 8.0, style }
+}
+
+fn heading(mut v: ui.View<Msg>, items: [sinew.Item], at: u64) {
+    if !sinew.starts_group(items, at) { return }
+    v.row("heading ${items[at].group}", ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .End, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 5.0 } }) { mut v => look.words(mut v, "name", items[at].group, look.MUTED, 12.0) }
+}
+
+fn label(mut v: ui.View<Msg>, item: sinew.Item) { look.words(mut v, "label", item.label, if item.disabled { look.FAINT } else { look.TEXT }) }
+
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    listen(s, mut v)
+    let people = found_people(s)
+    let people_style = look.popup(mut v, s.people.popup, 0.0)
+    s.people.panel(mut v, ui.Box { w: .Fixed { pt: 260.0 }, style: people_style }, { move e => .People(e) }) { mut v =>
+        if people.is_empty() { v.row("nothing", ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, align: .Center, pad: look.sides(15.0) }) { mut v => look.words(mut v, "text", "Nobody by that name", look.MUTED) } }
+        s.people.rows(mut v, people, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }) { mut v =>
+            for at in 0..people.len() {
+                heading(mut v, people, at)
+                let row = row_box(mut v, s.people.highlighted(people) == .Some(at))
+                s.people.item(mut v, people[at], row, { move e => .People(e) }) { mut v =>
+                    label(mut v, people[at])
+                    v.space()
+                    look.mark(mut v, if s.people.selection.values.contains(people[at].value) { .Checked } else { .Unchecked })
+                }
+            }
+        }
+    }
+    let cities = found_cities(s)
+    let city_style = look.popup(mut v, s.city.popup, 0.0)
+    s.city.panel(mut v, ui.Box { w: .Fixed { pt: 260.0 }, style: city_style }, { move e => .City(e) }) { mut v =>
+        s.city.rows(mut v, cities, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }) { mut v =>
+            for at in 0..cities.len() {
+                let row = row_box(mut v, s.city.highlighted(cities) == .Some(at))
+                s.city.item(mut v, cities, cities[at], row, { move e => .City(e) }) { mut v => label(mut v, cities[at]) }
+            }
+        }
+    }
+    let mentions = s.note.items()
+    let note_style = look.popup(mut v, s.note.popup, 0.0)
+    s.note.panel(mut v, ui.Box { w: .Fixed { pt: 240.0 }, style: note_style }, { move e => .Note(e) }) { mut v =>
+        s.note.rows(mut v, mentions, ui.Box { w: .Fill, pad: ui.Insets.all(5.0) }, { move e => .Note(e) }) { mut v =>
+            for at in 0..mentions.len() {
+                heading(mut v, mentions, at)
+                let row = row_box(mut v, s.note.is_highlighted(mentions, mentions[at].value))
+                s.note.item(mut v, mentions, mentions[at], row, { move e => .Note(e) }) { mut v => label(mut v, mentions[at]) }
+            }
+        }
+    }
+    s.note.ghost(mut v) { mut v => look.words(mut v, "hint", s.note.hint(), look.HINT) }
+    draw_palette(s, mut v)
+}
+
+fn listen(s: State, mut v: ui.View<Msg>) {
+    s.keys.listen(mut v, [sinew.Shortcut { keys: OPEN_PALETTE, action: "palette" }]) { move e => .Keys(e) }
+    s.palette.listen(mut v, actions()) { move e => .Palette(e) }
+}
+
+fn draw_palette(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let commands = s.palette.items(actions())
+    let style = look.popup(mut v, s.dialog, 8.0)
+    let spec = look.field(mut v)
+    let dim = look.dim(s.dialog.progress(mut v, motion.SWIFT))
+    s.dialog.backdrop(mut v, dim)
     s.dialog.content(mut v, { move e => .Dialog(e) }) { mut v =>
-        s.keys.listen(mut v, [sinew.Shortcut { keys: OPEN_PALETTE, action: "palette" }]) { move e => .Keys(e) }
-        s.palette.listen(mut v, actions()) { move e => .Palette(e) }
-        let face = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 12.0, shadow_blur: 40.0, shadow_dy: 14.0, shadow_alpha: 0.5, opacity: shown, scale: 0.97 + 0.03 * shown })
-        v.col("palette", ui.Box { w: .Fixed { pt: 380.0 }, h: .Hug, pad: ui.Insets.all(8.0), gap: 6.0, style: face }) { mut v =>
-            s.palette.text_field(mut v, "input", if s.palette.page() is .Some(_) { "Which theme?" } else { "Search commands" }, field(.Fill), actions()) { move e => .Palette(e) }
-            s.palette.rows(mut v, commands, ui.Box { w: .Fill, h: .Fixed { pt: 220.0 } }, { move e => .Palette(e) }) { mut v =>
+        listen(s, mut v)
+        v.col("palette", ui.Box { w: .Fixed { pt: 420.0 }, h: .Hug, gap: 8.0, style }) { mut v =>
+            v.row("search", look.frame(mut v)) { mut v =>
+                s.palette.text_field(mut v, "input", if s.palette.page() is .Some(_) { "Which theme?" } else { "Search commands" }, spec, actions()) { move e => .Palette(e) }
+            }
+            s.palette.rows(mut v, commands, ui.Box { w: .Fill, h: .Fixed { pt: 240.0 } }, { move e => .Palette(e) }) { mut v =>
                 for at in 0..commands.len() {
                     heading(mut v, commands, at)
                     let row = row_box(mut v, s.palette.is_highlighted(commands, commands[at].value))
                     s.palette.item(mut v, commands, commands[at], row, { move e => .Palette(e) }) { mut v =>
                         label(mut v, commands[at])
                         v.space()
-                        words(mut v, "keys", if commands[at].shortcut.is_empty() { "" } else { sinew.format_shortcut(commands[at].shortcut) }, FAINT)
+                        if !commands[at].shortcut.is_empty() { look.words(mut v, "keys", sinew.format_shortcut(commands[at].shortcut), look.MUTED, 13.0) }
                     }
                 }
             }
@@ -228,31 +228,31 @@ fn State.toggle_palette(mut s: State, move event: sinew.Popup.Event, mut cmds: u
     if change.open == .Some(true) { s.palette.open_pages([]) }
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
-        .People(event) => { let _ = s.people.on(move event, sinew.matching(team(), s.people.query(), .Contains), mut cmds) { move e => .People(e) } }
-        .City(event) => { let _ = s.city.on(move event, sinew.matching(cities(), s.city.query(), .StartsWith), mut cmds) { move e => .City(e) } }
+        .People(event) => { let _ = s.people.on(move event, found_people(s), mut cmds) { move e => .People(e) } }
+        .City(event) => { let _ = s.city.on(move event, found_cities(s), mut cmds) { move e => .City(e) } }
         .Note(event) => {
             let change = s.note.on(move event, mut cmds) { move e => .Note(e) }
-            if change.submits { s.done = "Note sent" }
+            if change.submits { s.sent = "Sent" }
         }
         .Palette(event) => {
             let change = s.palette.on(move event, actions(), mut cmds) { move e => .Palette(e) }
             if change.runs is .Some(value) {
-                s.done = "Ran $value"
+                for action in actions() { if action.value == value { s.done = "Ran \"${action.label}\"" } }
                 s.dialog.shut(mut cmds, .Action) { move e => .Dialog(e) }
             }
         }
         .Dialog(event) => s.toggle_palette(move event, mut cmds)
         .Keys(event) => {
             let pressed = s.keys.on(move event, [sinew.Shortcut { keys: OPEN_PALETTE, action: "palette" }], mut cmds) { move e => .Keys(e) }
-            for _ in pressed { s.toggle_palette(.Shortcut { id: ui.key("layers").child("page").child("palette") }, mut cmds) }
+            for _ in pressed { if sinew.Places.part_named(ui.key("palette button")) is .Some(id) { s.toggle_palette(.Shortcut { id }, mut cmds) } }
         }
     }
 }
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
-        sinew.run("Sinew search", 560.0, 460.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        sinew.run("Sinew search", 640.0, 480.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
 }

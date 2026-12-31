@@ -1,0 +1,358 @@
+namespace gallery
+
+pub struct Page {
+    name: str
+    group: str
+    about: str
+    homes: [Home; 2]
+}
+
+@derive(Copy, Eq)
+pub enum Home {
+    None
+    Ground
+    Focus
+    Moving
+    Drag
+    Values
+    Dates
+    Pictures
+    Dropdown
+    Lists
+    Search
+    Popups
+    Sheets
+    Menus
+    Scrolling
+    Watching
+}
+
+const PAGES: [Page; 77] = [
+    Page { name: "Button", group: "Buttons", about: "A press runs it. While it works, more presses do nothing.", homes: [.Ground, .None] }
+    Page { name: "Toggle", group: "Buttons", about: "A button that stays pressed.", homes: [.Ground, .None] }
+    Page { name: "ToggleGroup", group: "Buttons", about: "A few buttons that stay pressed, one at a time or several.", homes: [.Ground, .None] }
+    Page { name: "SegmentedControl", group: "Buttons", about: "One of a few views, with a mark that slides to the one you pick.", homes: [.Focus, .None] }
+    Page { name: "Toolbar", group: "Buttons", about: "Buttons and a field in one row, one Tab stop, arrow keys inside.", homes: [.Focus, .None] }
+    Page { name: "Checkbox", group: "Choices", about: "Yes or no, and the box that stands for several of them.", homes: [.Ground, .None] }
+    Page { name: "RadioGroup", group: "Choices", about: "One of a few, all of them in sight.", homes: [.Focus, .None] }
+    Page { name: "Switch", group: "Choices", about: "On or off, at once.", homes: [.Ground, .None] }
+    Page { name: "Rating", group: "Choices", about: "A score in stars, also half ones.", homes: [.Focus, .None] }
+    Page { name: "Slider", group: "Choices", about: "A number or a range, by feel.", homes: [.Moving, .None] }
+    Page { name: "Field", group: "Fields", about: "A control with its label, and what is wrong with it.", homes: [.Ground, .None] }
+    Page { name: "Label", group: "Fields", about: "The words beside a control. A press on them counts for the control.", homes: [.Ground, .Values] }
+    Page { name: "Input", group: "Fields", about: "A line of text. Escape empties it.", homes: [.Values, .None] }
+    Page { name: "NumberInput", group: "Fields", about: "A number that is typed, stepped, dragged or scrolled.", homes: [.Values, .Dates] }
+    Page { name: "PasswordInput", group: "Fields", about: "Hidden text that can be shown.", homes: [.Values, .None] }
+    Page { name: "OtpInput", group: "Fields", about: "A short code, one box for each sign. It can be pasted whole.", homes: [.Values, .None] }
+    Page { name: "TokenInput", group: "Fields", about: "Text with names in it that move and delete as one piece.", homes: [.Values, .None] }
+    Page { name: "DateInput", group: "Fields", about: "A day, typed part by part.", homes: [.Values, .None] }
+    Page { name: "TimeInput", group: "Fields", about: "A time, typed part by part.", homes: [.Values, .Dates] }
+    Page { name: "FileInput", group: "Fields", about: "Files that are picked, dropped or pasted.", homes: [.Pictures, .None] }
+    Page { name: "ColorPicker", group: "Fields", about: "A color by eye, by number or by name.", homes: [.Pictures, .Values] }
+    Page { name: "Select", group: "Lists", about: "One or several from a list that opens. Type to jump to one.", homes: [.Dropdown, .Lists] }
+    Page { name: "Combobox", group: "Lists", about: "Several from a list that you search by typing.", homes: [.Search, .None] }
+    Page { name: "Autocomplete", group: "Lists", about: "Any text, with the likely ones suggested.", homes: [.Search, .None] }
+    Page { name: "Command", group: "Lists", about: "Everything the app can do, found by typing.", homes: [.Search, .None] }
+    Page { name: "TriggerMenu", group: "Lists", about: "A list that opens inside a text when you type a sign.", homes: [.Search, .None] }
+    Page { name: "Listbox", group: "Lists", about: "A list that is always open.", homes: [.Lists, .None] }
+    Page { name: "Tree", group: "Lists", about: "Things inside other things.", homes: [.Lists, .None] }
+    Page { name: "ScrollPicker", group: "Lists", about: "A wheel that stops on one value.", homes: [.Lists, .None] }
+    Page { name: "Calendar", group: "Dates", about: "A day, or a stretch of days, by month.", homes: [.Dates, .None] }
+    Page { name: "DatePicker", group: "Dates", about: "A day that is typed or picked from a calendar.", homes: [.Dates, .None] }
+    Page { name: "Locale", group: "Dates", about: "Months, days and numbers the way each language writes them.", homes: [.Dates, .None] }
+    Page { name: "Popover", group: "Popups", about: "A small panel beside the button that opens it.", homes: [.Popups, .None] }
+    Page { name: "Tooltip", group: "Popups", about: "The name of a button that shows only a picture.", homes: [.Popups, .None] }
+    Page { name: "HoverCard", group: "Popups", about: "More about a link, while the mouse rests on it.", homes: [.Popups, .None] }
+    Page { name: "Dialog", group: "Popups", about: "A question or a form that comes before everything else.", homes: [.Popups, .Scrolling] }
+    Page { name: "AlertDialog", group: "Popups", about: "A dialog that waits for an answer.", homes: [.Popups, .None] }
+    Page { name: "Drawer", group: "Popups", about: "A panel from the edge of the window that you can drag away.", homes: [.Sheets, .None] }
+    Page { name: "Toast", group: "Popups", about: "A short message in the corner that leaves by itself.", homes: [.Sheets, .None] }
+    Page { name: "Menu", group: "Menus", about: "What can be done here, on a button or a right-click.", homes: [.Menus, .None] }
+    Page { name: "Menubar", group: "Menus", about: "The menus along the top of an app.", homes: [.Menus, .None] }
+    Page { name: "NavigationMenu", group: "Menus", about: "The links of a site, some with a panel of more.", homes: [.Menus, .None] }
+    Page { name: "Tabs", group: "Layout", about: "Pages in one place, one of them shown.", homes: [.Focus, .Scrolling] }
+    Page { name: "Accordion", group: "Layout", about: "Questions that open to show their answer.", homes: [.Focus, .None] }
+    Page { name: "Collapsible", group: "Layout", about: "One part that a button shows and hides.", homes: [.Focus, .None] }
+    Page { name: "Stepper", group: "Layout", about: "Where you are in something with several steps.", homes: [.Focus, .None] }
+    Page { name: "Pagination", group: "Layout", about: "Many results, one page at a time.", homes: [.Focus, .None] }
+    Page { name: "Carousel", group: "Layout", about: "Slides that you drag, step through, or let play.", homes: [.Sheets, .None] }
+    Page { name: "Resizable", group: "Layout", about: "Panes with a line between them that you drag.", homes: [.Moving, .None] }
+    Page { name: "ScrollArea", group: "Layout", about: "More than fits, with a bar that shows up when you need it.", homes: [.Moving, .Scrolling] }
+    Page { name: "Avatar", group: "Display", about: "A person's photo, or their letters until it is there.", homes: [.Ground, .None] }
+    Page { name: "Meter", group: "Display", about: "How much of something is used.", homes: [.Ground, .None] }
+    Page { name: "Progress", group: "Display", about: "How far along something is.", homes: [.Ground, .None] }
+    Page { name: "Timeline", group: "Display", about: "What happened, and what comes next.", homes: [.Lists, .None] }
+    Page { name: "Waterfall", group: "Display", about: "What ran when, and inside what.", homes: [.Lists, .None] }
+    Page { name: "ImageCropper", group: "Display", about: "The part of a photo that is kept.", homes: [.Pictures, .None] }
+    Page { name: "Reorder", group: "Behaviors", about: "A list whose order you change by dragging, or with Space and the arrows.", homes: [.Drag, .None] }
+    Page { name: "TreeReorder", group: "Behaviors", about: "An outline where a drag to the side moves a page into another one.", homes: [.Drag, .None] }
+    Page { name: "Transfer", group: "Behaviors", about: "Lists that hand things to each other.", homes: [.Drag, .None] }
+    Page { name: "Viewport", group: "Behaviors", about: "A plan you drag and zoom, with lines between its steps.", homes: [.Drag, .None] }
+    Page { name: "Move", group: "Behaviors", about: "Things you put anywhere, and make larger or smaller.", homes: [.Moving, .None] }
+    Page { name: "Spans", group: "Behaviors", about: "Stretches of time that you draw, move and pull longer.", homes: [.Moving, .Scrolling] }
+    Page { name: "SwipeActions", group: "Behaviors", about: "A row that you push aside to see what it can do.", homes: [.Moving, .None] }
+    Page { name: "Lasso", group: "Behaviors", about: "Things you choose by drawing around them.", homes: [.Focus, .Scrolling] }
+    Page { name: "CellRange", group: "Behaviors", about: "Cells of a table, chosen as one block.", homes: [.Focus, .Scrolling] }
+    Page { name: "Shortcuts", group: "Behaviors", about: "Keys that work anywhere in the window.", homes: [.Focus, .None] }
+    Page { name: "Virtualizer", group: "Behaviors", about: "A thousand lines, of which only the ones in sight are drawn.", homes: [.Lists, .None] }
+    Page { name: "InlineEdit", group: "Behaviors", about: "Text that turns into a field where it stands.", homes: [.Lists, .None] }
+    Page { name: "Hold", group: "Behaviors", about: "A button that asks you to keep pressing, and one that repeats while you do.", homes: [.Moving, .None] }
+    Page { name: "Drag", group: "Behaviors", about: "A thing you throw. It lands where its speed takes it.", homes: [.Moving, .None] }
+    Page { name: "Area", group: "Behaviors", about: "Two values at once, on a surface.", homes: [.Moving, .None] }
+    Page { name: "Preview", group: "Behaviors", about: "See what a choice does before you make it.", homes: [.Moving, .None] }
+    Page { name: "InputHistory", group: "Behaviors", about: "A field that remembers what you ran.", homes: [.Values, .None] }
+    Page { name: "MatchRanges", group: "Behaviors", about: "Which letters of a result match the search.", homes: [.Values, .None] }
+    Page { name: "UndoStack", group: "Behaviors", about: "Back and forth through your changes.", homes: [.Ground, .None] }
+    Page { name: "ColorScheme", group: "Behaviors", about: "Light, dark or like Windows, and how close things stand. It is still so tomorrow.", homes: [.Ground, .None] }
+    Page { name: "Agent", group: "Behaviors", about: "A log of every change, and a helper that uses the page and asks before it deletes.", homes: [.Watching, .None] }
+]
+
+fn page_named(name: str) -> Option<Page> {
+    for page in PAGES { if page.name == name { return .Some(page.clone()) } }
+    .None
+}
+
+fn draw_page(s: State, home: Home, mut v: ui.View<Msg>) needs { sinew.Places, sinew.System } {
+    match home {
+        .None => ()
+        .Ground => v.scope("ground", |move m: ground.Msg| -> Msg { .Ground(move m) }) { mut v => ground_page(s.at, s.ground, mut v) }
+        .Focus => v.scope("focus", |move m: focus.Msg| -> Msg { .Focus(move m) }) { mut v => focus_page(s.at, s.focus, mut v) }
+        .Moving => v.scope("moving", |move m: moving.Msg| -> Msg { .Moving(move m) }) { mut v => moving_page(s.at, s.moving, mut v) }
+        .Drag => v.scope("drag", |move m: drag.Msg| -> Msg { .Drag(move m) }) { mut v => drag_page(s.at, s.drag, mut v) }
+        .Values => v.scope("values", |move m: values.Msg| -> Msg { .Values(move m) }) { mut v => values_page(s.at, s.values, mut v) }
+        .Dates => v.scope("dates", |move m: dates.Msg| -> Msg { .Dates(move m) }) { mut v => dates_page(s.at, s.dates, mut v) }
+        .Pictures => v.scope("pictures", |move m: pictures.Msg| -> Msg { .Pictures(move m) }) { mut v => pictures_page(s.at, s.pictures, mut v) }
+        .Dropdown => v.scope("dropdown", |move m: dropdown.Msg| -> Msg { .Dropdown(move m) }) { mut v => dropdown_page(s.dropdown, mut v) }
+        .Lists => v.scope("lists", |move m: lists.Msg| -> Msg { .Lists(move m) }) { mut v => lists_page(s.at, s.lists, mut v) }
+        .Search => v.scope("search", |move m: search.Msg| -> Msg { .Search(move m) }) { mut v => search_page(s.at, s.search, mut v) }
+        .Popups => v.scope("popups", |move m: popups.Msg| -> Msg { .Popups(move m) }) { mut v => popups_page(s.at, s.popups, mut v) }
+        .Sheets => v.scope("sheets", |move m: sheets.Msg| -> Msg { .Sheets(move m) }) { mut v => sheets_page(s.at, s.sheets, mut v) }
+        .Menus => v.scope("menus", |move m: menus.Msg| -> Msg { .Menus(move m) }) { mut v => menus_page(s.at, s.menus, mut v) }
+        .Scrolling => v.scope("scrolling", |move m: scrolling.Msg| -> Msg { .Scrolling(move m) }) { mut v => scrolling_page(s.at, s.scrolling, mut v) }
+        .Watching => v.scope("watching", |move m: watching.Msg| -> Msg { .Watching(move m) }) { mut v => watching_page(s.watching, mut v) }
+    }
+}
+
+fn draw_above(s: State, home: Home, mut v: ui.View<Msg>) needs { sinew.Places } {
+    match home {
+        .None | .Ground | .Values => ()
+        .Focus => v.scope("focus above", |move m: focus.Msg| -> Msg { .Focus(move m) }) { mut v => focus.above(s.focus, mut v) }
+        .Moving => v.scope("moving above", |move m: moving.Msg| -> Msg { .Moving(move m) }) { mut v => moving.above(s.moving, mut v) }
+        .Drag => v.scope("drag above", |move m: drag.Msg| -> Msg { .Drag(move m) }) { mut v => drag.above(s.drag, mut v) }
+        .Dates => v.scope("dates above", |move m: dates.Msg| -> Msg { .Dates(move m) }) { mut v => dates.above(s.dates, mut v) }
+        .Pictures => v.scope("pictures above", |move m: pictures.Msg| -> Msg { .Pictures(move m) }) { mut v => pictures.above(s.pictures, mut v) }
+        .Dropdown => v.scope("dropdown above", |move m: dropdown.Msg| -> Msg { .Dropdown(move m) }) { mut v => dropdown.above(s.dropdown, mut v) }
+        .Lists => v.scope("lists above", |move m: lists.Msg| -> Msg { .Lists(move m) }) { mut v => lists.above(s.lists, mut v) }
+        .Search => v.scope("search above", |move m: search.Msg| -> Msg { .Search(move m) }) { mut v => search.above(s.search, mut v) }
+        .Popups => v.scope("popups above", |move m: popups.Msg| -> Msg { .Popups(move m) }) { mut v => popups.above(s.popups, mut v) }
+        .Sheets => v.scope("sheets above", |move m: sheets.Msg| -> Msg { .Sheets(move m) }) { mut v => sheets.above(s.sheets, mut v) }
+        .Menus => v.scope("menus above", |move m: menus.Msg| -> Msg { .Menus(move m) }) { mut v => menus.above(s.menus, mut v) }
+        .Scrolling => v.scope("scrolling above", |move m: scrolling.Msg| -> Msg { .Scrolling(move m) }) { mut v => scrolling.above(s.scrolling, mut v) }
+        .Watching => v.scope("watching above", |move m: watching.Msg| -> Msg { .Watching(move m) }) { mut v => watching.above(s.watching, mut v) }
+    }
+}
+
+fn ground_page(name: str, s: ground.State, mut v: ui.View<ground.Msg>) needs { sinew.Places, sinew.System } {
+    match name {
+        "Button" => look.example(mut v, "Press it twice, quickly") { mut v => ground.saving(s, mut v) }
+        "Toggle" => look.example(mut v, "Yesterday's note") { mut v => ground.pin(s, mut v) }
+        "ToggleGroup" => {
+            look.example(mut v, "Spacing, one at a time") { mut v => ground.spacing(s, mut v) }
+            ground.paper(s, mut v)
+        }
+        "Checkbox" => look.example(mut v, "Tell me about") { mut v => ground.topics(s, mut v) }
+        "Switch" => look.example(mut v, "Mail") { mut v => ground.weekly(s, mut v) }
+        "Field" => look.example(mut v, "Create the account without ticking the box") { mut v => ground.agreement(s, mut v) }
+        "Label" => look.example(mut v, "Press the words, not the switch") { mut v => ground.weekly(s, mut v) }
+        "Avatar" => look.example(mut v, "Profile") { mut v => ground.photo(s, mut v) }
+        "Meter" => look.example(mut v, "Storage") { mut v => ground.storage(mut v) }
+        "Progress" => look.example(mut v, "Photos for Ana") { mut v => ground.saving(s, mut v) }
+        "UndoStack" => {
+            look.example(mut v, "Change something, then undo it") { mut v => ground.topics(s, mut v) }
+            ground.weekly(s, mut v)
+            ground.steps(s, mut v)
+        }
+        _ => {
+            look.example(mut v, "Colors") { mut v => ground.colors(s, mut v) }
+            look.example(mut v, "Spacing") { mut v => ground.spacing(s, mut v) }
+            ground.paper(s, mut v)
+        }
+    }
+}
+
+fn focus_page(name: str, s: focus.State, mut v: ui.View<focus.Msg>) needs { sinew.Places } {
+    match name {
+        "SegmentedControl" => look.example(mut v, "View") { mut v => focus.view(s, mut v) }
+        "Toolbar" => look.example(mut v, "Left and right arrow move along it") { mut v => focus.bar(s, mut v) }
+        "RadioGroup" => look.example(mut v, "Plan") { mut v => focus.plan(s, mut v) }
+        "Rating" => look.example(mut v, "How was the stay?") { mut v => focus.stars(s, mut v) }
+        "Tabs" => look.example(mut v, "Ctrl with a number goes to a page") { mut v => focus.pages(s, mut v) }
+        "Accordion" => look.example(mut v, "Questions") { mut v => focus.questions(s, mut v) }
+        "Collapsible" => look.example(mut v, "Your trip") { mut v => focus.more(s, mut v) }
+        "Stepper" => look.example(mut v, "Checkout") { mut v => focus.steps(s, mut v) }
+        "Pagination" => look.example(mut v, "Results") { mut v => focus.results(s, mut v) }
+        "Lasso" => look.example(mut v, "Draw around the trees, then press Delete") { mut v => focus.board(s, mut v) }
+        "CellRange" => look.example(mut v, "Drag over cells, or hold Shift with the arrows") { mut v => focus.sheet(s, mut v) }
+        _ => look.example(mut v, "Press Ctrl and a number") { mut v => focus.keys(s, mut v) }
+    }
+}
+
+fn moving_page(name: str, s: moving.State, mut v: ui.View<moving.Msg>) needs { sinew.Places } {
+    match name {
+        "Slider" => {
+            look.example(mut v, "Volume") { mut v => moving.volume(s, mut v) }
+            look.example(mut v, "Price, from and to") { mut v => moving.price(s, mut v) }
+        }
+        "Resizable" => look.example(mut v, "Drag the lines. Pull the first one far to the left to close the mail") { mut v => moving.panes(s, mut v) }
+        "ScrollArea" => look.example(mut v, "Notes from the island") { mut v => moving.notes_box(s, mut v) }
+        "Move" => look.example(mut v, "Drag a card, the photo or one of its corners") { mut v => moving.board_box(s, mut v) }
+        "Spans" => look.example(mut v, "Drag on an empty stretch, on a task, or on its edge") { mut v => moving.plan(s, mut v) }
+        "SwipeActions" => look.example(mut v, "Push a mail to the side, or all the way") { mut v => moving.mail_box(s, mut v) }
+        "Hold" => {
+            look.example(mut v, "This week") { mut v => moving.clear(s, mut v) }
+            moving.plan(s, mut v)
+            look.example(mut v, "Guests") { mut v => moving.guests(s, mut v) }
+        }
+        "Drag" => look.example(mut v, "Throw the puck") { mut v => moving.rail(s, mut v) }
+        "Area" => look.example(mut v, "Lamp") { mut v => moving.lamp(s, mut v) }
+        _ => look.example(mut v, "Hold a size and slide along, or use the arrows and Escape") { mut v => moving.fonts(s, mut v) }
+    }
+}
+
+fn drag_page(name: str, s: drag.State, mut v: ui.View<drag.Msg>) needs { sinew.Places } {
+    match name {
+        "Reorder" => look.example(mut v, "Next up") { mut v => drag.queue(s, mut v) }
+        "TreeReorder" => look.example(mut v, "Pages") { mut v => drag.outline(s, mut v) }
+        "Transfer" => look.example(mut v, "This week, two at a time in the middle") { mut v => drag.board(s, mut v) }
+        _ => look.example(mut v, "When an order comes in") { mut v => drag.flow(s, mut v) }
+    }
+}
+
+fn values_page(name: str, s: values.State, mut v: ui.View<values.Msg>) needs { sinew.Places } {
+    match name {
+        "Label" => look.example(mut v, "Press the word above the field") { mut v => values.name(s, mut v) }
+        "Input" => values.name(s, mut v)
+        "NumberInput" => look.example(mut v, "Drag the word, or scroll over the field") { mut v => values.price(s, mut v) }
+        "PasswordInput" => values.password(s, mut v)
+        "OtpInput" => values.code(s, mut v)
+        "TokenInput" => look.example(mut v, "Press Backspace after a name") { mut v => values.note(s, mut v) }
+        "DateInput" => look.example(mut v, "A day before today is refused") { mut v => values.day(s, mut v) }
+        "TimeInput" => values.hour(s, mut v)
+        "InputHistory" => look.example(mut v, "Run a few, then press Up") { mut v => values.command(s, mut v) }
+        "MatchRanges" => values.find(s, mut v)
+        _ => look.example(mut v, "Typed") { mut v => values.swatch(s, mut v) }
+    }
+}
+
+fn dates_page(name: str, s: dates.State, mut v: ui.View<dates.Msg>) needs { sinew.Places } {
+    dates.facing(s, mut v) { mut v =>
+        match name {
+            "NumberInput" => dates.price_field(s, mut v)
+            "TimeInput" => dates.meeting_field(s, mut v)
+            "Calendar" => {
+                look.example(mut v, "A visit, on a weekday") { mut v => dates.visit(s, mut v) }
+                look.example(mut v, "A stay of 2 to 15 days") { mut v => dates.stay(s, mut v) }
+            }
+            "DatePicker" => {
+                dates.day_field(s, mut v)
+                dates.trip_field(s, mut v)
+            }
+            _ => {
+                dates.tongues(s, mut v)
+                dates.visit(s, mut v)
+                dates.day_field(s, mut v)
+                dates.price_field(s, mut v)
+            }
+        }
+    }
+}
+
+fn pictures_page(name: str, s: pictures.State, mut v: ui.View<pictures.Msg>) needs { sinew.Places } {
+    match name {
+        "FileInput" => {
+            look.example(mut v, "Photos") { mut v => pictures.photos(s, mut v) }
+            look.example(mut v, "One file, a new one replaces it") { mut v => pictures.resume(s, mut v) }
+            look.example(mut v, "A folder with all that is in it") { mut v => pictures.folder(s, mut v) }
+            look.example(mut v, "Files pasted here join the photos") { mut v => pictures.message(s, mut v) }
+        }
+        "ColorPicker" => pictures.colors(s, mut v)
+        _ => pictures.crop(s, mut v)
+    }
+}
+
+fn dropdown_page(s: dropdown.State, mut v: ui.View<dropdown.Msg>) needs { sinew.Places } {
+    dropdown.fields(s, mut v)
+}
+
+fn lists_page(name: str, s: lists.State, mut v: ui.View<lists.Msg>) needs { sinew.Places } {
+    match name {
+        "Select" => look.example(mut v, "With a search field") { mut v => lists.food(s, mut v) }
+        "Listbox" => look.example(mut v, "Months") { mut v => lists.months(s, mut v) }
+        "Tree" => look.example(mut v, "Files to copy") { mut v => lists.files(s, mut v) }
+        "ScrollPicker" => look.example(mut v, "Wake up at") { mut v => s.below.wheel(mut v) }
+        "Timeline" => look.example(mut v, "Your parcel") { mut v => s.below.steps(mut v) }
+        "Waterfall" => look.example(mut v, "Opening the page") { mut v => s.below.waterfall(mut v) }
+        "Virtualizer" => look.example(mut v, "Log") { mut v => s.below.log_lines(mut v) }
+        _ => look.example(mut v, "Guests. Double-click a name, or press Enter on it") { mut v => s.below.people(mut v) }
+    }
+}
+
+fn search_page(name: str, s: search.State, mut v: ui.View<search.Msg>) needs { sinew.Places } {
+    match name {
+        "Combobox" => look.example(mut v, "People") { mut v => search.people(s, mut v) }
+        "Autocomplete" => look.example(mut v, "City") { mut v => search.city(s, mut v) }
+        "Command" => search.palette(s, mut v)
+        _ => look.example(mut v, "Type @ for people, or / at the start for commands") { mut v => search.note(s, mut v) }
+    }
+}
+
+fn popups_page(name: str, s: popups.State, mut v: ui.View<popups.Msg>) needs { sinew.Places } {
+    match name {
+        "Popover" => look.example(mut v, "Open it, then open the one inside") { mut v => popups.share(s, mut v) }
+        "Tooltip" => look.example(mut v, "Rest on one, then move to the next") { mut v => popups.tools(s, mut v) }
+        "HoverCard" => look.example(mut v, "Rest on the name") { mut v => popups.author(s, mut v) }
+        "Dialog" => look.example(mut v, "Change the name, then press Escape") { mut v => popups.rename(s, mut v) }
+        _ => look.example(mut v, "A press beside it doesn't close it") { mut v => popups.remove(s, mut v) }
+    }
+}
+
+fn sheets_page(name: str, s: sheets.State, mut v: ui.View<sheets.Msg>) needs { sinew.Places } {
+    match name {
+        "Drawer" => sheets.sheets(s, mut v)
+        "Toast" => look.example(mut v, "Rest on the messages to keep them") { mut v => sheets.messages(s, mut v) }
+        _ => look.example(mut v, "Trips") { mut v => sheets.carousel(s, mut v) }
+    }
+}
+
+fn menus_page(name: str, s: menus.State, mut v: ui.View<menus.Msg>) needs { sinew.Places } {
+    match name {
+        "Menu" => {
+            look.example(mut v, "Press it, or Ctrl+E") { mut v => menus.file(s, mut v) }
+            look.example(mut v, "Right-click a file") { mut v => menus.files(s, mut v) }
+            menus.last(s, mut v)
+        }
+        "Menubar" => {
+            look.example(mut v, "With one open, the arrows move to the next") { mut v => menus.bar(s, mut v) }
+            menus.last(s, mut v)
+        }
+        _ => {
+            menus.site(s, mut v)
+            menus.last(s, mut v)
+        }
+    }
+}
+
+fn scrolling_page(name: str, s: scrolling.State, mut v: ui.View<scrolling.Msg>) needs { sinew.Places } {
+    match name {
+        "Dialog" => look.example(mut v, "One that is taller than the window") { mut v => scrolling.read(s, mut v) }
+        "Tabs" => look.example(mut v, "More than fit") { mut v => scrolling.months(s, mut v) }
+        "ScrollArea" => look.example(mut v, "Send to") { mut v => scrolling.countries(s, mut v) }
+        "Spans" => look.example(mut v, "One long day. Drag a task to the edge") { mut v => scrolling.plan(s, mut v) }
+        "Lasso" => look.example(mut v, "It scrolls along while you draw") { mut v => scrolling.photos(s, mut v) }
+        _ => look.example(mut v, "Drag past the edge") { mut v => scrolling.sheet(s, mut v) }
+    }
+}
+
+fn watching_page(s: watching.State, mut v: ui.View<watching.Msg>) needs { sinew.Places } {
+    watching.account_row(s, mut v)
+}

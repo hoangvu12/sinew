@@ -1,6 +1,6 @@
 namespace watching
 
-enum Msg {
+pub enum Msg {
     Wifi(sinew.Switch.Event)
     Volume(sinew.Slider.Event)
     Region(sinew.Select.Event)
@@ -14,7 +14,7 @@ enum Msg {
     Heard(sinew.WindowEvent)
 }
 
-struct State {
+pub struct State {
     wifi: sinew.Switch = sinew.Switch {}
     volume: sinew.Slider
     area: sinew.Select
@@ -26,17 +26,9 @@ struct State {
     log: Vec<str> = []
 }
 
-const TEXT: u32 = 0xededef
-const MUTED: u32 = 0x8b8b93
-const LINE: u32 = 0x2e2e33
-const RAISED: u32 = 0x1a1a1d
-const ACCENT: u32 = 0x5b8cff
+fn regions() -> Vec<sinew.Item> { look.items(["Europe", "Asia", "America"]) }
 
-fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
-
-fn regions() -> Vec<sinew.Item> { [sinew.Item { value: name.clone(), label: name.clone() } for name in ["Europe", "Asia", "America"]] }
-
-fn start() -> State {
+pub fn start() -> State {
     let area = sinew.Select.new("region")
     area.selection.values = ["Europe"]
     let volume = sinew.Slider.new("volume", [50.0])
@@ -46,81 +38,88 @@ fn start() -> State {
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 28.0, style: v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0) }) }) { mut v =>
-            v.col("settings", ui.Box { w: .Fixed { pt: 280.0 }, gap: 16.0 }) { mut v =>
-                controls(s, mut v)
-            }
-            v.col("side", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
-                v.row("buttons", ui.Box { gap: 8.0 }) { mut v =>
-                    button(mut v, "help", "Ask an agent", .Help)
-                    button(mut v, "undo", "Undo", .Undo)
-                    button(mut v, "take back", "Undo the agent", .TakeBack)
-                }
-                if !s.question.is_empty() { question(s, mut v) }
-                for at in 0..s.log.len() { v.text("$at", s.log[at], words(mut v, if at + 1 == s.log.len() { TEXT } else { MUTED }, 13.0)) }
-            }
+        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 36.0, style: look.page(mut v) }) { mut v => account(s, mut v) }
+        above(s, mut v)
+    }
+}
+
+pub fn account_row(s: State, mut v: ui.View<Msg>) needs { sinew.Places } { v.row("account", ui.Box { w: .Fill, h: .Hug, gap: 24.0 }) { mut v => account(s, mut v) } }
+
+fn account(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.col("settings", ui.Box { w: .Fixed { pt: 240.0 }, gap: 18.0 }) { mut v => controls(s, mut v) }
+    v.col("side", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>
+        v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+            button(mut v, "help", "Ask an agent", .Help)
+            button(mut v, "undo", "Undo", .Undo)
+            button(mut v, "take back", "Undo the agent", .TakeBack)
         }
-        list(s, mut v)
+        if !s.question.is_empty() { question(s, mut v) }
+        if s.log.is_empty() { look.words(mut v, "nothing", "Nothing has changed yet", look.MUTED) }
+        for at in 0..s.log.len() { look.paragraph(mut v, "$at", s.log[at], if at + 1 == s.log.len() { look.TEXT } else { look.MUTED }) }
     }
 }
 
 fn controls(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     setting(mut v, "Wi-Fi") { mut v =>
-        let track = v.style(ui.Style { bg: color(if s.wifi.checked { ACCENT } else { LINE }), radius: 10.0, pad: ui.Insets.all(2.0) })
-        v.row("switch", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 20.0 }, justify: if s.wifi.checked { .End } else { .Start }, style: track }) { mut v =>
-            v.rect("knob", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: v.style(ui.Style { bg: color(TEXT), radius: 8.0 }) })
-        }
+        look.switch(mut v, "switch", s.wifi.checked)
         s.wifi.part(mut v) { move event => .Wifi(event) }
         v.describe_label("Wi-Fi")
     }
     setting(mut v, "Volume") { mut v => slider(s, mut v) }
     setting(mut v, "Region") { mut v =>
-        v.row("select", ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, style: face(mut v) }) { mut v =>
-            v.text("value", std.text.join(s.area.labels(regions()), ", "), words(mut v, TEXT, 14.0))
+        let face = v.style(ui.Style { bg: look.color(look.SURFACE), hover_bg: look.color(look.BUTTON), border: look.color(look.EDGE), border_w: 1.0, radius: 8.0, pad: look.sides(12.0), focus_for: v.scope_id().child("select") })
+        v.row("select", ui.Box { w: .Fill, h: .Fixed { pt: look.HEIGHT + 2.0 }, align: .Center, style: face }) { mut v =>
+            look.paragraph(mut v, "value", std.text.join(s.area.labels(regions()), ", "))
+            look.chevron(mut v, .Bottom)
         }
         s.area.trigger(mut v) { move event => .Region(event) }
         v.describe_label("Region")
     }
-    let spec = ui.FieldSpec { w: .Fill, h: .Fixed { pt: 34.0 }, style: face(mut v) }
-    setting(mut v, "Name") { mut v => s.name.text_field(mut v, "field", "Name", spec) { move event => .Name(event) } }
-    setting(mut v, "Password") { mut v => s.password.text_field(mut v, "field", "Password", spec) { move event => .Password(event) } }
+    setting(mut v, "Name") { mut v =>
+        let spec = look.field(mut v)
+        v.row("frame", look.frame(mut v)) { mut v => s.name.text_field(mut v, "field", "Name", spec) { move event => .Name(event) } }
+    }
+    setting(mut v, "Password") { mut v =>
+        let spec = look.field(mut v)
+        v.row("frame", look.frame(mut v)) { mut v => s.password.text_field(mut v, "field", "Password", spec) { move event => .Password(event) } }
+    }
     button(mut v, "delete", if s.is_deleted { "Account deleted" } else { "Delete account" }, .Delete)
     sinew.agent_mark(v, sinew.AgentMark { confirm: "Deletes your account for good" })
 }
 
 fn setting(mut v: ui.View<Msg>, title: str, body: (mut ui.View<Msg>) -> ()) -> () {
-    v.col(title, ui.Box { w: .Fill, gap: 6.0 }) { mut v =>
-        v.text("title", title, words(mut v, MUTED, 13.0))
+    v.col(title, ui.Box { w: .Fill, gap: 7.0 }) { mut v =>
+        look.words(mut v, "title", title, look.MUTED, 13.0)
         body(mut v)
     }
 }
 
 fn slider(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    s.volume.control(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 20.0 }, justify: .Center }, { move event => .Volume(event) }) { mut v =>
-        let line = v.style(ui.Style { bg: color(LINE), radius: 2.0 })
+    let (line, filled) = (look.bar(mut v, look.LINE), look.bar(mut v, look.ACCENT))
+    s.volume.control(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, justify: .Center }, { move event => .Volume(event) }) { mut v =>
         s.volume.track(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 4.0 }, style: line }) { mut v =>
-            s.volume.thumb(mut v, 0, ui.Size { w: 18.0, h: 18.0 }, "Volume", { move event => .Volume(event) }) { mut v =>
-                v.rect("knob", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: color(TEXT), radius: 9.0 }) })
-            }
+            s.volume.indicator(mut v, filled)
+            s.volume.thumb(mut v, 0, ui.Size { w: 18.0, h: 18.0 }, "Volume", { move event => .Volume(event) }) { mut v => look.knob(mut v) }
         }
     }
 }
 
-fn list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
-    let surface = v.style(ui.Style { bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 10.0 })
-    s.area.content(mut v, regions(), ui.Box { w: .Fixed { pt: s.area.popup.anchor_width() }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Region(event) }) { mut v =>
+pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    let surface = look.popup(mut v, s.area.popup)
+    s.area.content(mut v, regions(), ui.Box { w: .Fixed { pt: s.area.popup.anchor_width() }, style: surface }, { move event => .Region(event) }) { mut v =>
         for item in regions() {
-            let row = v.style(ui.Style { bg: if s.area.list.is_highlighted(regions(), item.value) { color(0x2b2b30) } else { .None }, radius: 6.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 } })
-            s.area.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => .Region(event) }) { mut v =>
-                v.text("label", item.label, words(mut v, TEXT, 14.0))
+            let row = v.style(ui.Style { bg: if s.area.list.is_highlighted(regions(), item.value) { look.color(look.LIT) } else { .None }, radius: 6.0, pad: look.sides(10.0) })
+            s.area.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: look.HEIGHT }, align: .Center, style: row }, { move event => .Region(event) }) { mut v =>
+                look.paragraph(mut v, "label", item.label)
+                look.mark(mut v, if s.area.selection.contains(item.value) { .Checked } else { .Unchecked })
             }
         }
     }
 }
 
 fn question(s: State, mut v: ui.View<Msg>) {
-    v.col("question", ui.Box { w: .Fill, gap: 10.0, style: v.style(ui.Style { bg: color(RAISED), border: color(ACCENT), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(12.0) }) }) { mut v =>
-        v.text("words", s.question, words(mut v, TEXT, 14.0))
+    v.col("question", ui.Box { w: .Fill, gap: 12.0, style: v.style(ui.Style { bg: look.color(look.SURFACE), border: look.color(look.ACCENT), border_w: 1.0, radius: 10.0, pad: ui.Insets.all(14.0) }) }) { mut v =>
+        look.paragraph(mut v, "words", s.question)
         v.row("answers", ui.Box { gap: 8.0 }) { mut v =>
             button(mut v, "allow", "Allow", .Answer { is_allowed: true })
             button(mut v, "refuse", "Refuse", .Answer { is_allowed: false })
@@ -129,16 +128,8 @@ fn question(s: State, mut v: ui.View<Msg>) {
 }
 
 fn button(mut v: ui.View<Msg>, name: str, text: str, move pressed: Msg) {
-    v.row(name, ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: face(mut v) }) { mut v => v.text("label", text, words(mut v, TEXT, 14.0)) }
+    look.button(mut v, name, text)
     v.on_click(move pressed)
-}
-
-fn face(mut v: ui.View<Msg>) -> ui.StyleId {
-    v.style(ui.Style { bg: color(RAISED), hover_bg: color(0x222226), border: color(LINE), border_w: 1.0, radius: 8.0, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 } })
-}
-
-fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
-    v.style(ui.Style { color: color(ink), font: ui.Font { size_pt } })
 }
 
 fn help_steps() -> Vec<sinew.AgentStep> {
@@ -151,7 +142,7 @@ fn help_steps() -> Vec<sinew.AgentStep> {
     ]
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Wifi(event) => { let _ = s.wifi.on(event) }
         .Volume(event) => { let _ = s.volume.on(move event, mut cmds) }
@@ -170,6 +161,13 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
     }
 }
 
+const LINES: u64 = 10
+
+fn State.say(mut s: State, move line: str) {
+    if s.log.len() == LINES { s.log = s.log[1..].to_vec() }
+    s.log.push(move line)
+}
+
 fn State.hear(mut s: State, move event: sinew.WindowEvent) needs { sinew.Places } {
     let _ = s.history.hear(event)
     match move event {
@@ -179,20 +177,20 @@ fn State.hear(mut s: State, move event: sinew.WindowEvent) needs { sinew.Places 
                 .Programmatic => "The app"
                 _ => "You"
             }
-            s.log.push("$who: ${change.label}, ${change.previous} → ${change.value}")
+            s.say("$who: ${change.label}, ${change.previous} → ${change.value}")
         }
         .Asked(action) => {
             if action.confirm.is_empty() { sinew.answer_agent(true) } else { s.question = "An agent wants to press ${action.label}. ${action.confirm}." }
         }
-        .Acted { result, .. } => s.log.push(if result.error is .Some(error) { error.message.clone() } else { "Done." })
+        .Acted { result, .. } => s.say(if result.error is .Some(error) { error.message.clone() } else { "Done." })
     }
 }
 
-fn heard(move event: sinew.WindowEvent) -> Option<Msg> { .Some(.Heard(event)) }
+pub fn heard(move event: sinew.WindowEvent) -> Option<Msg> { .Some(.Heard(event)) }
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, sinew.Places.Live } {
         sinew.ask_before_agents()
-        sinew.run_watched("Sinew watching", 820.0, 480.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) { move event => heard(move event) }
+        sinew.run_watched("Sinew watching", 860.0, 520.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) }) { move event => heard(move event) }
     }
 }
