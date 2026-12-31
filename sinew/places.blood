@@ -46,9 +46,6 @@ pub service Places {
     /// Whether focus is on this part or on one inside it.
     fn holds_focus(id: ui.Id) -> bool
     fn note_focus_path(path: Vec<ui.Id>)
-    /// Has the mouse look like `cursor` over this part, and while it drags from there.
-    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor)
-    fn cursor_of(id: ui.Id) -> ui.PointerCursor
     /// Remembers which part goes by `name`, for a control whose parts the app draws anywhere.
     fn name_part(name: ui.Id, part: ui.Id)
     fn part_named(name: ui.Id) -> Option<ui.Id>
@@ -308,7 +305,6 @@ priv struct Place {
     is_asked: bool = true
     name: Option<ui.Id> = .None
     pass_over: PassOver = .Never
-    cursor: ui.PointerCursor = .Default
 }
 
 @derive(Copy)
@@ -534,15 +530,6 @@ pub layer Places.Live: Places, System, Files {
             k.focus_path = path.clone()
             k.has_changed = true
         }
-    }
-    fn show_cursor(id: ui.Id, cursor: ui.PointerCursor) {
-        known.with { mut k =>
-            let place = k.places.lookup(id) ?? Place {}
-            k.places.insert(id, Place { is_asked: true, cursor, ..place })
-        }
-    }
-    fn cursor_of(id: ui.Id) -> ui.PointerCursor {
-        known.with { mut k => (k.places.lookup(id) ?? Place {}).cursor }
     }
     fn name_part(name: ui.Id, part: ui.Id) {
         known.with { mut k =>
@@ -977,10 +964,6 @@ priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     true
 }
 
-priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places } {
-    Places.cursor_of(scene.hovered())
-}
-
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let before = Places.followed_focus()
     if scene.eph.pointer_focus || scene.focused() == before || scene.focused() == Places.moving_to() || !is_past(mut scene) { return false }
@@ -1175,7 +1158,6 @@ priv fn look<WinId: std.Eq, Msg: std.Clone + std.Storable>(mut runner: ui.app.Ru
             let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
             let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
         }
-        let _ = window.sh.set_cursor(cursor_now(window.session.scene))
         let will_draw = window.session.has_work()
         let _ = window.sh.a11y_announce(Places.take_announcement(.Polite), true)
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)

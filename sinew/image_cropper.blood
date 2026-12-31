@@ -191,10 +191,10 @@ pub fn ImageCropper.handle<Msg>(c: ImageCropper, mut v: ui.View<Msg>, handle: Re
         let text = "${crop.width} by ${crop.height} pixels"
         if handle is .N | .S {
             c.describe_part(mut v, label, text, crop.height.to_f64(), least.h, shown.h)
-            Places.show_cursor(last_part(v), .ResizeNS)
+            v.cursor(.ResizeNS)
         } else {
             c.describe_part(mut v, label, text, crop.width.to_f64(), least.w, shown.w)
-            if handle is .E | .W { Places.show_cursor(last_part(v), .ResizeEW) }
+            if handle is .E | .W { v.cursor(.ResizeEW) }
         }
         v.on_input { move input => if c.wants(input) { .Send(wrap(.Handle { handle, input })) } else { .Pass } }
     }

@@ -170,7 +170,7 @@ priv fn PanelsPage.snapshot(mut p: PanelsPage, scene: ui.Scene<PanelsMsg>) -> st
             if group.is_dragging(index) { dragging.push(name) }
         }
     }
-    let cursor = match cursor_now(scene) {
+    let cursor = match scene.cursor() {
         .ResizeEW => "ew"
         .ResizeNS => "ns"
         _ => "-"

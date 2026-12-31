@@ -155,7 +155,7 @@ pub fn Resizable.group<Msg>(r: Resizable, mut v: ui.View<Msg>, box: ui.Box, wrap
             placed(mut v, "near$index", r.near_handle(index - 1, place, is_rtl)) { mut v =>
                 v.rect("handle", ui.Box.fill())
                 Places.pass_over(last_part(v), .Always)
-                Places.show_cursor(last_part(v), if r.orientation is .Vertical { .ResizeNS } else { .ResizeEW })
+                v.cursor(if r.orientation is .Vertical { .ResizeNS } else { .ResizeEW })
                 v.on_input { move input =>
                     if r.drag.wants(input) || input.kind is .Move | .Leave { .Send(wrap(.Mouse { input, is_rtl })) } else { .Pass }
                 }
