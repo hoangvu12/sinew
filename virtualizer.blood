@@ -19,6 +19,8 @@ pub enum Virtualizer.Event {
     Wheel { dy: f32, is_precise: bool }
     Key { key: ui.KeyIn }
     Glide { turn: u64 }
+    /// The rows end near the last one, before anyone scrolled.
+    Shown
 }
 
 /// A list or a log that can be very long: only the rows in view are drawn. Rows can have any height.
@@ -94,6 +96,7 @@ pub fn Virtualizer.on<Msg>(mut r: Virtualizer, event: Virtualizer.Event, keys: [
             r.glide = if glide.done() { .None } else { .Some(glide) }
             r.move_by(keys, from, glide.value().to_f32() - before)
         }
+        .Shown => ()
     }
     r.is_near_end(keys)
 }
@@ -166,6 +169,11 @@ pub fn Virtualizer.rows<Msg>(r: Virtualizer, mut v: ui.View<Msg>, keys: [str], f
     v.list(r.name, frame, ui.ListAt { first, end, anchor: shown.at, top: shown.top, sticky, count: keys.len }) { mut v => body(mut v, move drawn) }
     Places.name_part(ui.key(r.name), list)
     r.listen(mut v, keys, before, wrap)
+    if r.wants_more(keys) {
+        let key: ui.KeyIn = .Hotkey { id: (list.child("shown").bits & 0x7fff_ffff).to_u32() }
+        v.key(key, ui.Mods {}, wrap(.Shown))
+        Places.wake(key)
+    }
 }
 
 priv fn Virtualizer.kept(r: Virtualizer, keys: [str], first: u64, end: u64) -> Option<u64> {
@@ -293,10 +301,17 @@ priv fn Virtualizer.hidden_edge(r: Virtualizer, keys: [str], shown: VirtualTop, 
 }
 
 priv fn Virtualizer.is_near_end(mut r: Virtualizer, keys: [str]) -> bool needs { Places } {
-    let end = r.end_of_view(keys, r.shown(keys), r.view())
-    if end + r.end_threshold < keys.len || r.asked_for == .Some(keys.len) { return false }
-    r.asked_for = .Some(keys.len)
-    true
+    let is_near = r.ends_near(keys)
+    if is_near { r.asked_for = .Some(keys.len) }
+    is_near
+}
+
+priv fn Virtualizer.wants_more(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    !keys.is_empty() && !r.sticks_to_bottom && Places.of(r.list()) is .Some(_) && r.ends_near(keys)
+}
+
+priv fn Virtualizer.ends_near(r: Virtualizer, keys: [str]) -> bool needs { Places } {
+    r.end_of_view(keys, r.shown(keys), r.view()) + r.end_threshold >= keys.len && r.asked_for != .Some(keys.len)
 }
 
 priv fn Virtualizer.settle(mut r: Virtualizer, keys: [str]) -> VirtualTop needs { Places } {
