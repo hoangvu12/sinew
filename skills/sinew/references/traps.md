@@ -28,7 +28,7 @@ Find the symptom, take the cure.
 | A button of a table, toolbar or radio group moves the wrong one | Two groups share a name. Put the row's id in it |
 | Tab doesn't reach something in a test | It is still fading in. Wait 500 ms first |
 | Focus is lost after a row is removed | `sinew.recover_focus(v, [...])` after drawing the row, with the parts to go to |
-| A toggle in a grid flips twice | The press and the click both arrive. See [create-component.md](create-component.md) |
+| A grid cell reacts to Enter and not to the mouse | The mouse comes as `GridFocus.Event.Pressed`, not as `v.on_click`. See [create-component.md](create-component.md) |
 | Dialog: Enter destroys something | An alert dialog starts on its first `close` part. Draw the safe answer first |
 | A press outside should not close it | `dismissible: false`. `change.refused` tells you that the person tried |
 | Tabs or steps show nothing after one was removed | `Tabs.check`, `Stepper.check` after changing the list |
@@ -37,6 +37,6 @@ Find the symptom, take the cure.
 
 ## It isn't possible yet
 
-In Blood 0.0.28, with or without Sinew: a text field of several lines, selecting text by dragging, a second window, Arabic and Hebrew words drawn the right way on Windows. In Sinew: Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
+In Blood 0.0.28, with or without Sinew: a text field of several lines, selecting text by dragging, a second window, a smallest size for the window of `sinew.run`, Arabic and Hebrew words drawn the right way on Windows. In Sinew: Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
 
 The full list is "Not solved yet" in Sinew's `docs/design.md`. Tell the user before you build around one of these.

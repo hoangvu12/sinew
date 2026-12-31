@@ -13,11 +13,12 @@ An agent uses a window through what its controls tell a screen reader. Sinew's o
 
 ## Prove it with a test
 
-The third test in [starter/starter_tests.blood](../starter/starter_tests.blood) is the pattern: `sinew.observe()` first, then compare the labels of `agent_snapshot()`, then do the window's main task with `agent_act` and look at the state.
+The last test in [starter/starter_tests.blood](../starter/starter_tests.blood) is the pattern: `sinew.observe()` first, then compare the labels of `agent_snapshot()`, then do the window's main task with `agent_act` and look at the state.
 
 - `ref` is a label ("Title"), a label in a section ("Email > Digest"), or the `ref` of a snapshot.
 - `action` is `press`, `setValue`, `setChecked`, `setOpen` or `expect`. A control's `actions` in the snapshot say which it takes.
 - An agent's steps take time, as a person's do: put `.Wait { time: std.time.seconds(2) }` before the asserts.
+- When a step is refused, `sinew.take_events()` holds an `Acted` whose `result.error` says why. Assert on it, as the starter does.
 
 ## Give your app an agent
 

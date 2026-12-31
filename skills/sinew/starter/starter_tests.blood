@@ -35,6 +35,22 @@ test "a book without a title is refused, and a removed one comes back" {
     }
 }
 
+test "the whole list goes only after a yes, and comes back in order" {
+    provide { sinew.Places.Live } {
+        let window = sinew.test_window<State, Msg>(start(), 760.0, 520.0)
+        play(mut window, [.Press { id: form_part("title") }, .Type { text: "Emma" }, .Key { name: "Enter" }, .Type { text: "Walden" }, .Key { name: "Enter" }])?
+        let ask = page().child("bar").child("clear")
+        let answers = sinew.popup_content_id(window.page.clear).child("card").child("answers")
+        play(mut window, [.Press { id: ask }, .Press { id: answers.child("keep") }])?
+        assert window.page.books.len() == 2
+        play(mut window, [.Press { id: ask }, .Press { id: answers.child("clear") }])?
+        assert window.page.books.is_empty()
+        play(mut window, [.Wait { time: std.time.millis(500) }, .Key { name: "F6" }, .Key { name: "Tab" }, .Key { name: "Enter" }])?
+        let titles: Vec<str> = [book.title.clone() for book in window.page.books]
+        assert titles == ["Emma", "Walden"]
+    }
+}
+
 test "removing by keyboard goes on to the next book, and then to the title" {
     provide { sinew.Places.Live } {
         let window = sinew.test_window<State, Msg>(start(), 760.0, 520.0)
@@ -62,6 +78,9 @@ test "an agent finds every control by name" {
             sinew.AgentStep { ref: "Add", action: "press" }
         ])
         play(mut window, [.Wait { time: std.time.seconds(2) }])?
+        for event in sinew.take_events() {
+            if event is .Acted { result, .. } && result.error is .Some(error) { std.test.assert_msg(false, error.message) }
+        }
         assert window.page.books == [Book { id: 0, title: "Emma", shelf: "To read", color: "Green" }]
     }
 }

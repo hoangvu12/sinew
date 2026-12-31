@@ -72,6 +72,8 @@ The starter's shape holds for every window:
 
 The parts of a control and their order: `trigger` goes on a part of the page, `content` draws the popup among the layers, `item` draws each row directly in it.
 
+**A table whose rows open.** Draw each row in `v.scroll` as two parts side by side: the cells, in one part with `v.on_click(.Open { id })` and a name that says the whole row, and its buttons. Never a button inside the pressable part. For one Tab stop and arrow keys, make both `RovingFocus.item`s of one group with `Orientation.Spatial`.
+
 **One popup for a whole table.** A dialog that edits a row is one `Popup` in the state, plus which row it is for and a draft of its fields. Open it with `popup.open(...)` from the row's message, fill the draft there, and write the draft back only when the person saves. Don't make a popup per row.
 
 ## 3. Changes
@@ -87,7 +89,8 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 - `Field.new("Title")` holds a field's name and its problem. `field.control(mut v)` after drawing a control gives it both.
 - `field.check(text)` notes what is wrong, empty when nothing is. `field.submit()` shows it and says whether to go on. `field.error()` is what to draw now, so a problem isn't shown while the person still types for the first time.
 - Enter in an `Input` needs `v.on_key(.Enter, ui.Mods {}, .Add)` after `text_field`.
-- After a refused submit, focus the first field that is wrong. After an accepted one, focus where the person goes on.
+- Check every field on its own, so that one problem doesn't hide another.
+- After a refused submit, focus the first field that is wrong: `input.focus(mut cmds)`, or `cmds.focus(<id>)` for a part without `focus`, like a `Select`'s trigger. Ids inside a dialog start at `sinew.popup_content_id(s.dialog)`. After an accepted one, focus where the person goes on.
 - Work that takes a while: `Button.on` returns `.Some` when it really has to start, then `start` and `finish` around it. `popups` does it, with the dialog that waits.
 
 ## 5. Drawing
@@ -109,7 +112,7 @@ These need `sinew.windows` (see SKILL.md, Set up):
 - The person's language for dates and numbers: `sinew.windows.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
 - The file window and dropped files: `sinew.windows.LiveFiles` and Blood's `ui.desktop`. `pictures` does it.
 
-Without the package a `Locale` is English and the app picks its own colors.
+Without the package a `Locale` is American English and the app picks its own colors. For another order of the date, set the fields of `sinew.Locale` yourself, like `numeric_date: "dd/MM/yyyy"`.
 
 `Calendar` and `DatePicker` need today's date from you. Read the clock once in `main` and hand it to `start`, as `values` does; then a test can pass a fixed day.
 

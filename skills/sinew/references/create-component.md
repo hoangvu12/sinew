@@ -44,7 +44,7 @@ As `Palette` does:
 
 For each part a person can press:
 
-- `v.on_click(wrap(...))` is what Enter, Space, a screen reader and an agent use. A press of the mouse on a grid cell arrives as `GridFocus.Event.Pressed`, before the click: handle both as one choice, as `Palette.propose` does, so a toggle doesn't flip twice.
+- `v.on_click(wrap(...))` is what Enter, Space, a screen reader and an agent use. **On a `GridFocus` cell the mouse never reaches it**: a press comes as `GridFocus.Event.Pressed` and nothing follows. Treat both as the same act, as `Palette.propose` does. On a `RovingFocus` item the mouse clicks as usual.
 - `v.describe_label("Row B, seat 4, 12 €")`: everything a person sees in its place, color and price.
 - `v.describe(ui.SELECTABLE | ui.SELECTED, "")` for an item of a choice, without `SELECTED` when it isn't chosen. `ui.DISABLED` for one that can't be used, also when it takes no focus.
 - Name the group: `v.describe_label("Color")` after drawing the part around the cells.
