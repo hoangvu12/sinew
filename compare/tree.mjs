@@ -20,7 +20,7 @@ const cases = [
   ["from code", { current: "setup" }, ["key Tab", "key Tab", "all open", "collapse more", "collapse guide", "expand guide", "all close", "current deep", "all close", "show intro", "collapse guide", "expand guide", "collapse docs"]],
   ["everything closes around the focused item", { animated: true, open: ["docs", "guide"] }, ["press intro", "all close", "wait 600"]],
   ["the focused item goes away", { parts: true, open: ["docs", "guide"] }, ["press setup", "take setup", "press intro", "take guide", "take docs"]],
-  ["a long tree", { long: true, open: ["top"] }, ["key Tab", "key Tab", "key End", "key ArrowUp", "move 60,200", "wheel -900", "press 60,279", "key ArrowDown", "key ArrowDown", "key ArrowDown", "wheel 200", "key ArrowUp", "wheel 400", "key Tab", "key Shift+Tab", "wheel 400", "key Shift+Tab", "show town30"]],
+  ["a long tree", { long: true, open: ["top"] }, ["key Tab", "key Tab", "key End", "key ArrowUp", "move 60,200", "wheel -900", "press 60,279", "key ArrowDown", "key ArrowDown", "key ArrowDown", "wheel 200", "key ArrowUp", "wheel 400", "key ArrowUp", "wheel 400", "key Tab", "key Shift+Tab", "wheel 400", "key Shift+Tab", "show town30"]],
   ["right to left", { rtl: true, current: "src" }, ["key Tab", "key Tab", "key ArrowLeft", "key ArrowLeft", "key ArrowRight", "key ArrowRight"]],
 ]
 

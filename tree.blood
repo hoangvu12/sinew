@@ -402,7 +402,6 @@ priv fn Tree.shape(t: Tree, items: [TreeItem]) -> TreeShape {
 
 priv fn Tree.unchanged(t: Tree, shape: TreeShape) -> Tree.Change needs { Places } {
     let change = Tree.Change { next: t.clone() }
-    selection_adopt(mut change.next.selection)
     if t.focused() is .Some(key) { change.around = shape.tree.ancestors(key) }
     change
 }

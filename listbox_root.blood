@@ -58,7 +58,6 @@ pub fn ListboxRoot.propose(s: ListboxRoot, move event: ListboxRoot.Event, items:
         .Item { list, .. } | .Activated { list, .. } | .List { list, .. } | .Glide { list, .. } => list
     }
     let change = ListboxRoot.Change { next: s.clone(), list }
-    selection_adopt(mut change.next.selection)
     let drawn = listbox_drawn(list)
     if drawn is .Some(rows) {
         change.next.scroll = s.scroll_to_selected(list, items)

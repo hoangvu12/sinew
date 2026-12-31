@@ -229,7 +229,7 @@ pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.F
     if !s.is_open() { return }
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Key { key, .. } => key is .Enter | .Escape | .Tab || search_step(key) is .Some(_)
+            .Key { key, .. } => key is .Enter | .Tab || search_step(key) is .Some(_)
             _ => false
         }
         if is_ours { .Send(wrap(.Search { input })) } else { .Pass }
