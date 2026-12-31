@@ -1,0 +1,46 @@
+namespace sinew
+
+@derive(Copy, Eq)
+priv enum PictureMsg { Show { green: u8 }, Drop }
+
+priv fn plain_picture(green: u8) -> image.Image {
+    image.Image { w: 1, h: 1, pixels: [0, green, 0, 255] }
+}
+
+priv fn green_seen(mut runner: ui.app.Runner<ui.app.Main, PictureMsg>) -> u8 needs { ui.WindowHost } {
+    let pixels = [0u8 for _ in 0..64 * 64 * 4u64]
+    let _ = runner.with_window(ui.app.MAIN) { mut window => { let _ = window.read_pixels(mut pixels) } }
+    pixels[(32 * 64 + 32) * 4 + 1]
+}
+
+priv fn show_made(mut shown: u64, msg: PictureMsg) needs { Places } {
+    shown += 1
+    match msg {
+        .Show { green } => Places.show_picture("made", plain_picture(green))
+        .Drop => Places.drop_picture("made")
+    }
+}
+
+test "a picture the app made is on screen in the frame after its message" {
+    provide { ui.WindowHost, Places.Live } {
+        let runner = ui.app.Runner.open_headless<ui.app.Main, PictureMsg>(.Scale1x)
+        defer runner.close()
+        let state = 0u64
+        Places.show_picture("made", plain_picture(255))
+        let seen: Vec<u8> = []
+        let later: Vec<PictureMsg> = [.Show { green: 100 }, .Show { green: 200 }, .Drop]
+        while next(
+            mut runner,
+            ui.app.MAIN,
+            mut state,
+            { _, mut shell => shell.window(ui.app.MAIN, "Pictures", 64.0, 64.0) },
+            { _, _, mut v => v.image("made", ui.Size { w: 64.0, h: 64.0 }, Places.picture("made")) },
+            { mut state, move msg, mut _ => show_made(mut state, msg) },
+        ) {
+            seen.push(green_seen(mut runner))
+            if later.is_empty() { break }
+            let _ = runner.send(mut state, ui.app.MAIN, later.remove(0)?) { mut state, move msg, mut _ => show_made(mut state, msg) }
+        }
+        std.test.assert_msg(seen == [255, 100, 200, seen[3]] && seen[3] != 200, "seen $seen")
+    }
+}

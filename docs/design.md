@@ -57,6 +57,24 @@ A popup sits beside its trigger, and a list scrolls until a row is in view. Both
 
 A part is known from the frame after the first time someone asked for it. So a popup's first frame is drawn almost invisible at its own size, and the next one in its place.
 
+### Pictures your app makes
+
+`v.image` draws a picture the window already has. Your app hands one over by name, and the window has it in the next frame:
+
+```blood
+fn paint(mut s: State) needs { sinew.Places } {
+    if s.painted == .Some(s.picker.area_key()) { return }
+    s.painted = .Some(s.picker.area_key())
+    sinew.Places.show_picture("color area", s.picker.area_image(160, 100))
+}
+```
+
+- Call it after your app has handled a message, also in the middle of a drag. Remember what you painted, as here, so that the same picture isn't made and handed over again.
+- While drawing, `v.image("area", size, sinew.Places.picture("color area"))` shows it.
+- The same name again replaces the picture. `Places.drop_picture` frees it.
+
+It works with `sinew.run`, `sinew.run_watched` and `sinew.next`. [The pictures page](../examples/pictures/pictures.blood) does this for a photo to crop and for a color picker.
+
 ## Popups
 
 `layers` is the window's root: the page first, then every popup as a direct child, so a popup covers the page and nothing clips it. Give it `.RightToLeft` for an app in a language read that way.
@@ -296,7 +314,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the digits of Arabic are.
 - A read-only text field can't be selected or copied.
-- An app that runs with `sinew.run` can't show pictures it makes itself, so it can't draw a cropper or a color area.
 - The cropper's corners and selection show no cursors of their own: Blood has none for them.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken, and only PNG is read as a pasted picture.
 - The file window doesn't belong to the app's window, and it has no choice "All files".

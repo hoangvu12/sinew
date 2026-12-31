@@ -1,0 +1,19 @@
+namespace sinew
+
+/// A picture on its way to the window. [[Places.show_picture]] makes it.
+pub struct NewPicture {
+    priv name: str
+    priv picture: Option<image.Image>
+}
+
+priv fn upload_pictures(mut window: ui.Window) needs { ui.WindowHost, Places } {
+    for new in Places.take_new_pictures() {
+        let before = Places.picture(new.name)
+        if new.picture is .Some(made) {
+            Places.note_picture(new.name, window.replace_image(before, made.pixels, made.w.to_u64(), made.h.to_u64()))
+        } else {
+            window.release_image(before)
+            Places.note_picture(new.name, ui.ImageId.none())
+        }
+    }
+}

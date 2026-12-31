@@ -223,32 +223,11 @@ fn first_photo(files: [sinew.File]) -> Option<image.Image> needs { std.sys.Fs } 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live } {
         provide { sinew.windows.Api, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.windows.LiveFiles } {
-            show()
+            sinew.run("Sinew pictures", 860.0, 620.0, start(), { s, mut v => draw(s, mut v) }) { mut s, move msg, mut cmds =>
+                on(mut s, move msg, mut cmds)
+                s.crop.paint()
+                s.colors.paint()
+            }
         }
     }
-}
-
-fn show() -> u8 needs { ui.WindowHost, sinew.Places, sinew.System, sinew.Files, std.sys.Fs } {
-    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
-    defer runner.close()
-    let s = start()
-    let has_opened = false
-    while sinew.next(
-        mut runner,
-        ui.app.MAIN,
-        mut s,
-        { _, mut shell => shell.window(ui.app.MAIN, "Sinew pictures", 860.0, 620.0) },
-        { _, now, mut v => draw(now, mut v) },
-        { mut now, move msg, mut cmds => on(mut now, move msg, mut cmds) },
-    ) {
-        if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
-        has_opened = true
-        let has_new = false
-        let _ = runner.with_window(ui.app.MAIN) { mut window =>
-            has_new = s.crop.upload(mut window)
-            has_new = s.colors.upload(mut window) || has_new
-        }
-        if has_new { runner.wake_now() }
-    }
-    0
 }

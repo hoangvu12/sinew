@@ -4,10 +4,8 @@ struct CropPage {
     cropper: sinew.ImageCropper
     photo: image.Image
     drawn: Option<sinew.ImageCrop> = .None
-    drawn_id: ui.ImageId = ui.ImageId.none()
     saved: Option<sinew.ImageCrop> = .None
     preview: Option<sinew.ImageCrop> = .None
-    preview_id: ui.ImageId = ui.ImageId.none()
 }
 
 const HANDLES: [sinew.ResizeHandle; 8] = [.N, .E, .S, .W, .Ne, .Nw, .Se, .Sw]
@@ -51,21 +49,16 @@ fn CropPage.on(mut c: CropPage, move event: sinew.ImageCropper.Event, mut cmds: 
     if change.commit is .Some(commit) { c.saved = .Some(commit.value) }
 }
 
-fn CropPage.upload(mut c: CropPage, mut window: ui.Window) -> bool needs { ui.WindowHost } {
-    let has_new = false
+fn CropPage.paint(mut c: CropPage) needs { sinew.Places } {
     if c.cropper.crop is .Some(crop) && c.drawn != .Some(shown_as(crop)) {
-        let turned = sinew.turned_image(c.photo, crop)
-        c.drawn_id = window.replace_image(c.drawn_id, turned.pixels, turned.w.to_u64(), turned.h.to_u64())
         c.drawn = .Some(shown_as(crop))
-        has_new = true
+        sinew.Places.show_picture("photo", sinew.turned_image(c.photo, crop))
     }
     if c.saved is .Some(crop) && c.preview != c.saved {
-        let cut = sinew.crop_image(c.photo, crop, .Some(300), .None, c.cropper.mode is .Frame) catch { _ => return has_new }
-        c.preview_id = window.replace_image(c.preview_id, cut.pixels, cut.w.to_u64(), cut.h.to_u64())
+        let cut = sinew.crop_image(c.photo, crop, .Some(300), .None, c.cropper.mode is .Frame) catch { _ => return }
         c.preview = c.saved
-        has_new = true
+        sinew.Places.show_picture("cropped photo", cut)
     }
-    has_new
 }
 
 fn draw_crop(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -75,7 +68,7 @@ fn draw_crop(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.col("left", ui.Box { w: .Hug, gap: 14.0 }) { mut v =>
             let face = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 12.0 })
             c.viewport(mut v, ui.Box { w: .Fixed { pt: 560.0 }, h: .Fixed { pt: 400.0 }, style: face }, { move e => .Crop(e) }) { mut v =>
-                c.picture(mut v, "The photo to crop") { mut v, move size => v.image("photo", size, s.crop.drawn_id) }
+                c.picture(mut v, "The photo to crop") { mut v, move size => v.image("photo", size, sinew.Places.picture("photo")) }
                 c.selection(mut v, "Crop", { move e => .Crop(e) }) { mut v => draw_grid(mut v, is_frame) }
                 for handle in HANDLES {
                     c.handle(mut v, handle, ui.Size { w: 14.0, h: 14.0 }, sinew.crop_handle_label(handle), { move e => .Crop(e) }) { mut v =>
@@ -97,7 +90,7 @@ fn draw_crop(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             words(mut v, "result", "What is kept", MUTED, 13.0)
             if s.crop.preview is .Some(crop) {
                 let larger = std.num.max(crop.width, crop.height).to_f32()
-                v.image("preview", ui.Size { w: PREVIEW * crop.width.to_f32() / larger, h: PREVIEW * crop.height.to_f32() / larger }, s.crop.preview_id)
+                v.image("preview", ui.Size { w: PREVIEW * crop.width.to_f32() / larger, h: PREVIEW * crop.height.to_f32() / larger }, sinew.Places.picture("cropped photo"))
                 v.describe_image("The cropped photo")
             }
             words(mut v, "size", c.text(), TEXT, 13.0)

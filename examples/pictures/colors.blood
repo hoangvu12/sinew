@@ -3,8 +3,7 @@ namespace pictures
 struct ColorPage {
     picker: sinew.ColorPicker
     space: sinew.RadioGroup
-    area_id: ui.ImageId = ui.ImageId.none()
-    area_drawn: Option<sinew.Color> = .None
+    painted: Option<sinew.Color> = .None
 }
 
 const AREA_W: f32 = 320.0
@@ -23,12 +22,10 @@ fn ColorPage.follow_space(mut c: ColorPage) {
     for (name, _, space) in SPACES { if c.space.is_checked(name) { c.picker.space = space } }
 }
 
-fn ColorPage.upload(mut c: ColorPage, mut window: ui.Window) -> bool needs { ui.WindowHost } {
-    if c.area_drawn == .Some(c.picker.area_key()) { return false }
-    let area = c.picker.area_image(160, 100)
-    c.area_id = window.replace_image(c.area_id, area.pixels, area.w.to_u64(), area.h.to_u64())
-    c.area_drawn = .Some(c.picker.area_key())
-    true
+fn ColorPage.paint(mut c: ColorPage) needs { sinew.Places } {
+    if c.painted == .Some(c.picker.area_key()) { return }
+    c.painted = .Some(c.picker.area_key())
+    sinew.Places.show_picture("color area", c.picker.area_image(160, 100))
 }
 
 fn channels_of(space: sinew.ColorPicker.Space) -> [sinew.ColorChannel; 4] {
@@ -48,7 +45,7 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.col("pick", ui.Box { w: .Fixed { pt: AREA_W }, gap: 16.0 }) { mut v =>
             let surface = v.style(ui.Style { bg: color(SURFACE) })
             p.area(mut v, ui.Box { w: .Fill, h: .Fixed { pt: AREA_H }, style: surface }, { move e => .Color(e) }) { mut v =>
-                v.image("picture", ui.Size { w: AREA_W, h: AREA_H }, s.colors.area_id)
+                v.image("picture", ui.Size { w: AREA_W, h: AREA_H }, sinew.Places.picture("color area"))
                 p.area_thumb(mut v, ring, { move e => .Color(e) }) { mut v => dot(mut v, shown) }
             }
             p.slider(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 } }, { move e => .Color(e) }) { mut v =>

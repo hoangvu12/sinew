@@ -149,6 +149,16 @@ pub service Places {
     /// The parts that take dropped files, and the files that are dragged over the window.
     fn file_drops() -> FileDrops
     fn note_file_drops(drops: FileDrops)
+    /// Hands a picture your app made to the window, which has it from the next frame on. Under a name
+    /// that is taken, it replaces the picture there. Call it when your app handles a message or
+    /// before it runs, and only when the picture has changed.
+    fn show_picture(name: str, move picture: image.Image)
+    /// Frees the memory of the picture with this name.
+    fn drop_picture(name: str)
+    /// The picture with this name, for `v.image`. It draws nothing while there is none.
+    fn picture(name: str) -> ui.ImageId
+    fn take_new_pictures() -> Vec<NewPicture>
+    fn note_picture(name: str, id: ui.ImageId)
 }
 
 /// How soon a screen reader says a text.
@@ -307,6 +317,8 @@ priv struct Known {
     carousels: Vec<CarouselDrawn> = []
     watched: Watched = Watched {}
     file_drops: FileDrops = FileDrops {}
+    new_pictures: Vec<NewPicture> = []
+    pictures: Map<str, ui.ImageId> = Map.new()
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -760,6 +772,21 @@ pub layer Places.Live: Places, System, Files {
             k.has_changed = true
         }
     }
+    fn show_picture(name: str, move picture: image.Image) {
+        known.with { mut k => k.new_pictures.push(NewPicture { name: name.clone(), picture: .Some(picture) }) }
+    }
+    fn drop_picture(name: str) {
+        known.with { mut k => k.new_pictures.push(NewPicture { name: name.clone(), picture: .None }) }
+    }
+    fn picture(name: str) -> ui.ImageId {
+        known.with { mut k => k.pictures.get(name) ?? ui.ImageId.none() }
+    }
+    fn take_new_pictures() -> Vec<NewPicture> {
+        known.with { mut k => std.mem.take(mut k.new_pictures) }
+    }
+    fn note_picture(name: str, id: ui.ImageId) {
+        known.with { mut k => k.pictures.insert(name.clone(), id) }
+    }
     fn choose(_request: FileRequest) -> Vec<File> { [] }
     fn clipboard() -> CopiedFiles { .None }
     fn copied() -> Vec<File> { [] }
@@ -974,6 +1001,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
                 let window = runner.slot_id(slot)
                 let leased = runner.take_slot(slot)
                 if move leased is .Some(held) {
+                    upload_pictures(mut held.sh)
                     draw(window, state, mut held.session.scene.draft)
                     runner.restore_slot(slot, move held)
                 }
