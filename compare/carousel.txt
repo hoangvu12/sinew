@@ -1,0 +1,131 @@
+case buttons
+set within 3
+do 16 press next
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+do 16 frames 3
+is 2 of 5 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 6 | - | 2 of 5 | 200 | 5 2 | next | -
+do 64 frames 5
+is 2 of 5 previous+next | 1- -212,0 -68 / 2* 98,0 32 | 17 | - | 2 of 5 | 200 | 5 2 | next | -
+do 144 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
+do 784 press next
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
+do 784 frames 4
+is 3 of 5 previous+next | 2 -103,0 -33 / 3*- 207,0 67 | 33 | - | 3 of 5 | 200 | 5 3 | next | -
+do 848 press next
+is 4 of 5 previous+next | 2 -103,0 -33 / 3- 207,0 67 | 33 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+do 848 frames 4
+is 4 of 5 previous+next | 3 -20,0 -6 / 4*- 290,0 94 | 52 | - | 4 of 5 | 200 | 5 4 | next | -
+do 912 press previous
+is 3 of 5 previous+next | 3* -20,0 -6 / 4- 290,0 94 | 52 | - | 3 of 5 | 200 | 5 3 | previous | page 3 previous-press
+do 912 frames 40
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | previous | rest 3
+do 1552 press previous
+is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | previous | page 2 previous-press
+do 1552 press previous
+is 1 of 5 next | 3 0,0 0 | 50 | - | 1 of 5 | 200 | 5 1 | previous | page 1 previous-press
+do 1552 frames 40
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | previous | rest 1
+case dragged
+set within 3
+do 16 move 400,200
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
+do 16 down
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 16 move 397,200
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 16 move 360,205
+is 1 of 5 next | 1* -36,0 -12 / 2- 274,0 88 | 3 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 16 frames 2
+is 1 of 5 next | 1* -36,0 -12 / 2- 274,0 88 | 3 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 48 move 340,205
+is 1 of 5 next | 1* -56,0 -18 / 2- 254,0 82 | 5 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 48 frames 2
+is 1 of 5 next | 1* -56,0 -18 / 2- 254,0 82 | 5 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 80 up
+is 2 of 5 previous+next | 1 -56,0 -18 / 2*- 254,0 82 | 5 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
+do 80 frames 4
+is 2 of 5 previous+next | 1- -176,0 -57 / 2* 134,0 43 | 14 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 144 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 784 move 400,200
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 784 down
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 784 move 200,200
+is 2 of 5 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 41 | dragging | 2 of 5 | 200 | 5 2 | viewport | -
+do 784 frames 2
+is 2 of 5 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 41 | dragging | 2 of 5 | 200 | 5 2 | viewport | -
+do 816 up
+is 3 of 5 previous+next | 2- -196,0 -63 / 3* 114,0 37 | 41 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
+do 816 frames 40
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
+do 1456 move 200,200
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
+do 1456 down
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
+do 1456 move 400,200
+is 3 of 5 previous+next | 2 -114,0 -37 / 3*- 196,0 63 | 34 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
+do 1456 frames 2
+is 3 of 5 previous+next | 2 -114,0 -37 / 3*- 196,0 63 | 34 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
+do 1488 move 430,200
+is 3 of 5 previous+next | 2 -84,0 -27 / 3*- 226,0 73 | 32 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
+do 1488 frames 2
+is 3 of 5 previous+next | 2 -84,0 -27 / 3*- 226,0 73 | 32 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
+do 1520 up
+is 2 of 5 previous+next | 2* -84,0 -27 / 3- 226,0 73 | 32 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
+do 1520 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+case thrown
+set within 3
+do 16 move 400,200
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
+do 16 down
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 16 flick 370,200
+is 2 of 5 previous+next | 1 -26,0 -8 / 2*- 284,0 92 | 2 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
+do 48 frames 4
+is 2 of 5 previous+next | 1 -137,0 -44 / 2*- 173,0 56 | 11 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 112 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 752 move 400,200
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 752 down
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 752 flick 200,200
+is 3 of 5 previous+next | 2- -196,0 -63 / 3* 114,0 37 | 41 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
+do 784 frames 40
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
+do 1424 down
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
+do 1424 flick 230,200
+is 2 of 5 previous+next | 2*- -284,0 -92 / 3 26,0 8 | 48 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
+do 1456 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+case loop
+set loop true
+set within 3
+do 16 press previous
+is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press
+do 16 frames 5
+is 5 of 5 previous+next | 1 135,0 44 / 5*- -175,0 -56 | 91 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 96 frames 40
+is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | rest 5
+do 736 press next
+is 1 of 5 previous+next | 5 0,0 0 | 80 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press
+do 736 frames 5
+is 1 of 5 previous+next | 1*- 175,0 56 / 5 -135,0 -44 | 89 | - | 1 of 5 | 200 | 5 1 | next | -
+do 816 frames 40
+is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
+do 1456 press next
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+do 1456 frames 3
+is 2 of 5 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 4 | - | 2 of 5 | 200 | 5 2 | next | -
+do 1504 press next
+is 3 of 5 previous+next | 1 -69,0 -22 / 2- 241,0 78 | 4 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
+do 1504 frames 3
+is 3 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 3 of 5 | 200 | 5 3 | next | -
+do 1552 press next
+is 4 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+do 1552 frames 40
+is 4 of 5 previous+next | 4* 0,0 0 | 60 | - | 4 of 5 | 200 | 5 4 | next | rest 4

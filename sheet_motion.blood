@@ -37,6 +37,7 @@ enum SnapPhase {
     Dragging(SnapDrag)
     Scrolling { last: f32 }
     Settling(SnapSettle)
+    Gliding(SnapGlide)
 }
 
 @derive(Copy, Eq)
@@ -62,11 +63,17 @@ struct SnapSettle {
     start_ns: Option<u64> = .None
 }
 
+@derive(Copy, Eq)
+struct SnapGlide {
+    ease: motion.WheelEase
+    start_ns: Option<u64> = .None
+}
+
 @derive(Eq)
 struct SnapRoom {
     extents: Vec<f32>
     dimension: f32
-    closed: f32 = 0.0
+    closed: Option<f32> = .None
     is_dismissible: bool = false
     expands_on_scroll: bool = false
     physics: SheetPhysics
@@ -80,6 +87,7 @@ struct SnapRelease {
 }
 
 priv const NUDGE_VELOCITY: f32 = 1.0
+priv const WHEEL_REST: f32 = 0.12
 
 fn Snapper.resting_at(index: u64, extent: f32) -> Snapper {
     Snapper { extent, resting: .Some(index) }
@@ -89,20 +97,40 @@ fn Snapper.is_dragging(s: Snapper) -> bool { s.phase is .Dragging(_) }
 
 fn Snapper.is_settling(s: Snapper) -> bool { s.phase is .Settling(_) }
 
-fn Snapper.is_held(s: Snapper) -> bool { s.phase is .Pending { .. } | .Dragging(_) | .Scrolling { .. } }
+fn Snapper.is_held(s: Snapper) -> bool { s.phase is .Pending { .. } | .Dragging(_) | .Scrolling { .. } | .Gliding(_) }
 
-fn Snapper.is_waiting(s: Snapper) -> bool { s.phase is .Settling(settle) && settle.start_ns is .None }
+fn Snapper.is_gliding(s: Snapper) -> bool { s.phase is .Gliding(_) }
+
+fn Snapper.is_waiting(s: Snapper) -> bool {
+    match s.phase {
+        .Settling(settle) => settle.start_ns is .None
+        .Gliding(glide) => glide.start_ns is .None
+        _ => false
+    }
+}
 
 fn Snapper.target(s: Snapper) -> Option<u64> {
     if s.phase is .Settling(settle) { settle.target } else { s.resting }
 }
 
 fn Snapper.pose(s: Snapper, now_ns: u64) -> motion.Pose {
+    if s.phase is .Gliding(glide) { return motion.Pose { x: glide.eased(now_ns).value().to_f32(), v: 0.0 } }
     let .Settling(settle) = s.phase else { return motion.Pose { x: s.extent, v: 0.0 } }
-    let start = settle.start_ns ?? now_ns
-    let elapsed = (std.num.max(now_ns, start) - start).to_f32() / 1.0e9
+    let elapsed = seconds_since(settle.start_ns, now_ns)
     if elapsed >= s.settle_time() { return motion.Pose { x: settle.to, v: 0.0 } }
     motion.pose(s.segment(settle), elapsed)
+}
+
+priv fn seconds_since(start_ns: Option<u64>, now_ns: u64) -> f32 {
+    let start = start_ns ?? now_ns
+    (std.num.max(now_ns, start) - start).to_f32() / 1.0e9
+}
+
+priv fn SnapGlide.eased(g: SnapGlide, now_ns: u64) -> motion.WheelEase {
+    let ease = g.ease
+    ease.advance(1.0e-6, false)
+    ease.advance(seconds_since(g.start_ns, now_ns).to_f64(), false)
+    ease
 }
 
 priv fn Snapper.segment(s: Snapper, settle: SnapSettle) -> motion.Segment {
@@ -110,17 +138,26 @@ priv fn Snapper.segment(s: Snapper, settle: SnapSettle) -> motion.Segment {
 }
 
 fn Snapper.settle_time(s: Snapper) -> f32 {
+    if s.phase is .Gliding(glide) { return std.num.max(glide.ease.duration().to_f32(), WHEEL_REST) }
     let .Settling(settle) = s.phase else { return 0.0 }
     if std.f32.abs(settle.to - s.extent) < 0.5 && settle.velocity == 0.0 { return 0.0 }
     motion.settle_within(s.segment(settle), 0.5, 20.0)
 }
 
 fn Snapper.start(mut s: Snapper, now_ns: u64) {
-    if s.phase is .Settling(settle) { s.phase = .Settling(SnapSettle { start_ns: .Some(now_ns), ..settle }) }
+    match s.phase {
+        .Settling(settle) => s.phase = .Settling(SnapSettle { start_ns: .Some(now_ns), ..settle })
+        .Gliding(glide) => s.phase = .Gliding(SnapGlide { start_ns: .Some(now_ns), ..glide })
+        _ => ()
+    }
 }
 
 fn Snapper.settled(mut s: Snapper) {
-    if s.phase is .Settling(settle) { s = Snapper { extent: settle.to, resting: settle.target } }
+    match s.phase {
+        .Settling(settle) => s = Snapper { extent: settle.to, resting: settle.target }
+        .Gliding(glide) => s = Snapper { extent: glide.ease.target().to_f32(), resting: s.resting }
+        _ => ()
+    }
 }
 
 fn Snapper.down(mut s: Snapper, across: f32, along: f32, now_ns: u64, room: SnapRoom) {
@@ -211,12 +248,39 @@ fn Snapper.nudge(mut s: Snapper, room: SnapRoom) {
     if s.phase is .Idle && s.resting is .Some(index) { s.settle_to(.Some(index), -NUDGE_VELOCITY, room) }
 }
 
+fn Snapper.coast(mut s: Snapper, target: u64, to: f32, velocity: f32, room: SnapRoom) {
+    s.phase = .Settling(SnapSettle { target: .Some(target), to, velocity, spring: room.physics.spring })
+}
+
+fn Snapper.glide(mut s: Snapper, by: f32, is_smooth: bool, now_ns: u64, room: SnapRoom) {
+    let ease = if s.phase is .Gliding(glide) { glide.eased(now_ns) } else { motion.WheelEase.still(s.pose(now_ns).x.to_f64(), .Chromium) }
+    let from = if is_smooth { ease.target() } else { ease.value() }
+    let to = std.num.clamp(from.to_f32() + by, 0.0, room.largest()).to_f64()
+    if is_smooth { let _ = ease.retarget_with(to, 1.0, .Chromium) } else { ease = motion.WheelEase.still(to, .Chromium) }
+    s.phase = .Gliding(SnapGlide { ease })
+}
+
+fn Snapper.shift(mut s: Snapper, by: f32, places: Vec<u64>) {
+    s.extent += by
+    if s.resting is .Some(index) { s.resting = .Some(places[index]) }
+    match s.phase {
+        .Dragging(drag) => s.phase = .Dragging(SnapDrag { anchor: drag.last, anchor_extent: s.extent, ..drag })
+        .Settling(settle) => s.phase = .Settling(SnapSettle { to: settle.to + by, target: if settle.target is .Some(index) { .Some(places[index]) } else { .None }, ..settle })
+        _ => ()
+    }
+}
+
+fn Snapper.aim(mut s: Snapper, target: u64) {
+    s.resting = .Some(target)
+    if s.phase is .Settling(settle) { s.phase = .Settling(SnapSettle { target: .Some(target), ..settle }) }
+}
+
 priv fn Snapper.settle_to(mut s: Snapper, target: Option<u64>, velocity: f32, room: SnapRoom) {
     let physics = room.physics
-    if s.extent <= 0.0 { s.extent = room.closed }
+    if room.closed is .Some(closed) && s.extent <= 0.0 { s.extent = closed }
     s.phase = .Settling(SnapSettle {
         target, velocity
-        to: if target is .Some(index) { room.extents[index] } else { room.closed }
+        to: if target is .Some(index) { room.extents[index] } else { room.closed ?? 0.0 }
         spring: if std.f32.abs(velocity) >= physics.min_fling_velocity { physics.throw_spring } else { physics.spring }
     })
 }

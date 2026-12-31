@@ -392,7 +392,7 @@ priv fn Drawer.now_ns(d: Drawer) -> u64 needs { Places } { if d.drawn() is .Some
 priv fn Drawer.room(d: Drawer) -> SnapRoom {
     SnapRoom {
         extents: [place.extent for place in d.places], dimension: d.layout.room, physics: d.physics
-        closed: if d.layout.side is .Bottom { CLOSED_BELOW } else { CLOSED_BESIDE }
+        closed: .Some(if d.layout.side is .Bottom { CLOSED_BELOW } else { CLOSED_BESIDE })
         is_dismissible: d.popup.dismissible && !d.popup.pending, expands_on_scroll: d.expand_on_scroll
     }
 }

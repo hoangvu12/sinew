@@ -114,6 +114,9 @@ pub service Places {
     fn draw_drawer(drawn: DrawerDrawn)
     fn drawers_drawn() -> Vec<DrawerDrawn>
     fn see_drawers(drawn: Vec<DrawerDrawn>)
+    fn draw_carousel(drawn: CarouselDrawn)
+    fn carousels_drawn() -> Vec<CarouselDrawn>
+    fn see_carousels(drawn: Vec<CarouselDrawn>)
     /// Has the window draw another frame after this one, for something that moves with the time.
     fn keep_drawing()
 }
@@ -164,6 +167,8 @@ pub enum PassOver {
     Always
     /// When it holds another part that Tab can stop at.
     WhenFull
+    /// Always, and past everything in it too.
+    Inside
 }
 
 @derive(Copy, Eq)
@@ -255,6 +260,7 @@ priv struct Known {
     is_light: Option<bool> = .None
     toasts: Vec<ToastsDrawn> = []
     drawers: Vec<DrawerDrawn> = []
+    carousels: Vec<CarouselDrawn> = []
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -607,6 +613,18 @@ pub layer Places.Live: Places, System {
     fn see_drawers(drawn: Vec<DrawerDrawn>) {
         known.with { mut k => k.drawers = drawn.clone() }
     }
+    fn draw_carousel(drawn: CarouselDrawn) {
+        known.with { mut k =>
+            let at = k.carousels.find_index { other => other.id == drawn.id }
+            if at is .Some(i) { k.carousels[i] = k.carousels[i].redrawn(drawn) } else { k.carousels.push(drawn.clone()) }
+        }
+    }
+    fn carousels_drawn() -> Vec<CarouselDrawn> {
+        known.with { mut k => k.carousels.clone() }
+    }
+    fn see_carousels(drawn: Vec<CarouselDrawn>) {
+        known.with { mut k => k.carousels = drawn.clone() }
+    }
     fn keep_drawing() {
         known.with { mut k => k.has_changed = true }
     }
@@ -635,6 +653,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     let has_left_range = leave_ranges(mut scene)
     inputs.append_move(look_at_toasts(scene, is_active))
     inputs.append_move(look_at_drawers(scene))
+    inputs.append_move(look_at_carousels(scene))
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene)
     Places.note_focus_path(path_to(scene, scene.focused()))
@@ -665,10 +684,15 @@ priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     scene.eph.focus_to(ui.Id.none())
 }
 
+priv fn is_shut<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places } {
+    path_to(scene, id).any { around => Places.passing_of(around) is .Inside }
+}
+
 priv fn is_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+    if is_shut(scene, scene.focused()) { return true }
     match Places.passing_of(scene.focused()) {
         .Never => false
-        .Always => true
+        .Always | .Inside => true
         .WhenFull => is_full(mut scene, scene.focused())
     }
 }
@@ -678,7 +702,7 @@ priv fn is_full<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places
     loop {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
         next = scene.focused()
-        if Places.passing_of(next) is .Always && path_to(scene, next).contains(id) { continue }
+        if (Places.passing_of(next) is .Always || is_shut(scene, next)) && path_to(scene, next).contains(id) { continue }
         let _ = scene.eph.focus_to(id)
         return next != id && path_to(scene, next).contains(id)
     }

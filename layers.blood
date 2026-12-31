@@ -447,7 +447,7 @@ priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { 
             let is_stop = if focused is .Some(on) && on.group == member.group { on.id == id } else { tab_stop(members, member.group) is .Some(one) && one.id == id }
             if !is_stop { continue }
         }
-        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always { continue }
+        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always || is_shut(scene, id) { continue }
         stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
     }
     newest_first(scene, stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) })
