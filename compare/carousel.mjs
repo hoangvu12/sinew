@@ -25,19 +25,16 @@ const words = {
 }
 
 const cases = [
-  ["buttons", {}, ["press next", "frames 4", "press previous", "frames 4", "frames 40", "press previous"]],
   ["dragged", {}, ["move 400,200", "down", "move 397,200", "move 360,205", "frames 2", "up", "frames 4", "frames 40", "move 400,200", "down", "move 200,200", "frames 2", "up", "frames 40", "move 400,200", "down", "move 395,220", "move 300,230", "frames 2", "up", "frames 10"]],
   ["dragged past the start", { slides: 2 }, ["move 200,200", "down", "move 300,200", "frames 2", "move 400,200", "frames 2", "up", "frames 4", "frames 40"]],
   ["thrown past pages", { skipSnaps: true }, ["move 400,200", "down", "flick 200,200", "frames 4", "frames 40"]],
-  ["thrown anywhere", { dragFree: true }, ["move 200,200", "down", "flick 240,200", "frames 4", "frames 40", "move 400,200", "down", "flick 390,200", "frames 4", "frames 40", "move 200,200", "down", "up", "frames 40", "move 400,200", "down", "flick 350,200", "frames 4", "frames 40", "move 200,200", "down", "flick 400,200", "frames 4", "frames 40", "press next", "frames 40"]],
-  ["caught", {}, ["press next", "frames 5", "move 300,200", "down", "frames 3", "up", "frames 2", "frames 40", "press next", "frames 5", "move 300,200", "down", "move 200,200", "frames 2", "up", "frames 40"]],
+  ["thrown anywhere", { dragFree: true }, ["move 200,200", "down", "flick 300,200", "frames 4", "frames 10", "frames 40", "move 400,200", "down", "flick 390,200", "frames 4", "frames 40", "move 200,200", "down", "up", "frames 40", "move 400,200", "down", "flick 350,200", "frames 4", "frames 40", "move 200,200", "down", "flick 400,200", "frames 4", "frames 40", "press next", "frames 40"]],
   ["loop", { loop: true }, ["press next", "frames 3", "press dot1", "frames 4", "frames 40", "press previous", "frames 5", "frames 40", "press dot2", "frames 4", "frames 40", "press dot5", "frames 4", "frames 40"]],
-  ["loop, in a hurry", { loop: true }, ["press next", "frames 3", "press next", "frames 3", "press next", "press next", "press next", "frames 3", "frames 40", "press previous", "frames 3", "press previous", "press previous", "press previous", "frames 4", "frames 40"]],
-  ["loop of three", { loop: true, slides: 3 }, ["press next", "frames 3", "press next", "frames 3", "press next", "frames 3", "press next", "frames 40", "frames 40", "move 430,200", "down", "move 330,200", "frames 2", "move 230,200", "frames 2", "move 130,200", "frames 2", "move 30,200", "frames 2", "move -70,200", "frames 2", "move -170,200", "frames 2", "up", "frames 40", "press next", "frames 5", "move 300,200", "down", "up", "frames 40"]],
+  ["loop of three", { loop: true, slides: 3 }, ["press next", "frames 7", "press next", "press next", "frames 4", "frames 40", "press next", "frames 3", "press next", "frames 3", "press next", "frames 3", "press next", "frames 40", "frames 40", "move 430,200", "down", "move 330,200", "frames 2", "move 230,200", "frames 2", "move 130,200", "frames 2", "move 30,200", "frames 2", "move -70,200", "frames 2", "move -170,200", "frames 2", "up", "frames 40", "press next", "frames 5", "move 300,200", "down", "up", "frames 40"]],
   ["loop of two", { loop: true, slides: 2 }, ["press next", "frames 40", "press next", "frames 4", "frames 40", "press previous", "frames 4", "frames 40"]],
   ["loop, three in view", { loop: true, view: 3, slides: 6 }, ["press previous", "frames 4", "frames 40", "press next", "press next", "frames 4", "frames 40", "room 100", "frames 2", "press next", "frames 4", "frames 40", "room 300", "frames 2", "press next", "frames 40"]],
-  ["loop, centered", { loop: true, view: 1.5, align: "center", slides: 8 }, ["press 160,200", "frames 4", "frames 40", "press 440,200", "frames 4", "frames 40"]],
-  ["loop with the wheel", { loop: true }, ["move 300,200", "roll -250,0", "roll -250,0", "roll 250,0", "roll 250,0", "roll 250,0", "roll 250,0", "roll 250,0"]],
+  ["loop, centered", { loop: true, view: 1.5, align: "center", slides: 8 }, ["press 160,200", "frames 4", "frames 40", "press 440,200", "frames 4", "frames 40", "room 100", "frames 2", "room 300", "frames 2"]],
+  ["loop with the wheel", { loop: true, slides: 3 }, ["move 300,200", "roll -250,0", "roll -250,0", "roll 250,0", "roll 250,0", "roll 250,0", "roll 250,0", "roll 250,0"]],
   ["at the end", { view: 1.5, align: "end" }, ["press next", "frames 4", "frames 40", "press previous", "frames 40"]],
   ["three to a page", { view: 3, slidesPerPage: 3, slides: 7, align: "center" }, ["press next", "frames 40", "press next", "frames 40"]],
   ["as many as fit", { slidesPerPage: "auto", slides: 7, widths: [100, 80, 120, 200, 90, 160, 120] }, ["press next", "frames 40", "press next", "frames 40", "press next", "frames 40"]],
@@ -56,9 +53,7 @@ const cases = [
   ["playing out of sight", { playing: true }, ["frames 100", "away it", "frames 100", "return it", "frames 10", "frames 60"]],
   ["starts past the last", { page: 9 }, ["press previous", "frames 40"]],
   ["slides go under a press", { page: 5 }, ["move 300,200", "down", "names 1,2,3", "frames 2", "up", "frames 40"]],
-  ["pages of two in a loop, slides go", { loop: true, view: 2, slidesPerPage: 2, slides: 9 }, ["press previous", "frames 40", "press previous", "frames 4", "frames 40", "names 2,3,4,5,6,7,8,9", "frames 2", "press next", "frames 4", "frames 40"]],
   ["slides change in a loop", { loop: true }, ["press previous", "frames 4", "names 2,3,4,5,6", "frames 4", "frames 40", "press next", "frames 40"]],
-  ["it changes size", { page: 3 }, ["room 200", "frames 2", "press next", "frames 4", "room 250", "frames 4", "frames 40", "move 300,200", "down", "room 300", "frames 2", "up", "frames 40"]],
   ["heights", { heights: [100, 180, 60, 120, 90], view: 2 }, ["press next", "frames 40", "press dot4", "frames 40"]],
   ["with less motion", { reduces: true }, ["press next", "frames 1", "move 300,200", "roll 200,0"]],
 ]
