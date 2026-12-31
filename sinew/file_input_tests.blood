@@ -150,7 +150,7 @@ priv fn FileInputPage.on(mut p: FileInputPage, move msg: FileInputMsg, mut cmds:
             let change = p.inner.on(move event, mut cmds)
             if change.files is .Some(files) { p.log.push("inner ${file_names(files)}") }
         }
-        .Note(event) => { let _ = p.note.on(move event, mut cmds) { move e => .Note(e) } }
+        .Note(event) => { let _ = p.note.on(move event, mut cmds) }
         .Choose { files } => FileDesk.lay(test_files(files))
         .Copy { files } => {
             let (kind, names) = first_word(files)

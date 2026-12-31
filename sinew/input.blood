@@ -18,7 +18,7 @@ pub struct Input.Change {
     pub source: Source
     priv next: ui.TextField
     priv takes_focus: bool = false
-    priv is_settling: bool = false
+    priv settles: Option<bool> = .None
 }
 
 /// A field for one line of text, with a part that clears it and a group around it. Blood's own field
@@ -30,6 +30,7 @@ pub struct Input {
     pub disabled: bool = false
     /// Whether Escape empties the field. Set it when you draw a part that clears it.
     pub escape_clears: bool = false
+    priv is_settling: bool = false
 }
 
 pub fn Input.new(name: str, text: str = "") -> Input {
@@ -57,16 +58,19 @@ pub fn Input.propose(i: Input, move event: Input.Event) -> Input.Change needs { 
             change.takes_focus = true
         }
         .Surroundings => change.takes_focus = !i.disabled
-        .Focused => change.is_settling = !is_given_back(i)
-        .Settled => if Places.is_focus_from_keyboard() { change.next.select_all() }
+        .Focused => change.settles = .Some(!is_given_back(i))
+        .Settled => {
+            change.settles = .Some(false)
+            if Places.is_focus_from_keyboard() { change.next.select_all() }
+        }
     }
     change
 }
 
 /// Carries out what [[Input.propose]] returned. A refused change leaves the text and the caret alone.
-pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Input.Event) -> Msg) needs { Places } {
+pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
     if change.takes_focus { focus_field(i.name, mut cmds) }
-    if change.is_settling { cmds.after(std.time.millis(0), wrap(.Settled)) }
+    i.is_settling = change.settles ?? i.is_settling
     if change.value is .None && change.next.value != i.field.value { return }
     if change.value is .Some(_) { report(change.reason, change.source) }
     i.field = change.next
@@ -74,9 +78,9 @@ pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cm
 }
 
 /// [[Input.propose]] and [[Input.apply]] in one, for an app that refuses nothing.
-pub fn Input.on<Msg>(mut i: Input, move event: Input.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Input.Event) -> Msg) -> Input.Change needs { Places } {
+pub fn Input.on<Msg>(mut i: Input, move event: Input.Event, mut cmds: ui.Cmds<Msg>) -> Input.Change needs { Places } {
     let change = i.propose(move event)
-    i.apply(change.clone(), mut cmds, wrap)
+    i.apply(change.clone(), mut cmds)
     change
 }
 
@@ -107,6 +111,7 @@ priv fn bare_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spe
     v.text_field(key, label, i.field, spec) { move edit => wrap(.Field(edit)) }
     Places.name_part(field_name(i.name), v.last_id())
     if i.disabled { v.describe(ui.DISABLED, i.field.value) }
+    if i.is_settling { tell_once_drawn(mut v, v.last_id(), wrap(.Settled)) }
 }
 
 /// Attaches to the part drawn last, which empties the field and focuses it.

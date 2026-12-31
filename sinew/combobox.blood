@@ -281,7 +281,7 @@ pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cm
     if change.input is .Some(held) {
         let edit = held
         edit.value = query.clone()
-        c.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+        c.input.apply(move edit, mut cmds)
     } else if query is .Some(text) {
         c.input.field.set(text)
     }

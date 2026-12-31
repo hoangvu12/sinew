@@ -160,7 +160,7 @@ pub fn Autocomplete.apply<Msg>(mut a: Autocomplete, move change: Autocomplete.Ch
     if change.input is .Some(held) {
         let edit = held
         edit.value = change.text.clone()
-        a.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+        a.input.apply(move edit, mut cmds)
     }
     if a.query() != query {
         if a.highlights_by_itself() { a.list.highlighted = .None }

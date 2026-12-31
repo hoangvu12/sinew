@@ -62,7 +62,7 @@ priv fn InputPage.on(mut p: InputPage, move msg: InputMsg, mut cmds: ui.Cmds<Inp
             if change.value.clone() is .Some(value) {
                 p.log.push("value ${if value.is_empty() { "-" } else { value.clone() }} ${reason_word(change.reason)}")
             }
-            p.input.apply(move change, mut cmds) { move e => .Field(e) }
+            p.input.apply(move change, mut cmds)
         }
         .Pressed => ()
         .PassedOn => p.log.push("Escape passed on")

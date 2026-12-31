@@ -111,13 +111,13 @@ priv fn fields_button(mut v: ui.View<FieldsMsg>, key: str, name: str) {
 priv fn fields_on(mut p: FieldsPage, move msg: FieldsMsg, mut cmds: ui.Cmds<FieldsMsg>) needs { Places } {
     match move msg {
         .Price(event) => { let _ = p.price.on(move event, mut cmds) { move event => .Price(event) } }
-        .Password(event) => { let _ = p.password.on(move event, mut cmds) { move event => .Password(event) } }
+        .Password(event) => { let _ = p.password.on(move event, mut cmds) }
         .Code(event) => { let _ = p.code.on(move event) }
-        .Email(event) => { let _ = p.email.on(move event, mut cmds) { move event => .Email(event) } }
+        .Email(event) => { let _ = p.email.on(move event, mut cmds) }
         .Note(event) => if p.note.on(move event, mut cmds, { move event => .Note(move event) }).submits { p.told.push("sent") }
         .Day(event) => { let _ = p.day.on(move event, mut cmds) }
         .Edit(event) => { let _ = p.edit.on(move event, mut cmds) { move event => .Edit(event) } }
-        .Title(event) => { let _ = p.title.on(move event, mut cmds) { move event => .Title(event) } }
+        .Title(event) => { let _ = p.title.on(move event, mut cmds) }
         .More(event) => { let _ = p.more.on(move event, mut cmds) { move event => .More(event) } }
         .Act { steps } => {
             p.told = []

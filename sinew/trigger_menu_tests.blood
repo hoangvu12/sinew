@@ -164,7 +164,7 @@ priv fn TriggerPage.on(mut p: TriggerPage, move msg: TriggerMsg, mut cmds: ui.Cm
             let _ = p.on(.Menu(.Loaded { query: p.asked.clone(), items: named_items(names) }), mut cmds)
         }
         .Late { name } => p.on(.Menu(.Loaded { query: p.asked_before.clone(), items: named_items([name]) }), mut cmds)
-        .Other(event) => { let _ = p.other.on(move event, mut cmds) { move e => .Other(e) } }
+        .Other(event) => { let _ = p.other.on(move event, mut cmds) }
         .Finish { label } => p.on(.Menu(.Finished { value: p.asked.clone(), label }), mut cmds)
         .Fail => p.on(if p.settings.is_on("loads") { .Menu(.LoadFailed { query: p.asked.clone() }) } else { .Menu(.Failed { value: p.asked.clone() }) }, mut cmds)
         .Nothing => ()

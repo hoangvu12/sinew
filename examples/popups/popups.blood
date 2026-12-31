@@ -311,7 +311,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
             if at == DISCARD && change.value == "discard" { s.popups[RENAME].shut(mut cmds) { move event => .Popup { at: RENAME, event } } }
         }
         .Name(event) => {
-            let _ = s.name.on(move event, mut cmds) { move event => .Name(event) }
+            let _ = s.name.on(move event, mut cmds)
             s.popups[RENAME].dismissible = s.name.field.value == s.saved
         }
         .Save => {

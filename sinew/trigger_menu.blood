@@ -245,6 +245,7 @@ pub struct TriggerMenu {
     priv status: LoadStatus = .Idle
     priv pending: Vec<str> = []
     priv status_turn: u64 = 0
+    priv listing: Option<Option<str>> = .None
     priv load_turn: u64 = 0
 }
 
@@ -367,6 +368,7 @@ pub fn TriggerMenu.propose(m: TriggerMenu, move event: TriggerMenu.Event) -> Tri
         .Pointed { input } => if input.kind is .Focus { change.focus = m.field.part() } else if pointed_row(m, input) is .Some(value) { change.next.list.highlighted = .Some(value) }
         .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
         .Listed { before } => {
+            change.next.listing = .None
             let items = m.items()
             if m.highlighted(items) is .Some(at) && before != .Some(items[at].value.clone()) { change.show_row(items[at].value) }
         }
@@ -416,7 +418,7 @@ pub fn TriggerMenu.apply<Msg>(mut m: TriggerMenu, move change: TriggerMenu.Chang
     m = change.next
     if change.input is .Some(edit) && m.field.clone() is .Text(held) {
         let input = held.clone()
-        input.apply(edit, mut cmds) { move e => wrap(.Input(e)) }
+        input.apply(edit, mut cmds)
         m.field = .Text(input)
     }
     if change.area is .Some(edit) && m.field.clone() is .Area(held) {
@@ -442,7 +444,7 @@ pub fn TriggerMenu.apply<Msg>(mut m: TriggerMenu, move change: TriggerMenu.Chang
     if is_seen { report(change.reason, change.source) }
     if change.has_settled {
         m.status_turn += 1
-        cmds.after(std.time.millis(0), wrap(.Listed { before: change.best_before }))
+        m.listing = .Some(change.best_before)
         if m.tells_results { cmds.after(std.time.millis(STATUS_WAIT), wrap(.Paused { turn: m.status_turn })) }
     }
     if change.waits_to_load { cmds.after(std.time.millis(LOAD_WAIT), wrap(.LoadDue { turn: m.load_turn })) }
@@ -481,6 +483,7 @@ priv fn TriggerMenu.listen<Msg>(m: TriggerMenu, mut v: ui.View<Msg>, wrap: (move
     describe_opener(mut v, m.is_open(), popup_content_id(m.popup))
     Places.draw_part(PopupPart { id: v.last_id(), popup: popup_content_id(m.popup), role: .Listener })
     m.mark(v.last_id())
+    if m.listing is .Some(before) { tell_once_drawn(mut v, v.last_id(), wrap(.Listed { before: before.clone() })) }
     let is_rtl = v.rtl()
     v.on_input { move input =>
         if input.kind is .Key { .. } && matches_shortcut(input, m.shortcut) { return .Send(wrap(.Reopen)) }

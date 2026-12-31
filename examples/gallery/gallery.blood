@@ -76,7 +76,7 @@ fn State.go(mut s: State, name: str) {
 
 fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places, sinew.Storage, sinew.Files, std.sys.Fs } {
     match move msg {
-        .Find(event) => { let _ = s.find.on(move event, mut cmds) { move event => .Find(event) } }
+        .Find(event) => { let _ = s.find.on(move event, mut cmds) }
         .List(event) => {
             let change = s.list.on(move event, s.found(), mut cmds) { move event => .List(event) }
             if change.values is .Some(values) && !values.is_empty() { s.go(values[0]) }

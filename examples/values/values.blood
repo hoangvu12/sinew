@@ -256,9 +256,9 @@ fn found(person: str, query: str, mut v: ui.View<Msg>) {
 
 pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
-        .Name(event) => { let _ = s.name.on(move event, mut cmds) { move e => .Name(e) } }
+        .Name(event) => { let _ = s.name.on(move event, mut cmds) }
         .About(event) => { let _ = s.about.on(move event, mut cmds) { move e => .About(move e) } }
-        .Password(event) => { let _ = s.password.on(move event, mut cmds) { move e => .Password(e) } }
+        .Password(event) => { let _ = s.password.on(move event, mut cmds) }
         .Price(event) => { let _ = s.price.on(move event, mut cmds) { move e => .Price(e) } }
         .Day(event) => { let _ = s.day.on(move event, mut cmds) }
         .Hour(event) => { let _ = s.hour.on(move event, mut cmds) }
@@ -269,7 +269,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
             let _ = s.note.on(.Insert { parts: [.Token(grace)], range: .None })
             s.note.focus(mut cmds)
         }
-        .Command(event) => { let _ = s.command.on(move event, mut cmds) { move e => .Command(e) } }
+        .Command(event) => { let _ = s.command.on(move event, mut cmds) }
         .Recall { key } => if s.history.propose(key, ui.Mods {}, s.commands) is .Some(step) {
             s.history.apply(step, s.command.field.value)
             s.command.field.set(step.text)
@@ -279,8 +279,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
             s.command.field.set("")
             s.history.reset()
         }
-        .Find(event) => { let _ = s.find.on(move event, mut cmds) { move e => .Find(e) } }
-        .Color(event) => { let _ = s.color.on(move event, mut cmds) { move e => .Color(e) } }
+        .Find(event) => { let _ = s.find.on(move event, mut cmds) }
+        .Color(event) => { let _ = s.color.on(move event, mut cmds) }
         .Focus { name } => match name {
             "name" => s.name.focus(mut cmds)
             "password" => s.password.input.focus(mut cmds)

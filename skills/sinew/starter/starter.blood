@@ -195,7 +195,7 @@ fn State.bring_back(mut s: State, id: str) {
 fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
     match move msg {
         .Title(event) => {
-            let _ = s.title.on(move event, mut cmds) { move event => .Title(event) }
+            let _ = s.title.on(move event, mut cmds)
             s.check_title()
         }
         .Shelf(event) => { let _ = s.shelf.on(move event, shelves(), mut cmds) { move event => .Shelf(event) } }

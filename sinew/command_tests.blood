@@ -168,7 +168,7 @@ priv fn CommandPage.on(mut p: CommandPage, move msg: CommandMsg, mut cmds: ui.Cm
             let change = p.food.on(move event, p.meals(), mut cmds) { move e => .Food(e) }
             if change.open is .Some(open) { p.log.push("food ${if open { "open" } else { "close" }}") }
         }
-        .Text(event) => { let _ = p.field.on(move event, mut cmds) { move e => .Text(e) } }
+        .Text(event) => { let _ = p.field.on(move event, mut cmds) }
         .Status { status } => p.palette.more.status = status
         .Done { value, has_failed } => p.palette.finish(value, has_failed)
         .Nothing => ()

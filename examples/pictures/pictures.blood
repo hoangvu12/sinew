@@ -180,7 +180,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
         }
         .Resume(event) => { let _ = s.resume.on(move event, mut cmds) }
         .Folder(event) => { let _ = s.folder.on(move event, mut cmds) }
-        .Note(event) => { let _ = s.note.on(move event, mut cmds) { move e => .Note(e) } }
+        .Note(event) => { let _ = s.note.on(move event, mut cmds) }
         .Page(event) => { let _ = s.tabs.on(move event, pages(), mut cmds) }
         .Crop(event) => s.crop.on(move event, mut cmds)
         .CropMode => {

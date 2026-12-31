@@ -186,7 +186,7 @@ pub fn Command.apply<Msg>(mut c: Command, move change: Command.Change, mut cmds:
     if change.input is .Some(held) {
         let edit = held
         edit.value = change.query.clone()
-        c.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+        c.input.apply(move edit, mut cmds)
     } else if change.query is .Some(text) {
         c.input.field.set(text)
     }

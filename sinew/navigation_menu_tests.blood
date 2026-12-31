@@ -187,7 +187,7 @@ priv fn NavigationPage.on(mut p: NavigationPage, move msg: NavigationMsg, mut cm
                 p.log.push(navigation_said("", before, p.outer.open_item(), .LinkPress, " mouse"))
             }
         }
-        .Field(event) => { let _ = p.field.on(move event, mut cmds) { move event => .Field(event) } }
+        .Field(event) => { let _ = p.field.on(move event, mut cmds) }
         .Open { value } => {
             p.outer.open(value, mut cmds) { move event => .Outer(event) }
             p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative, " programmatic"))

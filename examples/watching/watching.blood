@@ -147,8 +147,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Pla
         .Wifi(event) => { let _ = s.wifi.on(event) }
         .Volume(event) => { let _ = s.volume.on(move event, mut cmds) }
         .Region(event) => { let _ = s.area.on(move event, regions(), mut cmds) { move event => .Region(event) } }
-        .Name(event) => { let _ = s.name.on(move event, mut cmds) { move event => .Name(event) } }
-        .Password(event) => { let _ = s.password.on(move event, mut cmds) { move event => .Password(event) } }
+        .Name(event) => { let _ = s.name.on(move event, mut cmds) }
+        .Password(event) => { let _ = s.password.on(move event, mut cmds) }
         .Delete => s.is_deleted = true
         .Help => { let _ = sinew.agent_act(help_steps()) }
         .Undo => if s.history.position() > 0 { s.history.seek(s.history.position() - 1) }
