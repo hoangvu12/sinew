@@ -24,7 +24,7 @@ function Page({
   const { multiple } = options
   const [items, setItems] = useState(lists[list])
   const [value, setValue] = useState(multiple ? start : (start[0] ?? null))
-  const [query, setQuery] = useState(undefined)
+  const [query, setQuery] = useState(inside ? "" : undefined)
   const [status, setStatus] = useState("idle")
   now = { values: [].concat(value ?? []), chips }
   window.steps = {
@@ -43,7 +43,7 @@ function Page({
     if (!waits) return add()
     return new Promise((done) => (finish = () => { add(); done() }))
   }
-  const input = <ComboboxInput aria-label="Food" data-part="input" />
+  const input = <ComboboxInput aria-label="Food" data-part="input" autoFocus={inside} />
   const row = (one) => (
     <ComboboxItem key={one.value} value={one.value} label={one.label} keywords={one.keywords} disabled={one.disabled} data-part={`item:${one.value}`}>
       {one.label}
@@ -65,7 +65,11 @@ function Page({
           report(`query ${next || "-"} ${reason}`)
           if (query !== undefined) setQuery(next)
         }}
-        onOpenChange={(open, { reason }) => report(`${open ? "open" : "close"} ${reason}`)}
+        onOpenChange={(open, { reason }) => {
+          report(`${open ? "open" : "close"} ${reason}`)
+          if (open && inside) setQuery("")
+        }}
+        onOpenChangeComplete={(open) => { if (!open && inside) part("trigger").focus() }}
         onLoadMore={loads && (() => { report("load"); setStatus("loading") })}
       >
         <div data-part="line">
@@ -103,7 +107,7 @@ function Page({
             )}
           </ComboboxList>
           {hasStatus && <ComboboxStatus data-part="status">{({ loading, count }) => (loading ? "loading" : `${count}`)}</ComboboxStatus>}
-          <ComboboxEmpty data-part="empty">{hasStatus ? "Nothing" : null}</ComboboxEmpty>
+          {hasStatus && <ComboboxEmpty data-part="empty">Nothing</ComboboxEmpty>}
         </ComboboxContent>
       </Combobox>
       <button data-part="after" />
@@ -137,7 +141,7 @@ window.snapshot = () => {
     scroll: list ? Math.round(list.scrollTop) : 0,
     chips: now.chips ? seen.join(",") || "-" : "-",
     around: around.map((name) => (name === "clear" ? name : part(name).textContent)).join("; ") || "-",
-    status: isOpen ? `${part("status")?.textContent ?? ""}${part("empty").textContent}` || "-" : "-",
+    status: isOpen ? `${part("status")?.textContent ?? ""}${part("empty")?.textContent ?? ""}` || "-" : "-",
     said: takeSaid(),
     events: takeReports(),
   }
