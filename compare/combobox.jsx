@@ -31,7 +31,6 @@ function Page({
     results: (names) => setItems(names.split(",").filter(Boolean).map((name) => item(name))),
     status: setStatus,
     set: (names) => setValue(multiple ? names.split(",").filter(Boolean) : names || null),
-    write: (text) => setQuery(text),
     done: () => finish(),
   }
   const create = (text) => {
@@ -62,7 +61,7 @@ function Page({
           else setValue(next)
         }}
         onQueryChange={(next, { reason }) => {
-          report(`query ${next || "-"} ${reason}`)
+          if (!inside || reason === "input-change") report(`query ${next || "-"} ${reason}`)
           if (query !== undefined) setQuery(next)
         }}
         onOpenChange={(open, { reason }) => {

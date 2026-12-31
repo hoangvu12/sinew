@@ -1,0 +1,778 @@
+namespace sinew
+
+priv const COUNT_DELAY_MS: i64 = 500
+priv const WAIT_DELAY_MS: i64 = 1000
+
+priv const CREATE: str = "sinew create"
+
+/// Which item a combobox highlights by itself, so that Enter chooses it.
+@derive(Copy, Eq, Hash, Show)
+pub enum AutoHighlight {
+    Off
+    /// The best match for what is typed.
+    Typing
+    /// The best match too, and before anything is typed the selected item.
+    Selected
+    /// The best match too, and before anything is typed the selected item, or else the first.
+    Always
+}
+
+/// What happened on a combobox's parts. Hand it to [[Combobox.on]] or [[Combobox.propose]].
+pub enum Combobox.Event {
+    Popup(Popup.Event)
+    Input(Input.Event)
+    Key { key: ui.KeyIn, mods: ui.Mods }
+    FieldPressed
+    Clear { source: Source }
+    Item { value: str, input: ui.InputEvent }
+    Chosen { value: str }
+    Glide { turn: u64 }
+    ChipPressed
+    ChipKey { value: str, key: ui.KeyIn, is_rtl: bool }
+    Remove { value: str }
+    /// The list shows what was found.
+    Listed
+    Closed
+    TextKept
+    CountDue { turn: u64 }
+    WaitDue { turn: u64 }
+    /// For your code: the item is there that [[Combobox.Change.wait]] waited for.
+    Created
+    /// For your code: that item could not be made.
+    NotCreated
+}
+
+/// What a combobox wants to change. Set `values`, `query`, `open` or `creates` to `.None` to refuse
+/// that part of it.
+pub struct Combobox.Change {
+    pub values: Option<Vec<str>> = .None
+    /// The text in the field.
+    pub query: Option<str> = .None
+    pub open: Option<bool> = .None
+    /// The text to make a new item from. Add the item to your list, and select it with
+    /// [[Combobox.set_values]].
+    pub creates: Option<str> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    /// Whether the end of the list was reached, so a list that loads page by page loads the next
+    /// one. Said once for the same items, unless [[LoadMore.status]] says the last load failed.
+    pub loads_more: bool = false
+    priv next: Combobox
+    priv popup: Popup.Change
+    priv input: Option<Input.Change> = .None
+    priv known: Vec<Item>
+    priv start: Option<str> = .None
+    priv focus: Option<ui.Id> = .None
+    priv is_from_typing: bool = false
+    priv needs_values: bool = false
+    priv closes_next: bool = false
+    priv waits: bool = false
+    priv counts_again: bool = false
+    priv highlights: bool = false
+    priv says: str = ""
+    priv glide_steps: u64 = 0
+}
+
+@derive(Eq)
+priv struct ListedText {
+    query: str = ""
+    is_empty: bool = true
+}
+
+@derive(Eq)
+priv struct Creating {
+    turn: u64
+    text: str
+    is_waiting: bool = false
+}
+
+/// A text field with a list of what it can hold: typing filters the list, and a choice fills in the
+/// field, or adds to several values with `selection.multiple`.
+pub struct Combobox {
+    pub popup: Popup
+    pub input: Input
+    pub list: Listbox = Listbox {}
+    /// What is selected. Change it with [[Combobox.set_values]], which fills in the field too.
+    pub selection: Selection = Selection {}
+    pub scroll: Scroll = Scroll {}
+    pub more: LoadMore = LoadMore {}
+    /// Whether an arrow key goes around the ends of the list.
+    pub wrap: bool = true
+    pub disabled: bool = false
+    pub read_only: bool = false
+    /// By default `.Typing`, and `.Off` with `allows_custom`, so Enter keeps the text.
+    pub auto_highlight: Option<AutoHighlight> = .None
+    /// Whether text that is no item becomes the value on Enter and when the list closes.
+    pub allows_custom: bool = false
+    /// Whether a choice leaves the text, to choose several of the same results.
+    pub keeps_query: bool = false
+    /// How many values can be selected with `selection.multiple`.
+    pub max_selected: Option<u64> = .None
+    priv field_in_popup: bool = false
+    priv chosen: Vec<Item> = []
+    priv cleared: Vec<Item> = []
+    priv is_typed: bool = false
+    priv shown: ListedText = ListedText {}
+    priv creating: Option<Creating> = .None
+    priv closed_reason: Reason = .Imperative
+    priv closed_source: Source = .Programmatic
+    priv pointer: Option<(f32, f32)> = .None
+    priv typing_turn: u64 = 0
+    priv has_said_loading: bool = false
+}
+
+/// A closed combobox with nothing selected. `name` tells it from the window's other fields and
+/// popups. With `field_in_popup` its trigger shows the value, and the field is in the popup.
+pub fn Combobox.new(name: str, field_in_popup: bool = false) -> Combobox {
+    let popup = Popup { name: name.clone(), kind: if field_in_popup { .Select } else { .Combobox }, max_height: .Some(std.f32.INFINITY), handles_keys: true }
+    Combobox { popup, input: Input.new(name), field_in_popup }
+}
+
+pub fn Combobox.is_open(c: Combobox) -> bool { c.popup.is_open() }
+
+/// The text to filter the list by. It is empty while the field shows the selected item, so that the
+/// list shows the other ones too.
+pub fn Combobox.query(c: Combobox) -> str { c.listed_text().query }
+
+/// Whether nothing is in the field, when the list can suggest a few items instead of showing all.
+pub fn Combobox.is_empty(c: Combobox) -> bool { c.listed_text().is_empty }
+
+/// The selected items, for chips. One that wasn't in the list has its value as its label.
+pub fn Combobox.chosen(c: Combobox) -> Vec<Item> { c.chosen.clone() }
+
+/// Whether there is something to clear: draw the part for [[Combobox.clear]] while there is.
+pub fn Combobox.can_clear(c: Combobox) -> bool {
+    c.can_edit() && (!c.selection.values.is_empty() || c.input.is_filled() && !c.field_in_popup)
+}
+
+/// The row that makes a new item from the text, to add to the list you show. It is there once the
+/// text has `min_length` characters and none of `items`, the ones you have, is called that.
+pub fn Combobox.create_row(c: Combobox, items: [Item], min_length: u64 = 1) -> Option<Item> {
+    let text = c.input.field.value.trim()
+    if !c.can_edit() || text.is_empty() || text.char_count() < min_length || !(c.is_typed || c.selection.multiple) { return .None }
+    if labelled(items, text) is .Some(_) { return .None }
+    .Some(Item { value: CREATE, label: text, creates: true })
+}
+
+/// Whether the new item is on its way, after [[Combobox.Change.wait]].
+pub fn Combobox.is_creating(c: Combobox) -> bool { c.creating is .Some(new) && new.is_waiting }
+
+/// Whether `max_selected` keeps `item` from being chosen, to draw it like a disabled one.
+pub fn Combobox.is_blocked(c: Combobox, items: [Item], item: Item) -> bool {
+    let Option.Some(most) = c.max_selected else { return false }
+    if !c.selection.multiple || item.creates { return false }
+    let next = c.selection.clone()
+    if item.selects_all { next.toggle_all(items, item.group) } else { next.toggle(item.value) }
+    next.values.len() > std.num.max(most, c.selection.values.len())
+}
+
+/// Where the highlighted item is in `items`, the ones the list shows.
+pub fn Combobox.highlighted(c: Combobox, items: [Item]) -> Option<u64> {
+    if !c.is_open() { return .None }
+    let moved: Option<u64> = if c.list.highlighted is .Some(value) { index_of(items, value) } else { .None }
+    first_of(moved, c.best_match(items))
+}
+
+/// Selects `values` from code. `items` are the ones you have, for their labels. The field shows the
+/// new one, unless the person is typing.
+pub fn Combobox.set_values(mut c: Combobox, values: [str], items: [Item]) {
+    c.chosen = items_for(values, items, c.chosen)
+    c.selection.values = values.to_vec()
+    if !c.is_typed && c.shows_value() { c.input.field.set(c.chosen_label()) }
+}
+
+/// Labels as one text, like "Apple, Banana, and 1 more" with `most` 2.
+pub fn label_summary(labels: [str], most: u64) -> str {
+    let words = labels[0..std.num.min(most, labels.len())].to_vec()
+    if labels.len() > most { words.push("${labels.len() - most} more") }
+    let last = words.pop() ?? return ""
+    if words.is_empty() { return last }
+    "${std.text.join(words, ", ")}${if words.len() > 1 { "," } else { "" }} and $last"
+}
+
+/// How many of the chips with these `widths` fit in one line of `room`, beside a field at least
+/// `field` wide and, when not all of them do, a part `more` wide that says how many are left.
+pub fn chips_that_fit(widths: [f32], room: f32, gap: f32, more: f32, field: f32) -> u64 {
+    let used: f32 = 0.0
+    let fits: u64 = 0
+    for at in 0..widths.len() {
+        used += widths[at] + gap
+        if used + field + (if at + 1 < widths.len() { more + gap } else { 0.0 }) <= room { fits = at + 1 }
+    }
+    fits
+}
+
+/// Keeps the list open for a new item that takes time to make: call it before [[Combobox.apply]]
+/// when `creates` holds a text, and send [[Combobox.Event.Created]] once the item is there.
+pub fn Combobox.Change.wait(mut c: Combobox.Change) {
+    c.waits = true
+    c.open = .None
+    c.query = .None
+}
+
+/// What `event` would change, without changing it. `items` are the ones the list shows.
+pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) -> Combobox.Change needs { Places } {
+    let change = Combobox.Change { next: c.clone(), popup: popup_unchanged(c.popup), known: [] }
+    let drawn = popup_drawn_list(c.popup, true)
+    if drawn is .Some(list) { scroll_settle(mut change.next.scroll, list) }
+    match move event {
+        .Popup(e) => change.on_popup(move e, items)
+        .Input(e) => change.on_text(move e, items)
+        .Key { key, mods } => change.on_key(key, mods, items)
+        .FieldPressed => if !c.is_open() && c.can_edit() { change.open_list(.TriggerPress, .Mouse) }
+        .Clear { source } => change.clear(source)
+        .Item { value, input } => change.on_item(value, input, items)
+        .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items, at, if Places.seen().is_held { .Mouse } else { .Virtual }) }
+        .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
+        .ChipPressed => ()
+        .ChipKey { value, key, is_rtl } => change.on_chip_key(value, key, is_rtl)
+        .Remove { value } => {
+            change.remove(value, .Mouse)
+            change.focus = Places.part_named(field_name(c.input.name))
+        }
+        .Listed => if c.highlighted(items) is .Some(at) { change.show_row(items, at) }
+        .Closed => change.put_text_back()
+        .TextKept => if c.is_open() { change.close(.ItemPress, .Keyboard) }
+        .CountDue { turn } => if turn == c.typing_turn { change.say_count(result_count(items)) }
+        .WaitDue { turn } => if c.creating is .Some(new) && new.is_waiting && new.turn == turn { change.says = "Loading" }
+        .Created => change.finish_creating()
+        .NotCreated => change.next.creating = .None
+    }
+    let is_at_end = change.highlights_last(items) || change.has_scrolled_to_end(c)
+    if is_at_end { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
+    change
+}
+
+/// Carries out what [[Combobox.propose]] returned.
+pub fn Combobox.apply<Msg>(mut c: Combobox, move change: Combobox.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    let (was_open, was_typed, shown) = (c.is_open(), c.is_typed, c.listed_text())
+    let is_refused = change.needs_values && change.values is .None
+    if is_refused { change.query = .None }
+    let is_seen = change.values is .Some(_) || change.open is .Some(_) || change.query is .Some(_)
+    c = change.next
+    if is_refused { c.is_typed = was_typed }
+    if change.values is .Some(values) {
+        c.chosen = items_for(values, change.known, c.chosen)
+        c.selection.values = values
+        if !change.says.is_empty() { Places.announce(change.says, .Polite) }
+    } else if !change.needs_values && !change.says.is_empty() {
+        Places.announce(change.says, .Polite)
+    }
+    let query = change.query.clone()
+    if change.input is .Some(held) {
+        let edit = held
+        edit.value = query.clone()
+        c.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+    } else if query is .Some(text) {
+        c.input.field.set(text)
+    }
+    if query is .Some(_) { start_over(mut c.more) }
+    if change.is_from_typing && query is .Some(_) {
+        c.typing_turn += 1
+        cmds.after(std.time.millis(0), wrap(.Listed))
+        cmds.after(std.time.millis(COUNT_DELAY_MS), wrap(.CountDue { turn: c.typing_turn }))
+    }
+    if change.counts_again { cmds.after(std.time.millis(COUNT_DELAY_MS), wrap(.CountDue { turn: c.typing_turn })) }
+    if change.creates is .Some(text) {
+        c.creating = if change.waits { .Some(Creating { turn: c.popup.turn, text, is_waiting: true }) } else { .None }
+        if change.waits { cmds.after(std.time.millis(WAIT_DELAY_MS), wrap(.WaitDue { turn: c.popup.turn })) }
+    }
+    change.popup.open = change.open
+    c.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
+    if is_seen { report(change.reason, change.source) }
+    if c.is_open() && !was_open {
+        c.list.highlighted = change.start
+        if c.field_in_popup { c.input.field.set("") }
+    }
+    if !c.is_open() && was_open {
+        c.shown = shown
+        c.list.highlighted = .None
+        c.closed_reason = change.reason
+        c.closed_source = change.source
+        cmds.send(wrap(.Closed))
+    }
+    if change.closes_next { cmds.send(wrap(.TextKept)) }
+    if change.focus is .Some(part) && !is_refused { popup_focus(mut cmds, part) }
+    for step in 1..=change.glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: c.scroll.turn })) }
+}
+
+/// [[Combobox.propose]] and [[Combobox.apply]] in one, for an app that refuses nothing.
+pub fn Combobox.on<Msg>(mut c: Combobox, move event: Combobox.Event, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Combobox.Event) -> Msg) -> Combobox.Change needs { Places } {
+    let change = c.propose(move event, items)
+    c.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn Combobox.text_field<Msg>(c: Combobox, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    let is_rtl = v.rtl()
+    let input = c.input.clone()
+    input.disabled = c.disabled
+    input.field.read_only = c.read_only
+    bare_field(input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
+    let id = v.last_id()
+    if !c.field_in_popup {
+        describe_opener(mut v, c.is_open(), popup_content_id(c.popup))
+        Places.draw_part(PopupPart { id, popup: popup_content_id(c.popup), role: .Listener })
+        v.key(notice_key(id, .PressTrigger), ui.Mods {}, wrap(.FieldPressed))
+    }
+    v.on_input { move input =>
+        match input.kind {
+            .Focus => .Send(wrap(.Input(.Focused)))
+            .Key { key: pressed, .. } => if c.takes_key(pressed, input.mods, is_rtl) { .Send(wrap(.Key { key: pressed, mods: input.mods })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Attaches to the part drawn last, which opens and closes the list. Tab goes past it to the field.
+pub fn Combobox.trigger<Msg>(c: Combobox, mut v: ui.View<Msg>, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    let id = c.note_part_beside(v)
+    describe_opener(mut v, c.is_open(), popup_content_id(c.popup))
+    if !c.field_in_popup { Places.pass_over(id, .Always) }
+    if c.disabled {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    v.on_click(wrap(.Popup(.Activated { id })))
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } | .Key { key: .Enter | .Space | .Down | .Up, .. } => .Send(wrap(.Popup(.Trigger { id, input })))
+            _ => .Pass
+        }
+    }
+}
+
+/// Attaches to the part drawn last, which selects nothing and empties the field.
+pub fn Combobox.clear<Msg>(c: Combobox, mut v: ui.View<Msg>, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    let _ = c.note_part_beside(v)
+    v.on_click(wrap(.Clear { source: .Mouse }))
+}
+
+/// Attaches to the box drawn last, which holds the chips and the field. The list opens below it.
+pub fn Combobox.chips<Msg>(c: Combobox, mut v: ui.View<Msg>, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    Places.name_part(chips_name(c), c.note_part_beside(v))
+    c.input.group(mut v) { move e => wrap(.Input(e)) }
+}
+
+/// Attaches to the part drawn last, which stands for one of the [[Combobox.chosen]] items. The arrow
+/// keys go from the start of the field to the chips.
+pub fn Combobox.chip<Msg>(c: Combobox, mut v: ui.View<Msg>, item: Item, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    Places.name_part(chip_name(c, item.value), id)
+    Places.pass_over(id, .Always)
+    v.describe_label(item.label)
+    if c.disabled { return }
+    let is_rtl = v.rtl()
+    let has_escape = !c.is_open()
+    v.on_click(wrap(.ChipPressed))
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key, .. } if key is .Left | .Right | .Backspace | .Delete || key is .Escape && has_escape => .Send(wrap(.ChipKey { value: item.value.clone(), key, is_rtl }))
+            _ => .Pass
+        }
+    }
+}
+
+/// Attaches to the part drawn last, in a chip, which removes the chip's item.
+pub fn Combobox.remove<Msg>(c: Combobox, mut v: ui.View<Msg>, item: Item, wrap: (move Combobox.Event) -> Msg) needs { Places } {
+    Places.pass_over(last_part(v), .Always)
+    if c.disabled { return }
+    v.on_click(wrap(.Remove { value: item.value.clone() }))
+}
+
+/// Draws the popup while it is open. Call it as a direct child of [[layers]], and draw
+/// [[Combobox.rows]] directly in `body`, with anything else that belongs there, such as a line that
+/// says nothing was found. The rows scroll, and the rest stays.
+@inline
+pub fn Combobox.panel<Msg: std.Storable>(c: Combobox, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Combobox.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    c.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => v.col(PANEL, popup_panel_box(c.popup, mut v, surface)) { mut v => body(mut v) } }
+}
+
+/// Draws the scrolling part of a [[Combobox.panel]]. Draw every item with [[Combobox.item]] directly
+/// in `body`, and between them whatever else scrolls along, such as a group's heading.
+pub fn Combobox.rows<Msg>(c: Combobox, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_sized = Places.content_of(popup_content_id(c.popup)) is .Some(_)
+    let (fitted, offset) = popup_list_box(c.popup, c.scroll, true, mut v, frame)
+    scrolled_list(mut v, ITEMS, if is_sized { ui.Box { h: .Fill, ..fitted } } else { fitted }, offset, items.len) { mut v => body(mut v) }
+}
+
+/// Draws one item of the list the app hands to [[Combobox.on]].
+pub fn Combobox.item<Msg>(c: Combobox, mut v: ui.View<Msg>, item: Item, row: ui.Box, wrap: (move Combobox.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(item.value, row) { mut v => body(mut v) }
+    watch(combobox_item_id(c, item))
+    let selected = if c.selection.contains(item.value) { ui.SELECTED } else { 0u8 }
+    let disabled = if item.disabled { ui.DISABLED } else { 0u8 }
+    v.describe(ui.SELECTABLE | selected | disabled, "")
+    if !c.is_open() { return }
+    v.on_click(wrap(.Chosen { value: item.value.clone() }))
+    v.on_input { move input => if input.kind is .Move | .Focus { .Send(wrap(.Item { value: item.value.clone(), input })) } else { .Pass } }
+}
+
+priv fn combobox_item_id(c: Combobox, item: Item) -> ui.Id { popup_list_id(c.popup, true).child(item.value) }
+
+priv fn chips_name(c: Combobox) -> ui.Id { ui.key("chips").child(c.input.name) }
+
+priv fn chip_name(c: Combobox, value: str) -> ui.Id { chips_name(c).child(value) }
+
+priv fn Combobox.note_part_beside<Msg>(c: Combobox, v: ui.View<Msg>) -> ui.Id needs { Places } {
+    let id = last_part(v)
+    watch(id)
+    Places.draw_part(PopupPart { id, popup: popup_content_id(c.popup), role: .Trigger })
+    id
+}
+
+priv fn Combobox.can_edit(c: Combobox) -> bool { !c.disabled && !c.read_only }
+
+priv fn Combobox.shows_value(c: Combobox) -> bool { !c.selection.multiple && !c.field_in_popup }
+
+priv fn Combobox.chosen_label(c: Combobox) -> str { if c.chosen.is_empty() { "" } else { c.chosen[0].label.clone() } }
+
+priv fn Combobox.listed_text(c: Combobox) -> ListedText {
+    if !c.is_open() && !(c.popup.phase is .Closed) { return c.shown.clone() }
+    let text = c.input.field.value.clone()
+    ListedText { query: if c.is_typed || !c.shows_value() { text.clone() } else { "" }, is_empty: text.trim().is_empty() }
+}
+
+priv fn Combobox.highlights_by_itself(c: Combobox) -> AutoHighlight {
+    c.auto_highlight ?? (if c.allows_custom { .Off } else { .Typing })
+}
+
+priv fn Combobox.best_match(c: Combobox, items: [Item]) -> Option<u64> {
+    let mode = c.highlights_by_itself()
+    let query = c.query()
+    if mode is .Off { return .None }
+    if !query.is_empty() {
+        if !(mode is .Always) && !c.is_typed { return .None }
+        return first_of(first_of(labelled(items, query), first_choice(items)), items.find_index { item => item.creates })
+    }
+    if mode is .Typing { return .None }
+    let selected = items.find_index { item => can_choose(item) && c.selection.contains(item.value) }
+    if mode is .Always { first_of(selected, first_choice(items)) } else { selected }
+}
+
+priv fn first_of(one: Option<u64>, other: Option<u64>) -> Option<u64> { if one is .Some(_) { one } else { other } }
+
+priv fn labelled(items: [Item], text: str) -> Option<u64> {
+    let wanted = fold(text)
+    items.find_index { item => can_choose(item) && fold(item.label) == wanted }
+}
+
+priv fn items_for(values: [str], items: [Item], before: [Item]) -> Vec<Item> {
+    [if index_of(items, value) is .Some(at) { items[at].clone() } else if index_of(before, value) is .Some(at) { before[at].clone() } else { Item { value: value.clone(), label: value.clone() } } for value in values]
+}
+
+priv fn Combobox.anchor_id(c: Combobox) -> ui.Id needs { Places } {
+    Places.part_named(chips_name(c)) ?? Places.part_named(field_name(c.input.name)) ?? ui.Id.none()
+}
+
+priv fn Combobox.drawn_chips(c: Combobox) -> Vec<str> needs { Places } {
+    [value.clone() for value in c.selection.values if Places.part_named(chip_name(c, value)) is .Some(_)]
+}
+
+priv fn Combobox.takes_key(c: Combobox, key: ui.KeyIn, mods: ui.Mods, is_rtl: bool) -> bool needs { Places } {
+    if !c.can_edit() { return false }
+    let is_empty = c.input.field.value.is_empty()
+    match key {
+        .Up | .Down => true
+        .PageUp | .PageDown => c.is_open()
+        .Enter => c.is_open() || (c.selection.multiple && c.allows_custom && !c.is_empty())
+        .Backspace => c.selection.multiple && is_empty && !c.selection.values.is_empty()
+        .Left | .Right => (key is .Left) != is_rtl && !mods.shift && Places.caret() is .Some(caret) && caret.is_empty() && caret.head == 0 && !c.drawn_chips().is_empty()
+        _ => false
+    }
+}
+
+priv fn Combobox.Change.on_popup(mut c: Combobox.Change, move event: Popup.Event, items: [Item]) needs { Places } {
+    match move event {
+        .Trigger { id, input } => match input.kind {
+            .Key { key: .Up | .Down, .. } if c.next.is_open() => ()
+            .Key { key, .. } => {
+                c.press_trigger(id, .Keyboard)
+                if key is .Up | .Down { c.start_at(items, key is .Up) }
+            }
+            _ => c.press_trigger(id, .Mouse)
+        }
+        .Activated { id } => c.press_trigger(id, .Virtual)
+        .Content { input } => match input.kind {
+            .Focus => c.focus = Places.part_named(field_name(c.next.input.name))
+            .Wheel { dy, precise, .. } => if popup_drawn_list(c.next.popup, true) is .Some(drawn) {
+                c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
+            }
+            _ => c.follow_popup(.Content { input })
+        }
+        other => c.follow_popup(move other)
+    }
+}
+
+priv fn Combobox.Change.follow_popup(mut c: Combobox.Change, move event: Popup.Event) needs { Places } {
+    c.popup = c.next.popup.propose(move event)
+    c.take_popup()
+}
+
+priv fn Combobox.Change.take_popup(mut c: Combobox.Change) {
+    c.open = c.popup.open
+    c.reason = c.popup.reason
+    c.source = c.popup.source
+}
+
+priv fn Combobox.Change.press_trigger(mut c: Combobox.Change, id: ui.Id, source: Source) needs { Places } {
+    if !c.next.field_in_popup { c.focus = Places.part_named(field_name(c.next.input.name)) }
+    if !c.next.can_edit() { return }
+    if c.next.is_open() {
+        c.close(.TriggerPress, source)
+    } else {
+        c.popup = popup_opening(c.next.popup, if c.next.field_in_popup { id } else { c.next.anchor_id() }, .TriggerPress, source)
+        c.take_popup()
+    }
+}
+
+priv fn Combobox.Change.open_list(mut c: Combobox.Change, reason: Reason, source: Source) needs { Places } {
+    c.popup = popup_opening(c.next.popup, c.next.anchor_id(), reason, source)
+    c.take_popup()
+}
+
+priv fn Combobox.Change.close(mut c: Combobox.Change, reason: Reason, source: Source) {
+    c.popup = popup_closing(c.next.popup, reason, source)
+    c.take_popup()
+}
+
+priv fn Combobox.Change.start_at(mut c: Combobox.Change, items: [Item], is_last: bool) {
+    let mode = c.next.highlights_by_itself()
+    if mode is .Always || (!is_last && !c.next.query().is_empty() && !(mode is .Off)) || (mode is .Selected && c.next.best_match(items) is .Some(_)) { return }
+    let .Some(at) = step_from(items, .None, .By(if is_last { -1 } else { 1 }), false) else { return }
+    c.start = .Some(items[at].value.clone())
+    c.show_row(items, at)
+}
+
+priv fn Combobox.Change.show_row(mut c: Combobox.Change, items: [Item], index: u64) {
+    c.highlights = true
+    scroll_reveal(mut c.next.scroll, combobox_item_id(c.next, items[index]))
+}
+
+priv fn Combobox.Change.on_text(mut c: Combobox.Change, move event: Input.Event, items: [Item]) needs { Places } {
+    let edit = c.next.input.propose(move event)
+    c.query = edit.value.clone()
+    c.input = .Some(move edit)
+    let Option.Some(text) = c.query.clone() else { return }
+    c.next.is_typed = true
+    c.is_from_typing = true
+    let mode = c.next.highlights_by_itself()
+    if mode is .Always || (!text.is_empty() && !(mode is .Off)) { c.next.list.highlighted = .None }
+    if !c.next.is_open() { c.open_list(.InputChange, .Keyboard) }
+    c.reason = .InputChange
+    c.source = .Keyboard
+    if c.next.shows_value() && text.is_empty() && !c.next.selection.values.is_empty() {
+        c.next.cleared = c.next.chosen.clone()
+        c.values = .Some([])
+    }
+}
+
+priv fn Combobox.Change.on_key(mut c: Combobox.Change, key: ui.KeyIn, mods: ui.Mods, items: [Item]) needs { Places } {
+    let is_open = c.next.is_open()
+    match key {
+        .Up if mods.opt => if is_open { c.close(.EscapeKey, .Keyboard) }
+        .Down if mods.opt => if !is_open { c.open_list(.TriggerPress, .Keyboard) }
+        .Up | .Down if !is_open => {
+            c.open_list(.TriggerPress, .Keyboard)
+            c.start_at(items, key is .Up)
+        }
+        .Enter => c.on_enter(items)
+        .Backspace => c.remove(c.next.selection.values[c.next.selection.values.len() - 1], .Keyboard)
+        .Left | .Right => {
+            let chips = c.next.drawn_chips()
+            c.next.input.field.select(0, 0)
+            c.focus = Places.part_named(chip_name(c.next, chips[chips.len() - 1]))
+        }
+        _ => if list_step(key) is .Some(step) {
+            c.next.list.highlighted = if c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }
+            c.next.list.move_by(items, step, c.next.wrap)
+            if c.next.list.index(items) is .Some(at) { c.show_row(items, at) }
+        }
+    }
+}
+
+priv fn Combobox.Change.on_enter(mut c: Combobox.Change, items: [Item]) {
+    if c.next.highlighted(items) is .Some(at) {
+        c.choose(items, at, .Keyboard)
+        return
+    }
+    let text = c.next.input.field.value.trim()
+    if text.is_empty() { return }
+    let row = first_of(labelled(items, text), items.find_index { item => item.creates })
+    if row is .Some(at) {
+        c.choose(items, at, .Keyboard)
+    } else if c.next.allows_custom {
+        c.keep_text(text)
+        c.closes_next = !c.next.selection.multiple
+    }
+}
+
+priv fn Combobox.Change.keep_text(mut c: Combobox.Change, text: str) {
+    c.reason = .InputChange
+    c.source = .Keyboard
+    let is_new = !c.next.selection.contains(text)
+    if !c.next.selection.multiple {
+        c.next.is_typed = false
+        c.needs_values = is_new
+        if is_new { c.values = .Some([text.clone()]) }
+        return
+    }
+    let values = c.next.selection.values.clone()
+    if is_new && values.len() < (c.next.max_selected ?? std.u64.MAX) {
+        values.push(text.clone())
+        c.values = .Some(values)
+    }
+    c.write("")
+}
+
+priv fn Combobox.Change.write(mut c: Combobox.Change, text: str) {
+    if c.next.selection.multiple && c.next.keeps_query { return }
+    if text != c.next.input.field.value { c.query = .Some(text.clone()) }
+}
+
+priv fn Combobox.Change.on_item(mut c: Combobox.Change, value: str, input: ui.InputEvent, items: [Item]) needs { Places } {
+    if input.kind is .Focus {
+        c.focus = Places.part_named(field_name(c.next.input.name))
+        return
+    }
+    let point = (input.rect.x + input.x, input.rect.y + input.y)
+    if c.next.pointer is .Some(before) && before == point { return }
+    c.next.pointer = .Some(point)
+    c.next.list.highlighted = .Some(value.clone())
+    c.highlights = true
+}
+
+priv fn Combobox.Change.choose(mut c: Combobox.Change, items: [Item], index: u64, source: Source) {
+    let item = items[index].clone()
+    if item.disabled || !c.next.can_edit() { return }
+    if item.creates {
+        if !c.next.is_creating() { c.create(item.label, source) }
+        return
+    }
+    if c.next.is_blocked(items, item) { return }
+    c.reason = .ItemPress
+    c.source = source
+    c.known = items.to_vec()
+    let selection = c.next.selection.clone()
+    if item.selects_all { selection.toggle_all(items, item.group) } else if selection.multiple { selection.toggle(item.value) } else { selection.choose(item.value) }
+    if selection.values != c.next.selection.values {
+        c.values = .Some(selection.values.clone())
+        c.needs_values = true
+    }
+    if item.selects_all { return }
+    if c.next.selection.multiple {
+        c.write("")
+        return
+    }
+    c.next.is_typed = false
+    if !c.next.field_in_popup { c.write(item.label) }
+    c.close(.ItemPress, source)
+}
+
+priv fn Combobox.Change.create(mut c: Combobox.Change, text: str, source: Source) {
+    c.reason = .ItemPress
+    c.source = source
+    c.creates = .Some(text.clone())
+    if c.next.selection.multiple { c.write("") } else { c.close(.ItemPress, source) }
+}
+
+priv fn Combobox.Change.finish_creating(mut c: Combobox.Change) {
+    let .Some(new) = c.next.creating.clone() else { return }
+    c.next.creating = .None
+    c.reason = .ItemPress
+    if c.next.selection.multiple {
+        if c.next.input.field.value.trim() == new.text { c.write("") }
+    } else if c.next.is_open() && c.next.popup.turn == new.turn {
+        c.close(.ItemPress, .Programmatic)
+    }
+}
+
+priv fn Combobox.Change.clear(mut c: Combobox.Change, source: Source) needs { Places } {
+    if !c.next.can_edit() { return }
+    c.reason = .ClearPress
+    c.source = source
+    c.input = .Some(c.next.input.propose(.Clear { source }))
+    c.next.is_typed = false
+    c.next.cleared = []
+    c.needs_values = !c.next.selection.values.is_empty()
+    if c.needs_values { c.values = .Some([]) }
+    if c.next.input.is_filled() { c.query = .Some("") }
+}
+
+priv fn Combobox.Change.remove(mut c: Combobox.Change, value: str, source: Source) {
+    if !c.next.can_edit() { return }
+    c.reason = .RemovePress
+    c.source = source
+    c.needs_values = true
+    c.values = .Some(c.next.selection.values.filter { held => held != value })
+    if index_of(c.next.chosen, value) is .Some(at) { c.says = "${c.next.chosen[at].label} removed" }
+}
+
+priv fn Combobox.Change.on_chip_key(mut c: Combobox.Change, value: str, key: ui.KeyIn, is_rtl: bool) needs { Places } {
+    let chips = c.next.drawn_chips()
+    let field = Places.part_named(field_name(c.next.input.name))
+    let at = chips.find_index { chip => chip == value } ?? 0
+    let is_last = at + 1 == chips.len()
+    let to: Option<u64> = match key {
+        .Escape => .None
+        .Left | .Right => if (key is .Right) != is_rtl { if is_last { .None } else { .Some(at + 1) } } else { .Some(at - std.num.min(at, 1)) }
+        _ => {
+            c.remove(value, .Keyboard)
+            if at > 0 { .Some(at - 1) } else if is_last { .None } else { .Some(at + 1) }
+        }
+    }
+    c.focus = if to is .Some(next) { Places.part_named(chip_name(c.next, chips[next])) } else { field }
+}
+
+priv fn Combobox.Change.put_text_back(mut c: Combobox.Change) {
+    c.reason = c.next.closed_reason
+    c.source = c.next.closed_source
+    let cleared = c.next.cleared.clone()
+    let text = c.next.input.field.value.trim()
+    c.next.cleared = []
+    if c.next.selection.multiple { c.write("") }
+    if !c.next.shows_value() || !c.next.is_typed { return }
+    if c.next.allows_custom && !text.is_empty() {
+        c.keep_text(text)
+        return
+    }
+    c.next.is_typed = false
+    let label = c.next.chosen_label()
+    if c.reason is .EscapeKey && c.next.selection.values.is_empty() && !cleared.is_empty() {
+        label = cleared[0].label.clone()
+        c.values = .Some([cleared[0].value.clone()])
+        c.known = cleared
+        c.needs_values = true
+    }
+    c.write(label)
+}
+
+priv fn Combobox.Change.say_count(mut c: Combobox.Change, count: u64) {
+    if !c.next.is_open() || c.next.query().trim().is_empty() { return }
+    let is_loading = c.next.more.status is .Loading
+    c.counts_again = is_loading
+    if !(is_loading && c.next.has_said_loading) { c.says = if is_loading { "Loading" } else { results_text(count) } }
+    c.next.has_said_loading = is_loading
+}
+
+priv fn results_text(count: u64) -> str {
+    match count {
+        0 => "No results"
+        1 => "1 result"
+        _ => "$count results"
+    }
+}
+
+priv fn Combobox.Change.highlights_last(c: Combobox.Change, items: [Item]) -> bool {
+    let at = if c.start is .Some(value) { index_of(items, value) } else { c.next.highlighted(items) }
+    if !c.highlights || at is .None { return false }
+    for i in (at ?? 0) + 1..items.len() { if !items[i].disabled { return false } }
+    true
+}
+
+priv fn Combobox.Change.has_scrolled_to_end(c: Combobox.Change, before: Combobox) -> bool needs { Places } {
+    let .Some(drawn) = popup_drawn_list(before.popup, true) else { return false }
+    let offset = scroll_offset(c.next.scroll, drawn)
+    offset != before.scroll.offset && offset + drawn.view >= drawn.height - NEAR_END
+}

@@ -1,0 +1,262 @@
+namespace sinew
+
+priv enum ComboboxMsg {
+    Food(Combobox.Event)
+    Add { text: str }
+    Results { names: Vec<str> }
+    Status { status: LoadStatus }
+    Set { values: Vec<str> }
+    Done
+    Nothing
+}
+
+priv struct ComboboxPage {
+    food: Combobox
+    items: Vec<Item>
+    settings: Settings
+    making: str = ""
+    log: Vec<str> = []
+}
+
+priv fn ComboboxPage.open(settings: Settings) -> ComboboxPage {
+    let items = match settings.text("items") {
+        "towns" => plain_towns(0, 40)
+        "groups" => [Item { group: if at < 2 { "Fruit" } else { "Vegetables" }, ..food(["apple", "banana", "broccoli", "leek"][at]) } for at in 0..4u64]
+        _ => [Item { disabled: name == "grape", keywords: if name == "lemon" { ["Citrus"] } else { [] }, ..food(name) } for name in ["apple", "banana", "blueberry", "grape", "lemon", "melon"]]
+    }
+    let combobox = Combobox.new("food", settings.is_on("inside"))
+    combobox.selection.multiple = settings.is_on("multiple")
+    combobox.set_values(settings.words("values"), items)
+    combobox.read_only = settings.is_on("readOnly")
+    combobox.disabled = settings.is_on("disabled")
+    combobox.wrap = settings.text("loop") != "false"
+    combobox.scroll.padding = 4.0
+    combobox.keeps_query = settings.is_on("keepQuery")
+    combobox.allows_custom = settings.is_on("allowCustomValue")
+    combobox.max_selected = if settings.is_given("maxSelected") { .Some(number(settings.text("maxSelected")).to_u64()) } else { .None }
+    combobox.auto_highlight = match settings.text("auto") {
+        "off" => .Some(.Off)
+        "always" => .Some(.Always)
+        "selected" => .Some(.Selected)
+        _ => .None
+    }
+    if settings.is_on("animated") { combobox.popup.exit = std.time.millis(150) }
+    ComboboxPage { food: combobox, items, settings: settings.clone() }
+}
+
+priv fn ComboboxPage.shown(p: ComboboxPage) -> Vec<Item> {
+    let recent = p.settings.words("recent")
+    if !recent.is_empty() && p.food.is_empty() { return [food(name) for name in recent] }
+    let all: Vec<Item> = if p.settings.is_on("all") { [Item { value: "all", label: "All", selects_all: true }] } else { [] }
+    all.append_move(p.items.clone())
+    let shown = matching(all, p.food.query(), match p.settings.text("filter") {
+        "startsWith" => .StartsWith
+        "none" => .Everything
+        _ => .Contains
+    })
+    let least = std.num.max(1.0, number(p.settings.text("minLength"))).to_u64()
+    if p.settings.is_on("creates") && p.food.create_row(p.items, least) is .Some(row) { shown.push(row) }
+    shown
+}
+
+impl TestPage<ComboboxMsg> for ComboboxPage {
+    fn part(p: ComboboxPage, name: str) -> ui.Id {
+        let line = ui.key("layers").child("page").child("line").child("parts")
+        let chips = line.child("chips")
+        let panel = popup_panel_id(p.food.popup)
+        match name {
+            "before" => ui.key("layers").child("page").child("before")
+            "after" => ui.key("layers").child("page").child("corner").child("after")
+            "trigger" | "clear" | "chips" => line.child(name)
+            "input" => if p.settings.is_on("inside") { panel.child(name) } else if p.settings.is_on("chips") { chips.child(name) } else { line.child(name) }
+            "overflow" => chips.child(name)
+            "list" => popup_content_id(p.food.popup)
+            "item:create" => popup_list_id(p.food.popup, true).child(CREATE)
+            _ => {
+                if name.starts_with("chip:") { return chips.child(name) }
+                if name.starts_with("remove:") { return chips.child("chip:${after(name, "remove:")}").child("remove") }
+                popup_list_id(p.food.popup, true).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
+            }
+        }
+    }
+
+    fn step(_p: ComboboxPage, word: str, rest: str) -> Option<ComboboxMsg> {
+        let names: Vec<str> = if rest.is_empty() { [] } else { rest.split(",") }
+        match word {
+            "results" => .Some(.Results { names })
+            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "set" => .Some(.Set { values: names })
+            "done" => .Some(.Done)
+            _ => .None
+        }
+    }
+}
+
+priv fn ComboboxPage.draw_field(p: ComboboxPage, mut v: ui.View<ComboboxMsg>, w: ui.Sizing, h: f32) needs { Places } {
+    p.food.text_field(mut v, "input", "Food", ui.FieldSpec { w, h: .Fixed { pt: h } }) { move e => .Food(e) }
+}
+
+priv fn ComboboxPage.fitting_chips(p: ComboboxPage) -> u64 {
+    let widths = [60.0f32 for _ in p.food.chosen()]
+    if p.settings.is_on("overflow") { chips_that_fit(widths, 300.0, 4.0, 40.0, 60.0) } else { widths.len() }
+}
+
+priv fn ComboboxPage.draw(p: ComboboxPage, mut v: ui.View<ComboboxMsg>) needs { Places } {
+    let items = p.shown()
+    layers(mut v) { mut v =>
+        test_page(mut v, .Nothing) { mut v =>
+            v.row("parts", ui.Box { w: .Hug, gap: 10.0, style: v.style(ui.Style { direction: if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }) }) { mut v =>
+                if p.settings.is_on("chips") {
+                    v.row("chips", ui.Box { w: .Fixed { pt: 300.0 }, h: .Fixed { pt: 32.0 }, gap: 4.0 }) { mut v =>
+                        let chosen = p.food.chosen()
+                        let fitting = p.fitting_chips()
+                        for item in chosen[0..fitting] {
+                            v.row("chip:${item.value}", ui.Box.fixed(60.0, 32.0)) { mut v =>
+                                v.space()
+                                v.row("remove", ui.Box.fixed(20.0, 32.0)) { mut v => v.space() }
+                                p.food.remove(mut v, item) { move e => .Food(e) }
+                            }
+                            p.food.chip(mut v, item) { move e => .Food(e) }
+                        }
+                        if fitting < chosen.len() { v.rect("overflow", ui.Box.fixed(40.0, 32.0)) }
+                        p.draw_field(mut v, .Fill, 32.0)
+                    }
+                    p.food.chips(mut v) { move e => .Food(e) }
+                } else if !p.settings.is_on("inside") {
+                    p.draw_field(mut v, .Fixed { pt: 160.0 }, 32.0)
+                }
+                v.row("trigger", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                p.food.trigger(mut v) { move e => .Food(e) }
+                if p.food.can_clear() {
+                    v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                    p.food.clear(mut v) { move e => .Food(e) }
+                }
+            }
+        }
+        let shown = p.food.popup.progress(mut v, motion.SWIFT)
+        let style = v.style(if p.settings.is_on("animated") { ui.Style { opacity: shown } } else { ui.Style {} })
+        let width = std.num.max(160.0, p.food.popup.anchor_width())
+        p.food.panel(mut v, ui.Box { w: .Fixed { pt: width }, style }, { move e => .Food(e) }) { mut v =>
+            if p.settings.is_on("inside") { p.draw_field(mut v, .Fill, 30.0) }
+            p.food.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }) { mut v =>
+                for i in 0..items.len() {
+                    if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
+                    p.food.item(mut v, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Food(e) }) { mut v => v.space() }
+                }
+            }
+            if p.settings.is_on("hasStatus") {
+                v.row("status", ui.Box { h: .Fixed { pt: 20.0 } }) { mut v => v.space() }
+                if result_count(items) == 0 { v.row("empty", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v => v.space() } }
+            }
+        }
+    }
+}
+
+priv fn ComboboxPage.on(mut p: ComboboxPage, move msg: ComboboxMsg, mut cmds: ui.Cmds<ComboboxMsg>) needs { Places } {
+    match move msg {
+        .Food(event) => {
+            let is_typing = event is .Input(_)
+            let change = p.food.propose(move event, p.shown())
+            let why = reason_word(change.reason)
+            if change.creates is .Some(_) && p.settings.is_on("waits") { change.wait() }
+            let query: Vec<str> = if change.query is .Some(text) && (is_typing || !p.settings.is_on("inside")) { ["query ${if text.is_empty() { "-" } else { text }} $why"] } else { [] }
+            let value: Vec<str> = if change.values is .Some(values) { ["value ${joined(values, "+")} $why"] } else { [] }
+            if change.values is .Some(values) && values.contains(p.settings.text("refuse")) {
+                change.values = .None
+                query = []
+            }
+            let making = change.creates.clone() ?? ""
+            if !making.is_empty() {
+                p.log.push("create $making")
+                p.making = making.clone()
+                if !p.settings.is_on("waits") { cmds.after(std.time.millis(0), .Add { text: making }) }
+            }
+            for line in if is_typing { [query, value] } else { [value, query] } { p.log.append_move(line.clone()) }
+            if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} $why") }
+            if change.loads_more && p.settings.is_on("loads") {
+                p.log.push("load")
+                p.food.more.status = .Loading
+                change.next.more.status = .Loading
+            }
+            p.food.apply(move change, mut cmds) { move e => .Food(e) }
+        }
+        .Add { text } => {
+            p.items.push(food_named(text))
+            let values = if p.food.selection.multiple { p.food.selection.values.clone() } else { [] }
+            values.push(std.text.lower(text))
+            p.set(values)
+        }
+        .Done => {
+            let change = p.food.on(.Created, p.shown(), mut cmds) { move e => .Food(e) }
+            if change.open is .Some(_) { p.log.push("close ${reason_word(change.reason)}") }
+            cmds.after(std.time.millis(0), .Add { text: p.making.clone() })
+        }
+        .Results { names } => p.items = [food(name) for name in names]
+        .Status { status } => p.food.more.status = status
+        .Set { values } => p.set(values)
+        .Nothing => ()
+    }
+}
+
+priv fn food_named(text: str) -> Item { food(std.text.lower(text)) }
+
+priv fn ComboboxPage.set(mut p: ComboboxPage, values: Vec<str>) {
+    let before = p.food.input.field.value.clone()
+    p.food.set_values(values, p.items)
+    let text = p.food.input.field.value.clone()
+    if text != before { p.log.push("query ${if text.is_empty() { "-" } else { text }} imperative") }
+}
+
+priv fn ComboboxPage.snapshot(mut p: ComboboxPage, said: str, scene: ui.Scene<ComboboxMsg>) -> str needs { Places } {
+    let items = p.shown()
+    let (is_open, is_inside) = (p.food.is_open(), p.settings.is_on("inside"))
+    let names: Vec<str> = ["before", "input", "trigger", "clear", "after"]
+    for item in p.food.chosen() { names.push("chip:${item.value}") }
+    let focus = focused_name(p, scene, names)
+    let highlighted = if p.food.highlighted(items) is .Some(at) { row_name(items[at]) } else { "-" }
+    let rows: Vec<str> = []
+    for i in 0..items.len() {
+        if p.food.popup.phase is .Closed { break }
+        if starts_group(items, i) { rows.push("heading:${items[i].group}") }
+        let is_off = items[i].disabled || p.food.is_blocked(items, items[i])
+        rows.push("${check_mark(p.food.selection, items, i)}${row_name(items[i])}${if is_off { "x" } else { "" }}${if items[i].creates && p.food.is_creating() { "…" } else { "" }}")
+    }
+    let (popup, scroll) = ("-", 0i64)
+    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = rect_text(rect) }
+    if is_open && scene.rect_of(popup_list_id(p.food.popup, true)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }
+    let chosen = p.food.chosen()
+    let fitting = p.fitting_chips()
+    let chips = if p.settings.is_on("chips") { joined([item.value.clone() for item in chosen[0..fitting]], ",") } else { "-" }
+    let around: Vec<str> = []
+    if scene.rect_of(p.part("clear")) is .Some(_) { around.push("clear") }
+    if p.settings.is_on("overflow") && fitting < chosen.len() { around.push("+${chosen.len() - fitting} more") }
+    if p.settings.is_given("summary") && !chosen.is_empty() { around.push(label_summary([item.label.clone() for item in chosen], number(p.settings.text("summary")).to_u64())) }
+    let status = if !is_open || !p.settings.is_on("hasStatus") { "-" } else if p.food.more.status is .Loading { "loading" } else { "${result_count(items)}${if result_count(items) == 0 { "Nothing" } else { "" }}" }
+    let field = p.food.input.field.clone()
+    field.read_only = p.food.read_only
+    let text = if is_inside && !is_open { "" } else { field.value.clone() }
+    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${joined(p.food.selection.values, "+")} | ${if text.is_empty() { "-" } else { text }} | ${if focus == "input" { caret_shown(field, scene.focused().is_none()) } else { "-" }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $popup | $scroll | $chips | ${joined(around, "; ")} | $status | $said | ${joined(p.log, "; ")}"
+    p.log.clear()
+    line
+}
+
+priv fn caret_shown(field: ui.TextField, is_behind: bool) -> str needs { Places } {
+    if is_behind { "${field.selection.anchor},${field.selection.caret}" } else { caret_text(field) }
+}
+
+priv fn row_name(item: Item) -> str { if item.creates { "create" } else { item.value.clone() } }
+
+test "a combobox does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("combobox")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ComboboxPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(said, w.scene)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

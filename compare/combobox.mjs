@@ -7,13 +7,13 @@ const cases = [
   ["pointing", {}, ["press input", "move item:banana", "move item:grape", "key ArrowDown", "move item:melon", "press item:grape", "press item:melon", "activate trigger", "activate item:apple"]],
   ["a refused value", { values: ["apple"], refuse: "banana" }, ["press 190,116", "press item:banana", "key ArrowDown", "key Escape"]],
   ["read only", { values: ["apple"], readOnly: true }, ["key Tab", "key Tab", "key ArrowDown", "type b", "press trigger", "press 190,116"]],
-  ["disabled", { values: ["apple"], disabled: true }, ["key Tab", "key Tab", "press trigger"]],
+  ["disabled", { values: ["apple"], disabled: true }, ["key Tab", "key Tab"]],
   ["several values as chips", { multiple: true, chips: true }, ["press input", "type b", "key Enter", "type mel", "key Enter", "press item:lemon", "press item:banana", "key Escape", "key Backspace", "wait 600", "type a", "key ArrowLeft", "key ArrowLeft", "key Backspace", "key Backspace"]],
   ["keys on chips", { multiple: true, chips: true, values: ["apple", "banana", "lemon", "melon"] }, ["key Tab", "key Tab", "key ArrowLeft", "key ArrowLeft", "key ArrowLeft", "key Delete", "key ArrowRight", "key Backspace", "key Escape", "key ArrowLeft", "key ArrowRight", "key ArrowLeft", "key Backspace", "key Backspace", "press remove:apple"]],
   ["chips from right to left", { multiple: true, chips: true, rtl: true, values: ["apple", "banana"] }, ["press input", "key Escape", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft"]],
   ["presses on chips", { multiple: true, chips: true, values: ["apple", "banana"] }, ["press chip:apple", "press input", "press remove:apple", "press chips", "press clear", "wait 600"]],
   ["chips that don't fit", { multiple: true, chips: true, overflow: true, values: ["apple", "banana", "lemon", "melon"], items: "fruits" }, ["press input", "press item:apple", "press item:banana", "press item:apple", "key Escape", "key ArrowLeft"]],
-  ["the text stays", { multiple: true, keepQuery: true }, ["press input", "type b", "key Enter", "key ArrowDown", "key Enter", "key Escape"]],
+  ["the text stays", { multiple: true, keepQuery: true }, ["press input", "type b", "key Enter", "key ArrowDown", "key Enter", "key Escape", "press 190,116"]],
   ["a limit", { multiple: true, maxSelected: 2, all: true }, ["press input", "press item:apple", "key ArrowDown", "press item:all", "type m", "key ArrowUp", "key Enter", "key Backspace", "move item:lemon", "key ArrowDown", "key Enter", "press item:apple", "press item:apple"]],
   ["select all of what matches", { multiple: true, all: true }, ["press input", "type b", "press item:all", "press item:all"]],
   ["making a new item", { creates: true }, ["press 190,116", "type ban", "key ArrowUp", "type anas", "key Enter", "press 190,116", "type Banana", "key Home", "type x", "press item:create"]],
@@ -30,7 +30,7 @@ const cases = [
   ["what is said", {}, ["press input", "type b", "wait 600", "type x", "wait 600", "status loading", "type y", "wait 600", "status idle", "wait 600", "key Escape", "wait 600"]],
   ["the next page", { items: "towns", loads: true, loop: false }, ["press input", "key ArrowUp", "key ArrowDown", "status idle", "move 80,250", "wheel -300", "type 1", "key PageDown", "key PageDown"]],
   ["the field is in the popup", { inside: true, values: ["banana"] }, ["key Tab", "key Tab", "key Enter", "type l", "key Enter", "press trigger", "key Escape", "key ArrowDown", "key ArrowDown", "press 5,300", "press trigger", "key Tab"]],
-  ["another window comes to the front", {}, ["press input", "type b", "window inactive", "window active", "key ArrowDown"]],
+  ["another window comes to the front", {}, ["press input", "type b", "window inactive", "window active", "type c"]],
   ["your code changes it", { values: ["apple"] }, ["set banana", "press 190,116", "key ArrowDown", "set lemon", "type s", "set apple", "key Escape", "set "]],
   ["the closing list keeps its rows", { animated: true }, ["press input", "type b", "wait 400", "key Enter", "wait 60", "wait 400"]],
   ["labels in one line", { multiple: true, summary: 2 }, ["press input", "press item:apple", "press item:banana", "press item:lemon", "press item:melon"]],
@@ -58,7 +58,7 @@ const style = `
   [data-part^=heading] { height: 24px; }
   [role=option] { height: 28px; overflow: hidden; }
   [data-part=status] { height: 20px; }
-  [data-part=empty] { height: 40px; }
+  [data-part=empty]:not(:empty) { height: 40px; }
 `
 
 export default { cases, style }

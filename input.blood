@@ -94,11 +94,15 @@ priv fn focus_field<Msg>(name: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
 
 /// Draws the field. `label` names it for a screen reader, and shows while it is empty.
 pub fn Input.text_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) needs { Places } {
+    bare_field(i, mut v, key, label, spec) { move e => wrap(move e) }
+    v.on_input { move input => if input.kind is .Focus { .Send(wrap(.Focused)) } else { .Pass } }
+    if i.escape_clears && i.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { source: .Keyboard })) }
+}
+
+priv fn bare_field<Msg>(i: Input, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Input.Event) -> Msg) needs { Places } {
     v.text_field(key, label, i.field, spec) { move edit => wrap(.Field(edit)) }
     Places.name_part(field_name(i.name), v.last_id())
-    v.on_input { move input => if input.kind is .Focus { .Send(wrap(.Focused)) } else { .Pass } }
     if i.disabled { v.describe(ui.DISABLED, i.field.value) }
-    if i.escape_clears && i.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { source: .Keyboard })) }
 }
 
 /// Attaches to the part drawn last, which empties the field and focuses it.
