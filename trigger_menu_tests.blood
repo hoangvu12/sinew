@@ -1,0 +1,208 @@
+namespace sinew
+
+priv enum TriggerMsg {
+    Menu(TriggerMenu.Event)
+    Results { names: Vec<str> }
+    Finish { label: str }
+    Fail
+    Nothing
+}
+
+priv struct TriggerPage {
+    menu: TriggerMenu
+    settings: Settings
+    asked: str = ""
+    log: Vec<str> = []
+}
+
+priv fn named_item(name: str) -> Item { Item { value: name.clone(), label: "${std.text.upper(name[0..1])}${name[1..name.len()]}" } }
+
+priv fn named_items(names: [str]) -> Vec<TriggerItem> { trigger_items([named_item(name) for name in names]) }
+
+priv fn people(settings: Settings) -> Vec<TriggerItem> {
+    if settings.is_on("many") { return trigger_items([named_item("person$at") for at in 0..30u64]) }
+    trigger_items([Item {
+        disabled: name == "anton",
+        keywords: if name == "ben" { ["admin"] } else { [] },
+        group: if !settings.is_on("grouped") { "" } else if name == "ana" || name == "andrew" { "Team" } else { "Guests" },
+        ..named_item(name)
+    } for name in ["ana", "andrew", "anton", "ben"]])
+}
+
+priv fn commands() -> Vec<TriggerItem> {
+    [
+        TriggerItem { item: named_item("clear"), after: .Submit }
+        TriggerItem { item: named_item("model"), arguments: [
+            TriggerArgument { name: "name", required: true, allows_custom: false, items: .Some(named_items(["opus", "sonnet"])) }
+            TriggerArgument { name: "effort", hint: "low or high" }
+        ] }
+        TriggerItem { item: named_item("note"), arguments: [TriggerArgument { name: "text", required: true }] }
+        TriggerItem { item: named_item("go"), arguments: [
+            TriggerArgument { name: "place", items: .Some(named_items(["home", "work"])) }
+            TriggerArgument { name: "when", items: .Some(named_items(["now"])) }
+        ] }
+        TriggerItem { item: named_item("ask"), after: .Continue }
+    ]
+}
+
+priv fn TriggerPage.open(settings: Settings) -> TriggerPage {
+    let loads = settings.is_on("loads")
+    let triggers = [
+        Trigger { text: "@", items: if loads { [] } else { people(settings) }, loads }
+        Trigger { text: "#", items: named_items(["next week", "next month", "news"]), boundary: .Anywhere, words: 2, max_visible: .Some(2), kind: "tag" }
+        Trigger { text: "/", items: commands(), boundary: .Start }
+        Trigger { text: "[[", items: named_items(["plan:a", "plan:b"]), words: 9, letters: ":", max_length: 6 }
+    ]
+    let text = settings.text("text")
+    let menu = if settings.is_on("tokens") { TriggerMenu.with_tokens("message", triggers) } else { TriggerMenu.new("message", triggers, text) }
+    menu.scroll.padding = 4.0
+    menu.auto_highlight = settings.text("autoHighlight") != "false"
+    menu.wrap = settings.text("loop") != "false"
+    menu.shows_empty = settings.is_on("empty")
+    if settings.is_given("shortcut") { menu.shortcut = settings.text("shortcut") }
+    TriggerPage { menu, settings: settings.clone() }
+}
+
+impl TestPage<TriggerMsg> for TriggerPage {
+    fn part(p: TriggerPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            "input" => page.child("line").child("input")
+            "list" => popup_content_id(p.menu.popup)
+            _ => popup_list_id(p.menu.popup, true).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
+        }
+    }
+
+    fn step(_p: TriggerPage, word: str, rest: str) -> Option<TriggerMsg> {
+        match word {
+            "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
+            "open" => .Some(.Menu(.Open { trigger: if rest.is_empty() { "@" } else { rest.clone() } }))
+            "close" => .Some(.Menu(.Close))
+            "choose" => .Some(.Menu(.Chosen { value: rest.clone() }))
+            "insert" => .Some(.Menu(.Insert { content: .Text(rest.clone()) }))
+            "finish" => .Some(.Finish { label: rest.clone() })
+            "fail" => .Some(.Fail)
+            _ => .None
+        }
+    }
+}
+
+priv fn TriggerPage.draw(p: TriggerPage, mut v: ui.View<TriggerMsg>) needs { Places } {
+    let items = p.menu.items()
+    layers(mut v) { mut v =>
+        test_page(mut v, .Nothing) { mut v =>
+            p.menu.text_field(mut v, "input", "Message", ui.FieldSpec { w: .Fixed { pt: 400.0 }, h: .Fixed { pt: 32.0 }, font: .Some(ui.Font { size_pt: 20.0 }) }) { move e => .Menu(e) }
+        }
+        p.menu.panel(mut v, ui.Box { w: .Fixed { pt: 160.0 } }, { move e => .Menu(e) }) { mut v =>
+            p.menu.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }, { move e => .Menu(e) }) { mut v =>
+                for i in 0..items.len() {
+                    if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
+                    p.menu.item(mut v, items, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Menu(e) }) { mut v => v.space() }
+                }
+            }
+        }
+        p.menu.ghost(mut v) { mut v => v.row("hint", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() } }
+    }
+}
+
+priv fn TriggerPage.on(mut p: TriggerPage, move msg: TriggerMsg, mut cmds: ui.Cmds<TriggerMsg>) needs { Places } {
+    match move msg {
+        .Menu(event) => {
+            let change = p.menu.propose(move event)
+            let why = reason_word(change.reason)
+            let query: Vec<str> = []
+            if change.query is .Some(text) {
+                let argument = if argument_of_change(change) is .Some(name) { " $name" } else { "" }
+                query.push("query ${if text.is_empty() { "-" } else { text }} ${if why == "item-press" { why } else { "input-change" }}$argument")
+            }
+            if change.chosen is .Some(chosen) {
+                let trigger = chosen.trigger.clone()
+                let text = trigger_text(change.next.field)
+                let given = std.text.join([" ${one.name}=${one.value}" for one in chosen.arguments], "")
+                p.log.push("choose $trigger ${chosen.item.value} ${if chosen.query.is_empty() { "-" } else { chosen.query }} ${letters_to(text, chosen.start)}-${letters_to(text, chosen.end)}$given")
+                if trigger == "[[" { change.inserts = .Some(.Text("[[${chosen.item.label}]]")) }
+                if chosen.item.value == p.settings.text("prevent") { change.inserts = .None }
+                if chosen.item.value == p.settings.text("slow") {
+                    change.wait()
+                    p.asked = chosen.item.value.clone()
+                }
+            }
+            for line in query { p.log.push(line.clone()) }
+            if change.open is .Some(open) {
+                p.log.push(if open { "open $why" } else if change.next.level is .Some(_) { "close" } else { "close $why" })
+                if open && p.settings.is_on("refuse") { change.open = .None }
+            }
+            if change.submits { p.log.push("submit") }
+            if change.loads is .Some(text) {
+                p.log.push("load ${if text.is_empty() { "-" } else { text }}")
+                p.asked = text.clone()
+            }
+            p.menu.apply(move change, mut cmds) { move e => .Menu(e) }
+        }
+        .Results { names } => {
+            let _ = p.on(.Menu(.Loaded { query: p.asked.clone(), items: named_items(names) }), mut cmds)
+        }
+        .Finish { label } => p.on(.Menu(.Finished { value: p.asked.clone(), label }), mut cmds)
+        .Fail => p.on(if p.settings.is_on("loads") { .Menu(.LoadFailed { query: p.asked.clone() }) } else { .Menu(.Failed { value: p.asked.clone() }) }, mut cmds)
+        .Nothing => ()
+    }
+}
+
+priv fn argument_of_change(change: TriggerMenu.Change) -> Option<str> {
+    let argument = argument_of(change.next.level.clone()?)?
+    .Some(argument.name)
+}
+
+priv fn TriggerPage.snapshot(mut p: TriggerPage, said: str, scene: ui.Scene<TriggerMsg>) -> str needs { Places } {
+    let items = p.menu.items()
+    let is_open = p.menu.is_open()
+    let focus = focused_name(p, scene, ["before", "input", "after"])
+    let (highlighted, rows): (str, Vec<str>) = ("-", [])
+    for i in 0..items.len() {
+        if !is_open { break }
+        if part_says(scene, p.part(items[i].value), ui.SELECTED) { highlighted = items[i].value.clone() }
+        if starts_group(items, i) { rows.push("heading:${items[i].group}") }
+        rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}")
+    }
+    let empty = if is_open && p.settings.is_on("empty") && !p.menu.is_loading() { "none" } else { "-" }
+    let (popup, scroll) = ("-", 0i64)
+    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = "${column(rect.x)},${whole(rect.y)},${whole(rect.w)},${whole(rect.h)}" }
+    if is_open && scene.rect_of(popup_list_id(p.menu.popup, true)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }
+    let (text, caret) = match p.menu.field {
+        .Text(input) => (input.field.value.clone(), caret_text(input.field))
+        .Tokens(input) => (std.text.join([match part { .Text(one) => one.clone(), .Token(token) => "<${token.kind} ${token.label}${if token.status is .Pending { "…" } else { "" }}>" } for part in input.parts], ""), token_caret(input))
+    }
+    let hint = if scene.rect_of(ui.key("layers").child("message hint").child(LINE).child("hint")) is .Some(rect) { "${p.menu.hint()} at ${column(rect.x - HINT_GAP)}" } else { "-" }
+    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${if text.is_empty() { "-" } else { text }} | ${if focus == "input" { caret } else { "-" }} | ${if rows.is_empty() { empty } else { joined(rows, ",") }} | $scroll | $popup | $hint | $said | ${joined(p.log, "; ")}"
+    p.log.clear()
+    line
+}
+
+priv fn letters_to(text: str, end: u64) -> u64 {
+    let known = std.num.min(end, text.len())
+    text[0..known].char_count() + end - known
+}
+
+priv fn column(x: f32) -> i64 { whole((x - 48.0) / 10.77) }
+
+priv fn token_caret(input: TokenInput) -> str needs { Places } {
+    let at = input.caret()
+    "${std.num.min(at.anchor, at.head)},${std.num.max(at.anchor, at.head)}"
+}
+
+test "a trigger menu does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("trigger_menu")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TriggerPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(said, w.scene)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
