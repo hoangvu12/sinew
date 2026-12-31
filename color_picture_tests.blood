@@ -1,0 +1,29 @@
+namespace sinew
+
+priv fn stops_text(stops: [Color]) -> str { std.text.join([format_color(stop) for stop in stops], ", ") }
+
+priv fn picture_answer(question: str, words: [str]) -> str {
+    let picker = ColorPicker.new("ink", if question == "hues" { "red" } else { words[0] })
+    if words.len() > 1 { picker.space = picker_space_named(words[1]) }
+    match question {
+        "name" => describe_color(parse_color(words[0]) ?? BLACK)
+        "track" => stops_text(picker.track_colors(channel_named(words[2])))
+        "hues" => {
+            picker.space = picker_space_named(words[0])
+            stops_text(picker.hue_colors())
+        }
+        _ => {
+            let drawn = picker.area_gradient(ColorPicker.Axes { across: channel_named(words[2]), up: channel_named(words[3]) })
+            let .Some(gradient) = drawn else { return "-" }
+            let (from, to) = gradient.across
+            "up ${stops_text(gradient.up)} across ${stops_text([from, to])}"
+        }
+    }
+}
+
+test "colors are named and drawn as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = table_differences("color_picture", picture_answer)?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

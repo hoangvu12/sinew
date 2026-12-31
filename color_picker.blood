@@ -1,0 +1,532 @@
+namespace sinew
+
+/// The space a color picker's parts change a color in, which decides their channels.
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorPicker.Space {
+    /// Hue, saturation and brightness, as in most design tools. Also called HSB.
+    Hsv
+    /// Hue, saturation and lightness.
+    Hsl
+    /// Red, green and blue.
+    Srgb
+    /// Lightness, chroma and hue, where equal steps look equally large.
+    Oklch
+}
+
+/// The channels a part changes: one along the line, one upward, or both in an area.
+@derive(Copy, Eq, Hash, Show)
+pub struct ColorPicker.Axes {
+    pub across: Option<ColorChannel> = .None
+    pub up: Option<ColorChannel> = .None
+}
+
+/// What happened to a color picker. The last two are for code.
+pub enum ColorPicker.Event {
+    Surface { axes: ColorPicker.Axes, input: ui.InputEvent, is_rtl: bool }
+    Thumb { axes: ColorPicker.Axes, input: ui.InputEvent, is_rtl: bool }
+    /// `channel` is `.None` in the field for the whole color.
+    Field { channel: Option<ColorChannel>, edit: ui.FieldChange }
+    FieldInput { channel: Option<ColorChannel>, input: ui.InputEvent }
+    Swatch { value: str, source: Source }
+    SwatchKey(RovingFocus.Event)
+    /// Takes any CSS color, and leaves a text that isn't one.
+    Set { value: str }
+    /// Back to the color the picker started with.
+    Reset
+}
+
+/// What a color picker wants to change. Set `value` to `.None` to refuse it.
+pub struct ColorPicker.Change {
+    /// The new value as a CSS color, also in the middle of a drag.
+    pub value: Option<str> = .None
+    /// The color the parts show with it, in the picker's space.
+    pub color: Color
+    pub reason: Reason
+    pub source: Source
+    /// The value once a drag or a key has ended, to save it once. It is not for a `value` you refuse.
+    pub commit: Option<Commit<str>> = .None
+    priv next: ColorPicker
+    priv focus: Option<ui.Id> = .None
+    priv roved: Option<RovingFocus.Change> = .None
+}
+
+/// Lets a person pick a color: in an area for two channels, on a slider for one, as text, as
+/// numbers, or from swatches. `name` tells it from the window's others.
+///
+/// The parts keep the color in the picker's space, so its hue is still there after a drag to gray.
+/// A drag can leave the `gamut`. The value is the nearest color inside it then, and the parts go
+/// there once the drag ends.
+pub struct ColorPicker {
+    pub name: str
+    /// Any CSS color, like "#0ea5e9" or "oklch(0.62 0.19 259)".
+    pub value: str
+    pub space: ColorPicker.Space = .Hsv
+    /// How a new value is written. Without one, as `#0ea5e9` in HSV and in the picker's space otherwise.
+    pub format: Option<ColorFormat> = .None
+    /// The colors the value can have. `.None` allows every one.
+    pub gamut: Option<ColorGamut> = .Some(.Srgb)
+    /// Disabled in the middle of a drag, it lets go at the next move of the mouse.
+    pub disabled: bool = false
+    /// Its parts can have focus, and change nothing.
+    pub read_only: bool = false
+    priv initial: str
+    priv held: Color = BLACK
+    priv held_for: str = ""
+    priv drag: Drag = Drag {}
+    priv grab: Option<ColorGrab> = .None
+    priv keys_from: Option<str> = .None
+    priv fields: Vec<ColorField> = []
+}
+
+priv struct ColorGrab {
+    axes: ColorPicker.Axes
+    from: str
+    reason: Reason
+}
+
+priv struct ColorField {
+    channel: Option<ColorChannel>
+    text: ui.TextField = ui.TextField {}
+    is_typed: bool = false
+}
+
+pub fn ColorPicker.new(name: str, value: str = "#000000") -> ColorPicker {
+    ColorPicker { name: name.clone(), value: value.clone(), initial: value.clone() }
+}
+
+/// The color the parts show, in the picker's space. In a drag it can be outside the gamut.
+pub fn ColorPicker.color(p: ColorPicker) -> Color {
+    let held = in_picker_space(p.held, p.space)
+    if p.value == p.held_for || p.value == p.written(held) { return held }
+    if parse_color(p.value) is .Some(color) { in_picker_space(color, p.space) } else { held }
+}
+
+/// The color of the value, to draw it: [[ColorPicker.color]] brought into the gamut.
+pub fn ColorPicker.shown_color(p: ColorPicker) -> Color { within(p.color(), p.gamut) }
+
+/// Whether the parts show a color outside the gamut, so the value is the nearest one inside.
+pub fn ColorPicker.is_out_of_gamut(p: ColorPicker) -> bool {
+    p.gamut is .Some(gamut) && !is_in_gamut(p.color(), gamut)
+}
+
+/// Whether a part's thumb follows the mouse.
+pub fn ColorPicker.is_dragging(p: ColorPicker) -> bool { p.grab is .Some(_) && !p.is_locked() }
+
+/// A channel's value in the units people read: degrees, percentages, or 0 to 255 for red. One the
+/// space doesn't have reads as the slider's own.
+pub fn ColorPicker.channel_value(p: ColorPicker, channel: ColorChannel) -> f64 {
+    channel_of(p.spec_of(channel), p.color())
+}
+
+/// Whether a swatch looks the same as the color, whatever each is written in.
+pub fn ColorPicker.is_selected(p: ColorPicker, swatch: str) -> bool {
+    let .Some(color) = parse_color(swatch) else { return false }
+    let (first, second) = (within(in_picker_space(color, p.space), p.gamut), p.shown_color())
+    color_distance(first, second) < 0.002 && std.f64.abs(first.alpha - second.alpha) < 0.005
+}
+
+/// The colors along a slider's track, evenly spaced from its lowest value: the picker's color as
+/// that channel changes.
+pub fn ColorPicker.track_colors(p: ColorPicker, channel: Option<ColorChannel> = .None) -> Vec<Color> {
+    channel_stops(p.color(), p.spec_of(channel ?? default_channel(p.space)))
+}
+
+/// The colors along a hue slider's track with every hue at its fullest, so the track doesn't fade as
+/// the color turns gray or dark.
+pub fn ColorPicker.hue_colors(p: ColorPicker) -> Vec<Color> { hue_stops(p.space) }
+
+/// What draws an area, where two gradients draw it exactly: saturation with brightness or lightness.
+/// [[ColorPicker.area_image]] draws any other.
+pub fn ColorPicker.area_gradient(p: ColorPicker, axes: ColorPicker.Axes = ColorPicker.Axes {}) -> Option<AreaGradient> {
+    let both = p.area_axes(axes)
+    if both.across != .Some(.Saturation) || !(both.up is .Some(.Brightness | .Lightness)) { return .None }
+    let hue = round_to(p.color().coords[0] ?? 0.0, 2)
+    let clear = Color { alpha: 0.0, ..BLACK }
+    match p.space {
+        .Hsv => .Some(AreaGradient { across: (WHITE, hsl_color(hue, 100.0)), up: [BLACK, clear] })
+        .Hsl => .Some(AreaGradient { across: (hsl_color(hue, 0.0), hsl_color(hue, 100.0)), up: [BLACK, clear, WHITE] })
+        _ => .None
+    }
+}
+
+/// An area's picture, pixel by pixel, for channels no gradient draws, like chroma and lightness.
+/// Colors outside the gamut can be seen through, so its edge shows. About 160 pixels across are
+/// enough, drawn as large as the area. It changes only when [[ColorPicker.area_key]] does.
+pub fn ColorPicker.area_image(p: ColorPicker, width: u32, height: u32, axes: ColorPicker.Axes = ColorPicker.Axes {}, is_rtl: bool = false) -> image.Image {
+    let (x, y) = p.area_specs(axes)
+    let gamut: ColorSpace = if p.gamut is .Some(.P3) { .DisplayP3 } else { .Srgb }
+    paint_area(AreaPaint { base: p.color(), x, y, gamut, width: std.num.max(width, 2), height: std.num.max(height, 2), is_rtl })
+}
+
+/// The color without the area's two channels: while it stays the same, so does the area's picture.
+pub fn ColorPicker.area_key(p: ColorPicker, axes: ColorPicker.Axes = ColorPicker.Axes {}) -> Color {
+    let (x, y) = p.area_specs(axes)
+    with_value(x, with_value(y, Color { alpha: 1.0, ..p.color() }, 0.0), 0.0)
+}
+
+/// Draws the area, with what it shows and [[ColorPicker.area_thumb]] in `body`. `axes` are its
+/// channels, or the space's usual ones.
+pub fn ColorPicker.area<Msg>(p: ColorPicker, mut v: ui.View<Msg>, box: ui.Box, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> (), axes: ColorPicker.Axes = ColorPicker.Axes {}) -> () needs { Places } {
+    p.surface(mut v, "area", box, p.area_axes(axes), wrap, body)
+}
+
+/// Draws the area's thumb with its center on the color. Without a `label` a screen reader calls it
+/// after its channels, in English, like "Saturation and brightness".
+pub fn ColorPicker.area_thumb<Msg>(p: ColorPicker, mut v: ui.View<Msg>, size: ui.Size, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> (), axes: ColorPicker.Axes = ColorPicker.Axes {}, label: Option<str> = .None) -> () needs { Places } {
+    let both = p.area_axes(axes)
+    let (x, y) = p.area_specs(axes)
+    let (first, second) = (channel_label(both.across ?? .Hue), channel_label(both.up ?? .Hue))
+    let color = p.color()
+    let text = "$first ${said_channel(x, channel_of(x, color))}, $second ${said_channel(y, channel_of(y, color))}"
+    p.thumb(mut v, "area", size, both, label ?? "$first and ${std.text.ascii_lower_str(second)}", text, wrap, body)
+}
+
+/// Draws a slider's track for one channel, with what it shows and [[ColorPicker.slider_thumb]] in
+/// `body`. Without a `channel` it is the hue, or blue among red, green and blue. High values are at
+/// the top when it `is_vertical`.
+pub fn ColorPicker.slider<Msg>(p: ColorPicker, mut v: ui.View<Msg>, box: ui.Box, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> (), channel: Option<ColorChannel> = .None, is_vertical: bool = false) -> () needs { Places } {
+    let axes = p.slider_axes(channel, is_vertical)
+    p.surface(mut v, slider_key(axes), box, axes, wrap, body)
+}
+
+/// Draws a slider's thumb with its center on the value. Without a `label` a screen reader calls it
+/// after its channel, in English.
+pub fn ColorPicker.slider_thumb<Msg>(p: ColorPicker, mut v: ui.View<Msg>, size: ui.Size, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> (), channel: Option<ColorChannel> = .None, is_vertical: bool = false, label: Option<str> = .None) -> () needs { Places } {
+    let axes = p.slider_axes(channel, is_vertical)
+    let own = own_channel(p.space, channel)
+    let spec = p.spec_of(own)
+    p.thumb(mut v, slider_key(axes), size, axes, label ?? channel_label(own), said_channel(spec, channel_of(spec, p.color())), wrap, body)
+}
+
+/// Draws the field for the whole color. It takes any CSS color at Enter or when focus leaves, and
+/// goes back to the value at Escape or for a text that isn't a color.
+pub fn ColorPicker.text_field<Msg>(p: ColorPicker, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move ColorPicker.Event) -> Msg) needs { Places } {
+    p.field(mut v, key, label, spec, .None, wrap)
+}
+
+/// Draws the field for one channel's number: 0 to 255 for red, a percentage for saturation. It takes
+/// the number at Enter or when focus leaves, and Up and Down step it.
+pub fn ColorPicker.channel_field<Msg>(p: ColorPicker, mut v: ui.View<Msg>, key: str, channel: ColorChannel, spec: ui.FieldSpec, wrap: (move ColorPicker.Event) -> Msg, label: Option<str> = .None) needs { Places } {
+    let own = own_channel(p.space, .Some(channel))
+    p.field(mut v, key, label ?? channel_label(own), spec, .Some(own), wrap)
+}
+
+/// Makes the part drawn last the one that shows the color, which a screen reader names, in English
+/// without a `label`.
+pub fn ColorPicker.sample<Msg>(p: ColorPicker, mut v: ui.View<Msg>, label: Option<str> = .None) {
+    v.describe_image(label ?? describe_color(p.shown_color()))
+}
+
+/// Makes the part drawn last a swatch that picks `value`, any CSS color. Arrow keys go through the
+/// picker's swatches, and Tab comes to the selected one.
+pub fn ColorPicker.swatch<Msg>(p: ColorPicker, mut v: ui.View<Msg>, value: str, wrap: (move ColorPicker.Event) -> Msg, label: Option<str> = .None) needs { Places } {
+    let is_selected = p.is_selected(value)
+    p.swatches().join(mut v, RovingItem { key: value.clone(), disabled: p.is_locked(), focusable: !p.disabled, preferred: is_selected })
+    let name = if parse_color(value) is .Some(color) { describe_color(color) } else { value.clone() }
+    v.describe_label(label ?? name)
+    v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }) | (if p.disabled { ui.DISABLED } else { 0u8 }), "")
+    v.on_click(wrap(.Swatch { value: value.clone(), source: .Mouse }))
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Key { key: .Enter | .Space, .. } if is_plain_press(input) => .Send(wrap(.Swatch { value: value.clone(), source: .Keyboard }))
+            .Key { key, .. } => if !input.mods.shift && roving_step(key, input.mods, .Both, is_right_to_left) is .Some(_) {
+                .Send(wrap(.SwatchKey(RovingFocus.Event { key: value.clone(), input, is_right_to_left })))
+            } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Moves focus to the area's thumb, or else to a slider's or the field for the whole color.
+pub fn ColorPicker.focus<Msg>(p: ColorPicker, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    let keys: Vec<str> = ["area"]
+    for channel in [ColorChannel.Hue, .Saturation, .Brightness, .Lightness, .Chroma, .Red, .Green, .Blue, .Alpha] {
+        for is_vertical in [false, true] { keys.push(slider_key(p.slider_axes(.Some(channel), is_vertical))) }
+    }
+    for key in keys {
+        if Places.part_named(p.thumb_name(key)) is .Some(thumb) {
+            cmds.focus(thumb)
+            return
+        }
+    }
+    focus_field(p.name, mut cmds)
+}
+
+/// What `event` would change, without changing it.
+pub fn ColorPicker.propose(p: ColorPicker, move event: ColorPicker.Event) -> ColorPicker.Change needs { Places } {
+    let change = ColorPicker.Change { color: p.color(), reason: .Imperative, source: .Programmatic, next: p.clone() }
+    match move event {
+        .Surface { axes, input, is_rtl } => change.on_mouse(axes, input, is_rtl)
+        .Thumb { axes, input, is_rtl } => change.on_key(axes, input, is_rtl)
+        .Field { channel, edit } => change.on_edit(channel, edit)
+        .FieldInput { channel, input } => change.on_field_input(channel, input)
+        .Swatch { value, source } => if parse_color(value) is .Some(color) { change.choose(in_picker_space(color, p.space), .ItemPress, source) }
+        .SwatchKey(pressed) => change.roved = .Some(p.swatches().propose(pressed))
+        .Set { value } => if parse_color(value) is .Some(color) { change.set(in_picker_space(color, p.space), .Imperative, .Programmatic) }
+        .Reset => if parse_color(p.initial) is .Some(color) { change.set(in_picker_space(color, p.space), .Reset, .Programmatic) }
+    }
+    change
+}
+
+/// Carries out what [[ColorPicker.propose]] returned.
+pub fn ColorPicker.apply<Msg>(mut p: ColorPicker, move change: ColorPicker.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.commit is .Some(_) || change.value is .Some(_) { report_until_commit(change.commit, change.reason, change.source) }
+    if change.focus is .Some(thumb) { cmds.focus(thumb) }
+    if change.roved is .Some(moved) { p.swatches().apply(moved, mut cmds) }
+    p = change.next
+    if change.value is .Some(value) {
+        p.value = value
+        p.held = change.color
+        p.held_for = p.written(change.color)
+        if change.reason is .Drag && p.grab.take() is .Some(grab) { p.grab = .Some(ColorGrab { reason: .Drag, ..grab }) }
+    }
+}
+
+/// [[ColorPicker.propose]] and [[ColorPicker.apply]] in one, for an app that refuses nothing.
+pub fn ColorPicker.on<Msg>(mut p: ColorPicker, move event: ColorPicker.Event, mut cmds: ui.Cmds<Msg>) -> ColorPicker.Change needs { Places } {
+    let change = p.propose(move event)
+    p.apply(change.clone(), mut cmds)
+    change
+}
+
+priv fn slider_key(axes: ColorPicker.Axes) -> str {
+    if axes.up is .Some(channel) { "${channel_label(channel)} up" } else { channel_label(axes.across ?? .Hue) }
+}
+
+priv fn ColorPicker.part_name(p: ColorPicker, key: str) -> ui.Id { ui.key(p.name).child(key) }
+
+priv fn ColorPicker.thumb_name(p: ColorPicker, key: str) -> ui.Id { p.part_name(key).child("thumb") }
+
+priv fn ColorPicker.swatches(p: ColorPicker) -> RovingFocus {
+    RovingFocus { name: "${p.name} swatches", orientation: .Both, remember: false }
+}
+
+priv fn ColorPicker.is_locked(p: ColorPicker) -> bool { p.disabled || p.read_only }
+
+priv fn ColorPicker.written(p: ColorPicker, color: Color) -> str {
+    let usual: ColorFormat = if p.space is .Hsv { .Hex } else { .In(space_of_picker(p.space)) }
+    format_color(within(color, p.gamut), p.format ?? usual)
+}
+
+priv fn ColorPicker.spec_of(p: ColorPicker, channel: ColorChannel) -> ChannelSpec {
+    channel_spec(p.space, own_channel(p.space, .Some(channel))) ?? ChannelSpec { index: 0, max: 1.0 }
+}
+
+priv fn ColorPicker.slider_axes(p: ColorPicker, channel: Option<ColorChannel>, is_vertical: bool) -> ColorPicker.Axes {
+    let own = own_channel(p.space, channel)
+    if is_vertical { ColorPicker.Axes { up: .Some(own) } } else { ColorPicker.Axes { across: .Some(own) } }
+}
+
+priv fn ColorPicker.area_axes(p: ColorPicker, axes: ColorPicker.Axes) -> ColorPicker.Axes {
+    let (x, y) = default_axes(p.space)
+    ColorPicker.Axes { across: .Some(own_channel(p.space, .Some(axes.across ?? x))), up: .Some(own_channel(p.space, .Some(axes.up ?? y))) }
+}
+
+priv fn ColorPicker.area_specs(p: ColorPicker, axes: ColorPicker.Axes) -> (ChannelSpec, ChannelSpec) {
+    let both = p.area_axes(axes)
+    (p.spec_of(both.across ?? .Hue), p.spec_of(both.up ?? .Hue))
+}
+
+priv fn ColorPicker.surface<Msg>(p: ColorPicker, mut v: ui.View<Msg>, key: str, box: ui.Box, axes: ColorPicker.Axes, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_rtl = v.rtl()
+    Places.name_part(p.part_name(key), v.scope_id().child(key))
+    v.stack(key, box) { mut v => body(mut v) }
+    Places.pass_over(last_part(v), .Always)
+    v.on_input { move input => if p.drag.wants(input) { .Send(wrap(.Surface { axes, input, is_rtl })) } else { .Pass } }
+}
+
+priv fn ColorPicker.thumb<Msg>(p: ColorPicker, mut v: ui.View<Msg>, key: str, size: ui.Size, axes: ColorPicker.Axes, label: str, text: str, wrap: (move ColorPicker.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let .Some(surface) = named_place(p.part_name(key)) else { return }
+    let is_rtl = v.rtl()
+    let along = if axes.across is .Some(channel) { p.fraction(channel) } else { 0.5 }
+    let up = if axes.up is .Some(channel) { p.fraction(channel) } else { 0.5 }
+    let x = (if is_rtl { 1.0 - along } else { along }) * surface.w - size.w / 2.0
+    let y = (1.0 - up) * surface.h - size.h / 2.0
+    let main = axes.across ?? axes.up ?? .Hue
+    placed(mut v, "thumb", ui.Rect.new(x, y, size.w, size.h)) { mut v =>
+        Places.name_part(p.thumb_name(key), v.scope_id().child("thumb"))
+        v.stack("thumb", ui.Box.fill()) { mut v => body(mut v) }
+        v.describe_label(label)
+        v.describe_range(p.channel_value(main).to_f32(), 0.0, p.spec_of(main).max.to_f32(), true, true)
+        v.describe(if p.disabled && p.grab is .None { ui.DISABLED } else { 0 }, text)
+        v.on_input { move input =>
+            if p.drag.wants(input) { return .Send(wrap(.Surface { axes, input, is_rtl })) }
+            if p.wants_key(input) { .Send(wrap(.Thumb { axes, input, is_rtl })) } else { .Pass }
+        }
+    }
+}
+
+priv fn ColorPicker.field<Msg>(p: ColorPicker, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, channel: Option<ColorChannel>, wrap: (move ColorPicker.Event) -> Msg) needs { Places } {
+    let field = p.field_of(channel)
+    v.text_field(key, label, field.text, spec) { move edit => wrap(.Field { channel, edit }) }
+    let amount: Option<Amount> = if channel is .Some(own) { .Some(Amount { now: .Some(p.channel_value(own)), min: 0.0, max: p.spec_of(own).max }) } else { .None }
+    note_part(v.last_id()) { mut note => note.amount = amount }
+    if channel is .None { Places.name_part(field_name(p.name), v.last_id()) }
+    if p.disabled { v.describe(ui.DISABLED, field.text.value) }
+    let is_typed = field.is_typed
+    v.on_input { move input => if p.wants_in_field(channel, is_typed, input) { .Send(wrap(.FieldInput { channel, input })) } else { .Pass } }
+}
+
+priv fn ColorPicker.fraction(p: ColorPicker, channel: ColorChannel) -> f32 {
+    let spec = p.spec_of(channel)
+    fraction_of(channel_of(spec, p.color()), 0.0, spec.max).to_f32()
+}
+
+priv fn ColorPicker.wants_key(p: ColorPicker, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .KeyUp { .. } | .Blur => p.keys_from is .Some(_)
+        .Key { key, .. } => !p.is_locked() && !has_shortcut(input) && stepped_channel(p.spec_of(.Alpha), 0.0, key, false, false) is .Some(_)
+        _ => false
+    }
+}
+
+priv fn ColorPicker.wants_in_field(p: ColorPicker, channel: Option<ColorChannel>, is_typed: bool, input: ui.InputEvent) -> bool {
+    match input.kind {
+        .Blur | .Key { key: .Enter, .. } => is_typed
+        .Key { key: .Escape, .. } => is_typed && channel is .None
+        .Key { key: .Up | .Down, .. } => channel is .Some(_) && !p.is_locked()
+        _ => false
+    }
+}
+
+priv fn ColorPicker.field_of(p: ColorPicker, channel: Option<ColorChannel>) -> ColorField {
+    let field = ColorField { channel }
+    for kept in p.fields { if kept.channel == channel { field = kept.clone() } }
+    if !field.is_typed {
+        let text = if channel is .Some(own) { channel_text(p.spec_of(own), p.channel_value(own)) } else { p.value.clone() }
+        if field.text.value != text { field.text.set(text) }
+    }
+    field.text.read_only = p.read_only
+    field
+}
+
+priv fn ColorPicker.keep_field(mut p: ColorPicker, move field: ColorField) {
+    let channel = field.channel
+    p.fields.retain { kept => kept.channel != channel }
+    p.fields.push(move field)
+}
+
+priv fn ColorPicker.with_axes(p: ColorPicker, color: Color, axes: ColorPicker.Axes, along: f64, up: f64) -> Color {
+    let to = color
+    if axes.across is .Some(channel) { to = p.with_channel(to, channel, value_at(along, 0.0, p.spec_of(channel).max)) }
+    if axes.up is .Some(channel) { to = p.with_channel(to, channel, value_at(up, 0.0, p.spec_of(channel).max)) }
+    to
+}
+
+priv fn ColorPicker.with_channel(p: ColorPicker, color: Color, channel: ColorChannel, value: f64) -> Color {
+    let spec = p.spec_of(channel)
+    let snapped = snapped_channel(spec, value)
+    if snapped == channel_of(spec, color) { color } else { with_value(spec, color, snapped) }
+}
+
+priv fn ColorPicker.hold(mut p: ColorPicker, color: Color) {
+    p.held = color
+    p.held_for = p.value.clone()
+}
+
+priv fn ColorPicker.Change.set(mut c: ColorPicker.Change, color: Color, reason: Reason, source: Source) {
+    let value = c.next.written(color)
+    c.color = color
+    c.reason = reason
+    c.source = source
+    if value == c.next.value { c.next.hold(color) } else { c.value = .Some(value) }
+}
+
+priv fn ColorPicker.Change.move_to(mut c: ColorPicker.Change, color: Color, reason: Reason, source: Source) {
+    if color != c.color { c.set(color, reason, source) }
+}
+
+priv fn ColorPicker.Change.finish(mut c: ColorPicker.Change, from: str, reason: Reason, source: Source) {
+    c.color = within(c.color, c.next.gamut)
+    let now = c.value.clone() ?? c.next.value.clone()
+    if c.value is .None { c.next.hold(c.color) }
+    c.reason = reason
+    c.source = source
+    if now != from { c.commit = .Some(Commit { value: now, reason, source }) }
+}
+
+priv fn ColorPicker.Change.choose(mut c: ColorPicker.Change, color: Color, reason: Reason, source: Source) {
+    if c.next.is_locked() { return }
+    c.set(color, reason, source)
+    c.finish(c.next.value.clone(), reason, source)
+}
+
+priv fn ColorPicker.Change.on_mouse(mut c: ColorPicker.Change, axes: ColorPicker.Axes, input: ui.InputEvent, is_rtl: bool) needs { Places } {
+    if c.next.is_locked() { c.next.drag.stop() }
+    match if c.next.is_locked() { Drag.Report.Ended { canceled: true, is_click: false } } else { c.next.drag.follow(input) } {
+        .Pressed { x, y } => {
+            c.next.grab = .Some(ColorGrab { axes, from: c.next.value.clone(), reason: .TrackPress })
+            c.focus = Places.part_named(c.next.thumb_name(surface_key(axes)))
+            c.follow(axes, x, y, is_rtl, .TrackPress)
+        }
+        .Moved(moved) => {
+            let .Some(grab) = c.next.grab.clone() else { return }
+            c.follow(grab.axes, moved.x, moved.y, is_rtl, .Drag)
+        }
+        .Ended { .. } => {
+            let .Some(grab) = c.next.grab.clone() else { return }
+            c.next.grab = .None
+            c.finish(grab.from, grab.reason, .Mouse)
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn surface_key(axes: ColorPicker.Axes) -> str {
+    if axes.across is .Some(_) && axes.up is .Some(_) { "area" } else { slider_key(axes) }
+}
+
+priv fn ColorPicker.Change.follow(mut c: ColorPicker.Change, axes: ColorPicker.Axes, x: f32, y: f32, is_rtl: bool, reason: Reason) needs { Places } {
+    let surface = named_place(c.next.part_name(surface_key(axes))) ?? ui.Rect.zero()
+    let along = ((x - surface.x) / surface.w).to_f64()
+    let up = ((surface.bottom() - y) / surface.h).to_f64()
+    c.move_to(c.next.with_axes(c.color, axes, if is_rtl { 1.0 - along } else { along }, up), reason, .Mouse)
+}
+
+priv fn ColorPicker.Change.on_key(mut c: ColorPicker.Change, axes: ColorPicker.Axes, input: ui.InputEvent, is_rtl: bool) {
+    let .Key { key, .. } = input.kind else {
+        if c.next.keys_from.take() is .Some(from) { c.finish(from, .StepKey, .Keyboard) }
+        return
+    }
+    let is_along = key is .Left | .Right | .Home | .End
+    let (first, second) = if is_along { (axes.across, axes.up) } else { (axes.up, axes.across) }
+    let channel = first ?? second ?? .Hue
+    let spec = c.next.spec_of(channel)
+    let .Some(to) = stepped_channel(spec, channel_of(spec, c.color), key, input.mods.shift, is_rtl) else { return }
+    if c.next.keys_from is .None { c.next.keys_from = .Some(c.next.value.clone()) }
+    c.move_to(c.next.with_channel(c.color, channel, to), .StepKey, .Keyboard)
+}
+
+priv fn ColorPicker.Change.on_edit(mut c: ColorPicker.Change, channel: Option<ColorChannel>, edit: ui.FieldChange) {
+    let field = c.next.field_of(channel)
+    if field.text.apply_change(edit) is .Changed {
+        if channel is .Some(_) && !is_partial_number(field.text.value, NumberFormat {}, false) { return }
+        field.is_typed = true
+    }
+    c.next.keep_field(move field)
+}
+
+priv fn ColorPicker.Change.on_field_input(mut c: ColorPicker.Change, channel: Option<ColorChannel>, input: ui.InputEvent) {
+    let field = c.next.field_of(channel)
+    let typed = field.text.value.clone()
+    field.is_typed = false
+    c.next.keep_field(move field)
+    if input.kind is .Key { key: .Escape, .. } { return }
+    let .Some(own) = channel else {
+        if parse_color(typed) is .Some(color) { c.choose(in_picker_space(color, c.next.space), .InputCommit, .Keyboard) }
+        return
+    }
+    let spec = c.next.spec_of(own)
+    let number = parse_number(typed)
+    let to: Option<f64> = match input.kind {
+        .Key { key: .Up, .. } => .Some((number ?? 0.0) + spec.step)
+        .Key { key: .Down, .. } => .Some((number ?? 0.0) - spec.step)
+        _ => number
+    }
+    let .Some(value) = to else { return }
+    if c.next.is_locked() { return }
+    c.move_to(c.next.with_channel(c.color, own, value), .InputCommit, .Keyboard)
+    c.finish(c.next.value.clone(), .InputCommit, .Keyboard)
+}

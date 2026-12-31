@@ -1,0 +1,235 @@
+namespace sinew
+
+/// One number of a color, as a part of a [[ColorPicker]] changes it. Which ones there are depends on
+/// the picker's space. `Alpha`, how much a color hides what is behind it, is in every one.
+@derive(Copy, Eq, Hash, Show)
+pub enum ColorChannel { Hue, Saturation, Brightness, Lightness, Chroma, Red, Green, Blue, Alpha }
+
+/// What draws an area as two gradients, one on top of the other.
+@derive(Eq)
+pub struct AreaGradient {
+    /// From the start of the line to its end.
+    pub across: (Color, Color)
+    /// From the bottom to the top, evenly spaced, over `across`.
+    pub up: Vec<Color>
+}
+
+@derive(Copy, Eq)
+priv enum ChannelUnit { Plain, Degrees, Percent }
+
+@derive(Copy, Eq)
+priv struct ChannelSpec {
+    index: u64
+    max: f64
+    step: f64 = 1.0
+    scale: f64 = 1.0
+    unit: ChannelUnit = .Plain
+}
+
+priv const HUE_NAMES: [(f64, str); 11] = [(20.0, "pink"), (45.0, "red"), (70.0, "orange"), (110.0, "yellow"), (135.0, "lime"), (170.0, "green"), (215.0, "cyan"), (270.0, "blue"), (320.0, "purple"), (350.0, "magenta"), (360.0, "pink")]
+
+/// What a screen reader calls a color, in English, like "dark vivid blue".
+pub fn describe_color(color: Color) -> str {
+    if color.alpha == 0.0 { return "transparent" }
+    let (lightness, chroma, angle) = three(convert_color(color, .Oklch))
+    let (light, strong) = (lightness ?? 0.0, chroma ?? 0.0)
+    let opacity = if color.alpha < 1.0 { ", ${whole_number(color.alpha * 100.0)}% opaque" } else { "" }
+    let is_gray = strong < 0.02
+    if is_gray && light < 0.15 { return "black$opacity" }
+    if is_gray && light > 0.97 { return "white$opacity" }
+    let tone = if light < 0.45 { "dark " } else if light > 0.82 { "light " } else { "" }
+    if is_gray { return "${tone}gray$opacity" }
+    let strength = if strong < 0.08 { "grayish " } else if strong > 0.2 { "vivid " } else { "" }
+    let hue = std.f64.rem_euclid(angle ?? 0.0, 360.0)
+    let name = "pink"
+    for at in 0..HUE_NAMES.len() {
+        if hue < HUE_NAMES[HUE_NAMES.len() - 1 - at].0 { name = HUE_NAMES[HUE_NAMES.len() - 1 - at].1.clone() }
+    }
+    "$tone$strength$name$opacity"
+}
+
+priv fn whole_number(value: f64) -> str { format_number(value, NumberFormat { max_decimals: .Some(0), grouping: false }) }
+
+priv fn channel_label(channel: ColorChannel) -> str { after("$channel", "ColorChannel.") }
+
+priv fn channel_spec(space: ColorPicker.Space, channel: ColorChannel) -> Option<ChannelSpec> {
+    match (space, channel) {
+        (_, .Alpha) => .Some(ChannelSpec { index: 3, max: 100.0, scale: 100.0, unit: .Percent })
+        (.Hsv | .Hsl, .Hue) => .Some(ChannelSpec { index: 0, max: 360.0, unit: .Degrees })
+        (.Hsv | .Hsl, .Saturation) => .Some(ChannelSpec { index: 1, max: 100.0, unit: .Percent })
+        (.Hsv, .Brightness) | (.Hsl, .Lightness) => .Some(ChannelSpec { index: 2, max: 100.0, unit: .Percent })
+        (.Srgb, .Red) => .Some(ChannelSpec { index: 0, max: 255.0, scale: 255.0 })
+        (.Srgb, .Green) => .Some(ChannelSpec { index: 1, max: 255.0, scale: 255.0 })
+        (.Srgb, .Blue) => .Some(ChannelSpec { index: 2, max: 255.0, scale: 255.0 })
+        (.Oklch, .Lightness) => .Some(ChannelSpec { index: 0, max: 100.0, step: 0.1, scale: 100.0, unit: .Percent })
+        (.Oklch, .Chroma) => .Some(ChannelSpec { index: 1, max: 0.4, step: 0.001 })
+        (.Oklch, .Hue) => .Some(ChannelSpec { index: 2, max: 360.0, unit: .Degrees })
+        _ => .None
+    }
+}
+
+priv fn default_channel(space: ColorPicker.Space) -> ColorChannel {
+    if space is .Srgb { .Blue } else { .Hue }
+}
+
+priv fn own_channel(space: ColorPicker.Space, channel: Option<ColorChannel>) -> ColorChannel {
+    let own = default_channel(space)
+    let asked = channel ?? own
+    if channel_spec(space, asked) is .Some(_) { asked } else { own }
+}
+
+priv fn default_axes(space: ColorPicker.Space) -> (ColorChannel, ColorChannel) {
+    match space {
+        .Hsv => (.Saturation, .Brightness)
+        .Hsl => (.Saturation, .Lightness)
+        .Srgb => (.Red, .Green)
+        .Oklch => (.Chroma, .Lightness)
+    }
+}
+
+priv fn channel_of(spec: ChannelSpec, color: Color) -> f64 {
+    let coord = if spec.index == 3 { color.alpha } else { color.coords[spec.index] ?? 0.0 }
+    round_to(coord * spec.scale, 4)
+}
+
+priv fn with_value(spec: ChannelSpec, color: Color, value: f64) -> Color {
+    let coord = std.num.clamp(value, 0.0, spec.max) / spec.scale
+    if spec.index == 3 { return Color { alpha: coord, ..color } }
+    let coords = color.coords
+    coords[spec.index] = .Some(coord)
+    Color { coords, ..color }
+}
+
+priv fn snapped_channel(spec: ChannelSpec, value: f64) -> f64 {
+    snap_to_step(value, NumberRange { min: 0.0, max: spec.max, step: spec.step })
+}
+
+priv fn channel_text(spec: ChannelSpec, value: f64) -> str {
+    format_number(value, NumberFormat { max_decimals: .Some(decimals_of(spec.step)), grouping: false })
+}
+
+priv fn said_channel(spec: ChannelSpec, value: f64) -> str {
+    let number = channel_text(spec, value)
+    match spec.unit {
+        .Plain => number
+        .Degrees => "$number degrees"
+        .Percent => "$number%"
+    }
+}
+
+priv fn stepped_channel(spec: ChannelSpec, value: f64, key: ui.KeyIn, is_large: bool, is_rtl: bool) -> Option<f64> {
+    let by = if is_large { spec.step * 10.0 } else { spec.step }
+    match key {
+        .Up => .Some(value + by)
+        .Down => .Some(value - by)
+        .Right => .Some(if is_rtl { value - by } else { value + by })
+        .Left => .Some(if is_rtl { value + by } else { value - by })
+        .PageUp => .Some(value + spec.max / 10.0)
+        .PageDown => .Some(value - spec.max / 10.0)
+        .Home => .Some(0.0)
+        .End => .Some(spec.max)
+        _ => .None
+    }
+}
+
+priv fn space_of_picker(space: ColorPicker.Space) -> ColorSpace {
+    match space {
+        .Hsv => .Hsv
+        .Hsl => .Hsl
+        .Srgb => .Srgb
+        .Oklch => .Oklch
+    }
+}
+
+priv fn in_picker_space(color: Color, space: ColorPicker.Space) -> Color {
+    convert_color(if space is .Oklch { color } else { within(color, .Some(.Srgb)) }, space_of_picker(space))
+}
+
+priv fn within(color: Color, gamut: Option<ColorGamut>) -> Color {
+    if gamut is .Some(limit) && !is_in_gamut(color, limit) { to_gamut(color, limit) } else { color }
+}
+
+priv fn channel_stops(color: Color, spec: ChannelSpec) -> Vec<Color> {
+    let count: u64 = if spec.unit is .Degrees { 13 } else if spec.index == 3 { 2 } else { 5 }
+    let base = if spec.index == 3 { color } else { Color { alpha: 1.0, ..color } }
+    [with_value(spec, base, spec.max * at.to_f64() / (count - 1).to_f64()) for at in 0..count]
+}
+
+priv fn hue_stops(space: ColorPicker.Space) -> Vec<Color> {
+    [vivid_color(space, at.to_f64() * 30.0) for at in 0..13u64]
+}
+
+priv fn vivid_color(space: ColorPicker.Space, hue: f64) -> Color {
+    if space is .Hsv { return Color { space: .Hsv, coords: [.Some(hue), .Some(100.0), .Some(100.0)] } }
+    if space is .Hsl { return Color { space: .Hsl, coords: [.Some(hue), .Some(100.0), .Some(50.0)] } }
+    let (low, high): (f64, f64) = (0.0, 0.4)
+    while high - low > 0.0005 {
+        let middle = (low + high) / 2.0
+        if is_in_gamut(Color { space: .Oklch, coords: [.Some(0.7), .Some(middle), .Some(hue)] }) { low = middle } else { high = middle }
+    }
+    Color { space: .Oklch, coords: [.Some(0.7), .Some(std.f64.floor(low * 1000.0) / 1000.0), .Some(hue)] }
+}
+
+priv const BLACK: Color = Color { space: .Srgb, coords: [.Some(0.0), .Some(0.0), .Some(0.0)] }
+priv const WHITE: Color = Color { space: .Srgb, coords: [.Some(1.0), .Some(1.0), .Some(1.0)] }
+priv const EDGE_SAMPLES: [f64; 3] = [-0.3333333333333333, 0.0, 0.3333333333333333]
+
+priv fn hsl_color(hue: f64, saturation: f64) -> Color { Color { space: .Hsl, coords: [.Some(hue), .Some(saturation), .Some(50.0)] } }
+
+@derive(Copy)
+priv struct AreaPaint {
+    base: Color
+    x: ChannelSpec
+    y: ChannelSpec
+    gamut: ColorSpace
+    width: u32
+    height: u32
+    is_rtl: bool
+}
+
+priv fn AreaPaint.at(a: AreaPaint, column: f64, row: f64) -> [f64; 3] {
+    let along = column / (a.width - 1).to_f64()
+    let up = 1.0 - row / (a.height - 1).to_f64()
+    let placed = with_value(a.x, with_value(a.y, a.base, up * a.y.max), (if a.is_rtl { 1.0 - along } else { along }) * a.x.max)
+    let (first, second, third) = three(convert_color(placed, a.gamut))
+    [first ?? 0.0, second ?? 0.0, third ?? 0.0]
+}
+
+priv fn is_shown(c: [f64; 3]) -> bool { lowest(c) >= -0.000001 && highest(c) <= 1.000001 }
+
+priv fn AreaPaint.share_inside(a: AreaPaint, column: u32, row: u32) -> f64 {
+    let count: f64 = 0.0
+    for down in EDGE_SAMPLES {
+        for across in EDGE_SAMPLES {
+            if is_shown(a.at(column.to_f64() + across, row.to_f64() + down)) { count += 1.0 }
+        }
+    }
+    count / 9.0
+}
+
+priv fn paint_area(a: AreaPaint) -> image.Image {
+    let (width, height) = (a.width.to_u64(), a.height.to_u64())
+    let pixels: Vec<u8> = Vec.with_capacity_u8(width * height * 4)
+    let inside: Vec<bool> = []
+    for row in 0..a.height {
+        for column in 0..a.width {
+            let c = a.at(column.to_f64(), row.to_f64())
+            inside.push(is_shown(c))
+            let shown = if a.gamut is .Srgb { c } else { converted(c, a.gamut, .Srgb) }
+            for value in shown { pixels.push(color_byte(value)) }
+            pixels.push(0)
+        }
+    }
+    for row in 0..height {
+        for column in 0..width {
+            let at = row * width + column
+            let own = inside[at]
+            let is_edge = (column > 0 && inside[at - 1] != own) || (column + 1 < width && inside[at + 1] != own) || (row > 0 && inside[at - width] != own) || (row + 1 < height && inside[at + width] != own)
+            let share = if is_edge { a.share_inside(column.to_u32(), row.to_u32()) } else if own { 1.0 } else { 0.0 }
+            pixels[at * 4 + 3] = color_byte(share)
+        }
+    }
+    image.Image { w: a.width, h: a.height, pixels }
+}
+
+priv fn color_byte(value: f64) -> u8 { std.f64.floor(std.num.clamp(value, 0.0, 1.0) * 255.0 + 0.5).to_u8() }

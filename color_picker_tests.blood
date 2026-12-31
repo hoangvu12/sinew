@@ -1,0 +1,180 @@
+namespace sinew
+
+priv enum ColorMsg {
+    Color(ColorPicker.Event)
+    Space(ColorPicker.Space)
+    Disable
+    Focus
+    Nothing
+}
+
+priv struct ColorPage {
+    picker: ColorPicker
+    axes: ColorPicker.Axes
+    channel: Option<ColorChannel>
+    direction: ui.Direction
+    refuse: str
+    is_painted: bool
+    log: Vec<str> = []
+}
+
+priv const PICKER_SWATCHES: [(str, str); 4] = [("red", "#ff0000"), ("sky", "oklch(0.7 0.15 237)"), ("clear", "#00000000"), ("odd", "nocolor")]
+
+priv fn channel_named(name: str) -> Option<ColorChannel> {
+    for channel in [ColorChannel.Hue, .Saturation, .Brightness, .Lightness, .Chroma, .Red, .Green, .Blue, .Alpha] {
+        if std.text.ascii_lower_str(channel_label(channel)) == name { return .Some(channel) }
+    }
+    .None
+}
+
+priv fn picker_space_named(name: str) -> ColorPicker.Space {
+    match name {
+        "hsl" => .Hsl
+        "srgb" => .Srgb
+        "oklch" => .Oklch
+        _ => .Hsv
+    }
+}
+
+priv fn ColorPage.open(settings: Settings) -> ColorPage {
+    let picker = ColorPicker.new("ink", settings.text("value"))
+    picker.space = picker_space_named(settings.text("space"))
+    if settings.text("format") == "oklch" { picker.format = .Some(.In(.Oklch)) }
+    if settings.text("format") == "display-p3" { picker.format = .Some(.In(.DisplayP3)) }
+    if settings.text("gamut") == "p3" { picker.gamut = .Some(.P3) }
+    if settings.text("gamut") == "false" { picker.gamut = .None }
+    picker.read_only = settings.is_on("readOnly")
+    ColorPage {
+        picker, axes: ColorPicker.Axes { across: channel_named(settings.text("x")), up: channel_named(settings.text("y")) }
+        channel: channel_named(settings.text("channel")), refuse: settings.text("refuse"), is_painted: settings.is_on("canvas")
+        direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
+    }
+}
+
+impl TestPage<ColorMsg> for ColorPage {
+    fn part(p: ColorPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        match name {
+            "before" => page.child("before")
+            "area" | "slider" | "alpha" => {
+                let key = match name {
+                    "area" => "area"
+                    "alpha" => "Alpha up"
+                    _ => channel_label(own_channel(p.picker.space, p.channel))
+                }
+                page.child("$name room").child("reach").child("room").child(key).child("thumb").child("reach").child("room").child("thumb")
+            }
+            _ => page.child("$name room").child("reach").child("room").child(name)
+        }
+    }
+
+    fn step(_p: ColorPage, word: str, rest: str) -> Option<ColorMsg> {
+        .Some(match word {
+            "set" => .Color(.Set { value: rest.clone() })
+            "reset" => .Color(.Reset)
+            "space" => .Space(picker_space_named(rest))
+            "disable" => .Disable
+            _ => .Focus
+        })
+    }
+}
+
+priv fn ColorPage.draw(p: ColorPage, mut v: ui.View<ColorMsg>) needs { Places } {
+    let c = p.picker.clone()
+    let dot = ui.Size { w: 12.0, h: 12.0 }
+    v.stack("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        placed(mut v, "area room", ui.Rect.new(40.0, 40.0, 200.0, 100.0)) { mut v =>
+            c.area(mut v, ui.Box.fill(), { move e => .Color(e) }, { mut v => c.area_thumb(mut v, dot, { move e => .Color(e) }, { mut v => v.space() }, p.axes) }, p.axes)
+        }
+        placed(mut v, "slider room", ui.Rect.new(40.0, 160.0, 200.0, 20.0)) { mut v =>
+            c.slider(mut v, ui.Box.fill(), { move e => .Color(e) }, { mut v => c.slider_thumb(mut v, dot, { move e => .Color(e) }, { mut v => v.space() }, p.channel) }, p.channel)
+        }
+        placed(mut v, "alpha room", ui.Rect.new(260.0, 40.0, 20.0, 100.0)) { mut v =>
+            c.slider(mut v, ui.Box.fill(), { move e => .Color(e) }, { mut v => c.slider_thumb(mut v, dot, { move e => .Color(e) }, { mut v => v.space() }, .Some(.Alpha), true) }, .Some(.Alpha), true)
+        }
+        placed(mut v, "text room", ui.Rect.new(40.0, 200.0, 200.0, 20.0)) { mut v => c.text_field(mut v, "text", "Color", ui.FieldSpec {}, { move e => .Color(e) }) }
+        placed(mut v, "number room", ui.Rect.new(260.0, 200.0, 80.0, 20.0)) { mut v => c.channel_field(mut v, "number", p.channel ?? .Hue, ui.FieldSpec {}, { move e => .Color(e) }) }
+        placed(mut v, "sample room", ui.Rect.new(400.0, 40.0, 20.0, 20.0)) { mut v =>
+            v.rect("sample", ui.Box.fill())
+            c.sample(mut v)
+        }
+        for at in 0..PICKER_SWATCHES.len() {
+            let (name, value) = PICKER_SWATCHES[at]
+            placed(mut v, "$name room", ui.Rect.new(40.0 + at.to_f32() * 30.0, 240.0, 20.0, 20.0)) { mut v =>
+                v.rect(name, ui.Box.fill())
+                c.swatch(mut v, value, { move e => .Color(e) })
+            }
+        }
+        placed(mut v, "after room", ui.Rect.new(620.0, 460.0, 20.0, 20.0)) { mut v =>
+            v.rect("after", ui.Box.fill())
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn ColorPage.on(mut p: ColorPage, move msg: ColorMsg, mut cmds: ui.Cmds<ColorMsg>) needs { Places } {
+    match move msg {
+        .Color(event) => {
+            let change = p.picker.propose(move event)
+            let reason = reason_word(change.reason)
+            if change.value is .Some(value) {
+                p.log.retain { word => !word.starts_with("$reason ") }
+                p.log.push("$reason $value")
+            }
+            if reason == p.refuse {
+                change.value = .None
+                change.commit = .None
+            }
+            if change.commit is .Some(commit) { p.log.push("commit ${commit.value} ${reason_word(commit.reason)}") }
+            p.picker.apply(move change, mut cmds)
+        }
+        .Space(space) => p.picker.space = space
+        .Disable => p.picker.disabled = true
+        .Focus => p.picker.focus(mut cmds)
+        .Nothing => ()
+    }
+}
+
+priv fn thumb_says(p: ColorPage, scene: ui.Scene<ColorMsg>, name: str) -> str {
+    let rect = scene.rect_of(p.part(name)) ?? ui.Rect.zero()
+    let words = scene.a11y.speak(p.part(name)).replace(", group, ", ": ").replace(", dimmed", "")
+    "${whole(rect.x + rect.w / 2.0)},${whole(rect.y + rect.h / 2.0)} $words"
+}
+
+priv fn field_says(p: ColorPage, scene: ui.Scene<ColorMsg>, name: str) -> str {
+    after(scene.a11y.speak(p.part(name)).split(", text field")[1], ", ").replace(", read-only", "").replace(", dimmed", "")
+}
+
+priv fn painted(p: ColorPage) -> str {
+    if !p.is_painted { return "-" }
+    let drawn = p.picker.area_image(160, 80, p.axes, p.direction is .RightToLeft)
+    let pixels = drawn.pixels.clone()
+    let opaque: u64 = 0
+    for at in 0..pixels.len() / 4 { opaque += pixels[at * 4 + 3].to_u64() }
+    let start: u64 = 60 * 160 * 4
+    "${drawn.w}x${drawn.h} ${pixels[start]},${pixels[start + 1]},${pixels[start + 2]} $opaque"
+}
+
+priv fn ColorPage.snapshot(mut p: ColorPage, scene: ui.Scene<ColorMsg>) -> str needs { Places } {
+    let c = p.picker.clone()
+    let selected = [name.clone() for (name, value) in PICKER_SWATCHES if c.is_selected(value)]
+    let focus = focused_name(p, scene, ["before", "area", "slider", "alpha", "text", "number", "red", "sky", "clear", "odd", "after"])
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let sample = "${describe_color(c.shown_color())}${if c.is_out_of_gamut() { ", outside" } else { "" }}"
+    "${c.value} | ${thumb_says(p, scene, "area")} | ${thumb_says(p, scene, "slider")} | ${thumb_says(p, scene, "alpha")} | ${field_says(p, scene, "text")} ${field_says(p, scene, "number")} | $sample | ${joined(selected, ",")} | ${painted(p)} | $focus | $events"
+}
+
+test "a color is picked as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("color_picker")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ColorPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

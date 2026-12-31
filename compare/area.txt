@@ -1,92 +1,102 @@
 case a press jumps there and a drag goes on, up to the edges
 set value 0.5,0.5
-do 163 move 100,60
+do 328 move 100,60
 is 130,80 | X 50%, Y 50% | - | -
-do 282 down
+do 446 down
 is 90,50 | X 30%, Y 80% | thumb | value 0.3,0.8 track-press
-do 330 up
+do 496 up
 is 90,50 | X 30%, Y 80% | thumb | commit 0.3,0.8 track-press
-do 380 move 60,120
+do 545 move 60,120
 is 90,50 | X 30%, Y 80% | thumb | -
-do 498 down
+do 663 down
 is 50,110 | X 10%, Y 20% | thumb | value 0.1,0.2 track-press
-do 547 move 200,100
+do 712 move 200,100
 is 190,90 | X 80%, Y 40% | thumb | value 0.28,0.25 drag; value 0.45,0.3 drag; value 0.63,0.35 drag; value 0.8,0.4 drag
-do 664 move 400,8
+do 829 move 400,8
 is 230,30 | X 100%, Y 100% | thumb | value 1,0.63 drag; value 1,0.86 drag; value 1,1 drag
-do 781 up
+do 947 up
 is 230,30 | X 100%, Y 100% | thumb | commit 1,1 drag
 case keys move it along each side
 set value 0,0
 set x -50,50,5,Pan
 set y 0,20,1,Gain
-do 162 key Tab
+do 308 key Tab
 is 130,130 | Pan 50%, Gain 0% | before | -
-do 213 key Tab
+do 360 key Tab
 is 130,130 | Pan 50%, Gain 0% | thumb | -
-do 263 key ArrowRight
+do 410 key ArrowRight
 is 140,130 | Pan 55%, Gain 0% | thumb | value 5,0 step-key; commit 5,0 step-key
-do 312 key ArrowUp
+do 459 key ArrowUp
 is 140,125 | Pan 55%, Gain 5% | thumb | value 5,1 step-key; commit 5,1 step-key
-do 362 key Shift+ArrowUp
+do 509 key Shift+ArrowUp
 is 140,75 | Pan 55%, Gain 55% | thumb | value 5,11 step-key; commit 5,11 step-key
-do 412 key ArrowDown
+do 559 key ArrowDown
 is 140,80 | Pan 55%, Gain 50% | thumb | value 5,10 step-key; commit 5,10 step-key
-do 463 key ArrowLeft
+do 609 key ArrowLeft
 is 130,80 | Pan 50%, Gain 50% | thumb | value 0,10 step-key; commit 0,10 step-key
-do 513 key PageUp
+do 660 key PageUp
 is 130,70 | Pan 50%, Gain 60% | thumb | value 0,12 step-key; commit 0,12 step-key
-do 563 key PageDown
+do 710 key PageDown
 is 130,80 | Pan 50%, Gain 50% | thumb | value 0,10 step-key; commit 0,10 step-key
-do 612 key Home
+do 760 key Home
 is 30,80 | Pan 0%, Gain 50% | thumb | value -50,10 step-key; commit -50,10 step-key
-do 663 key Home
+do 809 key Home
 is 30,80 | Pan 0%, Gain 50% | thumb | -
-do 712 key End
+do 861 key End
 is 230,80 | Pan 100%, Gain 50% | thumb | value 50,10 step-key; commit 50,10 step-key
-do 762 key Control+ArrowLeft
+do 909 key Control+ArrowLeft
 is 230,80 | Pan 100%, Gain 50% | thumb | -
-do 812 key Tab
+do 960 key Tab
 is 230,80 | Pan 100%, Gain 50% | after | -
+case dragging the thumb itself
+set value 0.5,0.5
+do 209 move thumb
+is 130,80 | X 50%, Y 50% | - | -
+do 326 down
+is 130,80 | X 50%, Y 50% | thumb | -
+do 376 move 100,50
+is 90,40 | X 30%, Y 90% | thumb | value 0.45,0.6 drag; value 0.4,0.7 drag; value 0.35,0.8 drag; value 0.3,0.9 drag
+do 494 up
+is 90,40 | X 30%, Y 90% | thumb | commit 0.3,0.9 drag
 case from the right
 set value 0.5,0.5
 set rtl true
-do 178 press 80,60
+do 207 press 80,60
 is 70,50 | X 80%, Y 80% | thumb | value 0.8,0.8 track-press; commit 0.8,0.8 track-press
-do 228 key ArrowRight
+do 258 key ArrowRight
 is 72,50 | X 79%, Y 80% | thumb | value 0.79,0.8 step-key; commit 0.79,0.8 step-key
 case set from code, and disabled
 set value 0.2,0.2
-do 159 set 0.504,2
+do 189 set 0.504,2
 is 130,30 | X 50%, Y 100% | - | value 0.5,1 imperative
-do 210 set 0.5,1
+do 240 set 0.5,1
 is 130,30 | X 50%, Y 100% | - | -
-do 260 lock on
+do 290 lock on
 is 130,30 | X 50%, Y 100% | - | -
-do 310 press 60,60
+do 339 press 60,60
 is 130,30 | X 50%, Y 100% | - | -
-do 360 press before
+do 390 press before
 is 130,30 | X 50%, Y 100% | before | -
-do 410 key Tab
+do 457 key Tab
 is 130,30 | X 50%, Y 100% | after | -
 case disabled in the middle of a drag
 set value 0.2,0.2
 set animated true
-do 174 move 100,60
+do 204 move 100,60
 is 70,110 | X 20%, Y 20% | - | -
-do 291 down
+do 321 down
 is 90,50 | X 30%, Y 80% | thumb | value 0.3,0.8 track-press
-do 341 lock on
+do 370 lock on
 is 90,50 | X 30%, Y 80% | thumb | commit 0.3,0.8 track-press
-do 391 move 120,60
+do 421 move 120,60
 is 90,50 | X 30%, Y 80% | thumb | -
-do 509 up
+do 539 up
 is 90,50 | X 30%, Y 80% | thumb | -
-do 558 press before
+do 589 press before
 is 90,50 | X 30%, Y 80% | before | -
-do 626 lock off
+do 654 lock off
 is 90,50 | X 30%, Y 80% | before | -
-do 675 move 140,60
+do 704 move 140,60
 is 90,50 | X 30%, Y 80% | before | -
-do 791 wait 100
+do 822 wait 100
 is 90,50 | X 30%, Y 80% | before | -
