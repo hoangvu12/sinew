@@ -30,7 +30,7 @@ impl TestPage<KeysMsg> for KeysPage {
     }
 }
 
-priv fn KeysPage.draw(p: KeysPage, mut v: ui.View<KeysMsg>) {
+priv fn KeysPage.draw(p: KeysPage, mut v: ui.View<KeysMsg>) needs { Places } {
     layers(mut v) { mut v =>
         p.shortcuts.listen(mut v, p.list) { move event => .Heard(event) }
         v.space()

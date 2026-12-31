@@ -23,7 +23,7 @@ impl TestPage<PaginationMsg> for PaginationPage {
     }
 }
 
-priv fn PaginationPage.draw(p: PaginationPage, mut v: ui.View<PaginationMsg>) {
+priv fn PaginationPage.draw(p: PaginationPage, mut v: ui.View<PaginationMsg>) needs { Places } {
     layers(mut v) { mut v =>
         v.row("page", ui.Box.fill()) { mut v =>
             p.draw_step(mut v, .First, "first")

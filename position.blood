@@ -31,6 +31,8 @@ pub struct Position {
     pub align_offset: f32 = 0.0
     /// The room kept free at the window's edges.
     pub collision_padding: f32 = 8.0
+    /// The room kept between the arrow and the popup's corners.
+    pub arrow_padding: f32 = 6.0
 }
 
 /// Where a popup ended up, and the room it has there.
@@ -43,6 +45,15 @@ pub struct Placement {
     /// The point it grows from, as fractions of its size: the trigger's edge, just outside it.
     pub origin_x: f32
     pub origin_y: f32
+}
+
+/// Where a popup's arrow is along the edge at the trigger.
+@derive(Copy, Eq, Show)
+pub struct Pointer {
+    pub side: Side
+    pub offset: f32
+    /// Whether the corner kept it from pointing at the trigger's middle.
+    pub is_clamped: bool
 }
 
 /// Places a popup of `size` beside `anchor` in a `window`: it flips to the other side when that
@@ -86,6 +97,13 @@ pub fn Position.place(p: Position, anchor: ui.Rect, size: ui.Size, window: ui.Si
     }
     let (origin_x, origin_y) = growth_point(anchor, ui.Rect.new(x, y, size.w, size.h), side, align, is_inside)
     Placement { x, y, side, available, origin_x, origin_y }
+}
+
+priv fn pointer_at(p: Position, anchor: ui.Rect, popup: ui.Rect, side: Side, length: f32) -> Pointer {
+    let (middle, edge) = if is_vertical(side) { (anchor.x + anchor.w / 2.0 - popup.x, popup.w) } else { (anchor.y + anchor.h / 2.0 - popup.y, popup.h) }
+    let wanted = middle - length / 2.0
+    let offset = std.f32.floor(clamp(wanted, p.arrow_padding, edge - length - p.arrow_padding) + 0.5)
+    Pointer { side, offset, is_clamped: std.num.max(offset - wanted, wanted - offset) > 0.5 }
 }
 
 priv fn growth_point(anchor: ui.Rect, popup: ui.Rect, side: Side, align: Align, is_inside: bool) -> (f32, f32) {

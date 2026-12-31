@@ -1,0 +1,181 @@
+case the arrows
+set value a[@Ada Lovelace](mention:ada)b c
+do 307 press 41,116
+is |a[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 357 key ArrowRight
+is a|[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 408 key ArrowRight
+is a[Ada Lovelace]|b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 457 key ArrowRight
+is a[Ada Lovelace]b| c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 512 key ArrowLeft
+is a[Ada Lovelace]|b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 557 key ArrowLeft
+is a|[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 606 key Control+ArrowRight
+is a[Ada Lovelace]|b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 657 key Control+ArrowRight
+is a[Ada Lovelace]b| c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 706 key Home
+is |a[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 756 key Shift+ArrowRight
+is <a>[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+do 806 key ArrowRight
+is a|[Ada Lovelace]b c | a[@Ada Lovelace](mention:ada)b c | - | -
+case deleting a word before a token
+set value [@Ada Lovelace](mention:ada) so[@Bo](file:b)[@Cy](file:c)
+do 297 press 60,116
+is <[Ada Lovelace]> so[Bo][Cy] | [@Ada Lovelace](mention:ada) so[@Bo](file:b)[@Cy](file:c) | - | -
+do 350 key ArrowRight
+is [Ada Lovelace]| so[Bo][Cy] | [@Ada Lovelace](mention:ada) so[@Bo](file:b)[@Cy](file:c) | - | -
+do 399 key Control+Delete
+is [Ada Lovelace]|[Bo][Cy] | [@Ada Lovelace](mention:ada)[@Bo](file:b)[@Cy](file:c) | input-change | -
+do 448 key Control+Delete
+is [Ada Lovelace]|[Cy] | [@Ada Lovelace](mention:ada)[@Cy](file:c) | input-change -Bo | Removed file Bo
+case selecting before deleting
+set value x [@Ada Lovelace](mention:ada)
+set tokenDeletion select
+do 344 press 41,116
+is |x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | - | -
+do 396 key End
+is x [Ada Lovelace]| | x [@Ada Lovelace](mention:ada) | - | -
+do 445 key Backspace
+is x <[Ada Lovelace]> | x [@Ada Lovelace](mention:ada) | - | Ada Lovelace, mention, selected. Press Backspace again to remove it
+do 497 key ArrowRight
+is x [Ada Lovelace]| | x [@Ada Lovelace](mention:ada) | - | -
+do 544 key Backspace
+is x <[Ada Lovelace]> | x [@Ada Lovelace](mention:ada) | - | Ada Lovelace, mention, selected. Press Backspace again to remove it
+do 593 key Backspace
+is x | | x  | input-change -Ada Lovelace | Removed mention Ada Lovelace
+case back to its text
+set value x [@Ada Lovelace](mention:ada)
+set tokenDeletion revert
+set trigger @
+do 259 press 41,116
+is |x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | - | -
+do 310 key End
+is x [Ada Lovelace]| | x [@Ada Lovelace](mention:ada) | - | -
+do 360 key Backspace
+is x @Ada Lovelace| | x @Ada Lovelace | input-change -Ada Lovelace | Removed mention Ada Lovelace
+do 410 key Backspace
+is x @Ada Lovelac| | x @Ada Lovelac | input-change | -
+case undoing words
+do 274 press 41,116
+is | | - | - | -
+do 326 type one two
+is one two| | one two | input-change; input-change; input-change; input-change; input-change; input-change; input-change | -
+do 375 key Backspace
+is one tw| | one tw | input-change | -
+do 424 key Backspace
+is one t| | one t | input-change | -
+do 474 key Control+z
+is one two| | one two | undo | -
+do 524 key Control+z
+is one | | one  | undo | -
+do 574 key Control+z
+is | | - | undo | -
+do 624 key Control+z
+is | | - | - | -
+do 674 key Control+y
+is one | | one  | redo | -
+do 725 type a
+is one a| | one a | input-change | -
+do 774 key Home
+is |one a | one a | - | -
+do 825 type b
+is b|one a | bone a | input-change | -
+do 874 key Control+z
+is one a| | one a | undo | -
+do 924 key End
+is one a| | one a | - | -
+do 974 key Backspace
+is one | | one  | input-change | -
+do 1025 key ArrowLeft
+is one|  | one  | - | -
+do 1074 key Backspace
+is on|  | on  | input-change | -
+do 1125 key Control+z
+is one | | one  | undo | -
+case pasting
+set value a
+do 256 press 41,116
+is |a | a | - | -
+do 308 key End
+is a| | a | - | -
+do 357 paste [@Ada Lovelace](mention:ada) \[@x](a:b) [@no](a b:c) [@d\]](e:f\)) \\[@g](h:i) [@k](l:(m)
+is a[Ada Lovelace] [@x](a:b) [@no](a b:c) [d]] \[g] [@k](l:(m)| | a[@Ada Lovelace](mention:ada) \[@x](a:b) \[@no](a b:c) [@d\]](e:f\)) \\[@g](h:i) \[@k](l:(m) | paste | -
+do 407 key Control+z
+is a| | a | undo -Ada Lovelace -d] -g | Removed mention Ada Lovelace. Removed e d]. Removed h g
+case cutting
+set value a[@Ada Lovelace](mention:ada)b
+do 288 press 41,116
+is |a[Ada Lovelace]b | a[@Ada Lovelace](mention:ada)b | - | -
+do 340 key Control+a
+is <a[Ada Lovelace]b> | a[@Ada Lovelace](mention:ada)b | - | -
+do 389 cut
+is | | - | cut -Ada Lovelace | Removed mention Ada Lovelace
+case from code
+set value see  now
+do 236 press 41,116
+is |see  now | see  now | - | -
+do 287 key Home
+is |see  now | see  now | - | -
+do 337 key ArrowRight
+is s|ee  now | see  now | - | -
+do 387 key ArrowRight
+is se|e  now | see  now | - | -
+do 437 key ArrowRight
+is see|  now | see  now | - | -
+do 486 key ArrowRight
+is see | now | see  now | - | -
+do 536 insert [@Ada Lovelace](mention:ada)
+is see [Ada Lovelace]| now | see [@Ada Lovelace](mention:ada) now | imperative | Inserted mention Ada Lovelace
+do 586 insert [@Ada Lovelace](mention:ada)
+is see [Ada Lovelace][Ada Lovelace]| now | see [@Ada Lovelace](mention:ada)[@Ada Lovelace](mention:ada) now | imperative | Inserted mention Ada Lovelace
+do 636 undo
+is see [Ada Lovelace]| now | see [@Ada Lovelace](mention:ada) now | undo -Ada Lovelace | Removed mention Ada Lovelace
+do 686 remove
+is see  |now | see  now | imperative -Ada Lovelace | Removed mention Ada Lovelace
+do 735 undo
+is see [Ada Lovelace]| now | see [@Ada Lovelace](mention:ada) now | undo | -
+do 787 set a newer one
+is a newer one| | a newer one | imperative -Ada Lovelace | Removed mention Ada Lovelace
+do 835 set a newer one
+is a newer one| | a newer one | - | -
+do 886 key Home
+is |a newer one | a newer one | - | -
+do 936 insert [@Ada Lovelace](mention:ada)
+is [Ada Lovelace] |a newer one | [@Ada Lovelace](mention:ada) a newer one | imperative | Inserted mention Ada Lovelace
+case a token that loads
+do 284 press 41,116
+is | | - | - | -
+do 338 type a 
+is a | | a  | input-change; input-change | -
+do 386 attach pic
+is a [pic…] | | a [@pic](file:pic)  | imperative | Inserted file, loading pic
+do 441 type b
+is a [pic…] b| | a [@pic](file:pic) b | input-change | -
+do 484 load picture.png
+is a [picture.png] b| | a [@picture.png](file:pic) b | imperative | picture.png ready
+do 534 key Control+z
+is a [picture.png] | | a [@picture.png](file:pic)  | undo | -
+do 584 key Control+z
+is a | | a  | undo -picture.png | Removed file picture.png
+do 634 key Control+y
+is a [picture.png] | | a [@picture.png](file:pic)  | redo | -
+case disabled
+set value x [@Ada Lovelace](mention:ada)
+set disabled true
+do 265 press 41,116
+is x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | - | -
+do 317 type y
+is x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | - | -
+case a refused change
+set value x [@Ada Lovelace](mention:ada)
+set refuse x 
+do 297 press 41,116
+is |x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | - | -
+do 348 remove
+is |x [Ada Lovelace] | x [@Ada Lovelace](mention:ada) | imperative -Ada Lovelace | -
+do 399 type y
+is y|x [Ada Lovelace] | yx [@Ada Lovelace](mention:ada) | input-change | -

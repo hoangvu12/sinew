@@ -265,6 +265,13 @@ pub fn format_number(value: f64, format: NumberFormat = NumberFormat {}) -> str 
     text
 }
 
+priv fn format_for_step(format: NumberFormat, step: f64) -> NumberFormat {
+    if format.max_decimals is .Some(_) { return format.clone() }
+    let decimals = decimals_of(step)
+    if format.style is .Percent { decimals = std.num.max(decimals, 2) - 2 }
+    NumberFormat { max_decimals: .Some(std.num.max(decimals, most_decimals(format))), ..format.clone() }
+}
+
 /// The pieces of a written number, such as each group of digits and the currency sign.
 pub fn format_number_to_parts(value: f64, format: NumberFormat = NumberFormat {}) -> Vec<NumberPart> {
     let parts: Vec<NumberPart> = []

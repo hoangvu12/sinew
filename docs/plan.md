@@ -42,8 +42,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Planned, 1 |
-| `pageLocale`, `userLocale` | Windows version, 1. The app's language, and the one set in Windows |
+| `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Done |
+| `pageLocale`, `userLocale` | Windows version, 2. The app's language, and the one set in Windows |
 | `isComposing`, `isRTL` | Left out. Blood handles both |
 | `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
 
@@ -93,10 +93,11 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `position` | Done for the four sides, flipping and shifting. Compared only through the dropdown so far, 1 |
-| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for the kind a dropdown uses. Dialog, popover, tooltip, hover card and navigation kinds, 1 |
-| `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupViewport`, `popupSlots` | Planned, 1 |
-| `bindLayer`, `bindPersistentLayer`, `isDismissal` | Planned, 1 |
+| `position` | Done |
+| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards and dropdowns. The kinds for menus, comboboxes and navigation are written, and get compared with their components, 2 |
+| `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupSlots` | Done, as methods of `Popup` |
+| `popupViewport` | Done, with nothing to call: a dialog taller than the window scrolls by itself |
+| `bindLayer`, `bindPersistentLayer`, `isDismissal` | Done, as `layers`, `persistent_layer` and `Reason.is_dismissal` |
 | `matchesSheet` | Planned, 2 |
 | `supportsTopLayer` | Left out. A Blood window draws popups on top by itself |
 
@@ -152,20 +153,21 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| Number, date, color and image helpers | Planned, 1 |
+| Number, date, color and image helpers | Done, in English. Other languages come with `userLocale`, 2. Blood's own library has the plain steps, like the next day or the days of a month |
 
 ## Components
 
 | UI SDK | Sinew |
 |---|---|
 | `select` | Done, without the arrow parts that scroll the list while you point at them. Those, 1 |
-| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Planned, 1 |
+| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. `createConfirm` is left out, it needs `await` |
 | `listbox`, `tree`, `timeline`, `waterfall` | Planned, 1 |
 | `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done. In a row of tabs that is too long, scrolling to the selected one, 1 |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
 | `separator` | Left out. Draw a line and call `v.decorative()`: Blood can't tell a screen reader that it is a separator |
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |
-| `input`, `textarea`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Planned, 1 |
+| `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
+| `textarea` | Waits for Blood, which can't edit several lines on the desktop |
 | `slider`, `resizable`, `scroll-area` | Planned, 1 |
 | `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
 | `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
