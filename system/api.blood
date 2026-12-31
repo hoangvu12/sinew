@@ -1,0 +1,45 @@
+namespace sinew.system
+
+/// The functions of the computer's own system that [[Live]], [[LiveFiles]] and [[locale]] call.
+pub extern service Api {
+    @target(os = "windows")
+    fn appearance(@ptr mut words: [u32], cap: u32) -> u32 = "blood_win_system_appearance"
+    @target(os = "windows")
+    fn metric(index: i32) -> i32 = "GetSystemMetrics"
+    @target(os = "windows")
+    fn rotation(mut state: u32) -> i32 = "GetAutoRotationState"
+    @target(os = "windows")
+    fn user_language(@ptr mut name: [u16], cap: i32) -> i32 = "GetUserDefaultLocaleName"
+    @target(os = "windows")
+    fn language_text(@ptr name: [u16], kind: u32, @ptr mut text: [u16], cap: i32) -> i32 = "GetLocaleInfoEx"
+    @target(os = "windows")
+    fn active_window() -> u64 = "GetActiveWindow"
+    @target(os = "windows")
+    fn enable(window: u64, is_enabled: i32) -> i32 = "EnableWindow"
+    @target(os = "windows")
+    fn to_front(window: u64) -> i32 = "SetForegroundWindow"
+    @target(os = "windows")
+    fn clipboard() -> u32 = "sinew_win_clipboard"
+    @target(os = "windows")
+    fn file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_win_file_drag"
+    @target(os = "windows")
+    fn file_drag_paths(mut out: [u8]) -> u64 = "sinew_win_file_drag_paths"
+    @target(os = "linux")
+    fn linux_answers() -> u32 = "sinew_linux_answers"
+    @target(os = "linux")
+    fn linux_language(tag: [u8], mut out: [u8]) -> u64 = "sinew_linux_language"
+    @target(os = "linux")
+    fn linux_copied() -> u32 = "sinew_linux_copied"
+    @target(os = "linux")
+    fn linux_copied_paths(mut out: [u8]) -> u64 = "sinew_linux_copied_paths"
+    @target(os = "linux")
+    fn linux_copied_picture(mut out: [u8]) -> u64 = "sinew_linux_copied_picture"
+    @target(os = "linux")
+    fn linux_choose(filter: [u8], takes_many: u32, takes_folder: u32) -> u64 = "sinew_linux_choose"
+    @target(os = "linux")
+    fn linux_chosen_paths(mut out: [u8]) -> u64 = "sinew_linux_chosen_paths"
+    @target(os = "linux")
+    fn linux_file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_linux_file_drag"
+    @target(os = "linux")
+    fn linux_file_drag_paths(mut out: [u8]) -> u64 = "sinew_linux_file_drag_paths"
+}

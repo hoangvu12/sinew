@@ -124,13 +124,13 @@ fn dropdown_list<Msg: std.Storable>(mut v: ui.View<Msg>, select: sinew.Select, i
 - **That block can't use a local of the caller.** When several controls share one `Msg` case, let the component take the key too: `at: u64, wrap: fn(u64, move sinew.Select.Event) -> Msg`, handed on as `{ move event => wrap(at, event) }`. The window writes `dropdown_list(mut v, s.all[at], items, at) { at, move event => .Picked { at, event } }`.
 - For several apps, put these files in a package of their own and make the functions `pub`.
 
-## 6. What Windows knows
+## 6. What the system knows
 
-These need `sinew.windows` (see SKILL.md, Set up):
+These need `sinew.system` (see SKILL.md, Set up). It answers on Windows and Linux with the same code in your app; on a Mac the answers are unknown and no files come:
 
-- Light or dark, less motion, whether there is a mouse: `provide { sinew.windows.Api, sinew.windows.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
-- The person's language for dates and numbers: `sinew.windows.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
-- The file window and dropped files: `sinew.windows.LiveFiles` and Blood's `ui.desktop`. `pictures` does it.
+- Light or dark, less motion, whether there is a mouse: `provide { sinew.system.Api, sinew.system.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
+- The person's language for dates and numbers: `sinew.system.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
+- The file window, pasted and dropped files: `sinew.system.LiveFiles` and Blood's `ui.desktop`. `pictures` does it. On Wayland nothing can be dropped, so always draw a button that opens the file window too.
 
 Without the package a `Locale` is American English and the app picks its own colors. For another order of the date, set the fields of `sinew.Locale` yourself, like `numeric_date: "dd/MM/yyyy"`.
 
@@ -142,4 +142,4 @@ Without the package a `Locale` is American English and the app picks its own col
 
 ## 8. Right to left
 
-Give `sinew.layers` the direction `.RightToLeft`, and the same `direction` in the `ui.Style` of the page and of every popup's surface. Arrow keys, sliders and popup sides follow. `locale.is_right_to_left` says when; `dates` does it. On Windows, Blood 0.0.28 still draws Arabic and Hebrew words backwards: tell the user before they plan on it.
+Give `sinew.layers` the direction `.RightToLeft`, and the same `direction` in the `ui.Style` of the page and of every popup's surface. Arrow keys, sliders and popup sides follow. `locale.is_right_to_left` says when; `dates` does it. Blood 0.0.28 still draws Arabic and Hebrew words backwards on Windows, and digits beside such words backwards on Linux: tell the user before they plan on it.

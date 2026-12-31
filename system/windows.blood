@@ -1,4 +1,4 @@
-namespace sinew.windows
+namespace sinew.system
 
 priv const APPS_USE_LIGHT: u32 = 1
 priv const FEWER_ANIMATIONS: u32 = 0x10
@@ -32,65 +32,32 @@ priv const DIGIT_CHOICE: u32 = 0x1014
 priv const PERCENT_PLACE: u32 = 0x75
 priv const CURRENCY_PLACE: u32 = 0x1B
 
-/// The functions of Windows that [[Live]] and [[locale]] call.
-pub extern service Api {
-    @target(os = "windows")
-    fn appearance(@ptr mut words: [u32], cap: u32) -> u32 = "blood_win_system_appearance"
-    @target(os = "windows")
-    fn metric(index: i32) -> i32 = "GetSystemMetrics"
-    @target(os = "windows")
-    fn rotation(mut state: u32) -> i32 = "GetAutoRotationState"
-    @target(os = "windows")
-    fn user_language(@ptr mut name: [u16], cap: i32) -> i32 = "GetUserDefaultLocaleName"
-    @target(os = "windows")
-    fn language_text(@ptr name: [u16], kind: u32, @ptr mut text: [u16], cap: i32) -> i32 = "GetLocaleInfoEx"
-    @target(os = "windows")
-    fn active_window() -> u64 = "GetActiveWindow"
-    @target(os = "windows")
-    fn enable(window: u64, is_enabled: i32) -> i32 = "EnableWindow"
-    @target(os = "windows")
-    fn to_front(window: u64) -> i32 = "SetForegroundWindow"
-    @target(os = "windows")
-    fn clipboard() -> u32 = "sinew_win_clipboard"
-    @target(os = "windows")
-    fn file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_win_file_drag"
-    @target(os = "windows")
-    fn file_drag_paths(mut out: [u8]) -> u64 = "sinew_win_file_drag_paths"
+priv const HOLDS_FILES: u32 = 1
+priv const HOLDS_TEXT: u32 = 2
+
+priv fn windows_color_scheme() -> sinew.SystemColorScheme needs { Api } {
+    if appearance() & APPS_USE_LIGHT == 0 { .Dark } else { .Light }
 }
 
-/// Answers [[sinew.System]] from the settings of Windows. Provide [[Api]] and this inside
-/// [[sinew.Places.Live]]. On other systems the answers are unknown.
-pub layer Live: sinew.System needs { Api } {
-    fn color_scheme() -> sinew.SystemColorScheme {
-        if !(std.os.target() is .Windows) { return .Unknown }
-        if appearance() & APPS_USE_LIGHT == 0 { .Dark } else { .Light }
-    }
-    fn prefers_reduced_motion() -> bool {
-        std.os.target() is .Windows && appearance() & FEWER_ANIMATIONS != 0
-    }
-    fn pointer_kind() -> sinew.PointerKind {
-        if !(std.os.target() is .Windows) { return sinew.PointerKind {} }
-        let has_mouse = Api.metric(MOUSE_PRESENT) != 0
-        let has_touch = Api.metric(DIGITIZER) & INTEGRATED_OR_EXTERNAL_TOUCH != 0
-        let rotation: u32 = 0
-        let _ = Api.rotation(mut rotation)
-        let is_tablet = has_touch && rotation & NO_SENSOR_NOT_SUPPORTED_OR_LAPTOP == 0
-            && Api.metric(CONVERTIBLE_SLATE_MODE) == 0 && Api.metric(SYSTEM_DOCKED) == 0
-        let any_pointer: sinew.PointerPrecision = if has_mouse { .Fine } else if has_touch { .Coarse } else { .None }
-        let any_hover: sinew.PointerHover = if has_mouse { .Hover } else { .None }
-        sinew.PointerKind {
-            pointer: if is_tablet { .Coarse } else { any_pointer }, hover: if is_tablet { .None } else { any_hover }
-            any_pointer, any_hover
-        }
+priv fn windows_wants_fewer_animations() -> bool needs { Api } { appearance() & FEWER_ANIMATIONS != 0 }
+
+priv fn windows_pointers() -> sinew.PointerKind needs { Api } {
+    let has_mouse = Api.metric(MOUSE_PRESENT) != 0
+    let has_touch = Api.metric(DIGITIZER) & INTEGRATED_OR_EXTERNAL_TOUCH != 0
+    let rotation: u32 = 0
+    let _ = Api.rotation(mut rotation)
+    let is_tablet = has_touch && rotation & NO_SENSOR_NOT_SUPPORTED_OR_LAPTOP == 0
+        && Api.metric(CONVERTIBLE_SLATE_MODE) == 0 && Api.metric(SYSTEM_DOCKED) == 0
+    let any_pointer: sinew.PointerPrecision = if has_mouse { .Fine } else if has_touch { .Coarse } else { .None }
+    let any_hover: sinew.PointerHover = if has_mouse { .Hover } else { .None }
+    sinew.PointerKind {
+        pointer: if is_tablet { .Coarse } else { any_pointer }, hover: if is_tablet { .None } else { any_hover }
+        any_pointer, any_hover
     }
 }
 
-/// How Windows writes dates, times and numbers in the language with this tag, like "de-DE". Without
-/// one, in the regional format the person set, their own changes to it included. English where
-/// Windows doesn't answer, and on other systems.
-pub fn locale(tag: str = "") -> sinew.Locale needs { Api } {
+priv fn windows_locale(tag: str) -> sinew.Locale needs { Api } {
     let english = sinew.Locale {}
-    if !(std.os.target() is .Windows) { return english }
     let name = std.utf16.utf8_to_utf16(tag)
     name.push(0)
     if tag.is_empty() {
@@ -154,4 +121,29 @@ priv fn appearance() -> u32 needs { Api } {
     let words: [u32; 1] = [0]
     let _ = Api.appearance(mut words, 1)
     words[0]
+}
+
+priv fn windows_choose(request: sinew.FileRequest) -> Vec<str> needs { Api, ui.desktop.Host } {
+    let window = Api.active_window()
+    let _ = Api.enable(window, 0)
+    let options = ui.desktop.OpenFileOptions {
+        can_choose_files: !request.directory, can_choose_directories: request.directory
+        allows_multiple: request.multiple && !request.directory, allowed_extensions: if request.directory { [] } else { request.extensions() }
+    }
+    let chosen = ui.desktop.open_files(options) catch { _ => .None }
+    let _ = Api.enable(window, 1)
+    let _ = Api.to_front(window)
+    chosen ?? []
+}
+
+priv fn windows_clipboard() -> sinew.CopiedFiles needs { Api } {
+    let held = Api.clipboard()
+    if held & HOLDS_FILES == 0 { .None } else if held & HOLDS_TEXT == 0 { .Files } else { .FilesAndText }
+}
+
+priv fn windows_copied_paths() -> Vec<str> needs { ui.desktop.Host } { ui.desktop.clipboard_read_files() catch { _ => [] } }
+
+priv fn windows_copied_picture() -> Vec<u8> needs { ui.desktop.Host } {
+    let picture = ui.desktop.clipboard_read_png() catch { _ => .None }
+    picture ?? []
 }
