@@ -94,6 +94,12 @@ pub service Places {
     fn note_recovering(recovery: Option<Recovery>)
     fn ask_auto_scroll(asked: AutoScroll)
     fn take_auto_scroll() -> Option<AutoScroll>
+    /// Notes a [[ScrollArea]] that is drawn.
+    fn add_scroller(scroller: Scroller)
+    fn scrollers() -> Vec<Scroller>
+    /// Has a [[ScrollArea]] scroll by so many points, once it hears of it.
+    fn nudge(area: ui.Id, dx: f32, dy: f32)
+    fn take_nudge(area: ui.Id) -> (f32, f32)
     fn roll() -> Option<Roll>
     fn note_roll(roll: Option<Roll>)
     /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
@@ -239,6 +245,8 @@ priv struct Known {
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
     auto_scroll: Option<AutoScroll> = .None
+    scrollers: Vec<Scroller> = []
+    nudges: Map<ui.Id, (f32, f32)> = Map.new()
     roll: Option<Roll> = .None
     repeats_move: bool = false
     caret: Option<Caret> = .None
@@ -538,6 +546,28 @@ pub layer Places.Live: Places, System {
             asked
         }
     }
+    fn add_scroller(scroller: Scroller) {
+        known.with { mut k =>
+            k.scrollers.retain { held => held.name != scroller.name }
+            k.scrollers.push(scroller)
+        }
+    }
+    fn scrollers() -> Vec<Scroller> {
+        known.with { mut k => k.scrollers.clone() }
+    }
+    fn nudge(area: ui.Id, dx: f32, dy: f32) {
+        known.with { mut k =>
+            let (across, along) = k.nudges.lookup(area) ?? (0.0, 0.0)
+            k.nudges.insert(area, (across + dx, along + dy))
+        }
+    }
+    fn take_nudge(area: ui.Id) -> (f32, f32) {
+        known.with { mut k =>
+            let by = k.nudges.lookup(area) ?? (0.0, 0.0)
+            let _ = k.nudges.remove(area)
+            by
+        }
+    }
     fn roll() -> Option<Roll> {
         known.with { mut k => k.roll }
     }
@@ -584,6 +614,8 @@ priv struct Looked {
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs { Places } {
     for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
+    add_hidden_stops(mut scene)
+    let before = Places.followed_focus()
     let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
@@ -595,12 +627,14 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    let is_new = is_active && !has_switched && !scene.eph.pointer_focus && scene.focused() != before
+    let has_scrolled = is_new && show_part(mut scene, scene.focused(), mut inputs)
     let has_left_range = leave_ranges(mut scene)
     Places.note_caret(caret_in(scene))
     let is_rolling = roll(mut scene)
     Places.note_focus_path(path_to(scene, scene.focused()))
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
-    Looked { has_changed: Places.take_changed() || has_left_range || has_moved_focus || is_rolling, inputs }
+    Looked { has_changed: Places.take_changed() || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }
 }
 
 priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {

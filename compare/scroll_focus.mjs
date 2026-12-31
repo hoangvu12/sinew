@@ -1,0 +1,23 @@
+const style = `
+  button { display: block; width: 100px; height: 30px; margin: 0; padding: 0; border: 0; flex: none; }
+  [data-part=before] { position: absolute; left: 0; top: 0; width: 20px; height: 20px; }
+  [data-part=after] { position: absolute; left: 0; top: 440px; width: 20px; height: 20px; }
+  [data-part=list] { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  [data-part=list][data-wide] { flex-direction: row; width: 1330px; }
+  [data-part=inner] { height: 80px; overflow: auto; scrollbar-width: none; flex: none; }
+`
+
+const tab = (count) => Array(count).fill("key Tab")
+const back = (count) => Array(count).fill("key Shift+Tab")
+
+const cases = [
+  ["tab through a long list and back", {}, [...tab(14), ...back(13)]],
+  ["tab through a scroll area and back", { area: true }, [...tab(14), ...back(13)]],
+  ["tab through a wide scroll area", { area: true, wide: true }, [...tab(8), ...back(4)]],
+  ["a list inside the list", { nested: true }, [...tab(22), ...back(12)]],
+  ["a closed panel is no stop", { folded: true }, [...back(2)]],
+  ["focus on a part that shows in half", { area: true }, ["scroll 25", "focus b1", "scroll 5", "focus b5", "scroll 300", "press after", "key Shift+Tab", "key Shift+Tab"]],
+  ["focus from code", {}, ["focus b9", "focus b2", "focus b12"]],
+]
+
+export default { cases, style }

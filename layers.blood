@@ -239,9 +239,9 @@ priv fn tell(mut told: Vec<ui.Input>, site: ui.Id, notice: Notice) {
 }
 
 priv fn focus_part<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) {
-    let .Some(pick) = scene.control(id) else { return }
+    let .Some(right) = scene.authority.right(id.bits) else { return }
     let _ = ui.focus_button(mut scene.eph, id)
-    scene.eph.focus_owner = .Some(pick.target.owner)
+    scene.eph.focus_owner = .Some(right.target.owner)
     let _ = ui.engine.place_field_focus(mut scene, id)
 }
 

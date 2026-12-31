@@ -1,0 +1,114 @@
+namespace sinew
+
+@derive(Eq)
+priv enum FocusScrollMsg {
+    Area(ScrollArea.Event)
+    Focus { name: str }
+    Scroll { top: f32 }
+    Nothing
+}
+
+priv struct FocusScrollPage {
+    frame: ScrollArea
+    is_area: bool
+    is_wide: bool
+    is_nested: bool
+    is_folded: bool
+}
+
+priv fn FocusScrollPage.open(settings: Settings) -> FocusScrollPage {
+    let frame = ScrollArea.new("frame")
+    frame.scrolls_sideways = settings.is_on("wide")
+    FocusScrollPage { frame, is_area: settings.is_on("area"), is_wide: settings.is_on("wide"), is_nested: settings.is_on("nested"), is_folded: settings.is_on("folded") }
+}
+
+priv fn FocusScrollPage.names(p: FocusScrollPage) -> Vec<str> {
+    let names: Vec<str> = ["before", "after"]
+    for i in 1..=12u64 { names.push("b$i") }
+    if p.is_nested { for i in 1..=8u64 { names.push("i$i") } }
+    names
+}
+
+impl TestPage<FocusScrollMsg> for FocusScrollPage {
+    fn part(p: FocusScrollPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        if name == "before" || name == "after" { return placed_id(page, name) }
+        let around = page.child("frame at").child("line")
+        let frame = around.child("frame")
+        let list = (if p.is_area { around.child("sized").child("frame").child("window").child("reach").child("space").child("content") } else { frame }).child("list")
+        if name == "frame" { return frame }
+        if name == "inner" { return list.child(name) }
+        if name.starts_with("i") { list.child("inner").child(name) } else { list.child(name) }
+    }
+
+    fn step(_p: FocusScrollPage, word: str, rest: str) -> Option<FocusScrollMsg> {
+        .Some(if word == "focus" { .Focus { name: rest.clone() } } else { .Scroll { top: number(rest) } })
+    }
+}
+
+priv fn FocusScrollPage.draw(p: FocusScrollPage, mut v: ui.View<FocusScrollMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
+            v.col("frame at", ui.Box { pad: ui.Insets { top: 40.0 } }) { mut v =>
+                v.row("line", ui.Box { pad: ui.Insets { left: 40.0 } }) { mut v =>
+                    if !p.is_area {
+                        v.scroll("frame", ui.Box.fixed(200.0, 200.0)) { mut v => p.draw_list(mut v) }
+                        return
+                    }
+                    v.stack("sized", ui.Box.fixed(200.0, 200.0)) { mut v =>
+                        p.frame.area(mut v, ui.Box.fill(), { move e => .Area(e) }) { mut v =>
+                            p.frame.content(mut v) { mut v => p.draw_list(mut v) }
+                        }
+                    }
+                }
+            }
+            placed_button(mut v, "after", ui.Rect.new(0.0, 440.0, 20.0, 20.0), .Nothing)
+        }
+    }
+}
+
+priv fn FocusScrollPage.draw_list(p: FocusScrollPage, mut v: ui.View<FocusScrollMsg>) {
+    let box = ui.Box { w: .Hug, h: .Hug, gap: 10.0, pad: ui.Insets.all(10.0) }
+    let g = if p.is_wide { v.open_row("list", box) } else { v.open_col("list", box) }
+    draw_buttons(mut v, "b", 12)
+    if p.is_nested { v.scroll("inner", ui.Box.fixed(180.0, 80.0)) { mut v => draw_buttons(mut v, "i", 8) } }
+    if p.is_folded {
+        v.col("fold", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v => draw_buttons(mut v, "folded", 1) }
+    }
+    v.end(move g)
+}
+
+priv fn draw_buttons(mut v: ui.View<FocusScrollMsg>, name: str, count: u64) {
+    for i in 1..=count {
+        v.row("$name$i", ui.Box.fixed(100.0, 30.0)) { mut v => v.space() }
+        v.on_click(.Nothing)
+    }
+}
+
+priv fn FocusScrollPage.on(mut p: FocusScrollPage, move msg: FocusScrollMsg, mut cmds: ui.Cmds<FocusScrollMsg>) needs { Places } {
+    match move msg {
+        .Area(event) => p.frame.on(move event, mut cmds) { move e => .Area(e) }
+        .Focus { name } => focus(p.part(name), mut cmds)
+        .Scroll { top } => p.frame.on(.To { axis: .Vertical, offset: top }, mut cmds) { move e => .Area(e) }
+        .Nothing => ()
+    }
+}
+
+priv fn FocusScrollPage.snapshot(p: FocusScrollPage, scene: ui.Scene<FocusScrollMsg>) -> str needs { Places } {
+    let offset = if p.is_area { "${whole(p.frame.offset(.Horizontal))},${whole(p.frame.offset())}" } else { "0,${whole(scene.scroll_of(p.part("frame")))}" }
+    let inner = if p.is_nested { "${whole(scene.scroll_of(p.part("inner")))}" } else { "-" }
+    "${name_among(p, scene, p.names())} | $offset | $inner"
+}
+
+test "a part that gets focus is scrolled into view as in a browser" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("scroll_focus")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, FocusScrollPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
