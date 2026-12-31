@@ -143,6 +143,7 @@ pub fn Waterfall.propose(w: Waterfall, move event: Waterfall.Event, items: [Wate
 /// Carries out what [[Waterfall.propose]] returned.
 pub fn Waterfall.apply<Msg>(mut w: Waterfall, move change: Waterfall.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Waterfall.Event) -> Msg) needs { Places } {
     let (focus, around, leaves, glide_steps) = (change.focus.clone(), change.around.clone(), change.leaves, change.glide_steps)
+    if change.value is .Some(_) || change.expanded is .Some(_) { report(change.reason, change.source) }
     w = change.next
     if change.value is .Some(value) { w.value = .Some(value) }
     if change.expanded is .Some(expanded) { w.expanded = expanded }
@@ -190,6 +191,8 @@ pub fn Waterfall.reveal<Msg>(mut w: Waterfall, value: str, items: [WaterfallItem
 pub fn Waterfall.rows<Msg>(w: Waterfall, mut v: ui.View<Msg>, items: [WaterfallItem], frame: ui.Box, wrap: (move Waterfall.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let list = v.scope_id().child(w.roving.name)
     scrolling_rows(mut v, w.roving.name, frame, w.scroll_to_revealed(), span_tree(items).visible(w.expanded).len(), body)
+    let chosen: Vec<str> = if w.value is .Some(value) { [value.clone()] } else { [] }
+    note_chosen(list, chosen) { value => span_label(items, value) ?? value.clone() }
     w.roving.join(mut v, RovingItem { key: "", focusable: false })
     v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
         if input.kind is .Wheel { dy, precise, .. } && listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
@@ -372,6 +375,14 @@ priv fn add_spans(items: [WaterfallItem], parent: Option<str>, level: u64, open:
         rows.push(WaterfallRow { item: alone, parent: parent.clone(), level, index: rows.len() })
         if item.children is .Some(started) && open.contains(item.value) { add_spans(started, .Some(item.value.clone()), level + 1, open, mut rows) }
     }
+}
+
+priv fn span_label(items: [WaterfallItem], value: str) -> Option<str> {
+    for item in items {
+        if item.value == value { return .Some(item.label.clone()) }
+        if item.children is .Some(started) && span_label(started, value) is .Some(label) { return .Some(label) }
+    }
+    .None
 }
 
 priv fn span_tree(items: [WaterfallItem]) -> TreeCollection {

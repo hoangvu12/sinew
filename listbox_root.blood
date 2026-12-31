@@ -86,6 +86,7 @@ pub fn ListboxRoot.propose(s: ListboxRoot, move event: ListboxRoot.Event, items:
 pub fn ListboxRoot.apply<Msg>(mut s: ListboxRoot, move change: ListboxRoot.Change, mut cmds: ui.Cmds<Msg>, wrap: (move ListboxRoot.Event) -> Msg) needs { Places } {
     let (list, focus, focuses_stop, leaves, glide_steps) = (change.list, change.focus.clone(), change.focuses_stop, change.leaves, change.glide_steps)
     let before = s.selection.clone()
+    if change.values is .Some(_) { report(change.reason, change.source) }
     s = change.next
     if change.values is .Some(values) { s.selection.values = values } else if s.selection.values != before.values { s.selection = before }
     if focus is .Some(key) { s.roving.focus(key, mut cmds) }
@@ -114,6 +115,7 @@ pub fn ListboxRoot.rows<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, items: [Item],
     } else {
         scrolling_rows(mut v, s.roving.name, frame, s.scroll_to_selected(list, items), items.len, body)
     }
+    note_chosen(list, s.selection.values) { value => label_in(items, value) }
     if s.disabled { return }
     if s.list.highlighted is .Some(value) { Places.recover(Recovery { id: list.child(value), to: s.stops_without(list, value, items) }) }
     s.roving.join(mut v, RovingItem { key: "", focusable: false })
@@ -317,4 +319,8 @@ priv fn ListboxRoot.Change.select(mut c: ListboxRoot.Change, move selection: Sel
         c.source = source
     }
     c.next.selection = selection
+}
+
+priv fn label_in(items: [Item], value: str) -> str {
+    if index_of(items, value) is .Some(at) { items[at].label.clone() } else { value.clone() }
 }

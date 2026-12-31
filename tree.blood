@@ -170,6 +170,7 @@ pub fn Tree.propose(t: Tree, move event: Tree.Event, items: [TreeItem]) -> Tree.
 pub fn Tree.apply<Msg>(mut t: Tree, move change: Tree.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Tree.Event) -> Msg) needs { Places } {
     let (focus, around, leaves, says, glide_steps) = (change.focus.clone(), change.around.clone(), change.leaves, change.says.clone(), change.glide_steps)
     let selection = t.selection.clone()
+    if change.values is .Some(_) || change.expanded is .Some(_) || change.checked is .Some(_) { report(change.reason, change.source) }
     t = change.next
     if change.values is .Some(values) { t.selection.values = values } else if t.selection.values != selection.values { t.selection = selection }
     if change.checked is .Some(checked) { t.checked = checked }
@@ -281,6 +282,7 @@ pub fn Tree.rows<Msg>(t: Tree, mut v: ui.View<Msg>, items: [TreeItem], frame: ui
     let list = v.scope_id().child(t.roving.name)
     let shape = t.shape(items)
     scrolling_rows(mut v, t.roving.name, frame, t.scroll_to_revealed(), shape.keys.len(), body)
+    note_chosen(list, t.selection.values) { value => shape.label(value) }
     if Places.last_member(ui.key(t.roving.name)) is .Some(last) && shape.tree.contains(last) && t.part(last) is .Some(id) {
         let near = shape.tree.ancestors(last)
         near.reverse()

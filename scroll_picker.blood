@@ -144,6 +144,7 @@ pub fn ScrollPicker.propose(p: ScrollPicker, move event: ScrollPicker.Event, ite
 pub fn ScrollPicker.apply<Msg>(mut p: ScrollPicker, move change: ScrollPicker.Change, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollPicker.Event) -> Msg) needs { Places } {
     if change.centers.clone() is .Some(value) && (change.option is .None || change.value is .Some(_)) { change.center_on(value) }
     let (list, focuses_stop, glide_steps, rests, picked) = (change.list, change.focuses_stop, change.glide_steps, change.rests, change.value.clone())
+    let (reason, source) = (change.reason, change.source)
     let before = p.list.clone()
     p = change.next
     if change.option is .Some(heard) {
@@ -153,6 +154,7 @@ pub fn ScrollPicker.apply<Msg>(mut p: ScrollPicker, move change: ScrollPicker.Ch
         p.list = before
         p.list.apply(move option, mut cmds) { move event => wrap(.Option(event)) }
     } else if picked is .Some(value) {
+        report(reason, source)
         p.refused = ""
         p.list.selection.values = [value.clone()]
         if before.list.highlighted is .Some(_) {
