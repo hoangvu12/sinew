@@ -17,7 +17,6 @@ Find the symptom, take the cure.
 | `run` refuses `draw` or `on` | Give them as closures: `{ s, mut v => draw(s, mut v) }` |
 | State can't hold a function | Keep data in the state, and pass the function to `on` or the drawing |
 | `sinew` "needs ui.WindowHost … not granted" | `allow_ffi: true` on `sinew`, and the grant in SKILL.md |
-| "must resolve to a subdirectory" for `sinew.windows` | It can't be fetched by Git yet. Use the workspace in SKILL.md |
 
 ## It behaves oddly
 
