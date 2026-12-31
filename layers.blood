@@ -393,7 +393,7 @@ priv fn is_in_area(path: Vec<ui.Id>) -> bool needs { Places } {
 
 priv fn tell_beside(stack: Stack, beside: [u64], press: Press, mut told: Vec<ui.Input>) needs { Places } {
     for i in beside {
-        let is_on_trigger = keeps_trigger(stack.popups[i].kind) && popup_anchor(stack.popups[i]).contains(press.x, press.y)
+        let is_on_trigger = keeps_trigger(stack.popups[i].kind) && !(stack.popups[i].anchor is .Part { .. }) && popup_anchor(stack.popups[i]).contains(press.x, press.y)
         tell(mut told, stack.ids[i], if is_on_trigger { .PressTrigger } else { .PressOutside })
     }
 }
