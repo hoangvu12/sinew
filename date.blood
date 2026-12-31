@@ -77,7 +77,7 @@ priv fn range_in(start: std.time.Date, end: std.time.Date, pieces: [PicturePiece
     let tail = if to < pieces.len() { ending_in(pieces[to].text) } else { "" }
     let rest: Vec<PicturePiece> = if to < pieces.len() { [PicturePiece { text: pieces[to].text[tail.len()..pieces[to].text.len()].clone(), ..pieces[to].clone() }] } else { [] }
     rest.append_move([pieces[at].clone() for at in to + 1..pieces.len()])
-    let dash = if from == 0 && to == 1 { "–" } else { " – " }
+    let dash = if from == 0 && to == 1 && pieces[0].letter == 'd' { "–" } else { " – " }
     let (one, other) = (write_pieces(start, pieces[from..to], locale), write_pieces(end, pieces[from..to], locale))
     "${write_pieces(start, pieces[0..from], locale)}$one$tail$dash$other$tail${write_pieces(end, rest, locale)}"
 }
