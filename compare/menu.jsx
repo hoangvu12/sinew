@@ -18,7 +18,7 @@ const keyed = [
 
 const Item = (props) => <MenuItem data-part={props.value} data-row {...props} />
 
-function Page({ modal, loop, side, align, trigger = [200, 60, 100, 24], disabled, dismissible, long, refuse, subDisabled, ring }) {
+function Page({ modal, loop, disabled, dismissible, long, refuse, subDisabled, ring }) {
   const [payload, setPayload] = useState("one")
   const [checked, setChecked] = useState(["bold", "date"])
   const [isAsking, setIsAsking] = useState(false)
@@ -43,12 +43,12 @@ function Page({ modal, loop, side, align, trigger = [200, 60, 100, 24], disabled
         items={keyed} modal={modal} loop={loop} dismissible={dismissible} onAction={act}
         onOpenChange={said("")} onDismissAttempt={({ reason }) => report(`refused ${reason}`)} onPayloadChange={(next) => setPayload(next)}
       >
-        {gone !== "trigger" && <MenuTrigger data-part="trigger" payload="one" shortcut="mod+m" disabled={disabled} style={at(trigger)}>File</MenuTrigger>}
+        {gone !== "trigger" && <MenuTrigger data-part="trigger" payload="one" shortcut="mod+m" disabled={disabled} style={at([200, 60, 100, 24])}>File</MenuTrigger>}
         <MenuTrigger data-part="other" payload="two" disabled={disabled} style={at([400, 60, 100, 24])}>Edit</MenuTrigger>
         <MenuContextTrigger data-part="area" payload="area" style={at([20, 200, 160, 200])}>
           <button data-part="inside" style={at([10, 10, 60, 24])} />
         </MenuContextTrigger>
-        <MenuContent data-part="menu" side={side} align={align}>
+        <MenuContent data-part="menu">
           {long ? rows : (
             <>
               <Item value="new" shortcut="mod+n">New</Item>

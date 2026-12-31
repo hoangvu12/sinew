@@ -142,7 +142,6 @@ priv struct Aim {
     apex_x: f32
     apex_y: f32
     last_x: f32
-    last_y: f32
     is_over: bool = false
 }
 
@@ -575,7 +574,6 @@ priv fn Menu.Change.on_popup(mut c: Menu.Change, list: str, move event: Popup.Ev
 }
 
 priv fn Menu.Change.on_submenu_popup(mut c: Menu.Change, at: u64, move event: Popup.Event) needs { Places } {
-    if event is .Noticed { notice: .WindowLeft, .. } { return }
     if event is .Escape {
         c.leave_submenu(at)
         return
@@ -634,7 +632,7 @@ priv fn Menu.Change.release(mut c: Menu.Change, trigger: ui.Id, x: f32, y: f32, 
     c.next.press = .None
     if now_ns < press.since_ns + HOLD_NS { return }
     if c.next.level_at(x, y) is .Some(at) {
-        if c.next.row_at(at, x, y, items) is .Some(item) && !(item.kind is .Submenu) { c.choose(at, item.value, .Mouse, items) }
+        if c.next.row_at(at, x, y, items) is .Some(item) { c.choose(at, item.value, .Mouse, items) }
         return
     }
     if Places.of(trigger) is .Some(rect) && rect.contains(x, y) { return }
@@ -669,8 +667,7 @@ priv fn Menu.Change.settle_on(mut c: Menu.Change, x: f32, y: f32, items: [MenuIt
     let item: Option<MenuItem> = if level is .Some(at) { c.next.row_at(at, x, y, items) } else { .None }
     let over: Option<str> = if item is .Some(row) { .Some(row.value.clone()) } else { .None }
     if c.next.over.clone() is .Some(before) && over != c.next.over {
-        c.next.rest += 1
-        if c.next.is_submenu_open(before) { c.next.aim = .Some(Aim { list: before.clone(), apex_x: x, apex_y: y, last_x: x, last_y: y }) }
+        if c.next.is_submenu_open(before) { c.next.aim = .Some(Aim { list: before.clone(), apex_x: x, apex_y: y, last_x: x }) }
     }
     c.next.over = over
     let inside: Option<str> = if level is .Some(at) { .Some(c.next.levels[at].value.clone()) } else { .None }
@@ -698,7 +695,7 @@ priv fn Menu.Change.heads_for(mut c: Menu.Change, child: u64, x: f32, y: f32) ->
     let is_inside = in_triangle((x, y), (aim.apex_x, aim.apex_y), (near, rect.y - AIM_MARGIN), (near, rect.y + rect.h + AIM_MARGIN))
     let is_closer = std.f32.abs(near - x) <= std.f32.abs(near - aim.last_x) + 1.0
     c.next.aim_turn += 1
-    c.next.aim = if is_inside && is_closer { .Some(Aim { last_x: x, last_y: y, ..aim.clone() }) } else { .None }
+    c.next.aim = if is_inside && is_closer { .Some(Aim { last_x: x, ..aim.clone() }) } else { .None }
     c.aims = is_inside && is_closer
     c.aims
 }
@@ -748,7 +745,6 @@ priv fn Menu.Change.close(mut c: Menu.Change, at: u64, reason: Reason, source: S
 }
 
 priv fn Menu.Change.leave_submenu(mut c: Menu.Change, at: u64) {
-    c.next.rest += 1
     let (value, parent) = (c.next.levels[at].value.clone(), c.next.levels[at].parent.clone())
     c.close(at, .EscapeKey, .Keyboard)
     if level_of(c.next, parent) is .Some(above) {

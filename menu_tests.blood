@@ -13,7 +13,6 @@ priv struct MenuPage {
     menu: Menu
     items: Vec<MenuItem>
     sure: Popup = dialog("dialog")
-    trigger: ui.Rect
     refuse: str
     direction: ui.Direction
     shows_ring: bool
@@ -33,11 +32,9 @@ priv fn MenuPage.open(settings: Settings) -> MenuPage {
     }
     menu.popup.disabled = settings.is_on("disabled")
     menu.popup.dismissible = settings.text("dismissible") != "false"
-    menu.popup.position.side = side_named(settings.text("side"))
-    if settings.text("align") == "end" { menu.popup.position.align = .End }
     MenuPage {
         menu, items: if settings.is_on("long") { long_menu() } else { file_menu(settings.is_on("subDisabled")) }
-        trigger: rect_or(settings, "trigger", ui.Rect.new(200.0, 60.0, 100.0, 24.0)), refuse: settings.text("refuse")
+        refuse: settings.text("refuse")
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }, shows_ring: settings.is_on("ring")
     }
 }
@@ -103,7 +100,7 @@ priv fn MenuPage.draw(p: MenuPage, mut v: ui.View<MenuMsg>) needs { Places } {
         v.key(.Char { ch: 'm' }, ui.Mods { cmd: true }, .Menu(.Popup { list: "", event: .Shortcut { id: p.part("trigger"), payload: "one" } }))
         v.stack("page", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction: .LeftToRight }) }) { mut v =>
             placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Nothing)
-            if !p.is_gone { place(mut v, "trigger", "File", p.trigger) { mut v => p.menu.trigger(mut v, "one") { move event => .Menu(event) } } }
+            if !p.is_gone { place(mut v, "trigger", "File", ui.Rect.new(200.0, 60.0, 100.0, 24.0)) { mut v => p.menu.trigger(mut v, "one") { move event => .Menu(event) } } }
             place(mut v, "other", "Edit", ui.Rect.new(400.0, 60.0, 100.0, 24.0)) { mut v => p.menu.trigger(mut v, "two") { move event => .Menu(event) } }
             v.col("area at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 v.spacer("above", .Fill, .Fixed { pt: 200.0 })

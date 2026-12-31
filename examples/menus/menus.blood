@@ -1,0 +1,153 @@
+namespace menus
+
+@derive(Copy, Eq)
+enum Which {
+    File
+    Row
+}
+
+@derive(Eq)
+enum Msg {
+    Menu { which: Which, event: sinew.Menu.Event }
+    Exported
+}
+
+struct State {
+    file: sinew.Menu
+    row: sinew.Menu
+    last: str = "Nothing chosen yet"
+}
+
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+const SURFACE: u32 = 0x1a1a1d
+const LIT: u32 = 0x2f2f36
+const DANGER: u32 = 0xf08a8a
+const FILES: [str; 3] = ["Budget.xlsx", "Notes.md", "Photo.png"]
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn file_items() -> Vec<sinew.MenuItem> {
+    let older = sinew.MenuItem { value: "older", label: "Older", kind: .Submenu, items: [sinew.MenuItem { value: "plan", label: "Plan.md" }, sinew.MenuItem { value: "draft", label: "Draft.md" }] }
+    let zoom = sinew.MenuItemKind.Radio { group: "zoom" }
+    [
+        sinew.MenuItem { value: "new", label: "New file", shortcut: "mod+n" }
+        sinew.MenuItem { value: "recent", label: "Open recent", kind: .Submenu, items: [sinew.MenuItem { value: "notes", label: "Notes.md" }, sinew.MenuItem { value: "budget", label: "Budget.xlsx" }, older] }
+        sinew.MenuItem { value: "export", label: "Export as PDF", shortcut: "mod+e" }
+        sinew.MenuItem { value: "print", label: "Print", disabled: true }
+        sinew.MenuItem { value: "line", kind: .Separator }
+        sinew.MenuItem { value: "wrap", label: "Wrap long lines", kind: .Checkbox }
+        sinew.MenuItem { value: "numbers", label: "Line numbers", kind: .Checkbox }
+        sinew.MenuItem { value: "zoom", label: "Text size", kind: .Label }
+        sinew.MenuItem { value: "small", label: "Small", kind: zoom.clone() }
+        sinew.MenuItem { value: "large", label: "Large", kind: zoom }
+    ]
+}
+
+fn row_items() -> Vec<sinew.MenuItem> {
+    let folders = [sinew.MenuItem { value: "folder $at", label: "Folder $at" } for at in 1..=30u64]
+    [
+        sinew.MenuItem { value: "open", label: "Open" }
+        sinew.MenuItem { value: "move", label: "Move to", kind: .Submenu, items: folders }
+        sinew.MenuItem { value: "line", kind: .Separator }
+        sinew.MenuItem { value: "delete", label: "Delete", destructive: true }
+    ]
+}
+
+fn start() -> State {
+    let file = sinew.Menu.new("file")
+    file.checked = ["numbers", "small"]
+    file.popup.position.side_offset = 6.0
+    let row = sinew.Menu.new("row")
+    file.popup.exit = std.time.millis(120)
+    row.popup.exit = std.time.millis(120)
+    State { file, row }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        s.file.listen(mut v, file_items()) { move event => .Menu { which: .File, event } }
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(28.0) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
+            let face = v.style(ui.Style { bg: color(0x26262a), hover_bg: color(0x303035), pressed_bg: color(0x303035), border: color(LINE), border_w: 1.0, radius: 8.0 })
+            v.row("file", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, pad: ui.Insets { left: 12.0, top: 0.0, right: 12.0, bottom: 0.0 }, style: face }) { mut v => text(mut v, "label", "File", TEXT) }
+            s.file.trigger(mut v) { move event => .Menu { which: .File, event } }
+            v.col("files", ui.Box { w: .Fixed { pt: 260.0 }, h: .Hug, gap: 4.0 }) { mut v =>
+                for name in FILES {
+                    let is_marked = s.row.is_open() && s.row.popup.payload == name
+                    let line = v.style(ui.Style { bg: if is_marked { color(LIT) } else { .None }, hover_bg: color(0x1d1d21), radius: 6.0 })
+                    v.row(name, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, style: line }) { mut v => text(mut v, "name", name, TEXT) }
+                    s.row.area(mut v, name) { move event => .Menu { which: .Row, event } }
+                }
+            }
+            text(mut v, "last", s.last, MUTED)
+        }
+        menu(mut v, s.file, file_items(), .File)
+        menu(mut v, s.row, row_items(), .Row)
+    }
+}
+
+fn text(mut v: ui.View<Msg>, key: str, says: str, ink: u32) {
+    v.text(key, says, v.style(ui.Style { color: color(ink), font: ui.Font { size_pt: 13.0 } }))
+}
+
+fn menu(mut v: ui.View<Msg>, m: sinew.Menu, items: Vec<sinew.MenuItem>, which: Which) needs { sinew.Places } {
+    for list in m.lists(items) {
+        let shown = list.popup.progress(mut v, motion.SWIFT)
+        let (anchor_x, anchor_y) = list.popup.origin(mut v)
+        let style = v.style(ui.Style {
+            bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 9.0, pad: ui.Insets.all(5.0)
+            shadow_blur: 24.0, shadow_dy: 8.0, shadow_alpha: 0.4, opacity: shown, scale: 0.97 + 0.03 * shown, anchor_x, anchor_y
+        })
+        m.content(mut v, list, ui.Box { w: .Fixed { pt: 200.0 }, style }, { move event => .Menu { which, event } }) { mut v =>
+            for item in list.items { row(mut v, m, item, which) }
+        }
+    }
+}
+
+fn row(mut v: ui.View<Msg>, m: sinew.Menu, item: sinew.MenuItem, which: Which) needs { sinew.Places } {
+    if item.kind is .Separator {
+        m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 9.0 }, align: .Center }, { move event => .Menu { which, event } }) { mut v => v.rect("line", ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: v.style(ui.Style { bg: color(LINE) }) }) }
+        return
+    }
+    let is_lit = m.is_highlighted(item.value) && !item.disabled
+    let face = v.style(ui.Style { bg: if is_lit { color(LIT) } else { .None }, radius: 6.0, opacity: if item.disabled { 0.45 } else { 1.0 } })
+    let ink = if item.destructive { DANGER } else if item.kind is .Label { MUTED } else { TEXT }
+    m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 }, gap: 8.0, style: face }, { move event => .Menu { which, event } }) { mut v =>
+        if item.kind is .Checkbox | .Radio { .. } { text(mut v, "mark", if m.is_checked(item.value) { "✓" } else { "  " }, TEXT) }
+        text(mut v, "label", item.label, ink)
+        v.space()
+        let note = if item.kind is .Submenu { "›" } else if m.is_pending(item.value) { "…" } else { sinew.format_shortcut(item.shortcut) }
+        text(mut v, "note", note, MUTED)
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Menu { which: .File, event } => {
+            let change = s.file.propose(move event, file_items())
+            if change.chosen is .Some(value) {
+                s.last = if value == "export" { "Exporting" } else { "Chose $value" }
+                if value == "export" { cmds.after(std.time.millis(1500), .Exported) }
+            }
+            if change.checked is .Some(check) { s.last = "${check.value} is ${if check.is_checked { "on" } else { "off" }}" }
+            if change.chosen == .Some("export") { change.wait() }
+            s.file.apply(move change, mut cmds) { move event => .Menu { which: .File, event } }
+        }
+        .Menu { which: .Row, event } => {
+            let change = s.row.on(move event, row_items(), mut cmds) { move event => .Menu { which: .Row, event } }
+            if change.chosen is .Some(value) { s.last = "$value: ${s.row.popup.payload}" }
+        }
+        .Exported => {
+            s.last = "Exported"
+            s.file.finish("export", .None, mut cmds) { move event => .Menu { which: .File, event } }
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew menus", 560.0, 460.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}
