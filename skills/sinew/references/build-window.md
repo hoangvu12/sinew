@@ -1,0 +1,122 @@
+# Build a window from Sinew's components
+
+## 1. Find the components
+
+`popups` in the last column means `examples/popups/popups.blood` in a clone of Sinew. Read the one example of each component you pick before you write it: it is the shortest correct use, with its drawing.
+
+| The person needs to | Use | Example |
+|---|---|---|
+| Run an action | Plain part with `v.on_click`; `Button` when it takes a while | starter; popups |
+| Turn a setting on or off | `Switch` | ground |
+| Keep a button pressed, or a group of them | `Toggle`, `ToggleGroup` | ground |
+| Choose independent options | `Checkbox`, `CheckboxGroup` with a "select all" | ground |
+| Choose one of a few, all visible | `RadioGroup` | focus |
+| Choose from a popup list | `Select`, also for several and with a search | dropdown, lists |
+| Choose from a list that stays visible | `ListboxRoot` | lists/below.blood |
+| Search a list and choose one or several | `Combobox` | search |
+| Type free text with suggestions | `Autocomplete` | search |
+| Search and run commands | `Command` in a `dialog` | search |
+| Mention with @, / or # while typing | `TriggerMenu` | search |
+| Mix text with tokens | `TokenInput` | values |
+| Enter one line of text | `Input` with `Field` | starter, values |
+| Go back to earlier lines with ArrowUp | `InputHistory` | values |
+| Enter a number | `NumberInput` (money: a step of 0.01) | values |
+| Enter a password or a one-time code | `PasswordInput`, `OtpInput` | values |
+| Enter a date or a time | `DateInput` | values |
+| Pick a date or a range from a calendar | `DatePicker` in a popup, `Calendar` on the page | dates |
+| Pick a number by dragging | `Slider` | moving |
+| Pick a score | `Rating` | focus |
+| Pick from a wheel | `ScrollPicker` | lists/below.blood |
+| Pick a color | `ColorPicker` | pictures/colors.blood |
+| Choose, drop or paste files | `FileInput` | pictures |
+| Crop an image | `ImageCropper` | pictures/crop.blood |
+| Label a control and show what is wrong | `Field` | starter, ground |
+| Answer before something is lost | `alert_dialog` | starter, popups |
+| Do one task over the page | `dialog`, or `Drawer` from an edge | popups, sheets |
+| See or edit something beside its button | `popover` | popups |
+| Read a hint, or preview a link | `tooltip`, `hover_card` | popups |
+| Choose an action from a button or a right click | `Menu` | menus |
+| Use a menu bar, or a site menu with panels | `Menubar`, `NavigationMenu` | menus |
+| Hear what happened, with Undo | `Toasts` | starter, sheets |
+| Undo and redo their edits | `UndoStack` | ground |
+| Group tools under one Tab stop | `Toolbar` | focus |
+| Use key combinations | `Shortcuts` | focus |
+| Switch between panels | `Tabs` | focus |
+| Go through steps, or pages of results | `Stepper`, `Pagination` | focus |
+| Show and hide sections | `Accordion`, `Collapsible` | focus |
+| Browse folders | `Tree` | lists |
+| Read or edit a table | Rows you draw in `v.scroll`; `CellRangeSelection` for cells like a sheet | starter; focus |
+| Scroll through thousands of rows | `Virtualizer` | lists/below.blood |
+| Edit a text in its place | `InlineEdit` | lists/below.blood |
+| Follow events in order, or timings | `Timeline`, `Waterfall` | lists/below.blood |
+| Reorder a list, a board or an outline by dragging | `Reorder`, `Transfer`, `TreeReorder` | drag |
+| Pan, zoom and connect things on a canvas | `Viewport`, `Connect`, `Lasso` | drag, focus |
+| Move, resize or plan things in time | `Move`, `Resize`, `Spans` | moving |
+| Swipe a row for its actions | `SwipeActions` | moving |
+| Page through slides | `Carousel` | sheets |
+| Resize panes | `Resizable` | moving |
+| Scroll with a bar you draw | `ScrollArea` | scrolling |
+| See progress or a measurement | `Progress`, `Meter` | ground |
+| See a person's picture or initials | `Avatar` | ground |
+
+Not in Sinew: a text field of several lines (Blood can't edit one), several windows, a divider (draw a `v.rect`). When nothing fits, build that one piece with [create-component.md](create-component.md).
+
+## 2. Put it together
+
+The starter's shape holds for every window:
+
+- `start() -> State` makes the parts with their `new`. A struct's default can't call `new`.
+- `draw(s, mut v)` is `sinew.layers`: the page, then the popups. A popup opened from inside another comes after it.
+- `on(mut s, move msg, mut cmds)` has one arm per `Msg`: hand the event to its control's `on`, then react to the `Change` it returns.
+- `main` provides `ui.WindowHost` and `sinew.Places.Live`, and calls `sinew.run`. Every function that draws or handles a Sinew part says `needs { sinew.Places }`.
+
+The parts of a control and their order: `trigger` goes on a part of the page, `content` draws the popup among the layers, `item` draws each row directly in it.
+
+**One popup for a whole table.** A dialog that edits a row is one `Popup` in the state, plus which row it is for and a draft of its fields. Open it with `popup.open(...)` from the row's message, fill the draft there, and write the draft back only when the person saves. Don't make a popup per row.
+
+## 3. Changes
+
+`on` returns what changed, why (`reason`) and with what (`source`). To refuse or alter a change, take `on` apart: `propose` says what would happen, you edit the change, `apply` does it.
+
+- A dialog's answer is `change.value`, the text given to its `close` part.
+- Settings that people change while the app runs, like a disabled list, are public fields of the control. Read them with `blood map --sig`.
+- A control that shows your data (the items of a `Select`, the rows of a `Listbox`) takes it as an argument each time. Pass the same items to its drawing and to its `on`.
+
+## 4. Forms
+
+- `Field.new("Title")` holds a field's name and its problem. `field.control(mut v)` after drawing a control gives it both.
+- `field.check(text)` notes what is wrong, empty when nothing is. `field.submit()` shows it and says whether to go on. `field.error()` is what to draw now, so a problem isn't shown while the person still types for the first time.
+- Enter in an `Input` needs `v.on_key(.Enter, ui.Mods {}, .Add)` after `text_field`.
+- After a refused submit, focus the first field that is wrong. After an accepted one, focus where the person goes on.
+- Work that takes a while: `Button.on` returns `.Some` when it really has to start, then `start` and `finish` around it. `popups` does it, with the dialog that waits.
+
+## 5. Drawing
+
+- Put colors, sizes and the parts you draw often (button, field, popup surface) in one file, as the starter's `look.blood` does. `v.style(...)` borrows `v`: put it in a `let` before the call that draws.
+- **Popups.** Set `popup.exit` in `start()`, and drive opacity and scale from `popup.progress`. `popup.origin` is the point it grows from. Lists take `anchor_width()` as width and `max_height` for a limit.
+- **States to draw** for every control: at rest, under the mouse and pressed (`hover_bg`, `pressed_bg` and `hover_opacity` in `ui.Style`), focused, chosen, disabled, wrong. A disabled part also needs `v.describe(ui.DISABLED, "")`, or its component's `disabled`.
+- **Removed rows.** `sinew.recover_focus` after drawing a row says where focus goes when that row is removed, as in the starter's list.
+- **Empty states.** Say what is missing and how to add the first one.
+- **Long text wraps**; Blood never cuts it with "…". Give the text that can be long `.Fill` as width, everything else in its row `.Hug`, and the row itself `.Hug` as height, so the row grows.
+- `sinew.Places.reduces_motion()` says whether the person asked for less movement. Sinew's own progress follows it; your animations have to ask.
+- A light page: `sinew.Places.set_light(true)`, so the title bar and the outline fit.
+
+## 6. What Windows knows
+
+These need `sinew.windows` (see SKILL.md, Set up):
+
+- Light or dark, less motion, whether there is a mouse: `provide { sinew.windows.Api, sinew.windows.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
+- The person's language for dates and numbers: `sinew.windows.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
+- The file window and dropped files: `sinew.windows.LiveFiles` and Blood's `ui.desktop`. `pictures` does it.
+
+Without the package a `Locale` is English and the app picks its own colors.
+
+`Calendar` and `DatePicker` need today's date from you. Read the clock once in `main` and hand it to `start`, as `values` does; then a test can pass a fixed day.
+
+## 7. Pictures your app makes
+
+`sinew.Places.show_picture(name, picture)` hands one over after a message, `v.image(key, size, sinew.Places.picture(name))` draws it. Remember what you painted so it isn't made again on every message. `pictures` does it.
+
+## 8. Right to left
+
+Give `sinew.layers` the direction `.RightToLeft`, and the same `direction` in the `ui.Style` of the page and of every popup's surface. Arrow keys, sliders and popup sides follow. `locale.is_right_to_left` says when; `dates` does it. On Windows, Blood 0.0.28 still draws Arabic and Hebrew words backwards: tell the user before they plan on it.

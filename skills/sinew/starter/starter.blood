@@ -114,8 +114,8 @@ fn books(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
     v.scroll("books", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
         for book in s.books {
-            let face = v.style(ui.Style { bg: color(SURFACE), radius: 8.0, pad: ui.Insets { left: 14.0, top: 0.0, right: 6.0, bottom: 0.0 } })
-            v.row("${book.id}", ui.Box { w: .Fill, h: .Fixed { pt: 46.0 }, gap: 12.0, align: .Center, style: face }) { mut v =>
+            let face = v.style(ui.Style { bg: color(SURFACE), radius: 8.0, pad: ui.Insets { left: 14.0, top: 6.0, right: 6.0, bottom: 6.0 } })
+            v.row("${book.id}", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center, style: face }) { mut v =>
                 v.rect("color", ui.Box { style: v.style(ui.Style { bg: color(ink_of(book.color)), radius: 5.0 }), ..ui.Box.fixed(10.0, 10.0) })
                 words(mut v, "title", book.title, TEXT, 14.0, .Fill)
                 words(mut v, "shelf", book.shelf, MUTED, 13.0)
@@ -123,6 +123,9 @@ fn books(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 v.on_click(.Remove { id: book.id })
                 v.describe_label("Remove ${book.title}")
             }
+            let below = [v.scope_id().child("${other.id}").child("remove") for other in s.books if other.id > book.id]
+            below.push(ui.key("layers").child("page").child("form").child("title"))
+            sinew.recover_focus(v, move below)
         }
     }
 }

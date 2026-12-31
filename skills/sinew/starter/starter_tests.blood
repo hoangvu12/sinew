@@ -35,6 +35,20 @@ test "a book without a title is refused, and a removed one comes back" {
     }
 }
 
+test "removing by keyboard goes on to the next book, and then to the title" {
+    provide { sinew.Places.Live } {
+        let window = sinew.test_window<State, Msg>(start(), 760.0, 520.0)
+        play(mut window, [.Press { id: form_part("title") }, .Type { text: "Emma" }, .Key { name: "Enter" }, .Type { text: "Walden" }, .Key { name: "Enter" }])?
+        for _ in 0..5 { play(mut window, [.Key { name: "Tab" }])? }
+        assert window.focused() == page().child("books").child("0").child("remove")
+        play(mut window, [.Key { name: "Enter" }])?
+        assert window.focused() == page().child("books").child("1").child("remove")
+        play(mut window, [.Key { name: "Enter" }])?
+        assert window.focused() == form_part("title")
+        assert window.page.books.is_empty()
+    }
+}
+
 test "an agent finds every control by name" {
     provide { sinew.Places.Live } {
         sinew.observe()

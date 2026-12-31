@@ -24,7 +24,7 @@ fn words<Msg>(mut v: ui.View<Msg>, key: str, text: str, rgb: u32 = TEXT, size: f
 }
 
 fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: u32 = RAISED, ink: u32 = TEXT, w: ui.Sizing = .Hug) {
-    let face = v.style(ui.Style { bg: color(fill), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(key) })
+    let face = v.style(ui.Style { bg: color(fill), hover_opacity: .Some(0.85), pressed_opacity: .Some(0.7), border: color(LINE), border_w: 1.0, radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(key) })
     v.row(key, ui.Box { w, h: .Fixed { pt: ROW }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", label, ink) }
 }
 
