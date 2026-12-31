@@ -235,7 +235,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The percent sign and the comma in Arabic | "٪" and "،" | "%" and what the system gives | Windows has no answer for them |
 | A date with a time | Order and separator of the language, in Vietnamese the time first | The date first, then `before_time` | Windows has no pattern for both together |
 | Arabic digits typed in a date field | Ignored | Read | It would be odd to show digits that can't be typed |
-| The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In English, unless you fill `units` | Windows doesn't give them |
+| The names of a date's parts and the letters of its hint ("TT.MM.JJJJ") | In the language | In the language on Linux. In English on Windows, unless you fill `units` | Windows doesn't give them |
 | Escape in a field with a clear button | Empties it | Empties it if you set `escape_clears` | The field can't know that you drew the button |
 | Enter in a number or a date you are typing | Finishes it, and sends the form | Finishes it. The next Enter reaches your app | A part takes a key or leaves it |
 | A press or an arrow key in a read-only field | Shows a caret | Shows none | That is how Blood does it |
