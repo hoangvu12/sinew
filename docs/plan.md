@@ -97,7 +97,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `position` | Done |
-| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards and dropdowns. The kinds for menus, comboboxes and navigation are written, and get compared with their components, 2 |
+| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards, dropdowns, menus and navigation menus. The kind for comboboxes is written, and gets compared with its component, 2 |
 | `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupSlots` | Done, as methods of `Popup` |
 | `popupViewport` | Done, with nothing to call: a dialog taller than the window scrolls by itself |
 | `bindLayer`, `bindPersistentLayer`, `isDismissal` | Done, as `layers`, `persistent_layer` and `Reason.is_dismissal` |
@@ -181,7 +181,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
 | `textarea` | Waits for Blood, which can't edit several lines on the desktop |
 | `slider`, `resizable`, `scroll-area` | Done |
-| `menu`, `menubar`, `navigation-menu`, `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
+| `menu`, `menubar`, `navigation-menu` | Done, without the form as a sheet, 2 |
+| `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
 | `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
 | `drawer`, `toast`, `carousel`, `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
 | `file-input` | Windows version, 2. Opens the file window of Windows |
