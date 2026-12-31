@@ -244,7 +244,7 @@ pub fn Menu.propose(m: Menu, move event: Menu.Event, items: [MenuItem]) -> Menu.
             change.next.aim = .Some(Aim { is_over: true, ..aim.clone() })
             change.settle_on(x, y, items)
         }
-        .Glided { list, turn } => if level_of(m, list) is .Some(at) { scroll_glide(mut change.next.levels[at].scroll, turn) }
+        .Glided { list, turn } => if level_of(m, list) is .Some(at) && menu_drawn_list(level_popup(m, at)) is .Some(drawn) { let _ = scroll_glide(mut change.next.levels[at].scroll, drawn, turn) }
         .Waited { turn } => change.announces = turn == m.work_turn && !m.work.is_empty()
     }
     change
@@ -262,6 +262,7 @@ pub fn Menu.apply<Msg>(mut m: Menu, move change: Menu.Change, mut cmds: ui.Cmds<
     change.popup.open = change.open
     change.popup.payload = change.payload
     m.popup.apply(change.popup, mut cmds) { move event => wrap(.Popup { list: "", event }) }
+    if change.checked is .Some(_) { report(change.reason, change.source) }
     if !m.is_open() {
         if was_open { m.session += 1 }
         m.levels[0].highlighted = .None
@@ -339,7 +340,7 @@ pub fn Menu.trigger<Msg>(m: Menu, mut v: ui.View<Msg>, payload: str = "", wrap: 
         v.describe(ui.DISABLED, "")
         return
     }
-    v.describe(if m.is_open() && m.popup.trigger == .Some(id) { ui.EXPANDED } else { 0u8 }, "")
+    describe_opener(mut v, m.is_open() && m.popup.trigger == .Some(id), popup_content_id(m.popup))
     let is_held = m.press is .Some(_)
     v.on_click(wrap(.Popup { list: "", event: .Activated { id, payload: payload.clone() } }))
     v.on_input { move input =>
@@ -373,8 +374,7 @@ pub fn Menu.content<Msg: std.Storable>(m: Menu, mut v: ui.View<Msg>, list: MenuL
     let popup = m.placed(mut v, list, surface)
     popup.content(mut v, { move event => wrap(.Popup { list: list.value.clone(), event, is_right_to_left }) }) { mut v =>
         let (box, offset) = menu_list_box(popup, list.scroll, mut v, surface)
-        let at = ui.ListAt { first: 0, end: 1, anchor: 0, top: -offset, sticky: .None, count: 1 }
-        v.list(LIST, box, at) { mut v => v.col(ROWS, ui.Box { w: .Fill }) { mut v => body(mut v) } }
+        scrolled_list(mut v, LIST, box, offset, 1) { mut v => v.col(ROWS, ui.Box { w: .Fill }) { mut v => body(mut v) } }
     }
 }
 
@@ -386,7 +386,7 @@ pub fn Menu.item<Msg>(m: Menu, mut v: ui.View<Msg>, item: MenuItem, row: ui.Box,
     match item.kind {
         .Checkbox => v.describe_switch(m.is_checked(item.value))
         .Radio { .. } => v.describe_radio(m.is_checked(item.value))
-        .Submenu => v.describe(if m.is_submenu_open(item.value) { ui.EXPANDED } else { 0u8 }, "")
+        .Submenu => describe_opener(mut v, m.is_submenu_open(item.value), popup_content_id(menu_popup("${m.popup.name} ${item.value}")))
         _ => ()
     }
     if !m.is_open() { return }
@@ -471,9 +471,8 @@ priv fn menu_drawn_list(popup: Popup) -> Option<DrawnList> needs { Places } {
 }
 
 priv fn menu_rows(popup: Popup, pad: ui.Insets, view: f32) -> Option<DrawnList> needs { Places } {
-    let id = popup_content_id(popup)
-    let rows = id.child(LIST).child(ROWS)
-    drawn_list(id.child(LIST), id, rows, rows, pad, view)
+    let list = popup_content_id(popup).child(LIST)
+    drawn_list(list, list, popup_content_id(popup), pad, view)
 }
 
 priv fn surface_pad<Msg>(mut v: ui.View<Msg>, surface: ui.Box) -> ui.Insets {
@@ -791,7 +790,7 @@ priv fn Menu.Change.open_submenu(mut c: Menu.Change, at: u64, item: MenuItem, fo
     c.source = source
     c.highlight(at, item.value, false)
     c.next.rest += 1
-    let first: Option<str> = if focus is .First && !item.items.is_empty() { first_choice(item.items) } else { .None }
+    let first: Option<str> = if focus is .First && !item.items.is_empty() { first_menu_choice(item.items) } else { .None }
     if c.next.open_child(at) is .Some(child) {
         if first is .Some(value) { c.highlight(child, value, true) }
         return
@@ -801,7 +800,7 @@ priv fn Menu.Change.open_submenu(mut c: Menu.Change, at: u64, item: MenuItem, fo
     c.submenus.push(SubmenuChange { value: item.value.clone(), open: true, reason, parent: c.next.levels[at].value.clone(), first })
 }
 
-priv fn first_choice(items: [MenuItem]) -> Option<str> {
+priv fn first_menu_choice(items: [MenuItem]) -> Option<str> {
     for item in items { if is_choice(item) { return .Some(item.value.clone()) } }
     .None
 }

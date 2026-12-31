@@ -128,11 +128,11 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     if is_active {
         notice_press(mut scene, stack, seen, mut next, mut told)
         notice_pointer(scene, stack, seen, mut next, mut told)
-        if Places.take_tab() is .Some(way) {
+        if !scene.staged && Places.take_tab() is .Some(way) {
             let _ = Places.take_leave()
             focus_part(mut scene, next_stop(scene, stack, way))
         }
-        if Places.take_step() is .Some(asked) { step_inside(mut scene, stack, asked) }
+        if !scene.staged && Places.take_step() is .Some(asked) { step_inside(mut scene, stack, asked) }
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
@@ -154,6 +154,7 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
     for popup in Places.popups() {
         let id = popup_content_id(popup)
         if scene.rect_of(id) is .None {
+            if scene.staged { continue }
             Places.forget_popup(id)
             let _ = scene.eph.scroll_by(popup_frame_id(popup), 0.0, 0.0, scene.now_ns)
         } else if popup.is_open() {
@@ -163,7 +164,7 @@ priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Pla
     }
     for part in Places.popup_parts() {
         if scene.rect_of(part.id) is .None {
-            Places.forget_part(part)
+            if !scene.staged { Places.forget_part(part) }
         } else if part.role is .Close {
             stack.closers.push(part.clone())
         } else if part.role is .List {

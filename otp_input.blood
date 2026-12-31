@@ -91,8 +91,9 @@ pub fn OtpInput.propose(o: OtpInput, move event: OtpInput.Event) -> OtpInput.Cha
 }
 
 /// Carries out what [[OtpInput.propose]] returned.
-pub fn OtpInput.apply(mut o: OtpInput, move change: OtpInput.Change) {
+pub fn OtpInput.apply(mut o: OtpInput, move change: OtpInput.Change) needs { Places } {
     if change.value is .None && change.next.field.value != o.field.value { return }
+    if change.value is .Some(_) { report(change.reason, change.source) }
     o = change.next
 }
 
@@ -114,6 +115,7 @@ pub fn OtpInput.root<Msg>(o: OtpInput, mut v: ui.View<Msg>, key: str, label: str
         body(mut v)
         v.text_field("field", label, o.field, ui.FieldSpec { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: UNSEEN_BUT_PRESSABLE }) }) { move edit => wrap(.Field(edit)) }
         Places.name_part(field_name(o.name), v.last_id())
+        note_part(v.last_id()) { mut note => note.is_secret = true }
         v.on_input { move input => if o.wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
         if o.disabled { v.describe(ui.DISABLED, "") }
     }

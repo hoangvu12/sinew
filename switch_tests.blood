@@ -30,7 +30,7 @@ priv fn switch_draw(p: SwitchPage, mut v: ui.View<SwitchMsg>) {
     }
 }
 
-priv fn switch_on(mut p: SwitchPage, msg: SwitchMsg) {
+priv fn switch_on(mut p: SwitchPage, msg: SwitchMsg) needs { Places } {
     let .Control(event) = msg else { return }
     let change = p.switch.on(event)
     if change.checked is .Some(next) { p.events.push("$next ${reason_word(change.reason)} ${source_word(change.source)}") }

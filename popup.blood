@@ -333,6 +333,7 @@ pub fn Popup.apply<Msg>(mut p: Popup, move change: Popup.Change, mut cmds: ui.Cm
         p.wait = change.next.wait
         return
     }
+    if change.open is .Some(_) { report(change.reason, change.source) }
     let (open, returns_focus) = (change.open, change.returns_focus)
     if change.tab is .Some(way) && (open == .Some(false) || !(tab_mode(p) is .Close)) { Places.pass_tab(way) }
     if open == .Some(false) && change.reason is .WindowBlur && takes_focus(p) { Places.keep_focus(.Some(KeptFocus { id: ui.Id.none(), is_from_pointer: false })) }
@@ -376,7 +377,7 @@ pub fn Popup.trigger<Msg>(p: Popup, mut v: ui.View<Msg>, payload: str = "", wrap
         v.describe(ui.DISABLED, "")
         return
     }
-    v.describe(if p.is_open() && p.trigger == .Some(id) && !is_preview(p.kind) { ui.EXPANDED } else { 0u8 }, "")
+    if is_preview(p.kind) { v.describe(0u8, "") } else { describe_opener(mut v, p.is_open() && p.trigger == .Some(id), popup_content_id(p)) }
     v.on_click(wrap(.Activated { id, payload: payload.clone() }))
     v.on_input { move input =>
         match input.kind {

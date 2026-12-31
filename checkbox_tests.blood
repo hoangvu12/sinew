@@ -30,7 +30,7 @@ priv fn check_draw(p: CheckPage, mut v: ui.View<CheckMsg>) {
     }
 }
 
-priv fn check_on(mut p: CheckPage, msg: CheckMsg) {
+priv fn check_on(mut p: CheckPage, msg: CheckMsg) needs { Places } {
     let .Control(event) = msg else { return }
     let change = p.checkbox.on(event)
     if change.checked is .Some(next) { p.events.push("${next is .Checked} ${reason_word(change.reason)} ${source_word(change.source)}") }

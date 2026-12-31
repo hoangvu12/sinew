@@ -1,0 +1,37 @@
+namespace sinew
+
+priv const NEAR_END: f32 = 40.0
+
+/// Whether a list's items are on their way.
+@derive(Copy, Eq, Hash, Show)
+pub enum LoadStatus {
+    Idle
+    Loading
+    Error
+}
+
+@derive(Eq, Show)
+priv struct LoadedList {
+    count: u64
+    query: str
+}
+
+/// Knows when a list that loads page by page needs its next page.
+@derive(Eq, Show)
+pub struct LoadMore {
+    /// Set it to `.Loading` while a page is on its way, and to `.Error` when it didn't come, so
+    /// reaching the end asks again.
+    pub status: LoadStatus = .Idle
+    priv asked_at: Option<LoadedList> = .None
+}
+
+priv fn reached_end(mut l: LoadMore, count: u64, query: str) -> bool {
+    let here = LoadedList { count, query: query.clone() }
+    if l.status is .Loading || (l.status is .Idle && l.asked_at == .Some(here.clone())) { return false }
+    l.asked_at = .Some(here)
+    true
+}
+
+priv fn start_over(mut l: LoadMore) {
+    l.asked_at = .None
+}

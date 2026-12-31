@@ -116,7 +116,7 @@ pub fn Menubar.trigger<Msg>(b: Menubar, mut v: ui.View<Msg>, menu: BarMenu, wrap
     b.roving.join(mut v, RovingItem { key: menu.value.clone() })
     Places.draw_part(PopupPart { id, popup: popup_content_id(b.menu.popup), role: .Trigger })
     let is_open = b.open_menu() == .Some(menu.value.clone())
-    v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
+    describe_opener(mut v, is_open, popup_content_id(b.menu.popup))
     v.on_click(wrap(.Activated { value: menu.value.clone() }))
     let is_right_to_left = v.rtl()
     let is_live = b.menu.is_open() || b.is_held

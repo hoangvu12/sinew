@@ -42,13 +42,16 @@ pub fn Collapsible.propose(c: Collapsible, event: Collapsible.Event) -> Collapsi
 }
 
 /// Carries out what [[Collapsible.propose]] returned.
-pub fn Collapsible.apply<Msg>(mut c: Collapsible, change: Collapsible.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) {
+pub fn Collapsible.apply<Msg>(mut c: Collapsible, change: Collapsible.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) needs { Places } {
     if change.settled is .Some(event) { let _ = c.panel.presence.on(event) }
-    if change.open is .Some(open) { c.set_open(open, mut cmds, wrap) }
+    if change.open is .Some(open) {
+        report(change.reason, change.source)
+        c.set_open(open, mut cmds, wrap)
+    }
 }
 
 /// [[Collapsible.propose]] and [[Collapsible.apply]] in one, for an app that refuses nothing.
-pub fn Collapsible.on<Msg>(mut c: Collapsible, event: Collapsible.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) -> Collapsible.Change {
+pub fn Collapsible.on<Msg>(mut c: Collapsible, event: Collapsible.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Collapsible.Event) -> Msg) -> Collapsible.Change needs { Places } {
     let change = c.propose(event)
     c.apply(change, mut cmds, wrap)
     change
@@ -61,6 +64,6 @@ pub fn Collapsible.set_open<Msg>(mut c: Collapsible, open: bool, mut cmds: ui.Cm
 
 /// Makes the part drawn last the button that opens and closes it. It stays reachable while it is
 /// disabled.
-pub fn Collapsible.trigger<Msg>(c: Collapsible, mut v: ui.View<Msg>, wrap: (move Collapsible.Event) -> Msg) {
+pub fn Collapsible.trigger<Msg>(c: Collapsible, mut v: ui.View<Msg>, wrap: (move Collapsible.Event) -> Msg) needs { Places } {
     expander(mut v, c.is_open(), c.disabled, Collapsible.Event.Pressed { source: .Mouse }, Collapsible.Event.Pressed { source: .Keyboard }, wrap)
 }

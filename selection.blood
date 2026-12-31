@@ -7,12 +7,18 @@ priv struct RangeAnchor {
 }
 
 /// The selected values of a list: one, or several with `multiple`, with ranges that start at the
-/// value chosen last.
+/// value chosen last. Values the app sets itself start ranges over.
 @derive(Eq, Show, std.Default)
 pub struct Selection {
     pub values: Vec<str> = []
     pub multiple: bool = false
     priv anchor: Option<RangeAnchor> = .None
+    priv made: Vec<str> = []
+}
+
+/// Nothing selected yet.
+pub fn Selection.new(multiple: bool = false) -> Selection {
+    Selection { multiple }
 }
 
 pub fn Selection.contains(s: Selection, value: str) -> bool {
@@ -46,6 +52,7 @@ pub fn Selection.extend(mut s: Selection, items: [Item], to: str, from: Option<s
         s.choose(to)
         return
     }
+    selection_adopt(mut s)
     let is_stale = match s.anchor {
         .Some(anchor) => index_of(items, anchor.value) is .None
         .None => true
@@ -56,34 +63,52 @@ pub fn Selection.extend(mut s: Selection, items: [Item], to: str, from: Option<s
     let .Some(end) = index_of(items, to) else { return }
     let next: Vec<str> = if additive { anchor.base } else { [] }
     for i in std.num.min(start, end)..=std.num.max(start, end) {
-        if !items[i].disabled && !next.contains(items[i].value) { next.push(items[i].value.clone()) }
+        if can_choose(items[i]) && !next.contains(items[i].value) { next.push(items[i].value.clone()) }
     }
     s.values = next
+    s.made = s.values.clone()
 }
 
-/// Selects every enabled item, or none of them once they all are.
-pub fn Selection.toggle_all(mut s: Selection, items: [Item]) {
-    let is_full = true
-    for item in items {
-        if !item.disabled && !s.contains(item.value) { is_full = false }
+/// Whether the enabled items of `group`, or of the whole list for `""`, are selected.
+pub fn Selection.checked(s: Selection, items: [Item], group: str = "") -> CheckedState {
+    let all = selectable(items, group)
+    let held = all.filter { value => s.contains(value) }
+    if held.is_empty() { .Unchecked } else if held.len() == all.len() { .Checked } else { .Indeterminate }
+}
+
+/// Selects every enabled item of `group`, or of the whole list for `""`, or none of them once they
+/// all are.
+pub fn Selection.toggle_all(mut s: Selection, items: [Item], group: str = "") {
+    let all = selectable(items, group)
+    if s.checked(items, group) is .Checked {
+        s.values = s.values.filter { held => !all.contains(held) }
+    } else {
+        for value in all { if !s.contains(value) { s.values.push(value.clone()) } }
     }
-    let next = s.values.filter { held =>
-        let at = index_of(items, held)
-        !is_full || at is .None || (at is .Some(i) && items[i].disabled)
-    }
-    if !is_full {
-        for item in items {
-            if !item.disabled && !next.contains(item.value) { next.push(item.value.clone()) }
-        }
-    }
-    s.values = next
+    if s.values.is_empty() { s.anchor = .None }
+    s.made = s.values.clone()
 }
 
 pub fn Selection.clear(mut s: Selection) {
     s.values = []
-    s.anchor = .None
+    selection_adopt(mut s)
+}
+
+priv fn selectable(items: [Item], group: str) -> Vec<str> {
+    [item.value.clone() for item in items if can_choose(item) && (group.is_empty() || item.group == group)]
 }
 
 priv fn Selection.set_anchor(mut s: Selection, value: str) {
     s.anchor = .Some(RangeAnchor { value: value.clone(), base: s.values.clone() })
+    s.made = s.values.clone()
+}
+
+priv fn selection_is_own(s: Selection) -> bool {
+    s.values == s.made
+}
+
+priv fn selection_adopt(mut s: Selection) {
+    if selection_is_own(s) { return }
+    s.anchor = .None
+    s.made = s.values.clone()
 }

@@ -64,12 +64,13 @@ pub fn Pagination.propose(p: Pagination, event: Pagination.Event) -> Pagination.
 }
 
 /// Carries out what [[Pagination.propose]] returned.
-pub fn Pagination.apply(mut p: Pagination, change: Pagination.Change) {
+pub fn Pagination.apply(mut p: Pagination, change: Pagination.Change) needs { Places } {
+    report(change.reason, change.source)
     p.page = change.page ?? p.page
 }
 
 /// [[Pagination.propose]] and [[Pagination.apply]] in one, for an app that refuses nothing.
-pub fn Pagination.on(mut p: Pagination, event: Pagination.Event) -> Pagination.Change {
+pub fn Pagination.on(mut p: Pagination, event: Pagination.Event) -> Pagination.Change needs { Places } {
     let change = p.propose(event)
     p.apply(change)
     change

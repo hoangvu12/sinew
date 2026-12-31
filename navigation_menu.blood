@@ -1,7 +1,7 @@
 namespace sinew
 
 priv const PANELS: str = "panels"
-priv const PANEL: str = "panel"
+priv const PANEL_SURFACE: str = "panel"
 priv const WARM_MS: i64 = 300
 priv const ALONG: f32 = 3.0
 
@@ -221,7 +221,7 @@ pub fn NavigationMenu.trigger<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value
         v.describe(ui.DISABLED, "")
         return
     }
-    v.describe(if n.open_item() == .Some(value.clone()) { ui.EXPANDED } else { 0u8 }, "")
+    describe_opener(mut v, n.open_item() == .Some(value.clone()), popup_content_id(n.popup))
     v.on_click(wrap(.Activated { value: value.clone() }))
     let is_right_to_left = v.rtl()
     let is_vertical = n.orientation is .Vertical
@@ -276,7 +276,7 @@ pub fn NavigationMenu.content<Msg: std.Storable>(n: NavigationMenu, mut v: ui.Vi
 /// Draws one of [[NavigationMenu.panels]]. The links of one on its way out can't be pressed.
 pub fn NavigationMenu.panel<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, panel: NavigationPanel, wrap: (move NavigationMenu.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let style = if panel.is_leaving { v.style(ui.Style { overlay: true, blocks_input: false }) } else { ui.StyleId.none() }
-    v.row(panel.value, ui.Box { align: .Start, style }) { mut v => v.stack(PANEL, ui.Box { w: .Hug, h: .Hug }) { mut v => body(mut v) } }
+    v.row(panel.value, ui.Box { align: .Start, style }) { mut v => v.stack(PANEL_SURFACE, ui.Box { w: .Hug, h: .Hug }) { mut v => body(mut v) } }
     if !panel.is_leaving { listen_to_steps(mut v, popup_content_id(n.popup), .Both, wrap) }
 }
 

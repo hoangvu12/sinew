@@ -1,0 +1,198 @@
+namespace sinew
+
+@derive(Eq)
+priv enum SearchMsg {
+    Food(Select.Event)
+    Add { count: u64 }
+    Results { names: Vec<str> }
+    Status { status: LoadStatus }
+    Nothing
+}
+
+priv struct SearchPage {
+    food: Select
+    items: Vec<Item>
+    settings: Settings
+    log: Vec<str> = []
+}
+
+priv fn SearchPage.open(settings: Settings) -> SearchPage {
+    let food = Select.new("food")
+    food.searches = true
+    food.scroll.padding = 4.0
+    food.selection.values = settings.words("values")
+    food.selection.multiple = settings.is_on("multiple")
+    food.read_only = settings.is_on("readOnly")
+    food.wrap = settings.text("loop") != "false"
+    if settings.is_on("animated") { food.popup.exit = std.time.millis(150) }
+    SearchPage { food, items: if settings.text("items") == "towns" { plain_towns(0, 40) } else { foods() }, settings: settings.clone() }
+}
+
+priv fn SearchPage.shown(p: SearchPage) -> Vec<Item> {
+    let all: Vec<Item> = if p.settings.text("all") == "list" { [Item { value: "all", label: "All", selects_all: true }] } else { [] }
+    for i in 0..p.items.len() {
+        if p.settings.text("all") == "groups" && starts_group(p.items, i) {
+            let group = p.items[i].group
+            all.push(Item { value: "all $group", label: "All", group: group.clone(), selects_all: true })
+        }
+        all.push(p.items[i].clone())
+    }
+    match p.settings.text("filter") {
+        "startsWith" => matching(all, p.food.query, .StartsWith)
+        "none" => matching(all, p.food.query, .Everything)
+        "short" => ranked(all, p.food.query) { item, query =>
+            if std.text.lower(item.label).contains(std.text.lower(query)) { 1.0 / item.label.len().to_f32() } else { 0.0 }
+        }
+        _ => matching(all, p.food.query, .Contains)
+    }
+}
+
+impl TestPage<SearchMsg> for SearchPage {
+    fn part(p: SearchPage, name: str) -> ui.Id {
+        let line = ui.key("layers").child("page").child("line")
+        match name {
+            "trigger" | "clear" => line.child(name)
+            "after" => ui.key("layers").child("page").child("after")
+            "list" => popup_content_id(p.food.popup)
+            "search" | "up" | "down" => select_panel_id(p.food).child(name)
+            _ => select_list_id(p.food).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
+        }
+    }
+
+    fn step(_p: SearchPage, word: str, rest: str) -> Option<SearchMsg> {
+        match word {
+            "add" => .Some(.Add { count: number(rest).to_u64() })
+            "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
+            "status" => .Some(.Status { status: match rest {
+                "loading" => .Loading
+                "error" => .Error
+                _ => .Idle
+            } })
+            _ => .None
+        }
+    }
+}
+
+priv fn SearchPage.draw(p: SearchPage, mut v: ui.View<SearchMsg>) needs { Places } {
+    let items = p.shown()
+    let parts = ui.key("layers").child("page").child("line")
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.spacer("above", .Fill, .Fixed { pt: 100.0 })
+            v.row("line", ui.Box {}) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                v.row("trigger", ui.Box.fixed(160.0, 32.0)) { mut v => v.space() }
+                p.food.trigger(mut v, { move e => .Food(e) })
+                v.spacer("between", .Fixed { pt: 10.0 }, .Fixed { pt: 0.0 })
+                if !p.food.selection.values.is_empty() && !p.food.read_only {
+                    v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                    p.food.clear(mut v, parts.child("trigger"), { move e => .Food(e) })
+                }
+            }
+            v.row("after", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+        let shown = p.food.popup.progress(mut v, motion.SWIFT)
+        let style = v.style(if p.settings.is_on("animated") { ui.Style { opacity: shown } } else { ui.Style {} })
+        let arrow = ui.Box { w: .Fill, h: .Fixed { pt: 16.0 } }
+        p.food.panel(mut v, ui.Box { w: .Fixed { pt: p.food.popup.anchor_width() }, style }, { move e => .Food(e) }) { mut v =>
+            p.food.search(mut v, "Search", ui.FieldSpec { h: .Fixed { pt: 30.0 } }, { move e => .Food(e) })
+            if p.settings.is_on("arrows") { p.food.scroll_arrow(mut v, .Up, arrow, { move e => .Food(e) }) { mut v => v.space() } }
+            p.food.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }) { mut v =>
+                for i in 0..items.len() {
+                    if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
+                    p.food.item(mut v, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Food(e) }) { mut v => v.space() }
+                }
+            }
+            if p.settings.is_on("arrows") { p.food.scroll_arrow(mut v, .Down, arrow, { move e => .Food(e) }) { mut v => v.space() } }
+            v.row("status", ui.Box { h: .Fixed { pt: 20.0 } }) { mut v => v.space() }
+            if p.says_nothing(items) { v.row("empty", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v => v.space() } }
+        }
+    }
+}
+
+priv fn SearchPage.says_nothing(p: SearchPage, items: [Item]) -> bool {
+    result_count(items) == 0 && p.food.more.status is .Idle
+}
+
+priv fn SearchPage.on(mut p: SearchPage, move msg: SearchMsg, mut cmds: ui.Cmds<SearchMsg>) needs { Places } {
+    match move msg {
+        .Food(event) => {
+            let change = p.food.on(event, p.shown(), mut cmds) { move e => .Food(e) }
+            let why = reason_word(change.reason)
+            if change.values is .Some(values) { p.log.push("value ${std.text.join(values, "+")} $why") }
+            if change.open is .Some(open) { p.log.push("${if open { "open" } else { "close" }} $why") }
+            if change.query is .Some(query) { p.log.push("query $query $why") }
+            if change.loads_more && p.settings.is_on("loads") {
+                p.log.push("load")
+                p.food.more.status = .Loading
+            }
+        }
+        .Add { count } => p.items.append_move(plain_towns(p.items.len(), p.items.len() + count))
+        .Results { names } => p.items = [food(name) for name in names]
+        .Status { status } => p.food.more.status = status
+        .Nothing => ()
+    }
+}
+
+priv fn SearchPage.snapshot(mut p: SearchPage, scene: ui.Scene<SearchMsg>) -> str needs { Places } {
+    let items = p.shown()
+    let is_open = p.food.is_open()
+    let focus = "-"
+    for name in ["trigger", "search", "list", "after"] { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let highlighted = if is_open && !p.settings.is_on("isRough") && p.food.list.index(items) is .Some(at) { items[at].value.clone() } else { "-" }
+    let rows: Vec<str> = []
+    for i in 0..items.len() {
+        if !is_open { break }
+        if starts_group(items, i) && scene.rect_of(p.part("heading:${items[i].group}")) is .Some(_) { rows.push("heading:${items[i].group}") }
+        rows.push("${check_mark(p.food.selection, items, i)}${items[i].value}")
+    }
+    let (popup, scroll) = ("-", 0i64)
+    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = rect_text(rect) }
+    if is_open && scene.rect_of(select_list_id(p.food)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }
+    if p.settings.is_on("isRough") { scroll = whole(scroll.to_f32() / 200.0) * 200 }
+    let around: Vec<str> = []
+    for name in ["up", "down", "clear"] { if scene.rect_of(p.part(name)) is .Some(_) { around.push(name.clone()) } }
+    let status = if p.food.more.status is .Loading { "loading" } else { "${result_count(items)}${if p.says_nothing(items) { "Nothing" } else { "" }}" }
+    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${joined(p.food.selection.values, "+")} | ${if p.food.query.is_empty() { "-" } else { p.food.query.clone() }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $popup | $scroll | ${joined(around, ",")} | ${if is_open { status } else { "-" }} | ${joined(p.log, "; ")}"
+    p.log.clear()
+    line
+}
+
+priv fn check_mark(selection: Selection, items: [Item], index: u64) -> str {
+    let item = items[index].clone()
+    if !item.selects_all { return if selection.contains(item.value) { "+" } else { "" } }
+    match selection.checked(items, item.group) {
+        .Checked => "+"
+        .Indeterminate => "~"
+        .Unchecked => ""
+    }
+}
+
+priv fn food(name: str) -> Item {
+    Item { value: name.clone(), label: "${std.text.ascii_upper_str(name[0..1].clone())}${name[1..name.len()]}" }
+}
+
+priv fn foods() -> Vec<Item> {
+    let fruit = [Item { group: "Fruit", ..food(name) } for name in ["apple", "banana", "blueberry", "grape", "lemon"]]
+    fruit[3].disabled = true
+    fruit[4].keywords = ["Citrus", "sour bite"]
+    fruit.append_move([Item { group: "Vegetables", ..food(name) } for name in ["broccoli", "carrot", "leek"]])
+    fruit
+}
+
+priv fn plain_towns(from: u64, to: u64) -> Vec<Item> {
+    [food("town$at") for at in from..to]
+}
+
+test "a select with a search field does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("search")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SearchPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
