@@ -27,6 +27,7 @@ blood build
 | [dates](examples/dates/dates.blood) | Calendars for one day and for a stay |
 | [drag](examples/drag/drag.blood) | Reordering, a board, an outline, and a canvas |
 | [moving](examples/moving/moving.blood) | Sliders, panes, swiping, and planning a day |
+| [scrolling](examples/scrolling/scrolling.blood) | Fifty settings to Tab through, long tabs, a tall dialog, and dragging at the edge |
 | [watching](examples/watching/watching.blood) | A log of every change, and an agent that asks first |
 
 Each is one file with all its colors, sizes and movement in it, to copy and change.

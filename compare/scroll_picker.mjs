@@ -5,6 +5,7 @@ const cases = [
   ["disabled options", { animated: true, disabledItems: ["h10", "h11", "h12"] }, ["move 60,150", "wheel 40", "wait 900", "wheel 60", "wait 900", "key Tab", "key Tab", "key PageUp", "wait 900", "down", "move 60,90", "wait 200", "up", "wait 900"]],
   ["from code", { animated: true, value: "h0" }, ["move 60,100", "down", "move 60,70", "wait 200", "up", "wait 900", "set h20", "wait 1300", "press h19", "wait 900", "set h3", "wait 1300"]],
   ["what is refused", { animated: true, refuses: true }, ["press h10", "wait 900", "move 60,150", "wheel 30", "wait 900"]],
+  ["with less motion", { reduces: true }, ["set h20", "press h19", "wait 300", "key ArrowDown", "wait 300"]],
 ]
 
 const style = `

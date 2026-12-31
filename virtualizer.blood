@@ -119,7 +119,7 @@ pub fn Virtualizer.scroll_to_bottom<Msg>(mut r: Virtualizer, keys: [str], is_smo
     if keys.is_empty() { return }
     let from = r.settle(keys)
     let by = r.room_below(keys, from, std.f32.INFINITY)
-    if is_smooth && by > 0.0 {
+    if is_smooth && by > 0.0 && !Places.reduces_motion() {
         let glide = motion.WheelEase.new(0.0, by.to_f64(), 1.0, SMOOTH_CURVE)
         r.start(glide, glide.duration() / smooth_seconds(by), mut cmds, wrap)
     } else {
@@ -350,6 +350,11 @@ priv fn Virtualizer.move_by(mut r: Virtualizer, keys: [str], from: VirtualTop, b
 }
 
 priv fn Virtualizer.glide_by<Msg>(mut r: Virtualizer, keys: [str], from: VirtualTop, by: f32, mut cmds: ui.Cmds<Msg>, wrap: (move Virtualizer.Event) -> Msg) needs { Places } {
+    if Places.reduces_motion() {
+        r.glide = .None
+        r.move_by(keys, from, by)
+        return
+    }
     let glide = r.glide.clone() ?? motion.WheelEase.still(0.0, .Chromium)
     let left = (glide.target() - glide.value()).to_f32() + by
     let to = if left < 0.0 { -std.num.min(-left, r.room_above(keys, from, -left)) } else { std.num.min(left, r.room_below(keys, from, left)) }

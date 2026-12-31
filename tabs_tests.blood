@@ -3,6 +3,8 @@ namespace sinew
 priv enum TabsMsg {
     Tab(Tabs.Event)
     Remove { value: str }
+    Select { value: str }
+    List(ScrollArea.Event)
     Nothing
 }
 
@@ -10,6 +12,8 @@ priv struct TabsPage {
     tabs: Tabs
     items: Vec<Item>
     direction: ui.Direction
+    is_narrow: bool
+    list: ScrollArea
     log: Vec<str> = []
 }
 
@@ -19,8 +23,9 @@ priv fn TabsPage.open(settings: Settings) -> TabsPage {
     if settings.text("orientation") == "vertical" { tabs.roving.orientation = .Vertical }
     if settings.text("activation") == "manual" { tabs.activation = .Manual }
     if settings.text("loop") == "false" { tabs.roving.wrap = false }
+    if settings.is_given("starts") { tabs.value = .Some(settings.text("starts")) }
     TabsPage {
-        tabs, items
+        tabs, items, is_narrow: settings.is_on("narrow"), list: ScrollArea { scrolls_sideways: true, ..ScrollArea.new("list") }
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }
@@ -28,7 +33,9 @@ priv fn TabsPage.open(settings: Settings) -> TabsPage {
 impl TestPage<TabsMsg> for TabsPage {
     fn part(p: TabsPage, name: str) -> ui.Id {
         let page = ui.key("layers").child("page")
-        if name.starts_with("tab:") { return page.child("line").child("list").child(after(name, "tab:")) }
+        let list = page.child("line").child("sized").child("list")
+        let row = if p.is_narrow { list.child("window").child("reach").child("space").child("content").child("row") } else { page.child("line").child("list") }
+        if name.starts_with("tab:") { return row.child(after(name, "tab:")) }
         match name {
             "inside" => page.child("under").child("panel").child("inside")
             "panel" => page.child("under").child("panel")
@@ -38,7 +45,12 @@ impl TestPage<TabsMsg> for TabsPage {
     }
 
     fn step(_p: TabsPage, word: str, rest: str) -> Option<TabsMsg> {
-        if word == "remove" { .Some(.Remove { value: rest.clone() }) } else { .None }
+        match word {
+            "remove" => .Some(.Remove { value: rest.clone() })
+            "select" => .Some(.Select { value: rest.clone() })
+            "scroll" => .Some(.List(.To { axis: .Horizontal, offset: number(rest) }))
+            _ => .None
+        }
     }
 }
 
@@ -51,7 +63,14 @@ priv fn TabsPage.draw(p: TabsPage, mut v: ui.View<TabsMsg>) needs { Places } {
             v.row("line", ui.Box { h: .Fixed { pt: 200.0 } }) { mut v =>
                 v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
                 let list = ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }
-                if p.tabs.roving.orientation is .Vertical {
+                if p.is_narrow {
+                    v.col("sized", ui.Box { w: .Fixed { pt: 130.0 }, h: .Fixed { pt: 32.0 }, style: list.style }) { mut v =>
+                        p.list.area(mut v, ui.Box.fill(), { move e => .List(e) }) { mut v =>
+                            p.list.content(mut v) { mut v => v.row("row", ui.Box { w: .Hug, h: .Hug }) { mut v => p.draw_tabs(mut v) } }
+                        }
+                        p.tabs.list(v)
+                    }
+                } else if p.tabs.roving.orientation is .Vertical {
                     v.col("list", list) { mut v => p.draw_tabs(mut v) }
                 } else {
                     v.row("list", list) { mut v => p.draw_tabs(mut v) }
@@ -96,6 +115,8 @@ priv fn TabsPage.on(mut p: TabsPage, move msg: TabsMsg, mut cmds: ui.Cmds<TabsMs
             let change = p.tabs.check(p.items)
             p.report(change)
         }
+        .Select { value } => { let _ = p.tabs.on(.Pressed { value }, p.items, mut cmds) }
+        .List(event) => p.list.on(event, mut cmds) { move e => .List(e) }
         .Nothing => ()
     }
 }
@@ -111,11 +132,13 @@ priv fn TabsPage.snapshot(mut p: TabsPage, scene: ui.Scene<TabsMsg>) -> str need
     for item in p.items { if focused == p.part("tab:${item.value}") { focus = "tab:${item.value}" } }
     for name in ["before", "after", "inside"] { if focused == p.part(name) { focus = name.clone() } }
     if focused == p.part("panel") { focus = "panel:$selected" }
-    let list = scene.rect_of(ui.key("layers").child("page").child("line").child("list")) ?? ui.Rect.zero()
+    let line = ui.key("layers").child("page").child("line")
+    let list = scene.rect_of(if p.is_narrow { line.child("sized") } else { line.child("list") }) ?? ui.Rect.zero()
+    let offset = if !p.is_narrow { 0.0 } else if p.direction is .RightToLeft { -p.list.offset(.Horizontal) } else { p.list.offset(.Horizontal) }
     let place = p.tabs.selected_place() ?? ui.Rect.zero()
     let events = joined(p.log, "; ")
     p.log.clear()
-    "$focus | tab:$selected | panel:$selected | ${direction_word(p.tabs.direction)} | ${rect_text(ui.Rect.new(place.x - list.x, place.y - list.y, place.w, place.h))} | $events"
+    "$focus | tab:$selected | panel:$selected | ${direction_word(p.tabs.direction)} | ${rect_text(ui.Rect.new(place.x - list.x + offset, place.y - list.y, place.w, place.h))} | ${whole(offset)} | $events"
 }
 
 test "tabs do what UI SDK's do" {

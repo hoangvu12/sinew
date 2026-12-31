@@ -52,7 +52,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createSelection` | Done, with ranges and "select all" |
-| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Done. Scrolling when a drag comes near the edge, 2 |
+| `createLasso`, `createCellRange`, `cellRangeMessage`, `cellsToText`, `textToCells` | Done |
 | `byCellRange` | Left out, like `byCell` |
 
 ### Drag and drop
@@ -61,7 +61,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 |---|---|
 | `createReorder`, `createTreeReorder`, `createTransfer`, `bindDragPreview`, `subtreeEnd` | Done. What is dragged is always a copy above the page |
 | `bindDrag`, `dragThreshold` | Done, as `Drag` and `DRAG_THRESHOLD`, without `lock`: Blood can't hold the mouse in place |
-| `createAutoScroll` | Done, up and down. Blood has no part that scrolls sideways |
+| `createAutoScroll` | Done, both ways |
+| `prefersReducedMotion` | Done, as `Places.reduces_motion`. Windows says it through `sinew.windows` |
 | `reorderMessage`, `treeReorderMessage`, `transferMessage` | Done |
 | `settleDraft` | Left out. Your state changes in the same step |
 
@@ -174,7 +175,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `select` | Done |
 | `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. `createConfirm` is left out, it needs `await` |
 | `listbox`, `tree`, `timeline`, `waterfall` | Done. The component is called `ListboxRoot`, because `Listbox` is the behavior |
-| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done. In a row of tabs that is too long, scrolling to the selected one, 2 |
+| `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
 | `separator` | Left out. Draw a line and call `v.decorative()`: Blood can't tell a screen reader that it is a separator |
 | `fieldSet`, `fieldLegend`, `fieldGroup` | Left out. In Blood, `v.describe(ui.DISABLED, "")` on a container disables all that is in it, and `v.describe_label` names it |

@@ -94,6 +94,7 @@ test "a list that picks by scrolling does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("scroll_picker")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, PickerPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => PickerPage.snapshot(mut w) })
             }
         }
