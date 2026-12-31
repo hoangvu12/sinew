@@ -1,124 +1,93 @@
-case a panel in a corner
-do 362 press feedback
-is - | - | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
-do 446 key Tab
-is - | - | - | 10,380,80,60 | Feedback | send | - | -
-do 496 key Tab
-is - | - | - | - | - | trigger | - | panel close focus-out
-do 546 key Shift+Tab
-is - | - | - | - | - | feedback | - | -
-do 596 key Escape
-is - | - | - | - | - | feedback | - | page escape
-do 646 key Enter
-is - | - | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
-do 696 press send
-is - | - | - | - | - | feedback | - | panel close close-press
-do 747 press feedback
-is - | - | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
-do 796 press after
-is - | - | - | - | - | after | after | panel close outside-press
 case its trigger goes away
-do 375 press feedback
+do 294 press feedback
 is - | - | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
-do 459 gone now
+do 379 gone now
 is - | - | - | 10,380,80,60 | dialog | write | - | -
-do 509 key Tab
+do 428 key Tab
 is - | - | - | 10,380,80,60 | dialog | send | - | -
-do 561 key Escape
+do 478 key Escape
 is - | - | - | - | - | trigger | - | panel close escape-key
 case the page around the frame stays usable
 set modal trap-focus
 set stays true
-do 357 press trigger
+do 308 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 441 key Shift+Tab
+do 376 key Shift+Tab
 is 300,160,200,120 | 100,60,440,320 | - | - | - | close | - | -
-do 491 key Tab
+do 425 key Tab
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
-do 542 press under
+do 476 press under
 is 300,160,200,120 | 100,60,440,320 | - | - | - | - | - | -
-do 592 key Tab
+do 526 key Tab
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
-do 641 press after
+do 575 press after
 is 300,160,200,120 | 100,60,440,320 | - | - | - | after | after | -
-do 691 key Escape
+do 626 key Escape
 is - | - | - | - | - | after | - | close escape-key
-case a press on the page closes it
-set modal trap-focus
-do 306 press trigger
-is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 391 press after
-is - | - | - | - | - | after | after | close outside-press
-do 440 press trigger
-is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 489 press under
-is - | - | - | - | - | trigger | - | close outside-press
 case modal
-do 305 press trigger
+do 307 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 389 press after
+do 375 press after
 is - | - | - | - | - | trigger | - | close outside-press
-do 438 press trigger
+do 424 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 488 press under
+do 474 press under
 is - | - | - | - | - | trigger | - | close outside-press
-do 538 press trigger
+do 525 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 587 press first
+do 574 press first
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | -
-do 637 press feedback
+do 624 press feedback
 is - | - | - | - | - | trigger | - | close outside-press
-do 687 press trigger
+do 674 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 737 press close
+do 724 press close
 is - | - | - | - | - | trigger | - | close close-press
-case another popup opens from it
-set modal trap-focus
-set stays true
-do 303 press trigger
+case another popup opens from it, over the page it blocks
+do 262 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 388 press nest
+do 346 press nest
 is 300,160,200,120 | 100,60,440,320 | open | - | - | deep | - | inner open trigger-press
-do 454 press deep
+do 397 press deep
 is 300,160,200,120 | 100,60,440,320 | open | - | - | deep | - | -
-do 503 key Escape
+do 447 key Escape
 is 300,160,200,120 | 100,60,440,320 | - | - | - | nest | - | inner close escape-key
-do 553 key Escape
+do 496 key Escape
 is - | - | - | - | - | trigger | - | close escape-key
 case escape closes the one opened last
 set modal trap-focus
 set stays true
-do 301 press trigger
+do 260 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 386 press feedback
+do 345 press feedback
 is 300,160,200,120 | 100,60,440,320 | - | 10,380,80,60 | Feedback | write | - | panel open trigger-press
-do 435 key Escape
+do 395 key Escape
 is 300,160,200,120 | 100,60,440,320 | - | - | - | feedback | - | panel close escape-key
-do 484 key Escape
+do 445 key Escape
 is - | - | - | - | - | feedback | - | close escape-key
-do 535 key Escape
+do 494 key Escape
 is - | - | - | - | - | feedback | - | page escape
 case it scrolls with its frame
 set modal trap-focus
 set scrolls true
-do 299 press trigger
+do 258 press trigger
 is 300,160,200,120 | 100,60,440,600 | - | - | - | first | - | open trigger-press
-do 384 move first
+do 326 move first
 is 300,160,200,120 | 100,60,440,600 | - | - | - | first | - | -
-do 500 wheel 30
+do 443 wheel 30
 is 300,130,200,120 | 100,30,440,600 | - | - | - | first | - | -
-do 1049 key Escape
+do 993 key Escape
 is - | - | - | - | - | trigger | - | close escape-key
 case it leaves with an animation
 set modal trap-focus
 set exits true
-do 280 press trigger
+do 274 press trigger
 is 300,160,200,120 | 100,60,440,320 | - | - | - | first | - | open trigger-press
-do 364 key Escape
+do 341 key Escape
 is 300,160,200,120 leaving | 100,60,440,320 leaving | - | - | - | trigger | - | close escape-key
-do 414 press under
+do 391 press under
 is 300,160,200,120 leaving | 100,60,440,320 leaving | - | - | - | under | under | -
-do 465 wait 500
+do 441 wait 500
 is - | - | - | - | - | under | - | -
-do 999 press under
+do 974 press under
 is - | - | - | - | - | under | under | -

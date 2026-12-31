@@ -31,7 +31,7 @@ function Page({ modal, stays, scrolls, exits }) {
             <DialogContent data-part="popup" inline style={at([200, 100, 200, 120])}>
               <button data-part="first" style={at([10, 10, 60, 24])} />
               <Popover onOpenChange={said("inner ")}>
-                <PopoverTrigger data-part="nest" style={at([80, 10, 60, 24])}>Nest</PopoverTrigger>
+                <PopoverTrigger data-part="nest" style={at([80, 90, 60, 24])}>Nest</PopoverTrigger>
                 <PopoverContent data-part="inner"><button data-part="deep" style={at([10, 10, 60, 24])} /></PopoverContent>
               </Popover>
               <DialogClose data-part="close" style={at([10, 44, 60, 24])}>Close</DialogClose>

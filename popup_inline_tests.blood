@@ -92,7 +92,7 @@ priv fn PopupInlinePage.draw_frame(p: PopupInlinePage, mut v: ui.View<PopupInlin
         p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
             v.stack("box", ui.Box.fixed(200.0, 120.0)) { mut v =>
                 placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
-                place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+                place(mut v, "nest", "Nest", ui.Rect.new(80.0, 90.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
                 place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
             }
         }

@@ -308,10 +308,16 @@ fn search_page(name: str, s: search.State, mut v: ui.View<search.Msg>) needs { s
 
 fn popups_page(name: str, s: popups.State, mut v: ui.View<popups.Msg>) needs { sinew.Places } {
     match name {
-        "Popover" => look.example(mut v, "Open it, then open the one inside") { mut v => popups.share(s, mut v) }
+        "Popover" => {
+            look.example(mut v, "Open it, then open the one inside") { mut v => popups.share(s, mut v) }
+            look.example(mut v, "A panel that belongs to a corner of the page") { mut v => popups.feedback(s, mut v) }
+        }
         "Tooltip" => look.example(mut v, "Rest on one, then move to the next") { mut v => popups.tools(s, mut v) }
         "HoverCard" => look.example(mut v, "Rest on the name") { mut v => popups.author(s, mut v) }
-        "Dialog" => look.example(mut v, "Change the name, then press Escape") { mut v => popups.rename(s, mut v) }
+        "Dialog" => {
+            look.example(mut v, "Change the name, then press Escape") { mut v => popups.rename(s, mut v) }
+            look.example(mut v, "Inside a frame. While it is open, the rest of the page still works") { mut v => popups.draft(s, mut v) }
+        }
         _ => look.example(mut v, "A press beside it doesn't close it") { mut v => popups.remove(s, mut v) }
     }
 }
