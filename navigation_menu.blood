@@ -159,7 +159,6 @@ pub fn NavigationMenu.apply<Msg>(mut n: NavigationMenu, move change: NavigationM
     n.previous = if now is .Some(_) { before.clone() } else { .None }
     n.is_warm = now is .None
     if n.is_warm { cmds.after(std.time.millis(WARM_MS), wrap(.Cooled { turn: n.turn })) }
-    if before is .None { n.leaving = [] }
     if now is .None && is_in_list && trigger is .Some(id) { popup_focus(mut cmds, id) }
     if now is .Some(value) && before is .Some(left) {
         let row = n.row()
@@ -225,14 +224,11 @@ pub fn NavigationMenu.trigger<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value
     v.describe(if n.open_item() == .Some(value.clone()) { ui.EXPANDED } else { 0u8 }, "")
     v.on_click(wrap(.Activated { value: value.clone() }))
     let is_right_to_left = v.rtl()
-    let is_open = n.popup.is_open()
-    let is_over = n.over == .Some(value.clone())
     let is_vertical = n.orientation is .Vertical
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Down { button: .Left, .. } | .Key { key: .Enter | .Space, .. } | .Leave => true
+            .Down { button: .Left, .. } | .Key { key: .Enter | .Space, .. } | .Move | .Leave => true
             .Key { key, .. } => !input.mods.shift && !has_command_key(input.mods) && is_enter_key(key, is_vertical, is_right_to_left)
-            .Move => is_open || !is_over
             _ => false
         }
         if is_ours { .Send(wrap(.Trigger { value: value.clone(), input, is_right_to_left })) } else { .Pass }

@@ -60,7 +60,7 @@ priv fn NavigationPage.open(settings: Settings) -> NavigationPage {
     outer.popup.opens_on_hover = settings.text("openOnHover") != "false"
     outer.closes_on_link = settings.text("closeOnSelect") != "false"
     if settings.is_on("current") { outer.current = .Some("docs") }
-    if settings.is_on("slides") { outer.popup.exit = std.time.millis(200) }
+    if settings.is_on("slides") { outer.popup.exit = std.time.millis(300) }
     NavigationPage {
         outer, inner, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
         is_tall: settings.is_on("tall"), has_inner: settings.is_on("nested"), follows_pointer: settings.is_on("follow")
@@ -168,8 +168,8 @@ priv fn NavigationPage.draw_panel(p: NavigationPage, mut v: ui.View<NavigationMs
     }
 }
 
-priv fn navigation_said(name: str, before: Option<str>, now: Option<str>, reason: Reason) -> str {
-    if now == before { "" } else { "$name${now ?? "-"} ${reason_word(reason)}" }
+priv fn navigation_said(name: str, before: Option<str>, now: Option<str>, reason: Reason, by: str = "") -> str {
+    if now == before { "" } else { "$name${now ?? "-"} ${reason_word(reason)}$by" }
 }
 
 priv fn NavigationPage.on(mut p: NavigationPage, move msg: NavigationMsg, mut cmds: ui.Cmds<NavigationMsg>) needs { Places } {
@@ -177,7 +177,7 @@ priv fn NavigationPage.on(mut p: NavigationPage, move msg: NavigationMsg, mut cm
     match move msg {
         .Outer(event) => {
             let change = p.outer.on(move event, mut cmds) { move event => .Outer(event) }
-            p.log.push(navigation_said("", before, p.outer.open_item(), change.popup.reason))
+            p.log.push(navigation_said("", before, p.outer.open_item(), change.popup.reason, " ${source_word(change.popup.source)}"))
         }
         .Inner(event) => {
             let inner_before = p.inner.open_item()
@@ -185,17 +185,17 @@ priv fn NavigationPage.on(mut p: NavigationPage, move msg: NavigationMsg, mut cm
             p.log.push(navigation_said("inner ", inner_before, p.inner.open_item(), change.popup.reason))
             if change.link is .Some(_) && !change.opens_elsewhere {
                 p.outer.shut(mut cmds, .LinkPress) { move event => .Outer(event) }
-                p.log.push(navigation_said("", before, p.outer.open_item(), .LinkPress))
+                p.log.push(navigation_said("", before, p.outer.open_item(), .LinkPress, " mouse"))
             }
         }
         .Field(event) => { let _ = p.field.on(move event, mut cmds) { move event => .Field(event) } }
         .Open { value } => {
             p.outer.open(value, mut cmds) { move event => .Outer(event) }
-            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative))
+            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative, " programmatic"))
         }
         .Shut => {
             p.outer.shut(mut cmds) { move event => .Outer(event) }
-            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative))
+            p.log.push(navigation_said("", before, p.outer.open_item(), .Imperative, " programmatic"))
         }
         .Focus { value } => p.outer.focus(if value.is_empty() { .None } else { .Some(value) }, mut cmds)
         .Nothing => ()
