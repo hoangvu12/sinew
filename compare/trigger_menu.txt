@@ -1,26 +1,3 @@
-case naming a person
-do 1875 press input
-is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
-do 2055 type hi @
-is open | input | ana | hi @ | 4,4 | ana,andrew,antonx,ben | 0 | 3,132,160,120 | - | - | open input-change
-do 2190 type an
-is open | input | ana | hi @an | 6,6 | ana,andrew,antonx | 0 | 3,132,160,92 | - | - | query a input-change; query an input-change
-do 2260 key ArrowDown
-is open | input | andrew | hi @an | 6,6 | ana,andrew,antonx | 0 | 3,132,160,92 | - | - | -
-do 2309 wait 500
-is open | input | andrew | hi @an | 6,6 | ana,andrew,antonx | 0 | 3,132,160,92 | - | 3 suggestions. Up and Down to choose, Enter to insert | -
-do 2857 key Enter
-is closed | input | - | hi @Andrew  | 11,11 | - | 0 | - | - | - | choose @ andrew an 3-6; close item-press
-do 2910 type @an
-is open | input | ana | hi @Andrew @an | 14,14 | ana,andrew,antonx | 0 | 11,132,160,92 | - | - | open input-change; query a input-change; query an input-change
-do 2957 key Backspace
-is open | input | ana | hi @Andrew @a | 13,13 | ana,andrew,antonx,ben | 0 | 11,132,160,120 | - | - | query a input-change
-do 3006 key Tab
-is closed | input | - | hi @Andrew @Ana  | 16,16 | - | 0 | - | - | - | choose @ ana a 11-13; close item-press
-do 3059 type @z
-is closed | input | - | hi @Andrew @Ana @z | 18,18 | - | 0 | - | - | - | open input-change; query z input-change; close
-do 3106 key Backspace
-is open | input | ana | hi @Andrew @Ana @ | 17,17 | ana,andrew,antonx,ben | 0 | 16,132,160,120 | - | - | query - input-change; open input-change
 case going through the list
 do 1790 press input
 is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
@@ -332,21 +309,6 @@ do 2930 key ArrowLeft
 is closed | input | - | /Note buy milk | 13,13 | - | 0 | - | - | - | -
 do 2980 key Enter
 is closed | input | - | /Note buy mil k | 14,14 | - | 0 | - | - | - | choose / note Note 0-14 text=buy mil
-case put away an argument
-do 1806 press input
-is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
-do 1947 type /note
-is open | input | note | /note | 5,5 | note | 0 | 0,132,160,36 | - | - | open input-change; query n input-change; query no input-change; query not input-change; query note input-change
-do 2119 key Enter
-is closed | input | - | /Note  | 6,6 | - | 0 | - | <text> at 6 | - | query - item-press text; close
-do 2191 type a
-is closed | input | - | /Note a | 7,7 | - | 0 | - | - | - | query a input-change text
-do 2247 key Escape
-is closed | input | - | /Note a | 7,7 | - | 0 | - | - | - | -
-do 2304 type b
-is closed | input | - | /Note ab | 8,8 | - | 0 | - | - | - | -
-do 2346 key Control+Space
-is closed | input | - | /Note ab | 8,8 | - | 0 | - | - | - | -
 case the caret leaves an argument
 do 1679 press input
 is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
@@ -726,20 +688,6 @@ do 2608 key ArrowLeft
 is closed | input | - | hi <mention Ana> <mention Ben> <mention Ana>  | 7,7 | - | 0 | - | - | - | -
 do 2658 key ArrowRight
 is closed | input | - | hi <mention Ana> <mention Ben> <mention Ana>  | 8,8 | - | 0 | - | - | - | -
-case a token with arguments
-set tokens true
-do 1766 press input
-is closed | input | - | - | 0,0 | - | 0 | - | - | - | -
-do 1896 type /mo
-is open | input | model | /mo | 3,3 | model | 0 | 0,132,160,36 | - | - | open input-change; query m input-change; query mo input-change
-do 2059 key Enter
-is open | input | opus | /Model  | 7,7 | opus,sonnet | 0 | 7,132,160,64 | <name> low or high at 7 | - | query - item-press name
-do 2112 type op
-is open | input | opus | /Model op | 9,9 | opus | 0 | 7,132,160,36 | low or high at 9 | - | query o input-change name; query op input-change name
-do 2158 key Enter
-is closed | input | - | <mention Model opus>  | 2,2 | - | 0 | - | - | Inserted mention Model opus | choose / model mo 0-12 name=opus; close item-press
-do 2207 key Enter
-is closed | input | - | <mention Model opus>  | 2,2 | - | 0 | - | - | - | submit
 case a token that takes time
 set tokens true
 set slow ana

@@ -215,7 +215,7 @@ fn draw_palette(s: State, mut v: ui.View<Msg>, commands: [sinew.Item]) needs { s
                     s.palette.item(mut v, commands, commands[at], row, { move e => .Palette(e) }) { mut v =>
                         label(mut v, commands[at])
                         v.space()
-                        words(mut v, "keys", commands[at].shortcut, FAINT)
+                        words(mut v, "keys", if commands[at].shortcut.is_empty() { "" } else { sinew.format_shortcut(commands[at].shortcut) }, FAINT)
                     }
                 }
             }

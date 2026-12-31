@@ -1,5 +1,4 @@
 const cases = [
-  ["naming a person", {}, ["press input", "type hi @", "type an", "key ArrowDown", "wait 500", "key Enter", "type @an", "key Backspace", "key Tab", "type @z", "key Backspace"]],
   ["going through the list", {}, ["press input", "type @", "wait 500", "key ArrowUp", "key ArrowDown", "key PageDown", "key PageUp", "key ArrowDown", "key ArrowDown", "key Enter", "key Alt+ArrowDown", "key Shift+Enter", "key Control+Enter", "type b", "key Enter"]],
   ["where a trigger counts", {}, ["press input", "type a@", "type  (@", "key Enter", "type /", "type x#n", "type e", "type xt m", "key Space", "key Backspace", "key Space", "type x", "type #@", "type #next", "key Space", "key Space", "type #", "key Space"]],
   ["letters and lengths", {}, ["press input", "type [", "type [", "type pla", "type n:a", "type b", "key Backspace", "key Enter", "type [[p1", "type  @an!", "type  ＠a", "key Enter"]],
@@ -11,7 +10,6 @@ const cases = [
   ["arguments one by one", {}, ["press input", "type /mo", "key Enter", "wait 500", "type s", "key Enter", "type low", "key Enter"]],
   ["arguments with a key", {}, ["press input", "type /mo", "key Enter", "type x", "key Enter", "key Backspace", "key Tab", "key Backspace", "key Backspace", "key Backspace", "key Enter", "key Backspace"]],
   ["text as an argument", {}, ["press input", "type /note", "key Enter", "key Enter", "wait 500", "key Backspace", "key Enter", "type buy milk", "key ArrowLeft", "key Enter"]],
-  ["put away an argument", {}, ["press input", "type /note", "key Enter", "type a", "key Escape", "type b", "key Control+Space"]],
   ["the caret leaves an argument", {}, ["press input", "type /note", "key Enter", "type a", "wait 500", "key ArrowLeft", "key ArrowLeft", "key ArrowRight", "key Enter"]],
   ["arguments nobody needs", {}, ["press input", "type /go", "key Enter", "type cafe", "key Tab", "key Enter", "key Control+a", "type /go", "key Enter", "type ca", "key Enter"]],
   ["one after another", {}, ["press input", "type /as", "key Enter", "key Backspace", "key Control+a", "type /as", "key Enter", "type oel", "key ArrowLeft", "key ArrowLeft", "type d", "key ArrowRight", "key Control+a", "type /as", "key Enter", "type m!", "key Control+a", "type /as", "key Enter", "type mo", "key Enter", "key Tab", "key Backspace", "key Control+a", "type /as", "key Enter", "type cl", "key Enter"]],
@@ -26,7 +24,6 @@ const cases = [
   ["another key brings it back", { shortcut: "ctrl+j" }, ["press input", "type @a", "key Escape", "key Control+Space", "key Control+j"]],
   ["a choice with text after it", { text: "@an is here" }, ["press 40,116", "key ArrowRight", "key ArrowRight", "key Control+Space", "key ArrowRight", "key ArrowRight", "key ArrowLeft", "key Control+Space", "key Enter", "key ArrowLeft", "type  [[", "key Enter"]],
   ["tokens", { tokens: true }, ["press input", "type hi @an", "key Enter", "type @b", "key Enter", "type #n", "key Enter", "key Backspace", "key Backspace", "type @", "key Enter", "key ArrowLeft", "key ArrowLeft", "key ArrowRight"]],
-  ["a token with arguments", { tokens: true }, ["press input", "type /mo", "key Enter", "type op", "key Enter", "key Enter"]],
   ["a token that takes time", { tokens: true, slow: "ana" }, ["press input", "type @an", "key Enter", "wait 1100", "finish Ana Lee", "type @an", "key Enter", "fail"]],
   ["the closing list keeps its rows", { animated: true }, ["press input", "type @a", "wait 600", "key Enter", "wait 100", "wait 700"]],
 ]

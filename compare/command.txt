@@ -1,394 +1,398 @@
 case the best match runs
-do 590 key Tab
+do 689 key Tab
 is open | - | before | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 703 key Tab
+do 753 key Tab
 is open | - | field | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 764 key Tab
+do 807 key Tab
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 824 type gp
+do 857 type gp
 is open | - | input | push | gp | push,pull,graph | 0 | - | query g input-change; query gp input-change
-do 891 key ArrowDown
+do 907 key ArrowDown
 is open | - | input | pull | gp | push,pull,graph | 0 | - | -
-do 939 key Enter
+do 957 key Enter
 is open | - | input | pull | gp | push,pull,graph | 0 | - | run pull
-do 989 key Escape
+do 1006 key Escape
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | query - escape-key
-do 1041 type set
+do 1058 type set
 is open | - | input | settings | set | settings,set | 0 | - | query s input-change; query se input-change; query set input-change
-do 1089 key Enter
+do 1106 key Enter
 is open | - | input | settings | set | settings,set | 0 | - | run settings
-do 1139 type x
+do 1157 type x
 is open | - | input | - | setx | - | 0 | - | query setx input-change
-do 1189 key Enter
+do 1206 key Enter
 is open | - | input | - | setx | - | 0 | - | -
-do 1239 key Escape
+do 1257 key Escape
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | query - escape-key
-do 1290 type tree
+do 1308 type tree
 is open | - | input | graph | tree | graph | 0 | - | query t input-change; query tr input-change; query tre input-change; query tree input-change
-do 1339 key Tab
+do 1356 key Tab
 is open | - | after | graph | tree | graph | 0 | - | -
-do 1388 key Shift+Tab
+do 1406 key Shift+Tab
 is open | - | input | graph | tree | graph | 0 | - | -
-do 1440 type s
+do 1459 type s
 is open | - | input | settings | s | stashx,settings,set,push | 0 | - | query s input-change
 case arrows and the pointer
 set loads true
-do 641 press input
+do 611 press input
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 773 move item:set
+do 760 move item:set
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | load
-do 888 key ArrowDown
+do 867 key ArrowDown
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 936 key ArrowDown
+do 918 key ArrowDown
 is open | - | input | pull | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 986 key ArrowDown
+do 967 key ArrowDown
 is open | - | input | graph | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1036 key PageDown
+do 1017 key PageDown
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1085 key PageUp
+do 1066 key PageUp
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1135 key ArrowUp
+do 1117 key ArrowUp
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1186 key Home
+do 1167 key Home
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1235 move item:stash
+do 1216 move item:stash
 is open | - | input | graph | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1352 move item:settings
+do 1334 move item:settings
 is open | - | input | settings | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1470 press item:stash
+do 1450 press item:stash
 is open | - | input | settings | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1520 press item:pull
+do 1501 press item:pull
 is open | - | input | pull | - | push,pull,stashx,graph,settings,set | 0 | - | run pull
-do 1570 move item:pull
+do 1551 move item:pull
 is open | - | input | pull | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1685 down
+do 1668 down
 is open | - | input | pull | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1735 move item:set
+do 1716 move item:set
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1853 up
+do 1835 up
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1903 activate item:set
+do 1884 activate item:set
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | run set
 case best matches first, group by group
 set items groups
 set recent zoom,theme
-do 584 press input
+do 714 press input
 is open | - | input | zoom | - | zoom,theme | 0 | - | -
-do 769 type o
+do 821 type o
 is open | - | input | inbox | o | heading:Go to,inbox,home,heading:Look,zoom | 0 | - | query o input-change
-do 843 type p
+do 889 type p
 is open | - | input | inbox | op | heading:Go to,inbox | 0 | - | query op input-change
-do 901 key Backspace
+do 932 key Backspace
 is open | - | input | inbox | o | heading:Go to,inbox,home,heading:Look,zoom | 0 | - | query o input-change
-do 950 key Backspace
+do 982 key Backspace
 is open | - | input | zoom | - | zoom,theme | 0 | - | query - input-change
-do 1000 key ArrowDown
+do 1032 key ArrowDown
 is open | - | input | theme | - | zoom,theme | 0 | - | -
-do 1050 key Enter
+do 1083 key Enter
 is open | - | input | light | - | light,dark,more | 0 | - | pages theme item-press
 case pages
 set items groups
-do 478 press input
+do 613 press input
 is open | - | input | home | - | heading:Go to,home,inbox,heading:Look,theme,zoom | 0 | - | -
-do 661 type them
+do 697 type them
 is open | - | input | theme | them | heading:Look,theme | 0 | - | query t input-change; query th input-change; query the input-change; query them input-change
-do 731 key Enter
+do 763 key Enter
 is open | - | input | light | - | light,dark,more | 0 | - | pages theme item-press; query - item-press
-do 785 type mo
+do 817 type mo
 is open | - | input | more | mo | more | 0 | - | query m input-change; query mo input-change
-do 829 key Enter
+do 864 key Enter
 is open | - | input | dim | - | dim | 0 | - | pages theme/more item-press; query - item-press
-do 878 key Backspace
+do 913 key Backspace
 is open | - | input | more | mo | more | 0 | - | pages theme back; query mo back
-do 928 wait 600
+do 964 wait 600
 is open | - | input | more | mo | more | 0 | 1 result | -
-do 1564 key Escape
+do 1598 key Escape
 is open | - | input | light | - | light,dark,more | 0 | - | query - escape-key
-do 1613 key Escape
+do 1646 key Escape
 is open | - | input | theme | them | heading:Look,theme | 0 | - | pages - escape-key; query them escape-key
-do 1662 key ArrowDown
+do 1697 key ArrowDown
 is open | - | input | theme | them | heading:Look,theme | 0 | - | -
-do 1713 key Enter
+do 1748 key Enter
 is open | - | input | light | - | light,dark,more | 0 | - | pages theme item-press; query - item-press
-do 1761 key Escape
+do 1798 key Escape
 is open | - | input | theme | them | heading:Look,theme | 0 | - | pages - escape-key; query them escape-key
-do 1812 key Escape
+do 1849 key Escape
 is open | - | input | home | - | heading:Go to,home,inbox,heading:Look,theme,zoom | 0 | - | query - escape-key
-do 1863 key Backspace
+do 1897 key Backspace
 is open | - | input | home | - | heading:Go to,home,inbox,heading:Look,theme,zoom | 0 | - | -
 case a page at first
 set items groups
 set start theme
-do 562 press input
+do 465 press input
 is open | - | input | light | - | light,dark,more | 0 | - | -
-do 666 key ArrowDown
+do 659 key ArrowDown
 is open | - | input | dark | - | light,dark,more | 0 | - | -
-do 729 press item:more
+do 712 press item:more
 is open | - | input | dim | - | dim | 0 | - | pages theme/more item-press
-do 795 key Backspace
+do 780 key Backspace
 is open | - | input | light | - | light,dark,more | 0 | - | pages theme back
-do 845 type m
+do 831 type m
 is open | - | input | more | m | more | 0 | - | query m input-change
-do 893 key Backspace
+do 878 key Backspace
 is open | - | input | light | - | light,dark,more | 0 | - | query - input-change
-do 943 key Backspace
+do 929 key Backspace
 is open | - | input | home | - | heading:Go to,home,inbox,heading:Look,theme,zoom | 0 | - | pages - back
 case a page the app refuses
 set items groups
 set refuse theme
-do 585 press input
+do 459 press input
 is open | - | input | home | - | heading:Go to,home,inbox,heading:Look,theme,zoom | 0 | - | -
-do 669 type them
+do 663 type them
 is open | - | input | theme | them | heading:Look,theme | 0 | - | query t input-change; query th input-change; query the input-change; query them input-change
-do 742 key Enter
+do 743 key Enter
 is open | - | input | theme | them | heading:Look,theme | 0 | - | pages theme item-press
 case commands that take time
 set slow push,set
-do 536 press input
+do 555 press input
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 662 key Enter
+do 667 key Enter
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set | 0 | - | run push
-do 725 key Enter
+do 727 key Enter
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set | 0 | - | -
-do 774 wait 600
+do 776 wait 600
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set | 0 | - | -
-do 1407 finish push
+do 1409 finish push
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1456 press item:push
+do 1459 press item:push
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set | 0 | - | run push
-do 1507 wait 600
+do 1508 wait 600
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set | 0 | - | -
-do 2157 key ArrowDown
+do 2142 key ArrowDown
 is open | - | input | pull | - | push…,pull,stashx,graph,settings,set | 0 | - | -
-do 2207 key Enter
+do 2192 key Enter
 is open | - | input | pull | - | push…,pull,stashx,graph,settings,set | 0 | - | run pull
-do 2256 press item:set
+do 2243 press item:set
 is open | - | input | set | - | push…,pull,stashx,graph,settings,set… | 0 | - | run set
-do 2307 press item:push
+do 2309 press item:push
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set… | 0 | - | -
-do 2374 wait 600
+do 2377 wait 600
 is open | - | input | push | - | push…,pull,stashx,graph,settings,set… | 0 | Loading | -
-do 3008 finish push
+do 3009 finish push
 is open | - | input | push | - | push,pull,stashx,graph,settings,set… | 0 | - | -
-do 3057 fail set
+do 3060 fail set
 is open | - | input | push | - | push,pull,stashx,graph,settings,set! | 0 | - | -
-do 3107 press item:set
+do 3110 press item:set
 is open | - | input | set | - | push,pull,stashx,graph,settings,set… | 0 | - | run set
-do 3157 finish set
+do 3175 finish set
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 3206 wait 1100
+do 3226 wait 1100
 is open | - | input | set | - | push,pull,stashx,graph,settings,set | 0 | - | -
 case nothing highlighted
 set auto off
-do 533 press input
+do 459 press input
 is open | - | input | - | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 657 key Enter
+do 664 key Enter
 is open | - | input | - | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 729 type gi
+do 728 type gi
 is open | - | input | - | gi | push,pull | 0 | - | query g input-change; query gi input-change
-do 788 key Enter
+do 793 key Enter
 is open | - | input | - | gi | push,pull | 0 | - | -
-do 837 key ArrowDown
+do 838 key ArrowDown
 is open | - | input | push | gi | push,pull | 0 | - | -
-do 888 type t
+do 890 type t
 is open | - | input | push | git | push,pull | 0 | - | query git input-change
-do 938 type z
+do 940 type z
 is open | - | input | - | gitz | - | 0 | - | query gitz input-change
-do 987 key Backspace
+do 989 key Backspace
 is open | - | input | - | git | push,pull | 0 | - | query git input-change
 case the next page
 set items rows
 set loads true
 set loop false
-do 615 press input
+do 635 press input
 is open | - | input | row0 | - | 30 | 0 | - | -
-do 700 key PageDown
+do 722 key PageDown
 is open | - | input | row10 | - | 30 | 116 | - | -
-do 749 key PageDown
+do 770 key PageDown
 is open | - | input | row20 | - | 30 | 396 | - | -
-do 799 key PageDown
+do 820 key PageDown
 is open | - | input | row29 | - | 30 | 648 | - | load
-do 850 status error
+do 870 status error
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 900 key Shift+ArrowLeft
+do 919 key Shift+ArrowLeft
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 950 key ArrowDown
+do 969 key ArrowDown
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 1000 status idle
+do 1018 status idle
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 1049 move 80,150
+do 1069 move 80,150
 is open | - | input | row25 | - | 30 | 648 | - | -
-do 1166 down
+do 1187 down
 is open | - | input | row25 | - | 30 | 648 | - | -
-do 1216 move 80,110
+do 1236 move 80,110
 is open | - | input | row23 | - | 30 | 648 | - | -
-do 1332 move 80,75
+do 1352 move 80,75
 is open | - | input | row23 | - | 30 | 648 | - | -
-do 1450 up
+do 1468 up
 is open | - | input | row23 | - | 30 | 648 | - | -
-do 1501 move 80,250
+do 1520 move 80,250
 is open | - | input | row28 | - | 30 | 648 | - | -
-do 1616 wheel -3000
+do 1635 wheel -3000
 is open | - | input | row28 | - | 30 | 0 | - | -
-do 2167 wheel 3000
+do 2186 wheel 3000
 is open | - | input | row28 | - | 30 | 648 | - | -
-do 2737 type r
+do 2756 type r
 is open | - | input | row0 | r | 30 | 0 | - | query r input-change
-do 2784 wheel 3000
+do 2803 wheel 3000
 is open | - | input | row0 | r | 30 | 648 | Loading | load
-do 3334 status idle
+do 3354 status idle
 is open | - | input | row0 | r | 30 | 648 | - | -
-do 3387 type o
+do 3407 type o
 is open | - | input | row0 | ro | 30 | 648 | - | query ro input-change
-do 3435 key Backspace
+do 3454 key Backspace
 is open | - | input | row0 | r | 30 | 648 | - | query r input-change
-do 3484 key ArrowDown
+do 3504 key ArrowDown
 is open | - | input | row1 | r | 30 | 28 | - | -
-do 3534 wheel 3000
+do 3553 wheel 3000
 is open | - | input | row1 | r | 30 | 648 | Loading | load
-do 4086 type o
+do 4104 status idle
+is open | - | input | row1 | r | 30 | 648 | - | -
+do 4156 type o
 is open | - | input | row0 | ro | 30 | 0 | - | query ro input-change
-do 4135 wheel 3000
-is open | - | input | row0 | ro | 30 | 648 | Loading | -
-do 4686 type w1
-is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | query row input-change; query row1 input-change
-do 4734 status error
+do 4203 wheel 3000
+is open | - | input | row0 | ro | 30 | 648 | Loading | load
+do 4754 status idle
+is open | - | input | row0 | ro | 30 | 648 | - | -
+do 4805 type w1
+is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | query row input-change; query row1 input-change; load
+do 4853 status error
 is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | -
-do 4784 key ArrowLeft
+do 4904 key ArrowLeft
 is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | -
-do 4834 status idle
+do 4953 status idle
 is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | -
-do 4884 key End
+do 5003 key End
 is open | - | input | row1 | row1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | -
-do 4934 key Backspace
+do 5053 key Backspace
 is open | - | input | row0 | row | 30 | 0 | - | query row input-change
-do 4984 wheel 3000
+do 5104 wheel 3000
 is open | - | input | row0 | row | 30 | 648 | Loading | load
-do 5535 status idle
+do 5653 status idle
 is open | - | input | row0 | row | 30 | 648 | - | -
-do 5587 type 0
+do 5706 type 0
 is open | - | input | row0 | row0 | row0,row10,row20 | 0 | - | query row0 input-change; load
-do 5637 type 9
+do 5756 type 9
 is open | - | input | - | row09 | - | 0 | - | query row09 input-change
 case what is said
-do 464 press input
+do 631 press input
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 645 type gi
+do 722 type gi
 is open | - | input | push | gi | push,pull | 0 | - | query g input-change; query gi input-change
-do 716 wait 600
+do 784 wait 600
 is open | - | input | push | gi | push,pull | 0 | 2 results | -
-do 1349 type x
+do 1416 type x
 is open | - | input | - | gix | - | 0 | - | query gix input-change
-do 1397 wait 600
+do 1465 wait 600
 is open | - | input | - | gix | - | 0 | No results | -
-do 2031 status loading
+do 2100 status loading
 is open | - | input | - | gix | - | 0 | - | -
-do 2084 type y
+do 2152 type y
 is open | - | input | - | gixy | - | 0 | - | query gixy input-change
-do 2131 wait 600
+do 2200 wait 600
 is open | - | input | - | gixy | - | 0 | Loading | -
-do 2763 wait 600
+do 2832 wait 600
 is open | - | input | - | gixy | - | 0 | - | -
-do 3397 status idle
+do 3466 status idle
 is open | - | input | - | gixy | - | 0 | - | -
-do 3447 wait 600
+do 3516 wait 600
 is open | - | input | - | gixy | - | 0 | No results | -
-do 4080 key Escape
+do 4150 key Escape
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | query - escape-key
-do 4131 wait 600
+do 4200 wait 600
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
 case a shortcut of a command
-do 547 key Control+p
+do 647 key Control+p
 is open | - | - | push | - | push,pull,stashx,graph,settings,set | 0 | - | run push
-do 635 press field
+do 697 press field
 is open | - | field | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 715 key Control+p
+do 764 key Control+p
 is open | - | field | push | - | push,pull,stashx,graph,settings,set | 0 | - | run push
-do 763 press input
+do 814 press input
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 813 type st
+do 865 type st
 is open | - | input | settings | st | stashx,settings,set | 0 | - | query s input-change; query st input-change
-do 877 key Control+p
+do 930 key Control+p
 is open | - | input | settings | st | stashx,settings,set | 0 | - | run push
-do 928 key Control+s
+do 980 key Control+s
 is open | - | input | settings | st | stashx,settings,set | 0 | - | -
-do 977 key Control+Enter
+do 1030 key Control+Enter
 is open | - | input | settings | st | stashx,settings,set | 0 | - | run graph
-do 1027 key Alt+Enter
+do 1079 key Alt+Enter
 is open | - | input | settings | st | stashx,settings,set | 0 | - | run settings
 case in a dialog
 set inDialog true
-do 626 press before
+do 610 press before
 is closed | - | before | - | - | - | 0 | - | -
-do 715 key Control+p
+do 713 key Control+p
 is closed | - | before | - | - | - | 0 | - | -
-do 761 key Control+k
+do 763 key Control+k
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open shortcut
-do 828 type pu
+do 829 type pu
 is open | - | input | push | pu | push,pull | 0 | - | query p input-change; query pu input-change
-do 893 key ArrowDown
+do 895 key ArrowDown
 is open | - | input | pull | pu | push,pull | 0 | - | -
-do 943 key Control+p
+do 945 key Control+p
 is closed | - | before | - | - | - | 0 | - | run push
-do 993 key Control+k
+do 994 key Control+k
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open shortcut
-do 1042 key Escape
+do 1044 key Escape
 is closed | - | before | - | - | - | 0 | - | close escape-key
-do 1093 key Escape
+do 1094 key Escape
 is closed | - | before | - | - | - | 0 | - | -
-do 1143 key Control+k
+do 1144 key Control+k
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open shortcut
-do 1194 key Control+k
+do 1195 key Control+k
 is closed | - | before | - | - | - | 0 | - | close shortcut
-do 1243 press trigger
+do 1244 press trigger
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open trigger-press
-do 1294 key Tab
+do 1295 key Tab
 is open | - | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | -
-do 1343 key Enter
+do 1345 key Enter
 is closed | - | trigger | - | - | - | 0 | - | run push
 case opened while typing
 set inDialog true
 set items rows
-do 541 press field
+do 621 press field
 is closed | - | field | - | - | - | 0 | - | -
-do 651 type a
+do 711 type a
 is closed | - | field | - | - | - | 0 | - | -
-do 710 key Control+k
+do 757 key Control+k
 is open | - | input | row0 | - | 30 | 0 | - | open shortcut
-do 788 key ArrowUp
+do 821 key ArrowUp
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 841 type 1
+do 872 type 1
 is open | - | input | row1 | 1 | row1,row10,row11,row12,row13,row14,row15,row16,row17,row18,row19,row21 | 0 | - | query 1 input-change
-do 889 key Escape
+do 921 key Escape
 is open | - | input | row0 | - | 30 | 0 | - | query - escape-key
-do 939 key Escape
+do 971 key Escape
 is closed | - | field | - | - | - | 0 | - | close escape-key
-do 991 type b
+do 1026 type b
 is closed | - | field | - | - | - | 0 | - | -
-do 1039 key Control+k
+do 1071 key Control+k
 is open | - | input | row0 | - | 30 | 0 | - | open shortcut
-do 1089 key ArrowUp
+do 1121 key ArrowUp
 is open | - | input | row29 | - | 30 | 648 | - | -
-do 1139 key Escape
+do 1172 key Escape
 is closed | - | field | - | - | - | 0 | - | close escape-key
-do 1189 key Control+k
+do 1221 key Control+k
 is open | - | input | row0 | - | 30 | 0 | - | open shortcut
 case opened while an empty dropdown is open
 set inDialog true
 set soldOut true
-do 602 press food
+do 636 press food
 is closed | food | foods | - | - | - | 0 | - | food open
-do 708 key Control+k
+do 718 key Control+k
 is open | food | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open shortcut
 case opened while a dropdown is open
 set inDialog true
-do 617 press food
+do 614 press food
 is closed | food | one | - | - | - | 0 | - | food open
-do 718 key ArrowDown
+do 716 key ArrowDown
 is closed | food | two | - | - | - | 0 | - | -
-do 769 key Control+k
+do 766 key Control+k
 is open | food | input | push | - | push,pull,stashx,graph,settings,set | 0 | - | open shortcut
-do 836 type set
+do 833 type set
 is open | food | input | settings | set | settings,set | 0 | - | query s input-change; query se input-change; query set input-change
-do 901 key ArrowDown
+do 898 key ArrowDown
 is open | food | input | set | set | settings,set | 0 | - | -
