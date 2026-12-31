@@ -1,0 +1,258 @@
+case choosing one
+do 344 press trigger
+is - | trigger | -,- | opens for one any | -
+do 430 chooses a.png
+is - | trigger | -,- | - | -
+do 478 key Enter
+is a.png | trigger | -,- | opens for one any; picker programmatic +a.png | 1 file accepted.
+do 528 chooses b.pdf
+is a.png | trigger | -,- | - | -
+do 578 press trigger
+is b.pdf | trigger | -,- | opens for one any; picker programmatic +b.pdf -a.png | 1 file accepted.
+do 628 chooses c.txt,d.txt
+is b.pdf | trigger | -,- | - | -
+do 678 open
+is c.txt | trigger | -,- | opens for one any; picker programmatic +c.txt -b.pdf; no d.txt too-many-files | 1 file accepted. 1 file rejected.
+case choosing several
+set multiple true
+set accept image/*, .Pdf
+do 319 chooses a.png,b.txt,C.PDF,d.jpg
+is - | - | -,- | - | -
+do 359 press trigger
+is a.png,C.PDF,d.jpg | trigger | -,- | opens for many image/*,.pdf; picker programmatic +a.png +C.PDF +d.jpg; no b.txt file-type | 3 files accepted. 1 file rejected.
+do 461 press trigger
+is a.png,C.PDF,d.jpg,a.png,C.PDF,d.jpg | trigger | -,- | opens for many image/*,.pdf; picker programmatic +a.png +C.PDF +d.jpg; no b.txt file-type | 3 files accepted. 1 file rejected.
+case choosing a folder
+set directory true
+do 378 chooses a.png,b.pdf
+is - | - | -,- | - | -
+do 427 press trigger
+is a.png,b.pdf | trigger | -,- | opens a folder any; picker programmatic +a.png +b.pdf | 2 files accepted.
+case the limits
+set multiple true
+set accept .png
+set minSize 5
+set maxSize 20
+set maxFiles 2
+do 339 drag zone a.png,b.txt
+is - | - | reject,- | - | -
+do 398 drag zone b.txt
+is - | - | reject,- | - | -
+do 439 drag zone a.png,b.png,c.png
+is - | - | reject,- | - | -
+do 488 leave
+is - | - | -,- | - | -
+do 539 drag zone a.png
+is - | - | accept,- | - | -
+do 588 drop
+is a.png | - | -,- | drop programmatic +a.png | 1 file accepted.
+do 638 drag zone a.txt:30,b.png:3,c.png:20,d.png
+is a.png | - | reject,- | - | -
+do 688 drop
+is a.png,c.png | - | -,- | drop programmatic +c.png; no a.txt file-type+file-too-large, no b.png file-too-small, no d.png too-many-files | 1 file accepted. 3 files rejected.
+do 738 drag zone e.png
+is a.png,c.png | - | reject,- | - | -
+do 788 drop
+is a.png,c.png | - | -,- | no e.png too-many-files | 1 file rejected.
+case one file at a time
+set accept .pdf
+set files a.pdf
+do 376 drag zone b.png
+is a.pdf | - | reject,- | - | -
+do 424 drop
+is a.pdf | - | -,- | no b.png file-type | 1 file rejected.
+do 471 drag zone b.pdf,c.pdf
+is a.pdf | - | reject,- | - | -
+do 521 drop
+is b.pdf | - | -,- | drop programmatic +b.pdf -a.pdf; no c.pdf too-many-files | 1 file accepted. 1 file rejected.
+do 571 drag zone d.pdf
+is b.pdf | - | accept,- | - | -
+do 621 drop
+is d.pdf | - | -,- | drop programmatic +d.pdf -b.pdf | 1 file accepted.
+case a check of your own
+set multiple true
+set unique true
+set files a.png
+do 404 drag zone a.png,b.png,b.png
+is a.png | - | accept,- | - | -
+do 457 drop
+is a.png,b.png | - | -,- | drop programmatic +b.png; no a.png duplicate, no b.png duplicate | 1 file accepted. 2 files rejected.
+case a disabled zone inside
+set nested disabled
+do 402 drag inner a.png
+is - | - | accept,- | - | -
+do 456 drop
+is - | - | -,- | - | -
+case dropping anywhere
+set whole true
+set nested true
+do 333 drag nowhere a.png
+is - | - | accept,- | - | -
+do 391 drop
+is a.png | - | -,- | drop programmatic +a.png | 1 file accepted.
+do 452 drag inner b.png
+is a.png | - | accept,accept | - | -
+do 499 drop
+is a.png | - | -,- | inner b.png | 1 file accepted.
+case the list
+set multiple true
+set files a.png,b.pdf,c.txt
+do 381 press before
+is a.png,b.pdf,c.txt | before | -,- | - | -
+do 467 key Tab
+is a.png,b.pdf,c.txt | trigger | -,- | - | -
+do 516 key Tab
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 565 key ArrowDown
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 615 key ArrowRight
+is a.png,b.pdf,c.txt | item2 | -,- | - | -
+do 666 key ArrowRight
+is a.png,b.pdf,c.txt | item2 | -,- | - | -
+do 715 key ArrowUp
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 764 key Tab
+is a.png,b.pdf,c.txt | field | -,- | - | -
+do 815 key Shift+Tab
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 864 key Home
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 915 key ArrowLeft
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 964 key End
+is a.png,b.pdf,c.txt | item2 | -,- | - | -
+do 1015 key Control+Backspace
+is a.png,b.pdf,c.txt | item2 | -,- | - | -
+do 1065 key Backspace
+is a.png,b.pdf | item1 | -,- | remove-press keyboard -c.txt | c.txt removed.
+do 1115 key Home
+is a.png,b.pdf | item0 | -,- | - | -
+do 1165 key Delete
+is b.pdf | item0 | -,- | remove-press keyboard -a.png | a.png removed.
+do 1215 key Delete
+is - | trigger | -,- | remove-press keyboard -b.pdf | b.pdf removed.
+do 1266 key Enter
+is - | trigger | -,- | opens for many any | -
+case the remove buttons
+set multiple true
+set files a.png,b.pdf,c.txt
+do 378 press before
+is a.png,b.pdf,c.txt | before | -,- | - | -
+do 464 activate remove0
+is b.pdf,c.txt | before | -,- | remove-press mouse -a.png | a.png removed.
+do 515 press remove1
+is b.pdf | item0 | -,- | remove-press mouse -c.txt | c.txt removed.
+case right to left
+set multiple true
+set files a.png,b.pdf,c.txt
+set rtl true
+do 394 press before
+is a.png,b.pdf,c.txt | before | -,- | - | -
+do 462 key Tab
+is a.png,b.pdf,c.txt | trigger | -,- | - | -
+do 511 key Tab
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 561 key ArrowLeft
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 610 key ArrowRight
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+case pasting
+set multiple true
+do 440 press before
+is - | before | -,- | - | -
+do 511 copy files a.png
+is - | before | -,- | - | -
+do 558 key Control+v
+is - | before | -,- | - | -
+do 608 key Tab
+is - | trigger | -,- | - | -
+do 657 copy files a.png
+is - | trigger | -,- | - | -
+do 708 key Control+v
+is a.png | trigger | -,- | paste programmatic +a.png | 1 file accepted.
+do 757 copy cells b.png
+is a.png | trigger | -,- | - | -
+do 808 key Control+v
+is a.png,b.png | trigger | -,- | paste programmatic +b.png | 1 file accepted.
+do 857 press field
+is a.png,b.png | field | -,- | - | -
+do 908 copy files c.png
+is a.png,b.png | field | -,- | - | -
+do 957 key Control+v
+is a.png,b.png | field | -,- | - | -
+case pasting into a field
+set multiple true
+set paste true
+do 437 press field
+is - | field | -,- | - | -
+do 507 copy cells a.png
+is - | field | -,- | - | -
+do 556 key Control+v
+is - | field | -,- | - | -
+do 605 copy files b.png
+is - | field | -,- | - | -
+do 655 key Control+v
+is b.png | field | -,- | paste programmatic +b.png | 1 file accepted.
+case disabled
+set multiple true
+set files a.png,b.pdf,c.txt
+set disabled true
+do 436 chooses d.png
+is a.png,b.pdf,c.txt | - | -,- | - | -
+do 489 press trigger
+is a.png,b.pdf,c.txt | - | -,- | - | -
+do 554 open
+is a.png,b.pdf,c.txt | - | -,- | - | -
+do 605 drag zone d.png
+is a.png,b.pdf,c.txt | - | -,- | - | -
+do 654 drop
+is a.png,b.pdf,c.txt | - | -,- | - | -
+do 704 press before
+is a.png,b.pdf,c.txt | before | -,- | - | -
+do 754 key Tab
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 804 key ArrowDown
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 853 key Delete
+is a.png,b.pdf,c.txt | item1 | -,- | - | -
+do 905 press remove0
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 953 take
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+do 1004 add d.png
+is a.png,b.pdf,c.txt | item0 | -,- | - | -
+case refused
+set multiple true
+set files a.png,b.png
+set refuse b.png
+do 368 press before
+is a.png,b.png | before | -,- | - | -
+do 453 key Tab
+is a.png,b.png | trigger | -,- | - | -
+do 503 key Tab
+is a.png,b.png | item0 | -,- | - | -
+do 553 key Delete
+is a.png,b.png | item0 | -,- | remove-press keyboard -a.png | -
+do 602 take
+is a.png,b.png | item0 | -,- | imperative programmatic -a.png | -
+case words of your own
+set multiple true
+set quiet true
+do 385 add a.png
+is a.png | - | -,- | imperative programmatic +a.png | Thanks
+do 452 take
+is - | - | -,- | imperative programmatic -a.png | -
+case from code
+set multiple true
+set accept .png
+set files a.png,b.png
+do 447 add c.png,d.txt
+is a.png,b.png,c.png | - | -,- | imperative programmatic +c.png; no d.txt file-type | 1 file accepted. 1 file rejected.
+do 499 turn
+is c.png,b.png,a.png | - | -,- | imperative programmatic | -
+do 549 take
+is b.png,a.png | - | -,- | imperative programmatic -c.png | c.png removed.
+do 599 set e.txt
+is e.txt | - | -,- | imperative programmatic +e.txt -b.png -a.png | 1 file accepted.
+do 649 set 
+is - | - | -,- | imperative programmatic -e.txt | e.txt removed.

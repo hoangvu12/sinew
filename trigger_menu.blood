@@ -316,7 +316,7 @@ pub fn TriggerMenu.propose(m: TriggerMenu, move event: TriggerMenu.Event) -> Tri
         }
         .Tokens(e) => if m.field is .Tokens(input) {
             let edit = input.propose(move e)
-            change.on_text(trigger_text(m.field), plain_text(edit.next.parts), edit.next.selection.head)
+            change.on_text(trigger_text(m.field), text_of_parts(edit.next.parts), edit.next.selection.head)
             change.tokens = .Some(move edit)
         }
         .Key { key, mods } => change.on_key(key, mods)
@@ -563,7 +563,7 @@ priv fn pending_token(input: TokenInput, value: str) -> Option<Token> {
     .Some(token.clone())
 }
 
-priv fn plain_text(parts: [TokenPart]) -> str {
+priv fn text_of_parts(parts: [TokenPart]) -> str {
     std.text.join([match part { .Text(text) => text.clone(), .Token(_) => TOKEN.clone() } for part in parts], "")
 }
 
@@ -572,7 +572,7 @@ priv fn TriggerField.part(f: TriggerField) -> Option<ui.Id> needs { Places } {
 }
 
 priv fn trigger_text(f: TriggerField) -> str {
-    match f { .Text(input) => input.field.value.clone(), .Tokens(input) => plain_text(input.parts) }
+    match f { .Text(input) => input.field.value.clone(), .Tokens(input) => text_of_parts(input.parts) }
 }
 
 priv fn TriggerField.last_caret(f: TriggerField) -> u64 {

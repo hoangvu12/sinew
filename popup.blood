@@ -53,6 +53,8 @@ pub enum Modal {
 @derive(Copy, Eq)
 pub enum Anchor {
     Trigger
+    /// Another part, like the field that the trigger belongs to.
+    Part { id: ui.Id }
     /// A place in the window, like the pointer or a caret.
     Place { rect: ui.Rect }
     /// The window itself, across and down.
@@ -163,6 +165,9 @@ pub struct Popup.Change {
 @derive(Eq)
 pub struct Popup {
     pub name: str
+    /// What a screen reader calls it. Without it and without a [[Popup.title]], it is called what is
+    /// written in its trigger.
+    pub label: str = ""
     pub kind: PopupKind = .Popover
     pub modal: Modal = .None
     pub anchor: Anchor = .Trigger
@@ -445,6 +450,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
     }
     if p.is_open() {
         if p.kind is .Popover | .Dialog { v.describe_dialog() }
+        if !p.label.is_empty() { v.describe_label(p.label) }
         let (handles_keys, is_menu) = (p.handles_keys, p.kind is .Menu)
         v.on_input { move input =>
             match input.kind {
@@ -713,6 +719,7 @@ priv fn popup_first_trigger(p: Popup) -> ui.Id needs { Places } {
 priv fn popup_anchor(p: Popup) -> ui.Rect needs { Places } {
     if p.point is .Some(rect) { return rect }
     if p.anchor is .Place { rect } { return rect }
+    if p.anchor is .Part { id } && Places.of(id) is .Some(rect) { return rect }
     let .Some(id) = p.trigger else { return ui.Rect.zero() }
     Places.of(id) ?? ui.Rect.zero()
 }

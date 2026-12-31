@@ -20,8 +20,12 @@ priv fn DateInputPage.open(settings: Settings) -> DateInputPage {
     if settings.is_given("max") { input.max = .Some(settings.text("max")) }
     if settings.is_given("granularity") { input.granularity = if settings.text("granularity") == "second" { .Second } else { .Minute } }
     if settings.is_on("uk") {
-        input.pattern.order = .DayMonthYear
-        input.is_24_hour = true
+        input.locale.numeric_date = "dd/MM/yyyy"
+        input.locale.time = "HH:mm:ss"
+    }
+    if settings.is_given("locale") {
+        let months: Vec<str> = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+        input.locale = Locale { numbers: NumberSigns { digits: "٠١٢٣٤٥٦٧٨٩" }, months, numeric_date: "dd/MM/yyyy", long_date: "dddd، d MMMM yyyy", before_time: "، ", am: "ص", pm: "م" }
     }
     input.disabled = settings.is_on("disabled")
     input.read_only = settings.is_on("readOnly")

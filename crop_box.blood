@@ -1,0 +1,173 @@
+namespace sinew
+
+@derive(Copy, Eq)
+priv struct PixelSize {
+    w: f64
+    h: f64
+}
+
+@derive(Copy)
+priv struct CropBox {
+    x: f64
+    y: f64
+    w: f64
+    h: f64
+}
+
+@derive(Copy)
+priv struct CropLimits {
+    aspect: Option<f64>
+    min: PixelSize
+    max_zoom: f64
+}
+
+@derive(Copy)
+priv struct CropLayout {
+    scale: f64
+    image: ui.Rect
+    selection: ui.Rect
+}
+
+priv fn is_sideways(rotation: ImageRotation) -> bool { rotation is .Right | .Left }
+
+priv fn shown_size(natural: PixelSize, rotation: ImageRotation) -> PixelSize {
+    if is_sideways(rotation) { PixelSize { w: natural.h, h: natural.w } } else { natural }
+}
+
+priv fn box_of(crop: ImageCrop) -> CropBox {
+    CropBox { x: crop.x.to_f64(), y: crop.y.to_f64(), w: crop.width.to_f64(), h: crop.height.to_f64() }
+}
+
+priv fn on_pixels(crop: ImageCrop, box: CropBox) -> ImageCrop {
+    ImageCrop { x: std.f64.floor(box.x + 0.5).to_u32(), y: std.f64.floor(box.y + 0.5).to_u32(), width: whole_pixels(box.w), height: whole_pixels(box.h), ..crop }
+}
+
+priv fn crop_zoom(crop: ImageCrop, natural: PixelSize) -> f64 {
+    let shown = shown_size(natural, crop.rotation)
+    std.num.min(shown.w / crop.width.to_f64(), shown.h / crop.height.to_f64())
+}
+
+priv fn largest_crop(shown: PixelSize, aspect: Option<f64>) -> PixelSize {
+    let .Some(ratio) = aspect else { return shown }
+    let w = std.num.min(shown.w, shown.h * ratio)
+    PixelSize { w, h: w / ratio }
+}
+
+priv fn smallest_crop(shown: PixelSize, limits: CropLimits) -> PixelSize {
+    let .Some(ratio) = limits.aspect else {
+        return PixelSize { w: std.num.max(limits.min.w, shown.w / limits.max_zoom), h: std.num.max(limits.min.h, shown.h / limits.max_zoom) }
+    }
+    let w = std.num.max(std.num.max(limits.min.w, limits.min.h * ratio), largest_crop(shown, .Some(ratio)).w / limits.max_zoom)
+    PixelSize { w, h: w / ratio }
+}
+
+priv fn centered_crop(size: PixelSize, x: f64, y: f64, shown: PixelSize) -> CropBox {
+    CropBox {
+        x: std.num.clamp(x - size.w / 2.0, 0.0, std.num.max(0.0, shown.w - size.w))
+        y: std.num.clamp(y - size.h / 2.0, 0.0, std.num.max(0.0, shown.h - size.h))
+        w: size.w
+        h: size.h
+    }
+}
+
+priv fn first_crop(natural: PixelSize, limits: CropLimits, mode: CropMode) -> ImageCrop {
+    let full = largest_crop(natural, limits.aspect)
+    let least = smallest_crop(natural, limits)
+    let inset = if mode is .Frame { 1.0 } else { std.num.min(1.0, std.num.max(0.8, std.num.max(least.w / full.w, least.h / full.h))) }
+    let size = PixelSize { w: full.w * inset, h: full.h * inset }
+    on_pixels(ImageCrop { x: 0, y: 0, width: 1, height: 1 }, centered_crop(size, natural.w / 2.0, natural.h / 2.0, natural))
+}
+
+priv fn resized_crop(crop: ImageCrop, natural: PixelSize, handle: ResizeHandle, dx: f64, dy: f64, limits: CropLimits, keeps_ratio: bool = false) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    let from = box_of(crop)
+    let aspect: Option<f64> = if limits.aspect is .None && keeps_ratio { .Some(from.w / from.h) } else { limits.aspect }
+    let least = smallest_crop(shown, CropLimits { aspect, ..limits })
+    let box = resize_box(ResizeItem {
+        key: ""
+        box: ResizeBox { x: from.x.to_f32(), y: from.y.to_f32(), width: from.w.to_f32(), height: from.h.to_f32() }
+        min: ui.Size { w: least.w.to_f32(), h: least.h.to_f32() }
+        bounds: .Some(ui.Rect.new(0.0, 0.0, shown.w.to_f32(), shown.h.to_f32()))
+        aspect: if aspect is .Some(ratio) { .Some(ratio.to_f32()) } else { .None }
+    }, handle, dx.to_f32(), dy.to_f32())
+    on_pixels(crop, CropBox { x: box.x.to_f64(), y: box.y.to_f64(), w: box.width.to_f64(), h: box.height.to_f64() })
+}
+
+priv fn zoomed_crop(crop: ImageCrop, natural: PixelSize, zoom: f64, limits: CropLimits, at: Option<(f64, f64)> = .None) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    let from = box_of(crop)
+    let aspect: Option<f64> = .Some(limits.aspect ?? from.w / from.h)
+    let full = largest_crop(shown, aspect)
+    let least = smallest_crop(shown, CropLimits { aspect, ..limits })
+    let next = std.num.clamp(zoom, 1.0, std.num.max(1.0, std.num.min(full.w / least.w, full.h / least.h)))
+    let (w, h) = (full.w / next, full.h / next)
+    let (x, y) = at ?? (from.x + from.w / 2.0, from.y + from.h / 2.0)
+    on_pixels(crop, CropBox {
+        x: std.num.clamp(x - (x - from.x) * (w / from.w), 0.0, shown.w - w)
+        y: std.num.clamp(y - (y - from.y) * (h / from.h), 0.0, shown.h - h)
+        w, h
+    })
+}
+
+priv fn with_ratio(crop: ImageCrop, box: CropBox, natural: PixelSize, zoom: f64, limits: CropLimits) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    let full = largest_crop(shown, limits.aspect)
+    let next = std.num.min(zoom, full.w / smallest_crop(shown, limits).w)
+    on_pixels(crop, centered_crop(PixelSize { w: full.w / next, h: full.h / next }, box.x + box.w / 2.0, box.y + box.h / 2.0, shown))
+}
+
+priv fn turned_crop(crop: ImageCrop, natural: PixelSize, is_back: bool, limits: CropLimits) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    let from = box_of(crop)
+    let box = if is_back { CropBox { x: from.y, y: shown.w - from.x - from.w, w: from.h, h: from.w } } else { CropBox { x: shown.h - from.y - from.h, y: from.x, w: from.h, h: from.w } }
+    let rotation: ImageRotation = match crop.rotation {
+        .None => if is_back { .Left } else { .Right }
+        .Right => if is_back { .None } else { .Half }
+        .Half => if is_back { .Right } else { .Left }
+        .Left => if is_back { .Half } else { .None }
+    }
+    let next = ImageCrop { rotation, flip_x: crop.flip_y, flip_y: crop.flip_x, ..crop }
+    if limits.aspect is .None { on_pixels(next, box) } else { with_ratio(next, box, natural, crop_zoom(crop, natural), limits) }
+}
+
+priv fn flipped_crop(crop: ImageCrop, natural: PixelSize, is_vertical: bool) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    if is_vertical { ImageCrop { y: shown.h.to_u32() - crop.y - crop.height, flip_y: !crop.flip_y, ..crop } } else { ImageCrop { x: shown.w.to_u32() - crop.x - crop.width, flip_x: !crop.flip_x, ..crop } }
+}
+
+priv fn is_on_ratio(box: CropBox, aspect: Option<f64>) -> bool {
+    !(aspect is .Some(ratio)) || std.f64.abs(box.w / ratio - box.h) <= 1.0
+}
+
+priv fn fitted_crop(crop: ImageCrop, natural: PixelSize, limits: CropLimits) -> ImageCrop {
+    let box = box_of(crop)
+    if is_on_ratio(box, limits.aspect) { crop } else { with_ratio(crop, box, natural, crop_zoom(crop, natural), limits) }
+}
+
+priv fn limited_crop(crop: ImageCrop, natural: PixelSize, limits: CropLimits) -> ImageCrop {
+    let shown = shown_size(natural, crop.rotation)
+    let (least, most, box) = (smallest_crop(shown, limits), largest_crop(shown, limits.aspect), box_of(crop))
+    let keeps_ratio = is_on_ratio(box, limits.aspect)
+    let w = std.num.clamp(if limits.aspect is .Some(ratio) && !keeps_ratio { std.num.min(box.w, box.h * ratio) } else { box.w }, least.w, most.w)
+    let h = if limits.aspect is .Some(ratio) { if keeps_ratio && w == box.w { box.h } else { w / ratio } } else { std.num.clamp(box.h, least.h, most.h) }
+    let size = on_pixels(crop, CropBox { w, h, ..box })
+    ImageCrop { x: std.num.min(crop.x, shown.w.to_u32() - size.width), y: std.num.min(crop.y, shown.h.to_u32() - size.height), ..size }
+}
+
+priv fn crop_layout(crop: ImageCrop, natural: PixelSize, area: ui.Rect, mode: CropMode, aspect: Option<f64>) -> CropLayout {
+    let shown = shown_size(natural, crop.rotation)
+    let from = box_of(crop)
+    let (left, top, wide, high) = (area.x.to_f64(), area.y.to_f64(), area.w.to_f64(), area.h.to_f64())
+    if mode is .Frame {
+        let ratio = aspect ?? from.w / from.h
+        let w = std.num.min(wide, high * ratio)
+        let h = w / ratio
+        let (x, y, scale) = (left + (wide - w) / 2.0, top + (high - h) / 2.0, w / from.w)
+        return CropLayout { scale, image: rect_of_pixels(x - from.x * scale, y - from.y * scale, shown.w * scale, shown.h * scale), selection: rect_of_pixels(x, y, w, h) }
+    }
+    let scale = std.num.min(wide / shown.w, high / shown.h)
+    let (x, y) = (left + (wide - shown.w * scale) / 2.0, top + (high - shown.h * scale) / 2.0)
+    CropLayout { scale, image: rect_of_pixels(x, y, shown.w * scale, shown.h * scale), selection: rect_of_pixels(x + from.x * scale, y + from.y * scale, from.w * scale, from.h * scale) }
+}
+
+priv fn rect_of_pixels(x: f64, y: f64, w: f64, h: f64) -> ui.Rect { ui.Rect.new(x.to_f32(), y.to_f32(), w.to_f32(), h.to_f32()) }

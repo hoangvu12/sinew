@@ -1,0 +1,174 @@
+namespace sinew
+
+@derive(Eq)
+priv enum CropperMsg {
+    Crop(ImageCropper.Event)
+    Disable
+    Focus
+    Nothing
+}
+
+priv struct CropperPage {
+    cropper: ImageCropper
+    refuse: str
+    log: Vec<str> = []
+}
+
+priv const CROP_HANDLES: [(str, ResizeHandle); 8] = [("n", .N), ("e", .E), ("s", .S), ("w", .W), ("ne", .Ne), ("nw", .Nw), ("se", .Se), ("sw", .Sw)]
+
+priv fn crop_written(text: str) -> ImageCrop {
+    let words = text.split(" ")
+    let sides = [number(side).to_u32() for side in words[0].split(",")]
+    let rotation: ImageRotation = if words.contains("turn90") { .Right } else if words.contains("turn180") { .Half } else if words.contains("turn270") { .Left } else { .None }
+    ImageCrop { x: sides[0], y: sides[1], width: sides[2], height: sides[3], rotation, flip_x: words.contains("flipX"), flip_y: words.contains("flipY") }
+}
+
+priv fn crop_words(crop: ImageCrop) -> str {
+    let turn = match crop.rotation { .None => "", .Right => " turn90", .Half => " turn180", .Left => " turn270" }
+    "${crop.x},${crop.y},${crop.width},${crop.height}$turn${if crop.flip_x { " flipX" } else { "" }}${if crop.flip_y { " flipY" } else { "" }}"
+}
+
+priv fn ratio_written(text: str) -> Option<f64> {
+    let ratio = parsed(text)
+    if ratio > 0.0 { .Some(ratio) } else { .None }
+}
+
+priv fn CropperPage.open(settings: Settings) -> CropperPage {
+    let cropper = ImageCropper.new("photo", if settings.is_given("crop") { .Some(crop_written(settings.text("crop"))) } else { .None })
+    cropper.slider.alignment = .Edge
+    cropper.padding = ui.Insets.all(10.0)
+    if settings.text("mode") == "frame" { cropper.mode = .Frame }
+    if settings.is_given("aspectRatio") { cropper.aspect_ratio = ratio_written(settings.text("aspectRatio")) }
+    if settings.is_given("minWidth") { cropper.min_width = number(settings.text("minWidth")).to_u32() }
+    if settings.is_given("minHeight") { cropper.min_height = number(settings.text("minHeight")).to_u32() }
+    if settings.is_given("maxZoom") { cropper.max_zoom = parsed(settings.text("maxZoom")) }
+    CropperPage { cropper, refuse: settings.text("refuse") }
+}
+
+priv fn viewport_part() -> ui.Id { ui.key("page").child("viewport room").child("reach").child("room").child("photo") }
+
+priv fn cropper_part(name: str) -> ui.Id {
+    let page = ui.key("page")
+    let area = viewport_part().child("area")
+    for (word, handle) in CROP_HANDLES { if word == name { return area.child("handle $handle").child("reach").child("room").child("handle") } }
+    match name {
+        "image" => area.child("picture").child("reach").child("room").child("picture")
+        "selection" => area.child("selection").child("reach").child("room").child("selection")
+        "zoom" => page.child("zoom room").child("reach").child("room").child("photo zoom").child("track").child("thumb0").child("reach").child("room").child("thumb")
+        "before" => page.child("before")
+        _ => page.child("$name room").child("reach").child("room").child(name)
+    }
+}
+
+impl TestPage<CropperMsg> for CropperPage {
+    fn part(_p: CropperPage, name: str) -> ui.Id { cropper_part(name) }
+
+    fn step(_p: CropperPage, word: str, rest: str) -> Option<CropperMsg> {
+        .Some(match word {
+            "load" => {
+                let size = [number(side).to_u32() for side in rest.split("x")]
+                .Crop(.Loaded { width: size[0], height: size[1] })
+            }
+            "replace" => .Crop(.Replaced)
+            "fail" => .Crop(.Failed)
+            "aspect" => .Crop(.Aspect { ratio: ratio_written(rest) })
+            "set" => .Crop(.Set { crop: crop_written(rest) })
+            "zoom" => .Crop(.ZoomTo { zoom: parsed(rest) })
+            "unturn" => .Crop(.Rotate { is_back: true, source: .Programmatic })
+            "disable" => .Disable
+            _ => .Focus
+        })
+    }
+}
+
+priv fn CropperPage.draw(p: CropperPage, mut v: ui.View<CropperMsg>) needs { Places } {
+    let c = p.cropper.clone()
+    v.stack("page", ui.Box.fill()) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        placed(mut v, "viewport room", ui.Rect.new(40.0, 40.0, 420.0, 320.0)) { mut v =>
+            c.viewport(mut v, ui.Box.fixed(420.0, 320.0), { move e => .Crop(e) }) { mut v =>
+                c.picture(mut v, "A photo") { mut v, move _size => v.space() }
+                c.selection(mut v, "Crop", { move e => .Crop(e) }) { mut v => v.space() }
+                for (_, handle) in CROP_HANDLES { c.handle(mut v, handle, ui.Size { w: 12.0, h: 12.0 }, crop_handle_label(handle), { move e => .Crop(e) }) { mut v => v.space() } }
+            }
+        }
+        let zoom = c.zoom_slider()
+        placed(mut v, "zoom room", ui.Rect.new(40.0, 400.0, 200.0, 16.0)) { mut v =>
+            zoom.control(mut v, ui.Box.fixed(200.0, 16.0), { move e => .Crop(.Zoom(e)) }) { mut v =>
+                zoom.track(mut v, ui.Box.fixed(200.0, 16.0)) { mut v =>
+                    zoom.thumb(mut v, 0, ui.Size { w: 16.0, h: 16.0 }, "Zoom", { move e => .Crop(.Zoom(e)) }) { mut v => v.space() }
+                }
+            }
+        }
+        placed(mut v, "rotate room", ui.Rect.new(300.0, 400.0, 20.0, 20.0)) { mut v =>
+            v.rect("rotate", ui.Box.fill())
+            c.rotate_part(mut v) { move e => .Crop(e) }
+        }
+        placed(mut v, "flip room", ui.Rect.new(340.0, 400.0, 20.0, 20.0)) { mut v =>
+            v.rect("flip", ui.Box.fill())
+            c.flip_part(mut v, { move e => .Crop(e) })
+        }
+        placed(mut v, "flip-down room", ui.Rect.new(380.0, 400.0, 20.0, 20.0)) { mut v =>
+            v.rect("flip-down", ui.Box.fill())
+            c.flip_part(mut v, { move e => .Crop(e) }, true)
+        }
+        placed(mut v, "after room", ui.Rect.new(620.0, 460.0, 20.0, 20.0)) { mut v =>
+            v.rect("after", ui.Box.fill())
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn CropperPage.on(mut p: CropperPage, move msg: CropperMsg, mut cmds: ui.Cmds<CropperMsg>) needs { Places } {
+    match move msg {
+        .Crop(event) => {
+            let change = p.cropper.propose(move event)
+            let reason = reason_word(change.reason)
+            if change.crop is .Some(crop) {
+                p.log.retain { word => !word.starts_with("$reason ") }
+                p.log.push("$reason ${crop_words(crop)}")
+            }
+            if reason == p.refuse {
+                change.crop = .None
+                change.commit = .None
+            }
+            if change.commit is .Some(commit) { p.log.push("commit ${reason_word(commit.reason)}") }
+            p.cropper.apply(move change, mut cmds) { move e => .Crop(e) }
+        }
+        .Disable => p.cropper.disabled = true
+        .Focus => p.cropper.focus(mut cmds)
+        .Nothing => ()
+    }
+}
+
+priv fn shown_box(scene: ui.Scene<CropperMsg>, name: str) -> str {
+    if scene.rect_of(cropper_part(name)) is .Some(rect) { rect_text(rect) } else { "-" }
+}
+
+priv fn CropperPage.snapshot(mut p: CropperPage, scene: ui.Scene<CropperMsg>) -> str needs { Places } {
+    let c = p.cropper.clone()
+    let status = std.text.ascii_lower_str(after("${c.status}", "LoadingStatus."))
+    let dragging = "-"
+    if c.dragging() is .Some(dragged) {
+        dragging = "selection"
+        for (word, handle) in CROP_HANDLES { if handle == dragged { dragging = word.clone() } }
+    }
+    let focus = focused_name(p, scene, ["before", "selection", "n", "e", "s", "w", "ne", "nw", "se", "sw", "zoom", "rotate", "flip", "flip-down", "after"])
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let zoom = format_number(c.zoom(), NumberFormat { min_decimals: .Some(3), max_decimals: .Some(3) })
+    "$status | ${if c.crop is .Some(crop) { crop_words(crop) } else { "-" }} | $zoom | ${shown_box(scene, "image")} | ${shown_box(scene, "selection")} | $dragging | $focus | ${if c.status is .Loaded { c.text() } else { "-" }} | $events"
+}
+
+test "an image is cropped as in UI SDK" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("image_cropper")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, CropperPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

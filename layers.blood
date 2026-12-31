@@ -68,7 +68,7 @@ priv enum PartRole {
 pub struct Seen {
     priv focus: ui.Id = ui.Id.none()
     priv focus_is_in: Vec<ui.Id> = []
-    priv restores_pointer_focus: Option<bool> = .None
+    priv restores: Option<KeptFocus> = .None
     priv is_from_pointer: bool = false
     priv is_held: bool = false
     priv pressed_ns: u64 = 0
@@ -117,9 +117,9 @@ priv struct Stop {
 
 priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
     let seen = Places.seen()
-    if seen.restores_pointer_focus is .Some(is_from_pointer) && scene.focused() == seen.focus { scene.eph.pointer_focus = is_from_pointer }
+    if seen.restores is .Some(kept) && scene.focused() == kept.id { scene.eph.pointer_focus = kept.is_from_pointer }
     let stack = stack_of(mut scene, seen)
-    let next = Seen { restores_pointer_focus: .None, ..seen.clone() }
+    let next = Seen { restores: .None, ..seen.clone() }
     let told: Vec<ui.Input> = []
     if has_switched && !is_active {
         for i in 0..stack.ids.len() { if closes_with_window(stack.popups[i].kind) { tell(mut told, stack.ids[i], .WindowLeft) } }
@@ -142,7 +142,6 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     if next.focus == Places.moving_to() && !next.focus.is_none() { scene.eph.pointer_focus = next.is_held || Places.is_moved_by_pointer() }
     next.is_from_pointer = scene.eph.pointer_focus
     if !is_waiting { Places.note_mover(next.is_from_pointer) }
-    if !told.is_empty() { next.restores_pointer_focus = .Some(next.is_from_pointer) }
     let has_changed = next.focus_is_in != seen.focus_is_in || next.open != seen.open
     if next.focus != seen.focus { told.push(.Tick { now_ns: scene.now_ns }) }
     Places.see(next)
@@ -395,7 +394,7 @@ priv fn is_in_area(path: Vec<ui.Id>) -> bool needs { Places } {
 
 priv fn tell_beside(stack: Stack, beside: [u64], press: Press, mut told: Vec<ui.Input>) needs { Places } {
     for i in beside {
-        let is_on_trigger = keeps_trigger(stack.popups[i].kind) && popup_anchor(stack.popups[i]).contains(press.x, press.y)
+        let is_on_trigger = keeps_trigger(stack.popups[i].kind) && !(stack.popups[i].anchor is .Part { .. }) && popup_anchor(stack.popups[i]).contains(press.x, press.y)
         tell(mut told, stack.ids[i], if is_on_trigger { .PressTrigger } else { .PressOutside })
     }
 }

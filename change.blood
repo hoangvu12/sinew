@@ -73,6 +73,8 @@ pub enum Reason {
     Unmount
     /// The part that clears the value was pressed.
     ClearPress
+    /// A ready-made choice was pressed, like "Last 7 days".
+    PresetPress
     /// Typing, pasting or dropping changed the text, or Enter kept it as the value.
     InputChange
     /// Up or Down brought back an earlier text.
@@ -109,6 +111,16 @@ pub enum Reason {
     Scrub
     /// `+`, `-` or `0` zoomed.
     ZoomKey
+    /// The slider for the zoom moved.
+    ZoomInput
+    /// R turned the image.
+    RotateKey
+    /// The part that turns the image was pressed.
+    RotatePress
+    /// The part that mirrors the image was pressed.
+    FlipPress
+    /// The crop was fitted to another ratio.
+    AspectRatioChange
     /// Enter or Space made a connection.
     ConnectKey
     /// A screen reader raised or lowered the value.

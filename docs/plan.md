@@ -43,7 +43,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `createInputHistory`, `fuzzyScore`, `matchRanges`, `matchSegments`, `toLocale` | Done |
-| `pageLocale`, `userLocale` | Windows version, 2. The app's language, and the one set in Windows |
+| `pageLocale`, `userLocale` | Done on Windows, as `sinew.windows.locale()`, which fills a `Locale` |
 | `isComposing`, `isRTL` | Left out. Blood handles both |
 | `isTypeaheadKey`, `labelOf` | Left out. Blood sends typed text apart from keys, and an `Item` has its label |
 
@@ -157,7 +157,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| Number, date, color and image helpers | Done, in English. Other languages come with `userLocale`, 2. Blood's own library has the plain steps, like the next day or the days of a month |
+| Number, date, color and image helpers | Done. Numbers and dates take a `Locale`, names of colors are English. Blood's own library has the plain steps, like the next day or the days of a month |
 
 ### Testing your own app
 
@@ -184,7 +184,8 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `slider`, `resizable`, `scroll-area` | Done |
 | `menu`, `menubar`, `navigation-menu` | Done, without the form as a sheet, 2 |
 | `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
-| `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
+| `calendar`, `date-picker` | Done. Dates that can't be picked are listed, not asked from a function. As a sheet on small screens: left out until phones |
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
-| `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
-| `file-input` | Windows version, 2. Opens the file window of Windows |
+| `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |
+| `color-picker` | Done, without the eye dropper: Blood can't read a color off the screen |
+| `file-input` | Done on Windows: the file window, dropped files and pasted files. What is for web forms and phone cameras is left out |

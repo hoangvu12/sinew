@@ -1,0 +1,97 @@
+namespace sinew.windows
+
+priv const HOLDS_FILES: u32 = 1
+priv const HOLDS_TEXT: u32 = 2
+priv const DRAGGED_OVER: u32 = 1
+priv const DROPPED: u32 = 2
+
+priv struct SeenDrag {
+    turn: u32 = 0
+    files: Vec<sinew.File> = []
+    has_folders: bool = false
+}
+
+/// Answers [[sinew.Files]] with the file window of Windows, the clipboard and the files that are
+/// dragged onto the window. Provide [[Api]], `ui.desktop.DesktopSys`, `ui.desktop.Host.Live` and
+/// this inside [[sinew.Places.Live]]. On other systems there are no files.
+pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
+    let seen: std.sync.Mutex<SeenDrag> = std.sync.Mutex.new<SeenDrag>(SeenDrag {})
+    fn choose(request: sinew.FileRequest) -> Vec<sinew.File> {
+        if !(std.os.target() is .Windows) { return [] }
+        let window = Api.active_window()
+        let _ = Api.enable(window, 0)
+        let paths = chosen_paths(request)
+        let _ = Api.enable(window, 1)
+        let _ = Api.to_front(window)
+        sinew.files_at(paths)
+    }
+    fn clipboard() -> sinew.CopiedFiles {
+        if !(std.os.target() is .Windows) { return .None }
+        let held = Api.clipboard()
+        if held & HOLDS_FILES == 0 { .None } else if held & HOLDS_TEXT == 0 { .Files } else { .FilesAndText }
+    }
+    fn copied() -> Vec<sinew.File> {
+        let paths = ui.desktop.clipboard_read_files() catch { _ => [] }
+        if !paths.is_empty() { return sinew.files_at(paths) }
+        let picture = ui.desktop.clipboard_read_png() catch { _ => .None }
+        if picture is .Some(bytes) { [sinew.File { name: "image.png", mime: "image/png", size: bytes.len(), bytes }] } else { [] }
+    }
+    fn drag(window: u64, zones: [sinew.DropZone]) -> Option<sinew.FileDrag> {
+        if !(std.os.target() is .Windows) { return .None }
+        let place: [f32; 2] = [0.0, 0.0]
+        let turn: u32 = 0
+        let state = Api.file_drag(window, sides_of(zones), mut place, mut turn)
+        if state != DRAGGED_OVER && state != DROPPED { return .None }
+        seen.with { mut held =>
+            if held.turn != turn { held = look_at_drag(turn) }
+            let is_dropped = state == DROPPED
+            let files = if is_dropped { sinew.files_at(dragged_paths()) } else { held.files.clone() }
+            .Some(sinew.FileDrag { files, has_folders: held.has_folders, x: place[0], y: place[1], is_dropped })
+        }
+    }
+}
+
+priv fn chosen_paths(request: sinew.FileRequest) -> Vec<str> needs { ui.desktop.Host } {
+    let options = ui.desktop.OpenFileOptions {
+        can_choose_files: !request.directory, can_choose_directories: request.directory
+        allows_multiple: request.multiple && !request.directory, allowed_extensions: if request.directory { [] } else { request.extensions() }
+    }
+    let chosen = ui.desktop.open_files(options) catch { _ => .None }
+    chosen ?? []
+}
+
+priv fn sides_of(zones: [sinew.DropZone]) -> Vec<f32> {
+    let sides: Vec<f32> = []
+    for is_window in [true, false] {
+        for zone in zones {
+            if zone.is_window != is_window { continue }
+            let takes: f32 = if zone.disabled { 0.0 } else { 1.0 }
+            let place: [f32; 5] = if is_window { [0.0, 0.0, std.f32.MAX, std.f32.MAX, takes] } else { [zone.rect.x, zone.rect.y, zone.rect.w, zone.rect.h, takes] }
+            for side in place { sides.push(side) }
+        }
+    }
+    sides
+}
+
+priv fn dragged_paths() -> Vec<str> needs { Api } {
+    let nothing: [u8; 0] = []
+    let bytes = Vec.filled<u8>(Api.file_drag_paths(mut nothing), 0)
+    let _ = Api.file_drag_paths(mut bytes)
+    let paths: Vec<str> = []
+    let start: u64 = 0
+    for at in 0..bytes.len() {
+        if bytes[at] != 0 { continue }
+        paths.push(std.bytes.to_str(bytes.view_of()[start..at]) ?? "")
+        start = at + 1
+    }
+    paths
+}
+
+priv fn look_at_drag(turn: u32) -> SeenDrag needs { Api, std.sys.Fs } {
+    let drag = SeenDrag { turn }
+    for path in dragged_paths() {
+        let is_folder = (try std.sys.Fs.stat(path)) is .Ok(stat) && stat.kind is .Dir
+        if is_folder { drag.has_folders = true } else { for file in sinew.files_at([path.clone()]) { drag.files.push(file.clone()) } }
+    }
+    drag
+}
