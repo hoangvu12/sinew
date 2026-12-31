@@ -132,7 +132,7 @@ These need `sinew.system` (see SKILL.md, Set up). It answers on Windows, Linux a
 
 - Light or dark, less motion, whether there is a mouse: `provide { sinew.system.Api, sinew.system.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
 - The person's language for dates and numbers: `sinew.system.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.
-- The file window, pasted and dropped files: `sinew.system.LiveFiles` and Blood's `ui.desktop`. `pictures` does it. On Wayland nothing can be dropped, so always draw a button that opens the file window too.
+- The file window, pasted and dropped files: `sinew.system.LiveFiles` and Blood's `ui.desktop`. `pictures` does it. Not everyone can drag, so always draw a button that opens the file window too.
 
 Without the package a `Locale` is American English and the app picks its own colors. For another order of the date, set the fields of `sinew.Locale` yourself, like `numeric_date: "dd/MM/yyyy"`.
 

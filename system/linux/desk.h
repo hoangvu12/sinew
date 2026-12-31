@@ -54,6 +54,8 @@ typedef struct {
 extern Desk desk;
 
 void desk_changed(void);
+void desk_ring(void);
+bool takes_drop_at(float x, float y);
 void desk_answer(uint32_t kinds, uint32_t answers);
 void bytes_add(Bytes *bytes, const void *more, size_t size);
 void bytes_free(Bytes *bytes);
@@ -79,6 +81,9 @@ bool x11_is_seeking(void);
 void x11_turn(void);
 bool x11_fetch(CopiedKind kind);
 uint32_t x11_window(void);
+
+int drop_pipe(void);
+void drop_turn(void);
 
 int pointers_start(void);
 void pointers_turn(int fd);

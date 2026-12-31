@@ -83,6 +83,15 @@ Bytes paths_of(Bytes uris) {
 
 void desk_changed(void) { blood_linux_wake_ui(); }
 
+bool takes_drop_at(float x, float y) {
+    bool takes = false;
+    for (size_t i = 0; i < desk.zone_count; i++) {
+        Zone zone = desk.zones[i];
+        if (x >= zone.x && y >= zone.y && x < zone.x + zone.w && y < zone.y + zone.h) takes = zone.takes != 0.0f;
+    }
+    return takes;
+}
+
 void desk_answer(uint32_t kinds, uint32_t answers) {
     pthread_mutex_lock(&desk.lock);
     uint32_t next = (desk.answers & ~kinds) | answers;
@@ -160,10 +169,12 @@ static void *work(void *unused) {
         serve_picture();
         portal_turn();
         wayland_turn();
+        drop_turn();
         x11_turn();
         struct pollfd watched[] = {
             { .fd = bell, .events = POLLIN }, { .fd = pointers, .events = POLLIN }, { .fd = portal_fd(), .events = POLLIN },
-            { .fd = wayland_fd(), .events = POLLIN }, { .fd = wayland_pipe(), .events = POLLIN }, { .fd = x11_fd(), .events = POLLIN },
+            { .fd = wayland_fd(), .events = POLLIN }, { .fd = wayland_pipe(), .events = POLLIN }, { .fd = drop_pipe(), .events = POLLIN },
+            { .fd = x11_fd(), .events = POLLIN },
         };
         if (poll(watched, sizeof watched / sizeof *watched, x11_is_seeking() ? SEEKING_MS : -1) < 0 && errno != EINTR) return NULL;
         uint64_t rings;
@@ -178,7 +189,7 @@ static void start(void) {
     if (bell >= 0 && pthread_create(&worker, NULL, work, NULL) == 0) pthread_detach(worker);
 }
 
-static void ring(void) {
+void desk_ring(void) {
     pthread_once(&once, start);
     uint64_t one = 1;
     (void)!write(bell, &one, sizeof one);
@@ -206,7 +217,7 @@ uint32_t sinew_linux_copied(void) {
     desk.wants_files = true;
     uint32_t copied = desk.copied;
     pthread_mutex_unlock(&desk.lock);
-    if (is_new) ring();
+    if (is_new) desk_ring();
     return copied;
 }
 
@@ -220,7 +231,7 @@ uint64_t sinew_linux_copied_picture(uint8_t *out, uint64_t room) {
         pthread_mutex_lock(&desk.lock);
         bytes_free(&desk.picture);
         desk.wants_picture = true;
-        ring();
+        desk_ring();
         while (desk.wants_picture && pthread_cond_timedwait(&desk.picture_came, &desk.lock, &until) == 0) {}
         desk.wants_picture = false;
         pthread_mutex_unlock(&desk.lock);
@@ -252,7 +263,7 @@ uint32_t sinew_linux_file_drag(uint64_t host, const float *sides, uint64_t count
         scaled_host = host;
         scaled_turn = *turn;
     }
-    if (is_new) ring();
+    if (is_new) desk_ring();
     return told;
 }
 
@@ -271,7 +282,7 @@ static void give_up(void) {
     pthread_mutex_lock(&desk.lock);
     desk.choosing = GIVEN_UP;
     pthread_mutex_unlock(&desk.lock);
-    ring();
+    desk_ring();
 }
 
 uint64_t sinew_linux_choose(const uint8_t *filter, uint64_t filter_size, uint32_t takes_many, uint32_t takes_folder) {
@@ -286,7 +297,7 @@ uint64_t sinew_linux_choose(const uint8_t *filter, uint64_t filter_size, uint32_
     desk.choosing = ASKED;
     uint64_t host = desk.host;
     pthread_mutex_unlock(&desk.lock);
-    ring();
+    desk_ring();
     time_t asked_at = time(NULL);
     for (Choosing now = ASKED; now == ASKED || now == OPENED; now = choosing_now()) {
         uint64_t count = blood_ui_poll(host, WAITING_MS, events, HELD_EVENTS);

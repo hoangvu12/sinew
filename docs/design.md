@@ -112,7 +112,7 @@ On Windows and Macs everything comes with the system. On Linux the answers come 
 | The file window | The same, so it is the desktop's own window | It doesn't open, and no files come |
 | Language | ICU, which GNOME and KDE bring. The language doesn't have to be installed | English |
 | Pasted files and pictures | X11, or Wayland where it lets apps see the clipboard. On GNOME through XWayland | No files. Text can still be pasted |
-| Dropped files | X11 | See [Not solved yet](#not-solved-yet) |
+| Dropped files | X11 and Wayland | Your button for the file window still works |
 | Letters that Blood's own font lacks, like Japanese or Thai | The installed fonts, picked with Fontconfig in the person's language | Boxes |
 | Mouse or touch | The kernel's list of input devices | Unknown |
 
@@ -349,7 +349,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A read-only text field can't be selected or copied.
 - Files that aren't on the disk, dragged from a mail or a browser, aren't taken. As a pasted picture only PNG is read, on a Mac also TIFF.
 - The file window doesn't belong to the app's window, except on Linux with X11, and it has no choice "All files". Its title is English on Linux.
-- On Wayland, files can't be dragged onto the window: the drop goes to Blood's own connection, and Blood ignores it.
 - Two sliders for the same channel in one color picker share a name, so only one of them works right.
 - A screen reader calls a slider, the cropper's selection and its handles "group".
 - Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).

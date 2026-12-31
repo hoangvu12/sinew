@@ -178,4 +178,4 @@ Planned:
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
 | `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |
 | `color-picker` | Done, without the eye dropper: Blood can't read a color off the screen |
-| `file-input` | Done: the file window, dropped files (not on Wayland) and pasted files. What is for web forms and phone cameras is left out |
+| `file-input` | Done: the file window, dropped files and pasted files. What is for web forms and phone cameras is left out |

@@ -177,15 +177,6 @@ static void on_enter(const uint32_t *data) {
     xcb_change_window_attributes(x11, drag.source, XCB_CW_EVENT_MASK, &events);
 }
 
-static bool takes_drop_at(float x, float y) {
-    bool takes = false;
-    for (size_t i = 0; i < desk.zone_count; i++) {
-        Zone zone = desk.zones[i];
-        if (x >= zone.x && y >= zone.y && x < zone.x + zone.w && y < zone.y + zone.h) takes = zone.takes != 0.0f;
-    }
-    return takes;
-}
-
 static void on_position(const uint32_t *data) {
     if (data[0] != drag.source) return;
     if (drag.has_files && !drag.has_asked) ask_selection(XDND_SELECTION, URI_LIST, DRAG_HERE, data[3]);

@@ -39,6 +39,6 @@ Find the symptom, take the cure.
 
 ## It isn't possible yet
 
-In Blood 0.0.28, with or without Sinew: a text field of several lines, selecting text by dragging, a second window, a smallest size for the window of `sinew.run`, Arabic and Hebrew words drawn the right way on Windows, files dropped on Wayland. In Sinew: Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
+In Blood 0.0.28, with or without Sinew: a text field of several lines, selecting text by dragging, a second window, a smallest size for the window of `sinew.run`, Arabic and Hebrew words drawn the right way on Windows. In Sinew: Tab reaching rows that `v.list` doesn't draw (use `v.scroll` or `Virtualizer`), and the texts Sinew says itself, like "3 results", in another language. Those have a switch, such as `tells_results`, and `Places.announce` for your own.
 
 The full list is "Not solved yet" in Sinew's `docs/design.md`. Tell the user before you build around one of these.
