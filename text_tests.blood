@@ -1,6 +1,6 @@
 namespace sinew
 
-priv fn marked(text: str, query: str, mode: MatchMode, locale: str) -> str {
+priv fn marked(text: str, query: str, mode: Filter, locale: str) -> str {
     let shown = ""
     for part in match_segments(text, match_ranges(text, query, mode, locale)) {
         shown.push(if part.is_match { "[${part.text}]" } else { part.text.clone() })

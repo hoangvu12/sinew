@@ -1,0 +1,89 @@
+namespace sinew
+
+priv const PANEL: str = "panel"
+priv const ITEMS: str = "items"
+
+priv fn popup_panel_id(p: Popup) -> ui.Id {
+    popup_content_id(p).child(PANEL)
+}
+
+priv fn popup_list_id(p: Popup, is_in_panel: bool) -> ui.Id {
+    (if is_in_panel { popup_panel_id(p) } else { popup_content_id(p) }).child(ITEMS)
+}
+
+priv fn popup_list_box<Msg>(p: Popup, scroll: Scroll, is_in_panel: bool, mut v: ui.View<Msg>, surface: ui.Box) -> (ui.Box, f32) needs { Places } {
+    if !popup_is_placed(p) { return (surface, 0.0) }
+    let visible = popup_height(p, popup_place(p, mut v))
+    let style = v.lookup_style(surface.style)
+    let pad = if surface.pad.specified { surface.pad } else { style.pad }
+    let .Some(drawn) = popup_list_drawn(p, is_in_panel, pad, visible) else { return (surface, 0.0) }
+    Places.set_content(popup_content_id(p), Content { full_size: ui.Size { w: drawn.width, h: drawn.height + drawn.around }, pad, visible_height: visible })
+    let whole = popup_height(p, popup_place(p, mut v))
+    let fitted = DrawnList { view: whole - drawn.around, ..drawn }
+    (ui.Box { h: .Fixed { pt: fitted.view }, ..surface }, scroll_offset(scroll, fitted))
+}
+
+priv fn popup_panel_box<Msg>(p: Popup, mut v: ui.View<Msg>, surface: ui.Box) -> ui.Box needs { Places } {
+    if Places.content_of(popup_content_id(p)) is .None { return surface }
+    ui.Box { h: .Fixed { pt: popup_height(p, popup_place(p, mut v)) }, ..surface }
+}
+
+priv fn popup_drawn_list(p: Popup, is_in_panel: bool) -> Option<DrawnList> needs { Places } {
+    let .Some(content) = Places.content_of(popup_content_id(p)) else { return .None }
+    popup_list_drawn(p, is_in_panel, content.pad, content.visible_height)
+}
+
+priv fn popup_list_drawn(p: Popup, is_in_panel: bool, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
+    let list = popup_list_id(p, is_in_panel)
+    drawn_list(list, if is_in_panel { popup_panel_id(p) } else { list }, popup_content_id(p), pad, visible)
+}
+
+@inline
+priv fn popup_panel<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Popup.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    p.content(mut v, { move e => wrap(move e) }) { mut v => v.col(PANEL, popup_panel_box(p, mut v, surface)) { mut v => body(mut v) } }
+}
+
+priv fn popup_rows<Msg>(p: Popup, scroll: Scroll, mut v: ui.View<Msg>, count: u64, frame: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_sized = Places.content_of(popup_content_id(p)) is .Some(_)
+    let (fitted, offset) = popup_list_box(p, scroll, true, mut v, frame)
+    scrolled_list(mut v, ITEMS, if is_sized { ui.Box { h: .Fill, ..fitted } } else { fitted }, offset, count) { mut v => body(mut v) }
+}
+
+priv fn popup_row<Msg>(p: Popup, mut v: ui.View<Msg>, item: Item, row: ui.Box, is_selected: bool, move chosen: Msg, heard: (move ui.InputEvent) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(item.value, row) { mut v => body(mut v) }
+    watch(popup_list_id(p, true).child(item.value))
+    v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }) | (if item.disabled { ui.DISABLED } else { 0u8 }), "")
+    if !p.is_open() { return }
+    v.on_click(move chosen)
+    v.on_input { move input => if input.kind is .Move | .Focus { .Send(heard(input)) } else { .Pass } }
+}
+
+priv fn popup_field<Msg>(p: Popup, mut v: ui.View<Msg>, move pressed: Msg) needs { Places } {
+    let id = v.last_id()
+    describe_opener(mut v, p.is_open(), popup_content_id(p))
+    Places.draw_part(PopupPart { id, popup: popup_content_id(p), role: .Listener })
+    v.key(notice_key(id, .PressTrigger), ui.Mods {}, move pressed)
+}
+
+priv fn part_beside_field<Msg>(p: Popup, v: ui.View<Msg>) -> ui.Id needs { Places } {
+    let id = last_part(v)
+    watch(id)
+    Places.draw_part(PopupPart { id, popup: popup_content_id(p), role: .Trigger })
+    id
+}
+
+priv fn button_beside_field<Msg>(p: Popup, mut v: ui.View<Msg>, is_disabled: bool, wrap: (move Popup.Event) -> Msg) needs { Places } {
+    let id = part_beside_field(p, v)
+    describe_opener(mut v, p.is_open(), popup_content_id(p))
+    if is_disabled {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    v.on_click(wrap(.Activated { id }))
+    v.on_input { move input =>
+        match input.kind {
+            .Down { button: .Left, .. } | .Key { key: .Enter | .Space | .Down | .Up, .. } => .Send(wrap(.Trigger { id, input }))
+            _ => .Pass
+        }
+    }
+}

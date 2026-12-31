@@ -55,7 +55,7 @@ impl TestPage<SearchMsg> for SearchPage {
             "trigger" | "clear" => line.child(name)
             "after" => ui.key("layers").child("page").child("after")
             "list" => popup_content_id(p.food.popup)
-            "search" | "up" | "down" => select_panel_id(p.food).child(name)
+            "search" | "up" | "down" => popup_panel_id(p.food.popup).child(name)
             _ => select_list_id(p.food).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
         }
     }

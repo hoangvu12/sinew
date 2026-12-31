@@ -189,6 +189,13 @@ pub struct Item {
     /// Choosing it selects every item of its group, or of the whole list without one, and choosing
     /// it again none of them. It is not a result: filtering keeps it, and typing skips it.
     pub selects_all: bool = false
+    /// Choosing it makes a new item from what was typed. It is not a result either.
+    pub creates: bool = false
+    /// The keys that run it from anywhere, like `"mod+p"`, in a [[Command]].
+    pub shortcut: str = ""
+    /// The page of a [[Command]] it is on: the value of the item that opens the page. Empty for the
+    /// first page.
+    pub page: str = ""
 }
 
 /// Whether the item at `index` is the first of its group, so the group's heading goes above it.
@@ -197,10 +204,10 @@ pub fn starts_group(items: [Item], index: u64) -> bool {
     !group.is_empty() && (index == 0 || items[index - 1].group != group)
 }
 
-/// How many of `items` are results, leaving out rows that select all of them.
+/// How many of `items` are results, leaving out rows that select all of them or make a new one.
 pub fn result_count(items: [Item]) -> u64 {
     let count: u64 = 0
-    for item in items { if !item.selects_all { count += 1 } }
+    for item in items { if !item.selects_all && !item.creates { count += 1 } }
     count
 }
 

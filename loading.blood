@@ -1,6 +1,8 @@
 namespace sinew
 
 priv const NEAR_END: f32 = 40.0
+priv const RESULTS_WAIT: i64 = 500
+priv const LOADING_WAIT: i64 = 1000
 
 /// Whether a list's items are on their way.
 @derive(Copy, Eq, Hash, Show)
@@ -23,6 +25,26 @@ pub struct LoadMore {
     /// reaching the end asks again.
     pub status: LoadStatus = .Idle
     priv asked_at: Option<LoadedList> = .None
+}
+
+priv fn results_said(items: [Item], status: LoadStatus) -> str {
+    if status is .Loading { return "Loading" }
+    match result_count(items) {
+        0 => "No results"
+        1 => "1 result"
+        count => "$count results"
+    }
+}
+
+priv fn is_last_choice(items: [Item], at: Option<u64>) -> bool {
+    let .Some(index) = at else { return false }
+    for i in index + 1..items.len() { if !items[i].disabled { return false } }
+    true
+}
+
+priv fn settles_at_end(before: Scroll, mut now: Scroll, drawn: DrawnList) -> bool needs { Places } {
+    scroll_settle(mut now, drawn)
+    now.offset != before.offset && now.offset + drawn.view >= drawn.height - NEAR_END
 }
 
 priv fn reached_end(mut l: LoadMore, count: u64, query: str) -> bool {

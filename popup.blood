@@ -240,7 +240,7 @@ priv fn takes_focus(p: Popup) -> bool {
 }
 
 priv fn closes_without_focus(p: Popup) -> bool {
-    p.kind is .Tooltip || (tab_mode(p) is .Flow && !(p.kind is .Dialog))
+    p.kind is .Tooltip | .Combobox || (tab_mode(p) is .Flow && !(p.kind is .Dialog))
 }
 
 priv fn holds_focus(p: Popup) -> bool needs { Places } {
@@ -325,6 +325,18 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
         change.open = .None
         change.asks_to_open = false
     }
+    change
+}
+
+priv fn popup_opening(p: Popup, trigger: ui.Id, reason: Reason, source: Source) -> Popup.Change {
+    let change = popup_unchanged(p)
+    change.open_by(.Press, trigger, "", reason, source)
+    change
+}
+
+priv fn popup_closing(p: Popup, reason: Reason, source: Source) -> Popup.Change {
+    let change = popup_unchanged(p)
+    change.ask(false, reason, source)
     change
 }
 
@@ -443,7 +455,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
         v.on_input { move input =>
             match input.kind {
                 .Down { .. } => .Take
-                .Key { .. } if is_menu && has_command_key(input.mods) => .Pass
+                .Key { .. } if has_modifier(input.mods) || is_menu && input.mods.opt => .Pass
                 .Wheel { .. } | .Focus | .Key { .. } | .Text { .. } => if handles_keys { .Send(wrap(.Content { input })) } else { .Pass }
                 .Move | .Leave => if is_menu { .Send(wrap(.Content { input })) } else { .Pass }
                 _ => .Pass
@@ -771,7 +783,7 @@ priv fn Popup.Change.open_by(mut c: Popup.Change, by: OpenedBy, id: ui.Id, paylo
 
 priv fn Popup.Change.move_on(mut c: Popup.Change, way: TabWay) {
     c.tab = .Some(way)
-    if tab_mode(c.next) is .Close { c.dismiss(.FocusOut, .Keyboard) }
+    if tab_mode(c.next) is .Close || c.next.kind is .Combobox { c.dismiss(.FocusOut, .Keyboard) }
 }
 
 priv fn Popup.Change.notice(mut c: Popup.Change, notice: Notice, trigger: Option<ui.Id>, payload: str) needs { Places } {

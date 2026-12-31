@@ -3,10 +3,6 @@ namespace sinew
 priv const HOLD_NS: u64 = 200_000_000
 priv const DRAG_DISTANCE: f32 = 4.0
 
-priv const RESULTS_WAIT: i64 = 500
-
-priv const PANEL: str = "panel"
-priv const ITEMS: str = "items"
 priv const SEARCH: str = "search"
 
 /// What happened on a select's parts. Hand it to [[Select.on]] or [[Select.propose]].
@@ -119,7 +115,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
         values: .None, open: .None, reason: .Imperative, source: .Programmatic,
         next: s.clone(), popup: popup_unchanged(s.popup),
     }
-    let drawn = select_drawn_list(s)
+    let drawn = popup_drawn_list(s.popup, s.searches)
     if drawn is .Some(list) { scroll_settle(mut change.next.scroll, list) }
     match move event {
         .Popup(e) => change.on_popup(s, move e, items)
@@ -163,18 +159,11 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
         }
     }
     if change.next.list.highlighted is .Some(_) { change.next.list.picks_first = false }
-    let is_at_end = change.highlights_last(items) || change.scrolled_near_end(s)
+    let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.list.index(items) }
+    let has_scrolled = if popup_drawn_list(s.popup, s.searches) is .Some(list) { settles_at_end(s.scroll, mut change.next.scroll, list) } else { false }
+    let is_at_end = has_scrolled || change.highlights && is_last_choice(items, highlighted)
     if is_at_end { change.loads_more = reached_end(mut change.next.more, result_count(items), s.query) }
     change
-}
-
-priv fn results_said(items: [Item], status: LoadStatus) -> str {
-    if status is .Loading { return "Loading" }
-    match result_count(items) {
-        0 => "No results"
-        1 => "1 result"
-        count => "$count results"
-    }
 }
 
 /// Carries out what [[Select.propose]] returned.
@@ -254,7 +243,7 @@ pub fn Select.content<Msg: std.Storable>(s: Select, mut v: ui.View<Msg>, items: 
 /// there, such as a line that says nothing was found. The rows scroll, and the rest stays.
 @inline
 pub fn Select.panel<Msg: std.Storable>(s: Select, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
-    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => v.col(PANEL, select_panel_box(s, mut v, surface)) { mut v => body(mut v) } }
+    s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => v.col(PANEL, popup_panel_box(s.popup, mut v, surface)) { mut v => body(mut v) } }
 }
 
 /// Draws the field that searches the list. It shows `label` while it is empty.
@@ -274,7 +263,7 @@ pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.F
 /// in `body`, and between them whatever else scrolls along, such as a group's heading.
 pub fn Select.rows<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     let is_sized = s.searches && Places.content_of(popup_content_id(s.popup)) is .Some(_)
-    let (fitted, offset) = select_list_box(s, mut v, frame)
+    let (fitted, offset) = popup_list_box(s.popup, s.scroll, s.searches, mut v, frame)
     let list = if is_sized { ui.Box { h: .Fill, ..fitted } } else { fitted }
     scrolled_list(mut v, ITEMS, list, offset, items.len) { mut v => body(mut v) }
 }
@@ -282,7 +271,7 @@ pub fn Select.rows<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], frame: ui
 /// Draws an arrow that scrolls the list while the pointer rests on it, above or below
 /// [[Select.rows]] in a [[Select.panel]]. It is there only while the list can scroll that way.
 pub fn Select.scroll_arrow<Msg>(s: Select, mut v: ui.View<Msg>, way: ScrollWay, part: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
-    let .Some(drawn) = select_drawn_list(s) else { return }
+    let .Some(drawn) = popup_drawn_list(s.popup, s.searches) else { return }
     if scroll_room(drawn, scroll_offset(s.scroll, drawn), scroll_sign(way)) < 1.0 { return }
     v.row(if way is .Up { "up" } else { "down" }, part) { mut v => body(mut v) }
     if !s.is_open() { return }
@@ -306,46 +295,15 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, item: Item, row: ui.Box,
     v.on_click(wrap(.Chosen { value: item.value.clone() }))
     v.on_input { move input =>
         match input.kind {
+            .Key { .. } if has_modifier(input.mods) => .Pass
             .Move | .Focus | .Key { .. } | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
             _ => .Pass
         }
     }
 }
 
-priv fn select_list_box<Msg>(s: Select, mut v: ui.View<Msg>, surface: ui.Box) -> (ui.Box, f32) needs { Places } {
-    if !popup_is_placed(s.popup) { return (surface, 0.0) }
-    let visible = popup_height(s.popup, popup_place(s.popup, mut v))
-    let style = v.lookup_style(surface.style)
-    let pad = if surface.pad.specified { surface.pad } else { style.pad }
-    let content = popup_content_id(s.popup)
-    let .Some(drawn) = select_rows(s, pad, visible) else { return (surface, 0.0) }
-    Places.set_content(content, Content { full_size: ui.Size { w: drawn.width, h: drawn.height + drawn.around }, pad, visible_height: visible })
-    let whole = popup_height(s.popup, popup_place(s.popup, mut v))
-    let fitted = DrawnList { view: whole - drawn.around, ..drawn }
-    (ui.Box { h: .Fixed { pt: fitted.view }, ..surface }, scroll_offset(s.scroll, fitted))
-}
-
-priv fn select_panel_box<Msg>(s: Select, mut v: ui.View<Msg>, surface: ui.Box) -> ui.Box needs { Places } {
-    if Places.content_of(popup_content_id(s.popup)) is .None { return surface }
-    ui.Box { h: .Fixed { pt: popup_height(s.popup, popup_place(s.popup, mut v)) }, ..surface }
-}
-
-priv fn select_drawn_list(s: Select) -> Option<DrawnList> needs { Places } {
-    let .Some(content) = Places.content_of(popup_content_id(s.popup)) else { return .None }
-    select_rows(s, content.pad, content.visible_height)
-}
-
-priv fn select_rows(s: Select, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
-    let list = select_list_id(s)
-    drawn_list(list, if s.searches { select_panel_id(s) } else { list }, popup_content_id(s.popup), pad, visible)
-}
-
-priv fn select_panel_id(s: Select) -> ui.Id {
-    popup_content_id(s.popup).child(PANEL)
-}
-
 priv fn select_list_id(s: Select) -> ui.Id {
-    (if s.searches { select_panel_id(s) } else { popup_content_id(s.popup) }).child(ITEMS)
+    popup_list_id(s.popup, s.searches)
 }
 
 priv fn select_item_id(s: Select, item: Item) -> ui.Id {
@@ -415,13 +373,13 @@ priv fn Select.Change.on_trigger(mut c: Select.Change, input: ui.InputEvent, ite
             c.next.press = .Some(HeldPress { x, y, since_ns: input.time_ns })
             c.open_list(items, .Selected, .Mouse)
         }
-        .Move => if c.next.press is .Some(_) && c.enabled_row_at(items, x, y) is .Some(at) { c.point_at(items, at) }
+        .Move => if c.next.press is .Some(_) && enabled_row_at(select_list_id(c.next), items, x, y) is .Some(at) { c.point_at(items, at) }
         .Up { .. } => if c.next.press is .Some(press) {
             let is_held = input.time_ns >= press.since_ns + HOLD_NS
             let (dx, dy) = (x - press.x, y - press.y)
             let is_dragged = dx * dx + dy * dy > DRAG_DISTANCE * DRAG_DISTANCE
             c.next.press = .None
-            if (is_held || is_dragged) && c.enabled_row_at(items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
+            if (is_held || is_dragged) && enabled_row_at(select_list_id(c.next), items, x, y) is .Some(at) { c.choose(items, at, .Mouse) }
         }
         .Cancel => c.next.press = .None
         .Key { key, .. } => match key {
@@ -502,7 +460,7 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
             }
         }
         .Text { text } => if c.next.list.type_text(items, text, input.time_ns) { c.focus_highlighted(items) }
-        .Wheel { dy, precise, .. } => if select_drawn_list(c.next) is .Some(drawn) {
+        .Wheel { dy, precise, .. } => if popup_drawn_list(c.next.popup, c.next.searches) is .Some(drawn) {
             c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
         }
         _ => ()
@@ -527,7 +485,7 @@ priv fn Select.Change.focus_highlighted(mut c: Select.Change, items: [Item]) {
 }
 
 priv fn Select.Change.focus_search(mut c: Select.Change) {
-    c.focus = .Some(select_panel_id(c.next).child(SEARCH))
+    c.focus = .Some(popup_panel_id(c.next.popup).child(SEARCH))
 }
 
 priv fn search_step(key: ui.KeyIn) -> Option<Step> {
@@ -555,28 +513,6 @@ priv fn Select.Change.close(mut c: Select.Change, reason: Reason, source: Source
     c.open = .Some(false)
     c.reason = reason
     c.source = source
-}
-
-priv fn Select.Change.enabled_row_at(c: Select.Change, items: [Item], x: f32, y: f32) -> Option<u64> needs { Places } {
-    let .Some(list) = Places.of(select_list_id(c.next)) else { return .None }
-    if !list.contains(x, y) { return .None }
-    for i in 0..items.len() {
-        if !items[i].disabled && Places.of(select_item_id(c.next, items[i])) is .Some(row) && row.contains(x, y) { return .Some(i) }
-    }
-    .None
-}
-
-priv fn Select.Change.highlights_last(c: Select.Change, items: [Item]) -> bool {
-    let at = if c.start is .Some(value) { index_of(items, value) } else { c.next.list.index(items) }
-    if !c.highlights || at is .None { return false }
-    for i in (at ?? 0) + 1..items.len() { if !items[i].disabled { return false } }
-    true
-}
-
-priv fn Select.Change.scrolled_near_end(c: Select.Change, before: Select) -> bool needs { Places } {
-    let .Some(drawn) = select_drawn_list(before) else { return false }
-    let offset = scroll_offset(c.next.scroll, drawn)
-    offset != before.scroll.offset && offset + drawn.view >= drawn.height - NEAR_END
 }
 
 priv fn scroll_sign(way: ScrollWay) -> f32 {

@@ -70,6 +70,12 @@ pub service Places {
     fn follow_focus(id: ui.Id, is_from_keyboard: bool)
     /// The part that had focus after the last frame.
     fn followed_focus() -> ui.Id
+    /// Says while you draw which text of a field something hangs on, and where the caret has to stay
+    /// for it: its place is then known as the mark's, and the caret's as the mark's child "caret".
+    fn mark_text(mark: TextMark)
+    fn marks() -> Vec<TextMark>
+    fn see_mark(id: ui.Id, caret: MarkCaret)
+    fn seen_mark(id: ui.Id) -> Option<MarkCaret>
     /// Keeps the caret of this field out of the inside of these ranges, so each of them is selected
     /// whole or not at all.
     fn keep_whole(id: ui.Id, ranges: Vec<Caret>)
@@ -222,6 +228,28 @@ pub enum TabWay {
     Back
 }
 
+/// A text in a field that something hangs on, like the "@" that a list opens for. `at` is where it
+/// starts, in bytes. Once the caret was outside of `from` and `to` it is gone, until you set it back
+/// with [[Places.see_mark]]. An open popup on it notices by itself when focus leaves the field.
+@derive(Copy, Eq)
+pub struct TextMark {
+    pub id: ui.Id
+    pub field: ui.Id
+    pub at: u64
+    pub from: u64
+    pub to: u64
+    pub has_popup: bool
+}
+
+/// Whether the caret has been where a [[TextMark]] wants it.
+@derive(Copy, Eq)
+pub enum MarkCaret {
+    /// The mark isn't drawn yet.
+    Unseen
+    Inside
+    Gone
+}
+
 /// What is selected in a field, from where the selection began to where the caret is.
 @derive(Copy, Eq, Show)
 pub struct Caret {
@@ -240,6 +268,7 @@ pub fn Caret.is_empty(c: Caret) -> bool { c.anchor == c.head }
 pub struct KeptFocus {
     pub id: ui.Id
     pub is_from_pointer: bool
+    priv text_rev: Option<u64> = .None
 }
 
 /// What a scrolling part holds.
@@ -307,6 +336,8 @@ priv struct Known {
     repeats_move: bool = false
     woken: Vec<ui.KeyIn> = []
     caret: Option<Caret> = .None
+    marks: Map<ui.Id, TextMark> = Map.new()
+    seen_marks: Map<ui.Id, MarkCaret> = Map.new()
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
     system_reduces_motion: bool = false
@@ -537,6 +568,18 @@ pub layer Places.Live: Places, System, Files {
     }
     fn followed_focus() -> ui.Id {
         known.with { mut k => k.focused }
+    }
+    fn mark_text(mark: TextMark) {
+        known.with { mut k => k.marks.insert(mark.id, mark) }
+    }
+    fn marks() -> Vec<TextMark> {
+        known.with { mut k => k.marks.values_view().to_vec() }
+    }
+    fn see_mark(id: ui.Id, caret: MarkCaret) {
+        known.with { mut k => k.seen_marks.insert(id, caret) }
+    }
+    fn seen_mark(id: ui.Id) -> Option<MarkCaret> {
+        known.with { mut k => k.seen_marks.lookup(id) }
     }
     fn keep_whole(id: ui.Id, ranges: Vec<Caret>) {
         known.with { mut k => k.whole.insert(id, ranges.clone()) }
@@ -803,7 +846,9 @@ priv struct Looked {
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
     if scene.staged { return Looked { has_changed: false, inputs: [] } }
-    for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
+    let marks = Places.marks()
+    for id in Places.tracked() { if !marks.any({ mark => id == mark.id || id == mark.id.child(CARET) }) { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) } }
+    for mark in marks { look_at_mark(scene, mark) }
     look_at_drops(scene)
     add_hidden_stops(mut scene)
     let before = Places.followed_focus()
@@ -841,6 +886,32 @@ priv fn rect_in_view<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> ui.Rect {
     ui.engine.clip_to(scene.slab.shown.clip[i], scene.slab.shown.presented[i])
 }
 
+priv fn look_at_mark<Msg>(scene: ui.Scene<Msg>, mark: TextMark) needs { Places } {
+    let is_focused = scene.focused() == mark.field
+    if mark.has_popup && !is_focused { return }
+    let caret: Option<Caret> = if is_focused { caret_in(scene) } else { .None }
+    let is_in = caret is .Some(now) && now.is_empty() && now.head >= mark.from && now.head <= mark.to
+    let is_gone = Places.seen_mark(mark.id) == .Some(.Gone) || !is_in
+    Places.see_mark(mark.id, if is_gone { .Gone } else { .Inside })
+    let cursor = scene.slab.shown.ime_cursor
+    let cursor_rect = ui.Rect.new(cursor.x, cursor.y, cursor.w, cursor.h)
+    let place: Option<ui.Rect> = if is_gone { .None } else { .Some(cursor_rect) }
+    Places.put(mark.id.child(CARET), place, cursor_rect)
+    Places.put(mark.id, if place is .Some(rect) && caret is .Some(now) { .Some(ui.Rect.new(rect.x - text_width(scene, mark.field, mark.at, now.head), rect.y, 0.0, rect.h)) } else { .None }, cursor_rect)
+}
+
+priv fn text_width<Msg>(scene: ui.Scene<Msg>, field: ui.Id, from: u64, to: u64) -> f32 {
+    let (start, end) = (0.0f32, 0.0f32)
+    for one in scene.slab.v.fields {
+        if one.id != field { continue }
+        for stop in scene.slab.v.field_stops[one.first_stop.to_u64()..(one.first_stop + one.stop_count).to_u64()] {
+            if stop.byte <= from { start = stop.x }
+            if stop.byte <= to { end = stop.x }
+        }
+    }
+    end - start
+}
+
 priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let .Some(heir) = Places.follow_name(scene.focused()) else { return false }
     let is_from_pointer = scene.eph.pointer_focus
@@ -855,7 +926,7 @@ priv fn cursor_now<Msg>(scene: ui.Scene<Msg>) -> ui.PointerCursor needs { Places
 
 priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let before = Places.followed_focus()
-    if scene.eph.pointer_focus || scene.focused() == before || !is_past(mut scene) { return false }
+    if scene.eph.pointer_focus || scene.focused() == before || scene.focused() == Places.moving_to() || !is_past(mut scene) { return false }
     let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
     for _ in 0..scene.node_count() {
         let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
@@ -929,12 +1000,15 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
         Places.keep_focus(.None)
         if !scene.focused().is_none() || scene.rect_of(before.id) is .None { return false }
         let _ = scene.eph.focus_to(before.id)
+        if text_rev_of(scene, before.id) != before.text_rev { let _ = ui.engine.place_field_focus(mut scene, before.id) }
         scene.eph.pointer_focus = before.is_from_pointer
         return true
     }
-    Places.keep_focus(.Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus }))
+    Places.keep_focus(.Some(KeptFocus { id: scene.focused(), is_from_pointer: scene.eph.pointer_focus, text_rev: text_rev_of(scene, scene.focused()) }))
     scene.eph.focus_to(ui.Id.none())
 }
+
+priv fn text_rev_of<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Option<u64> { .Some(ui.engine.current_field(scene, id)?.text_rev) }
 
 /// [[ui.app.Runner.next]] for an app that draws Sinew's parts in a runner's only window, `id`. It
 /// also notes where they were drawn, and draws the window once more when something moved or

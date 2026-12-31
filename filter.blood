@@ -1,12 +1,18 @@
 namespace sinew
 
-/// How typed text narrows a list. Upper and lower case count as the same.
+priv const KEYWORD_WEIGHT: f64 = 0.95
+
+/// How typed text narrows a list, and which part of a text it matches. Upper and lower case count as
+/// the same.
 @derive(Copy, Eq, Show)
 pub enum Filter {
-    /// Keeps the items whose label or keywords contain the text.
+    /// The typed text is anywhere in the label or a keyword.
     Contains
-    /// Keeps the items whose label or keywords start with the text.
+    /// The label or a keyword starts with the typed text.
     StartsWith
+    /// The typed letters are in the label or a keyword in order, so "gp" finds "Git push". The best
+    /// matches come first.
+    Fuzzy
     /// Keeps every item, for results that something else already searched.
     Everything
 }
@@ -24,9 +30,11 @@ priv struct RankedGroup {
     items: Vec<RankedItem>
 }
 
-/// The items to show for `query`, in their own order. An empty query keeps them all.
+/// The items to show for `query`, in their own order, or best first with `.Fuzzy`. An empty query
+/// keeps them all.
 pub fn matching(items: [Item], query: str, filter: Filter) -> Vec<Item> {
     if query.trim().is_empty() || filter is .Everything { return items.to_vec() }
+    if filter is .Fuzzy { return ranked(items, query, item_score) }
     let needle = fold(query)
     let found: Vec<Item> = [item.clone() for item in items if item.selects_all || item_matches(item, needle, filter)]
     [item.clone() for item in found if !item.selects_all || covers_any(item, found)]
@@ -67,6 +75,12 @@ priv fn covers_any(row: Item, found: [Item]) -> bool {
 
 priv fn best_first(a: f32, b: f32) -> Ordering {
     if a > b { .Less } else if a < b { .Greater } else { .Equal }
+}
+
+priv fn item_score(item: Item, query: str) -> f32 {
+    let best = fuzzy_score(item.label, query)
+    for word in item.keywords { best = std.num.max(best, fuzzy_score(word, query) * KEYWORD_WEIGHT) }
+    best.to_f32()
 }
 
 priv fn item_matches(item: Item, needle: str, filter: Filter) -> bool {
