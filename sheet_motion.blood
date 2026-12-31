@@ -49,7 +49,6 @@ struct SnapDrag {
 
 @derive(Copy, Eq)
 struct SnapCaught {
-    index: u64
     across: f32
     along: f32
 }
@@ -127,9 +126,10 @@ fn Snapper.settled(mut s: Snapper) {
 fn Snapper.down(mut s: Snapper, across: f32, along: f32, now_ns: u64, room: SnapRoom) {
     match s.phase {
         .Idle => if s.resting is .Some(_) { s.phase = .Pending { across, along } }
-        .Settling(settle) => if settle.target is .Some(index) {
+        .Settling(settle) => if settle.target is .Some(_) {
             s.extent = s.pose(now_ns).x
-            s.phase = .Dragging(SnapDrag { anchor: along, anchor_extent: room.finger_at(s.extent), last: along, caught: .Some(SnapCaught { index, across, along }) })
+            s.resting = settle.target
+            s.phase = .Dragging(SnapDrag { anchor: along, anchor_extent: room.finger_at(s.extent), last: along, caught: .Some(SnapCaught { across, along }) })
         }
         _ => ()
     }
@@ -167,9 +167,8 @@ fn Snapper.up(mut s: Snapper, velocity: f32, room: SnapRoom) -> SnapRelease {
         if s.phase is .Pending { .. } | .Scrolling { .. } { s.phase = .Idle }
         return SnapRelease {}
     }
-    if drag.caught is .Some(caught) {
-        s.resting = .Some(caught.index)
-        s.settle_to(.Some(caught.index), 0.0, room)
+    if drag.caught is .Some(_) {
+        s.settle_to(s.resting, 0.0, room)
         return SnapRelease {}
     }
     let speed = -velocity * room.slope_at(s.extent)
@@ -181,7 +180,7 @@ fn Snapper.up(mut s: Snapper, velocity: f32, room: SnapRoom) -> SnapRelease {
         return SnapRelease { is_dismissed: true }
     }
     let is_refused = !room.is_dismissible && room.physics.choose(places, drag.anchor_extent + drag.anchor - drag.last, -velocity) == 0
-    let index = if is_refused { 0 } else { std.num.max(chosen, 1) - 1 }
+    let index = std.num.max(chosen, 1) - 1
     s.settle_to(.Some(index), speed, room)
     SnapRelease { index: .Some(index), is_refused }
 }
@@ -194,6 +193,10 @@ fn Snapper.go(mut s: Snapper, target: Option<u64>, now_ns: u64, room: SnapRoom) 
 }
 
 fn Snapper.fit(mut s: Snapper, target: u64, size: f32, now_ns: u64, room: SnapRoom) {
+    if s.is_held() {
+        s.resting = .Some(target)
+        return
+    }
     if !s.is_settling() {
         s.extent = std.num.min(s.extent, size)
         if std.f32.abs(room.extents[target] - s.extent) < 0.5 {

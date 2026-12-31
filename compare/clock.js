@@ -1,4 +1,4 @@
-let now = 1000
+let now = 16
 const moving = new Map()
 
 performance.now = () => now

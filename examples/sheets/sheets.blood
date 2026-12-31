@@ -6,9 +6,20 @@ enum Msg {
     Tell { kind: str }
     Uploaded { id: str, is_ok: bool }
     Side
+    Places(sinew.Drawer.Event)
+    List(sinew.ScrollArea.Event)
+    Account(sinew.Drawer.Event)
+    Password(sinew.Drawer.Event)
+    Filters(sinew.Drawer.Event)
+    Nothing
 }
 
 struct State {
+    places: sinew.Drawer
+    list: sinew.ScrollArea = sinew.ScrollArea.new("list")
+    account: sinew.Drawer = sinew.Drawer.new("account")
+    password: sinew.Drawer = sinew.Drawer.new("password")
+    filters: sinew.Drawer
     toasts: sinew.Toasts
     mails: u64 = 12
     uploads: u64 = 0
@@ -32,7 +43,12 @@ fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
 fn start() -> State {
     let toasts = sinew.Toasts.new("toasts")
     toasts.token = .Some(motion.REFLOW)
-    State { toasts }
+    let places = sinew.Drawer.new("places")
+    places.snap_points = [.Share { of: 0.25 }, .Share { of: 0.5 }, .Content]
+    places.default_snap = .Some(.Share { of: 0.5 })
+    let filters = sinew.Drawer.new("filters")
+    filters.side = .End
+    State { toasts, places, filters }
 }
 
 fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
@@ -51,7 +67,16 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
                 push(mut v, "Fail", .Tell { kind: "Failed" })
                 push(mut v, "Move the toasts", .Side)
             }
+            v.row("drawers", ui.Box { h: .Hug, gap: 10.0 }) { mut v =>
+                push(mut v, "Find a place", .Nothing)
+                s.places.trigger(mut v) { move e => .Places(e) }
+                push(mut v, "Account", .Nothing)
+                s.account.trigger(mut v) { move e => .Account(e) }
+                push(mut v, "Filters", .Nothing)
+                s.filters.trigger(mut v) { move e => .Filters(e) }
+            }
         }
+        drawers(mut v, s)
         toasts(mut v, s)
     }
 }
@@ -63,6 +88,70 @@ fn push(mut v: ui.View<Msg>, label: str, move msg: Msg) {
     }
     v.on_click(move msg)
     v.describe_label(label)
+}
+
+fn drawers(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+    let dark = ui.Style { bg: color(0x000000), opacity: 0.55 }
+    let wide = ui.Box { w: .Fixed { pt: 480.0 }, h: .Hug }
+    s.places.backdrop(mut v, dark)
+    let tall = ui.Box { h: .Fixed { pt: v.height() - 60.0 }, ..wide }
+    s.places.content(mut v, tall, { move e => .Places(e) }) { mut v =>
+        sheet(mut v, s.places, 1.0) { mut v =>
+            v.col("handle", ui.Box { w: .Fill, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, style: v.style(ui.Style { radius: 8.0, focus_for: v.scope_id().child("handle") }) }) { mut v => v.rect("grip", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 5.0 }, style: v.style(ui.Style { bg: color(MUTED), radius: 2.5 }) }) }
+            s.places.handle(mut v) { move e => .Places(e) }
+            v.describe_label("Resize")
+            title(mut v, s.places, "Places nearby", "Drag the drawer, or press the handle, to see more.")
+            s.list.area(mut v, ui.Box.fill(), { move e => .List(e) }) { mut v =>
+                s.list.content(mut v) { mut v =>
+                    v.col("rows", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                        for name in PLACES { v.col(name, ui.Box { w: .Fill, h: .Fixed { pt: 44.0 }, justify: .Center }) { mut v => v.text("name", name, words(mut v, TEXT, 13.0)) } }
+                    }
+                    s.places.scrolls(mut v, s.list) { move e => .Places(e) }
+                }
+            }
+        }
+    }
+    s.account.backdrop(mut v, dark)
+    s.account.content(mut v, wide, { move e => .Account(e) }) { mut v =>
+        sheet(mut v, s.account, 1.0 - 0.04 * s.account.stack(v)) { mut v =>
+            title(mut v, s.account, "Account", "Manage how you sign in.")
+            push(mut v, "Change password", .Nothing)
+            s.password.trigger(mut v) { move e => .Password(e) }
+            push(mut v, "Done", .Nothing)
+            s.account.close(mut v) { move e => .Account(e) }
+        }
+    }
+    s.password.backdrop(mut v, dark)
+    s.password.content(mut v, wide, { move e => .Password(e) }) { mut v =>
+        sheet(mut v, s.password, 1.0) { mut v =>
+            title(mut v, s.password, "Change password", "Use at least 12 characters.")
+            push(mut v, "Update", .Nothing)
+            s.password.close(mut v) { move e => .Password(e) }
+        }
+    }
+    s.filters.backdrop(mut v, dark)
+    s.filters.content(mut v, ui.Box { w: .Fixed { pt: 320.0 }, h: .Fill }, { move e => .Filters(e) }) { mut v =>
+        sheet(mut v, s.filters, 1.0) { mut v =>
+            title(mut v, s.filters, "Filters", "Show only what you need.")
+            push(mut v, "Apply", .Nothing)
+            s.filters.close(mut v) { move e => .Filters(e) }
+        }
+    }
+}
+
+const PLACES: [str; 12] = ["Blue Bottle Coffee", "Tartine Bakery", "Dolores Park", "Mission Dolores", "Ritual Coffee Roasters", "Bi-Rite Creamery", "Alamo Square", "The Castro Theatre", "Ferry Building", "Coit Tower", "Golden Gate Park", "Lands End"]
+
+fn sheet(mut v: ui.View<Msg>, d: sinew.Drawer, scale: f32, body: (mut ui.View<Msg>) -> ()) -> () {
+    let face = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 14.0, scale })
+    let is_beside = d.side is .End
+    v.col("sheet", ui.Box { w: .Fill, h: if d.popup.name == "places" || is_beside { .Fill } else { .Hug }, gap: 14.0, pad: ui.Insets.all(18.0), style: face }) { mut v => body(mut v) }
+}
+
+fn title(mut v: ui.View<Msg>, d: sinew.Drawer, name: str, about: str) {
+    v.text("title", name, words(mut v, TEXT, 15.0))
+    d.popup.title(mut v)
+    v.text("about", about, words(mut v, MUTED, 12.0))
+    d.popup.description(mut v)
 }
 
 fn toasts(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
@@ -121,6 +210,12 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places 
                 toast.title = if is_ok { "Uploaded" } else { "The upload failed" }
             }
         }
+        .Places(e) => { let _ = s.places.on(e, mut cmds) { move e => .Places(e) } }
+        .List(e) => s.list.on(e, mut cmds) { move e => .List(e) }
+        .Account(e) => { let _ = s.account.on(e, mut cmds) { move e => .Account(e) } }
+        .Password(e) => { let _ = s.password.on(e, mut cmds) { move e => .Password(e) } }
+        .Filters(e) => { let _ = s.filters.on(e, mut cmds) { move e => .Filters(e) } }
+        .Nothing => ()
         .Tell { kind } => tell(mut s, kind, mut cmds)
     }
 }

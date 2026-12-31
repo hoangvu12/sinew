@@ -221,7 +221,7 @@ pub fn Drawer.apply<Msg: std.Storable>(mut d: Drawer, move change: Drawer.Change
     if snap is .Some(_) { d.snap = snap }
     if asks_to_move || (is_swiped && popup.open is .None) { d.go_to_snap() }
     if popup.refused is .Some(reason) && !(reason is .Swipe) { d.motion.nudge(d.room()) }
-    if was_open && popup.open == .Some(false) { popup.next.exit = if is_swiped { seconds(d.motion.settle_time()) } else { d.sink() } }
+    if was_open && popup.open == .Some(false) { popup.next.exit = d.sink() }
     if !was_open && popup.open == .Some(true) { d.rise() }
     popup.next.modal = d.modal_now()
     d.popup.apply(popup, mut cmds) { move event => wrap(.Popup(event)) }
@@ -512,7 +512,7 @@ priv fn Drawer.Change.release(mut c: Drawer.Change, release: SnapRelease) {
 
 priv fn Drawer.Change.notice(mut c: Drawer.Change) needs { Places } {
     let .Some(drawn) = c.next.drawn() else { return }
-    if drawn.layout != c.next.layout && !c.next.motion.is_held() { c.lay_out(drawn.layout) }
+    if drawn.layout != c.next.layout { c.lay_out(drawn.layout) }
     if c.next.motion.is_waiting() {
         c.next.motion.start(drawn.now_ns)
         c.next.turn += 1
@@ -545,7 +545,7 @@ priv fn Drawer.Change.lay_out(mut c: Drawer.Change, layout: DrawerLayout) needs 
         c.snap_reason = .ContentResize
     }
     c.next.motion.fit(place, layout.size, c.next.now_ns(), room)
-    if !c.next.motion.is_settling() { c.next.rest() }
+    if !c.next.motion.is_settling() && !c.next.motion.is_held() { c.next.rest() }
 }
 
 priv fn look_at_drawers<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Input> needs { Places } {
