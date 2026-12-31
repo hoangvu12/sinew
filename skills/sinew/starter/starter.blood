@@ -60,7 +60,7 @@ fn start() -> State {
 
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
-        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(28.0) }) }) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: v.style(ui.Style { bg: color(PAGE), pad: ui.Insets { left: 28.0, top: 28.0 + sinew.Places.title_bar_height(), right: 28.0, bottom: 28.0 } }) }) { mut v =>
             form(s, mut v)
             books(s, mut v)
         }

@@ -544,11 +544,10 @@ priv fn TriggerMenu.takes_key(m: TriggerMenu, key: ui.KeyIn, mods: ui.Mods) -> b
     match key {
         .Enter => true
         .Up | .Down => m.is_open() && !mods.opt && !mods.cmd
-        .PageUp | .PageDown => m.is_open()
         .Tab => is_plain && level is .Some(held) && (held.item is .Some(_) || m.is_open() && m.highlighted(m.items()) is .Some(_))
         .Escape => level is .Some(_) && !m.is_open()
         .Home | .End => level is .Some(_)
-        _ => false
+        _ => m.is_open() && list_step(key, mods) is .Some(_)
     }
 }
 
@@ -809,7 +808,7 @@ priv fn TriggerMenu.Change.on_key(mut c: TriggerMenu.Change, key: ui.KeyIn, mods
             c.caret = .Some(Caret { anchor: if mods.shift { c.next.caret() ?? to } else { to }, head: to })
             c.end(.CaretMove, .Keyboard, false)
         }
-        _ => if list_step(key) is .Some(step) {
+        _ => if list_step(key, mods) is .Some(step) {
             c.next.list.highlighted = if c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }
             c.next.list.move_by([Item { disabled: false, ..item.clone() } for item in items], step, c.next.wrap)
             if c.next.list.highlighted is .Some(value) { c.show_row(value) }

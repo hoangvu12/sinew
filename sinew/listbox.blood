@@ -10,17 +10,25 @@ pub enum Step {
     By(i64)
 }
 
-/// The step a key takes through a vertical list, or `.None` for any other key.
-pub fn list_step(key: ui.KeyIn) -> Option<Step> {
+/// The step a key takes through a vertical list, or `.None` for any other key. On a Mac, Ctrl+N and
+/// Ctrl+P go to the next and the previous item, and Command with an arrow to the end.
+pub fn list_step(key: ui.KeyIn, mods: ui.Mods) -> Option<Step> needs { Places } {
+    let is_apple = Places.is_apple()
     match key {
-        .Down => .Some(.By(1))
-        .Up => .Some(.By(-1))
+        .Down => .Some(if is_apple && mods.cmd { .Last } else { .By(1) })
+        .Up => .Some(if is_apple && mods.cmd { .First } else { .By(-1) })
+        .Char { ch: 'n' } if is_apple && mods == ui.Mods { ctrl: true } => .Some(.By(1))
+        .Char { ch: 'p' } if is_apple && mods == ui.Mods { ctrl: true } => .Some(.By(-1))
         .PageDown => .Some(.By(PAGE))
         .PageUp => .Some(.By(-PAGE))
         .Home => .Some(.First)
         .End => .Some(.Last)
         _ => .None
     }
+}
+
+priv fn is_single_step(key: ui.KeyIn, mods: ui.Mods) -> bool needs { Places } {
+    list_step(key, mods) is .Some(.By(by)) && (by == 1 || by == -1)
 }
 
 /// Which item of a list is highlighted, moved by arrow keys and by typing. Disabled items are

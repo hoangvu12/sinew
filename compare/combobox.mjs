@@ -32,6 +32,7 @@ const cases = [
   ["your code changes it", { values: ["apple"] }, ["set banana", "press 190,116", "key ArrowDown", "set lemon", "type s", "set apple", "key Escape", "set ", "type b", "press clear", "set melon"]],
   ["the closing list keeps its rows", { animated: true }, ["press input", "type b", "wait 600", "key Enter", "wait 100", "wait 700"]],
   ["labels in one line", { multiple: true, summary: 2 }, ["press input", "press item:apple", "press item:banana", "press item:lemon", "press item:melon"]],
+  ["the keys of a Mac", { platform: "apple" }, ["key Tab", "key Tab", "key Meta+ArrowDown", "key Control+p", "key Control+n", "key Meta+ArrowDown", "key Meta+ArrowUp", "key Escape", "key Control+n", "key Control+n"]],
 ]
 
 const style = `

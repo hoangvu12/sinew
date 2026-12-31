@@ -7,7 +7,7 @@ const UNSHIFTED: str = "`1234567890-=[]\\;',./"
 /// Whether a key press matches a shortcut like `"mod+k"`. `mod` is Command on a Mac and Ctrl
 /// elsewhere. A symbol matches with or without Shift, like `"?"`. Several shortcuts with a space
 /// between match when any does. A sequence, like `"g then i"`, never matches a single press.
-pub fn matches_shortcut(input: ui.InputEvent, shortcut: str) -> bool {
+pub fn matches_shortcut(input: ui.InputEvent, shortcut: str) -> bool needs { Places } {
     let .Key { key, .. } = input.kind else { return false }
     let pressed = Chord { key, mods: input.mods }
     for one in each_shortcut(shortcut) { if one.len() == 1 && matches_step(pressed, one[0]) { return true } }
@@ -16,11 +16,8 @@ pub fn matches_shortcut(input: ui.InputEvent, shortcut: str) -> bool {
 
 /// What to show next to an item: `Ctrl+N`, or `⌘N` on a Mac. Of several shortcuts for one action
 /// it shows the first, and of a sequence every step, like `G I` for `"g then i"`.
-pub fn format_shortcut(shortcut: str) -> str {
-    format_shortcut_on(shortcut, std.os.macos())
-}
-
-priv fn format_shortcut_on(shortcut: str, is_apple: bool) -> str {
+pub fn format_shortcut(shortcut: str) -> str needs { Places } {
+    let is_apple = Places.is_apple()
     let all = each_shortcut(shortcut)
     if all.is_empty() { return "" }
     std.text.join([format_step(step, is_apple) for step in all[0]], " ")
@@ -117,12 +114,12 @@ priv struct Chord {
     mods: ui.Mods
 }
 
-priv fn matches_step(pressed: Chord, step: str) -> bool {
+priv fn matches_step(pressed: Chord, step: str) -> bool needs { Places } {
     chords_of(step).contains(pressed)
 }
 
-priv fn chords_of(step: str) -> Vec<Chord> {
-    let is_apple = std.os.macos()
+priv fn chords_of(step: str) -> Vec<Chord> needs { Places } {
+    let is_apple = Places.is_apple()
     let names = key_names(step, is_apple)
     let mods = ui.Mods {
         cmd: names.contains(if is_apple { "Meta" } else { "Control" })

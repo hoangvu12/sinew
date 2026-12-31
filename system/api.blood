@@ -42,4 +42,16 @@ pub extern service Api {
     fn linux_file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_linux_file_drag"
     @target(os = "linux")
     fn linux_file_drag_paths(mut out: [u8]) -> u64 = "sinew_linux_file_drag_paths"
+    @target(os = "macos")
+    fn mac_answers() -> u32 = "sinew_mac_answers"
+    @target(os = "macos")
+    fn mac_title_bar(window: u64) -> f32 = "sinew_mac_title_bar"
+    @target(os = "macos")
+    fn mac_language(tag: [u8], mut out: [u8]) -> u64 = "sinew_mac_language"
+    @target(os = "macos")
+    fn mac_copied() -> u32 = "sinew_mac_copied"
+    @target(os = "macos")
+    fn mac_file_drag(window: u64, zones: [f32], @ptr mut place: [f32], mut turn: u32) -> u32 = "sinew_mac_file_drag"
+    @target(os = "macos")
+    fn mac_file_drag_paths(mut out: [u8]) -> u64 = "sinew_mac_file_drag_paths"
 }

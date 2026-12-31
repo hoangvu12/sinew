@@ -22,6 +22,7 @@ const cases = [
   ["the focused item goes away", { parts: true, open: ["docs", "guide"] }, ["press setup", "take setup", "press intro", "take guide", "take docs"]],
   ["a long tree", { long: true, open: ["top"] }, ["key Tab", "key Tab", "key End", "key ArrowUp", "move 60,200", "wheel -900", "press 60,279", "key ArrowDown", "key ArrowDown", "key ArrowDown", "wheel 200", "key ArrowUp", "wheel 400", "key ArrowUp", "wheel 400", "key Tab", "key Shift+Tab", "wheel 400", "key Shift+Tab", "show town30"]],
   ["right to left", { rtl: true, current: "src" }, ["key Tab", "key Tab", "key ArrowLeft", "key ArrowLeft", "key ArrowRight", "key ArrowRight"]],
+  ["what is said on a Mac", { loads: true, platform: "apple" }, ["press docs", "key ArrowLeft", "key ArrowRight", "key Alt+ArrowLeft", "press docs>arrow", "press media", "loaded", "key ArrowLeft"]],
 ]
 
 const style = `

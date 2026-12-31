@@ -89,12 +89,26 @@ priv fn marked_tokens(parts: [TokenPart], caret: Option<Caret>) -> str {
 
 priv fn joined_between(letters: [str], from: u64, to: u64) -> str { std.text.join(letters[from..to].to_vec(), "") }
 
+priv fn with_mac_field_keys(one: RecordedCase) -> RecordedCase {
+    let steps: Vec<RecordedStep> = []
+    for recorded in one.steps {
+        let step = match recorded.step {
+            "key Control+ArrowRight" => "key Alt+ArrowRight"
+            "key Control+Delete" => "key Alt+Delete"
+            "key Control+y" => "key Control+Shift+z"
+            _ => recorded.step.clone()
+        }
+        steps.push(RecordedStep { step, ..recorded.clone() })
+    }
+    RecordedCase { steps, ..one.clone() }
+}
+
 test "a token input does what UI SDK's does" {
     provide { std.sys.Host } {
         let found = ""
         for one in recorded_cases("token_input")? {
             provide { Places.Live } {
-                found.push(first_difference(one, TokenInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w =>
+                found.push(first_difference(if std.os.macos() { with_mac_field_keys(one) } else { one }, TokenInputPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) }) { mut w =>
                     let is_focused = focused_name(w.page, w.scene, ["field"]) == "field"
                     let value = w.page.input.value()
                     let text = token_text(value)

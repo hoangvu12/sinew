@@ -511,3 +511,22 @@ do 952 key ArrowRight
 is src | src | - | - | - | 0 | - | -
 do 1003 key ArrowRight
 is src | - | - | - | - | 0 | open - list-navigation keyboard | -
+case what is said on a Mac
+set loads true
+set platform apple
+do 807 press docs
+is docs | docs | docs | - | - | 0 | open docs item-press mouse; runs docs; values docs item-press mouse | Expanded
+do 890 key ArrowLeft
+is docs | - | docs | - | - | 0 | open - list-navigation keyboard | Collapsed
+do 939 key ArrowRight
+is docs | docs | docs | - | - | 0 | open docs list-navigation keyboard | Expanded
+do 997 key Alt+ArrowLeft
+is docs | - | docs | - | - | 0 | open - list-navigation keyboard | -
+do 1056 press docs>arrow
+is docs | docs | docs | - | - | 0 | open docs trigger-press mouse | Expanded
+do 1105 press media
+is media | docs | media | - | media | 0 | loads media; runs media; values media item-press mouse | Loading
+do 1156 loaded
+is media | docs+media | media | - | - | 0 | open docs+media item-press mouse | -
+do 1206 key ArrowLeft
+is media | docs | media | - | - | 0 | open docs list-navigation keyboard | Collapsed

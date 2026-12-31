@@ -362,7 +362,7 @@ pub fn Menu.area<Msg>(m: Menu, mut v: ui.View<Msg>, payload: str = "", wrap: (mo
 
 /// Hears the shortcuts of the items, whether the menu is open or not. Call it in the window's
 /// outermost part.
-pub fn Menu.listen<Msg>(m: Menu, mut v: ui.View<Msg>, items: [MenuItem], wrap: (move Menu.Event) -> Msg) {
+pub fn Menu.listen<Msg>(m: Menu, mut v: ui.View<Msg>, items: [MenuItem], wrap: (move Menu.Event) -> Msg) needs { Places } {
     m.shortcuts.listen(mut v, menu_shortcuts(items)) { move event => wrap(.Shortcut(move event)) }
 }
 
@@ -831,7 +831,7 @@ priv fn Menu.Change.on_key(mut c: Menu.Change, at: u64, input: ui.InputEvent, is
         } else if c.next.highlighted_item(at, items) is .Some(item) && item.kind is .Submenu && !item.disabled {
             c.open_submenu(at, item, .First, .TriggerPress, .Keyboard)
         }
-        .Key { key, .. } => if select_step(key) is .Some(step) { c.step(at, step, items) }
+        .Key { key, .. } => if select_step(key, ui.Mods {}) is .Some(step) { c.step(at, step, items) }
         _ => ()
     }
 }
@@ -907,7 +907,7 @@ priv fn Menu.Change.check(mut c: Menu.Change, value: str, is_checked: bool, unch
     c.checked = .Some(MenuCheck { value: value.clone(), is_checked })
 }
 
-priv fn Menu.Change.on_shortcut(mut c: Menu.Change, move event: Shortcuts.Event, items: [MenuItem]) {
+priv fn Menu.Change.on_shortcut(mut c: Menu.Change, move event: Shortcuts.Event, items: [MenuItem]) needs { Places } {
     let later: ui.Cmds<Shortcuts.Event> = ui.Cmds.new()
     let values = c.next.shortcuts.on(move event, menu_shortcuts(items), mut later) { move event => event }
     for value in values {

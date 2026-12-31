@@ -138,7 +138,7 @@ pub fn Menubar.trigger<Msg>(b: Menubar, mut v: ui.View<Msg>, menu: BarMenu, wrap
 }
 
 /// Hears the shortcuts of the items of every menu. Call it in the window's outermost part.
-pub fn Menubar.listen<Msg>(b: Menubar, mut v: ui.View<Msg>, menus: [BarMenu], wrap: (move Menubar.Event) -> Msg) {
+pub fn Menubar.listen<Msg>(b: Menubar, mut v: ui.View<Msg>, menus: [BarMenu], wrap: (move Menubar.Event) -> Msg) needs { Places } {
     b.menu.listen(mut v, all_items(menus)) { move event => wrap(.Menu(move event)) }
 }
 

@@ -43,7 +43,7 @@ pub fn Shortcuts.new() -> Shortcuts {
 /// Hears the shortcuts while the part being drawn is there. Call it in the window's outermost part,
 /// and in a popup's content for shortcuts of its own. Text fields keep the keys they type and edit
 /// with, and a modal popup pauses the shortcuts behind it.
-pub fn Shortcuts.listen<Action: std.Clone, Msg>(s: Shortcuts, mut v: ui.View<Msg>, shortcuts: [Shortcut<Action>], wrap: (move Shortcuts.Event) -> Msg) {
+pub fn Shortcuts.listen<Action: std.Clone, Msg>(s: Shortcuts, mut v: ui.View<Msg>, shortcuts: [Shortcut<Action>], wrap: (move Shortcuts.Event) -> Msg) needs { Places } {
     let heard: Vec<Chord> = []
     for shortcut in s.list(shortcuts) {
         for steps in each_shortcut(shortcut.keys) { for step in steps { heard.append_move(move chords_of(step)) } }
@@ -56,7 +56,7 @@ pub fn Shortcuts.listen<Action: std.Clone, Msg>(s: Shortcuts, mut v: ui.View<Msg
 
 /// What the keys run, oldest first. Usually nothing or one action. A shortcut that starts a longer
 /// one, like `"g"` next to `"g then i"`, runs a second later or with the next key.
-pub fn Shortcuts.on<Action: std.Clone, Msg>(mut s: Shortcuts, move event: Shortcuts.Event, shortcuts: [Shortcut<Action>], mut cmds: ui.Cmds<Msg>, wrap: (move Shortcuts.Event) -> Msg) -> Vec<Action> {
+pub fn Shortcuts.on<Action: std.Clone, Msg>(mut s: Shortcuts, move event: Shortcuts.Event, shortcuts: [Shortcut<Action>], mut cmds: ui.Cmds<Msg>, wrap: (move Shortcuts.Event) -> Msg) -> Vec<Action> needs { Places } {
     let active = s.list(shortcuts)
     match event {
         .Waited { turn } => {
@@ -110,7 +110,7 @@ priv fn Shortcuts.steps_since(s: Shortcuts, held: HeldShortcut) -> u64 {
     s.earlier.len() - held.before + held.steps.len()
 }
 
-priv fn Shortcuts.leave_behind<Action: std.Clone>(mut s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Vec<Action> {
+priv fn Shortcuts.leave_behind<Action: std.Clone>(mut s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Vec<Action> needs { Places } {
     let steps = if s.finished(chord, active) is .Some(all) { all.len() } else { 0 }
     let left = s.held.filter { held => steps < s.steps_since(held) && !s.starts(chord, active, s.steps_since(held)) }
     if left.is_empty() { return [] }
@@ -120,7 +120,7 @@ priv fn Shortcuts.leave_behind<Action: std.Clone>(mut s: Shortcuts, chord: Chord
     actions_of(active, left)
 }
 
-priv fn Shortcuts.finished<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Option<Vec<str>> {
+priv fn Shortcuts.finished<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>]) -> Option<Vec<str>> needs { Places } {
     let best: Vec<str> = []
     for shortcut in active {
         for steps in each_shortcut(shortcut.keys) { if steps.len() > best.len() && s.ends_with(chord, steps) { best = steps.clone() } }
@@ -128,7 +128,7 @@ priv fn Shortcuts.finished<Action>(s: Shortcuts, chord: Chord, active: [Shortcut
     if best.is_empty() { .None } else { .Some(best) }
 }
 
-priv fn Shortcuts.starts<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>], least: u64) -> bool {
+priv fn Shortcuts.starts<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<Action>], least: u64) -> bool needs { Places } {
     for shortcut in active {
         for steps in each_shortcut(shortcut.keys) {
             for count in least..steps.len() { if s.ends_with(chord, steps[0..count]) { return true } }
@@ -137,7 +137,7 @@ priv fn Shortcuts.starts<Action>(s: Shortcuts, chord: Chord, active: [Shortcut<A
     false
 }
 
-priv fn Shortcuts.ends_with(s: Shortcuts, chord: Chord, steps: [str]) -> bool {
+priv fn Shortcuts.ends_with(s: Shortcuts, chord: Chord, steps: [str]) -> bool needs { Places } {
     let before = steps.len() - 1
     if s.earlier.len() < before || !matches_step(chord, steps[before]) { return false }
     let from = s.earlier.len() - before

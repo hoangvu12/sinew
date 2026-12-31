@@ -155,7 +155,7 @@ pub fn tongues(s: State, mut v: ui.View<Msg>) {
 
 fn language(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     tongues(s, mut v)
-    look.words(mut v, "copy", "All of it as text: press here, then Ctrl+A and Ctrl+C", look.MUTED, 13.0)
+    look.words(mut v, "copy", "All of it as text: press here, then ${sinew.format_shortcut("mod+a")} and ${sinew.format_shortcut("mod+c")}", look.MUTED, 13.0)
     let spec = look.field(mut v)
     v.row("answer", look.frame(mut v)) { mut v => v.text_field("field", "All answers", s.answer, spec) { move edit => .Answer(edit) } }
     v.row("languages", ui.Box { w: .Fill, h: .Hug, gap: 14.0 }) { mut v =>

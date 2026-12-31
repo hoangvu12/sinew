@@ -18,6 +18,7 @@ priv layer Dialed: System, SystemDial {
     fn color_scheme() -> SystemColorScheme { shown.with { mut now => now } }
     fn pointer_kind() -> PointerKind { PointerKind {} }
     fn prefers_reduced_motion() -> bool { false }
+    fn title_bar_of(_window: u64) -> f32 { 0.0 }
     fn turn(scheme: SystemColorScheme) { shown.with { mut now => now = scheme } }
 }
 

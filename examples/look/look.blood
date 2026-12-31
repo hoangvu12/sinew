@@ -44,7 +44,7 @@ pub fn paragraph<Msg>(mut v: ui.View<Msg>, key: str, text: str, rgb: u32 = TEXT,
 
 pub fn page<Msg>(mut v: ui.View<Msg>) -> ui.StyleId needs { sinew.Places } {
     sinew.Places.set_light(false)
-    v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(28.0) })
+    v.style(ui.Style { bg: color(PAGE), pad: ui.Insets { left: 28.0, top: 28.0 + sinew.Places.title_bar_height(), right: 28.0, bottom: 28.0 } })
 }
 
 pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: Fill = .Plain, w: ui.Sizing = .Hug) {

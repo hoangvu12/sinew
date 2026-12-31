@@ -186,14 +186,14 @@ fn focus_page(name: str, s: focus.State, mut v: ui.View<focus.Msg>) needs { sine
         "Toolbar" => look.example(mut v, "Left and right arrow move along it") { mut v => focus.bar(s, mut v) }
         "RadioGroup" => look.example(mut v, "Plan") { mut v => focus.plan(s, mut v) }
         "Rating" => look.example(mut v, "How was the stay?") { mut v => focus.stars(s, mut v) }
-        "Tabs" => look.example(mut v, "Ctrl with a number goes to a page") { mut v => focus.pages(s, mut v) }
+        "Tabs" => look.example(mut v, "${sinew.format_shortcut("mod+1")}, ${sinew.format_shortcut("mod+2")} and so on go to a page") { mut v => focus.pages(s, mut v) }
         "Accordion" => look.example(mut v, "Questions") { mut v => focus.questions(s, mut v) }
         "Collapsible" => look.example(mut v, "Your trip") { mut v => focus.more(s, mut v) }
         "Stepper" => look.example(mut v, "Checkout") { mut v => focus.steps(s, mut v) }
         "Pagination" => look.example(mut v, "Results") { mut v => focus.results(s, mut v) }
         "Lasso" => look.example(mut v, "Draw around the trees, then press Delete") { mut v => focus.board(s, mut v) }
         "CellRange" => look.example(mut v, "Drag over cells, or hold Shift with the arrows") { mut v => focus.sheet(s, mut v) }
-        _ => look.example(mut v, "Press Ctrl and a number") { mut v => focus.keys(s, mut v) }
+        _ => look.example(mut v, "Press ${sinew.format_shortcut("mod+1")}, ${sinew.format_shortcut("mod+2")} and so on") { mut v => focus.keys(s, mut v) }
     }
 }
 
@@ -333,7 +333,7 @@ fn sheets_page(name: str, s: sheets.State, mut v: ui.View<sheets.Msg>) needs { s
 fn menus_page(name: str, s: menus.State, mut v: ui.View<menus.Msg>) needs { sinew.Places } {
     match name {
         "Menu" => {
-            look.example(mut v, "Press it, or Ctrl+E") { mut v => menus.file(s, mut v) }
+            look.example(mut v, "Press it, or ${sinew.format_shortcut("mod+e")}") { mut v => menus.file(s, mut v) }
             look.example(mut v, "Right-click a file") { mut v => menus.files(s, mut v) }
             menus.last(s, mut v)
         }

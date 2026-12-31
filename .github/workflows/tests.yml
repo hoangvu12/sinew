@@ -1,0 +1,104 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-24.04
+            blood: blood-0.0.28-linux-x86_64.tar.gz
+            sum: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
+          - system: Windows
+            runner: windows-2025
+            blood: blood-0.0.28-windows-x86_64.zip
+            sum: 096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b
+          - system: Mac
+            runner: macos-26
+            blood: blood-0.0.28-macos-arm64.tar.gz
+            sum: 67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        id: blood
+        with:
+          path: ~/blood
+          key: ${{ matrix.blood }}
+      - name: Get Blood
+        if: steps.blood.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.28/${{ matrix.blood }}" -o "$RUNNER_TEMP/${{ matrix.blood }}"
+          cd "$RUNNER_TEMP"
+          check=$(command -v sha256sum || echo shasum -a 256)
+          echo "${{ matrix.sum }}  ${{ matrix.blood }}" | $check -c -
+          mkdir -p ~/blood
+          cd ~/blood
+          case ${{ matrix.blood }} in
+            *.zip) 7z x "$RUNNER_TEMP/${{ matrix.blood }}" ;;
+            *) tar -xzf "$RUNNER_TEMP/${{ matrix.blood }}" ;;
+          esac
+      - name: Get what Blood builds with on Linux
+        if: matrix.system == 'Linux'
+        run: |
+          sudo curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clang-23 lld-23 libwayland-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev libdbus-1-dev mesa-vulkan-drivers fonts-dejavu-core fonts-inter
+          curl -fsSL https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip -o "$RUNNER_TEMP/wgpu.zip"
+          echo "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a  $RUNNER_TEMP/wgpu.zip" | shasum -a 256 -c -
+          sudo unzip -qo "$RUNNER_TEMP/wgpu.zip" 'include/webgpu/*.h' lib/libwgpu_native.so -d /usr/local
+          sudo ldconfig
+          sudo ln -sf /usr/bin/ld.lld-23 /usr/local/bin/ld.lld
+          printf '#!/bin/sh\nexec clang-23 -DUI_LINUX_HAS_WGPU=1 "$@"\n' > ~/blood-cc
+          chmod +x ~/blood-cc
+          echo "BLOOD_CC=$HOME/blood-cc" >> "$GITHUB_ENV"
+      - name: Set up Blood
+        shell: pwsh
+        run: |
+          "$HOME/blood", "$HOME/blood/bin" >> $env:GITHUB_PATH
+          "BLOOD_CACHE_DIR=$HOME/compiled/cache", "BLOOD_DB=$HOME/compiled/store" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force "$HOME/compiled/cache"
+      - name: Take what the last run on main compiled
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/compiled
+          key: compiled-${{ matrix.blood }}-${{ github.sha }}
+          restore-keys: compiled-${{ matrix.blood }}-
+      - name: Run every test of Sinew
+        run: blood test
+        env:
+          BLOOD_NO_VERDICT_CACHE: 1
+          BLOOD_TEST_TIMEOUT_MS: 120000
+      - name: Build the gallery
+        working-directory: examples
+        run: blood build gallery.main -o "$RUNNER_TEMP/gallery"
+      - name: Test and build the starter
+        working-directory: skills/sinew/starter
+        run: |
+          blood test starter_tests.blood
+          blood build starter.main -o "$RUNNER_TEMP/starter"
+        env:
+          BLOOD_NO_VERDICT_CACHE: 1
+      - name: Keep what was compiled
+        if: github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/compiled
+          key: compiled-${{ matrix.blood }}-${{ github.sha }}

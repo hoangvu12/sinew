@@ -89,12 +89,14 @@ Blood leaves focus on a part when its window goes to the back. A browser takes i
 
 ## Following the settings of the system
 
-Whether the system is light or dark, the person's language, a mouse or only touch, and files from outside the app: these answers come from Windows or from the Linux desktop itself. That is a package of its own, `sinew.system`, so only apps that want it have to allow such calls. These two lines are the same for every system:
+Whether the system is light or dark, the person's language, a mouse or only touch, and files from outside the app: these answers come from Windows, macOS or the Linux desktop itself. That is a package of its own, `sinew.system`, so only apps that want it have to allow such calls. These two lines are the same for every system:
 
 - `package.blood` gets the two lines for `sinew.system` from [Use it in your app](../README.md#use-it-in-your-app).
 - `main` provides `sinew.system.Api, sinew.system.Live` inside `sinew.Places.Live`.
 
 Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what the system says, and keeps the choice.
+
+On a Mac the title bar lies on your page, with the window's buttons at the top left. Leave `Places.title_bar_height()` free above what you draw there; it is zero on Windows and Linux.
 
 When the person asked the system for fewer animations, what Sinew moves changes at once instead. For your own springs, `v.spring(key, target, sinew.calm(token))` does the same.
 
@@ -102,7 +104,7 @@ When the person asked the system for fewer animations, what Sinew moves changes 
 
 An app that takes files provides `sinew.system.LiveFiles` as well, and Blood's `ui.desktop`, which opens the file window. [The pictures page](../examples/pictures/pictures.blood) does this.
 
-On Linux the answers come from what the desktop has, and nothing extra has to be installed to build the app:
+On Windows and Macs everything comes with the system. On Linux the answers come from what the desktop has, and nothing extra has to be installed to build the app:
 
 | Answer | Comes from | Without it |
 | --- | --- | --- |
@@ -134,12 +136,14 @@ cd compare && npm install && npx playwright install chromium && npm run record &
 blood test
 ```
 
+GitHub runs all tests on Windows, Linux and a Mac for every push to `main` and every pull request, and builds the gallery and the skill's starter there (`.github/workflows/tests.yml`).
+
 `npm run record select` records one component. `npm run record select 100` adds 100 random walks to it, to search for differences nobody thought of. A walk that finds one becomes a written case, and the walks are not kept.
 
 ### Adding a component
 
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
-2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
+2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. `platform: "apple"` gives both sides the keys of a Mac, on every system. A page that saves something also needs `origin`, the address it is opened at.
 3. `sinew/<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `sinew/select_tests.blood` is the example.
 
 A component of Sinew also says why and by whom it changed, for [who watches](#watching-a-window-and-letting-an-agent-use-it):
@@ -376,6 +380,5 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The items of a `Transfer` have to sit directly in their list, with their value as key.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.
 - A screen reader can't hear which date is today, nor that a date with focus can't be picked, and it reads the days one by one and not as a table.
-- On Linux, Space stays held on a canvas after it is let go: Blood says so only on Windows.
-- On a Mac, `System` means whatever your app picks: `sinew.system` answers only on Windows and Linux.
+- On Linux, Space stays held on a canvas after it is let go: Blood doesn't say so there.
 - On Windows, a mouse that is plugged in while the app does nothing shows only when the window is drawn again.

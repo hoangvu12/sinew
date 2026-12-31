@@ -10,7 +10,8 @@ pub enum TestAct<Msg> {
     Drag { id: ui.Id, x: f32, y: f32 }
     /// Drags from the middle of one part to the middle of another.
     DragTo { id: ui.Id, target: ui.Id }
-    /// A key or a combination, like "Enter", "ArrowDown", "Shift+Tab" or "Control+a".
+    /// A key or a combination, like "Enter", "ArrowDown", "Shift+Tab" or "Mod+a". `Mod` is Command
+    /// on a Mac and Ctrl elsewhere.
     Key { name: str }
     /// Types into the part that has focus.
     Type { text: str }
@@ -83,7 +84,7 @@ pub fn TestWindow.focused<Page, Msg>(w: TestWindow<Page, Msg>) -> ui.Id needs { 
 /// byte of a letter outside ASCII as "?" here, and only here.
 pub fn TestWindow.speak<Page, Msg>(w: TestWindow<Page, Msg>, id: ui.Id) -> str { w.scene.a11y.speak(id) }
 
-priv fn TestWindow.steps_of<Page, Msg>(w: TestWindow<Page, Msg>, move act: TestAct<Msg>, at: u64) -> Vec<Act<Msg>> fails { TestProblem } {
+priv fn TestWindow.steps_of<Page, Msg>(w: TestWindow<Page, Msg>, move act: TestAct<Msg>, at: u64) -> Vec<Act<Msg>> needs { Places } fails { TestProblem } {
     let start = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let steps: Vec<Act<Msg>> = []
     match move act {
@@ -146,7 +147,7 @@ priv fn add_drag<Msg>(mut steps: Vec<Act<Msg>>, start: (f32, f32), from: (f32, f
     steps.push(.Input(.Up { x: to.0, y: to.1 }))
 }
 
-priv fn add_key<Msg>(mut steps: Vec<Act<Msg>>, held: ui.Mods, combination: str) -> bool {
+priv fn add_key<Msg>(mut steps: Vec<Act<Msg>>, held: ui.Mods, combination: str) -> bool needs { Places } {
     let names = combination.split("+")
     let mods = held
     for name in names { let _ = hold_key(mut mods, name, true) }
@@ -277,12 +278,14 @@ priv fn pump_all<P, Msg: std.Clone + std.Storable>(
     }
 }
 
-priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) -> bool {
+priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) -> bool needs { Places } {
+    let is_apple = Places.is_apple()
     match name {
         "Shift" => mods.shift = is_held
         "Alt" => mods.opt = is_held
-        "Control" => mods.cmd = is_held
-        "Meta" => mods.ctrl = is_held
+        "Mod" => mods.cmd = is_held
+        "Control" => if is_apple { mods.ctrl = is_held } else { mods.cmd = is_held }
+        "Meta" => if is_apple { mods.cmd = is_held } else { mods.ctrl = is_held }
         _ => return false
     }
     true

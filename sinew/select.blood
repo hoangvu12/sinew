@@ -247,12 +247,12 @@ pub fn Select.panel<Msg: std.Storable>(s: Select, mut v: ui.View<Msg>, surface: 
 }
 
 /// Draws the field that searches the list. It shows `label` while it is empty.
-pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.FieldSpec, wrap: (move Select.Event) -> Msg) {
+pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.FieldSpec, wrap: (move Select.Event) -> Msg) needs { Places } {
     v.field(SEARCH, label, s.query, spec) { move text => wrap(.Query { text }) }
     if !s.is_open() { return }
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Key { key, .. } => key is .Enter | .Tab || search_step(key) is .Some(_)
+            .Key { key, .. } => key is .Enter | .Tab || search_step(key, input.mods) is .Some(_)
             _ => false
         }
         if is_ours { .Send(wrap(.Search { input })) } else { .Pass }
@@ -295,8 +295,8 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, item: Item, row: ui.Box,
     v.on_click(wrap(.Chosen { value: item.value.clone() }))
     v.on_input { move input =>
         match input.kind {
-            .Key { .. } if has_modifier(input.mods) => .Pass
-            .Move | .Focus | .Key { .. } | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
+            .Key { key, .. } => if !has_modifier(input.mods) || Places.is_apple() && list_step(key, input.mods) is .Some(_) { .Send(wrap(.Item { value: item.value.clone(), input })) } else { .Pass }
+            .Move | .Focus | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
             _ => .Pass
         }
     }
@@ -454,7 +454,7 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
                 let at = c.next.list.index(items)
                 if at is .Some(index) && !c.next.selection.multiple { c.choose(items, index, .Keyboard) } else { c.close(.ItemPress, .Keyboard) }
             }
-            _ => if select_step(key) is .Some(step) {
+            _ => if select_step(key, input.mods) is .Some(step) {
                 c.next.list.move_by(items, step, c.next.wrap)
                 c.focus_highlighted(items)
             }
@@ -467,11 +467,11 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
     }
 }
 
-priv fn select_step(key: ui.KeyIn) -> Option<Step> {
+priv fn select_step(key: ui.KeyIn, mods: ui.Mods) -> Option<Step> needs { Places } {
     match key {
         .PageDown => .Some(.Last)
         .PageUp => .Some(.First)
-        _ => list_step(key)
+        _ => list_step(key, mods)
     }
 }
 
@@ -488,8 +488,8 @@ priv fn Select.Change.focus_search(mut c: Select.Change) {
     c.focus = .Some(popup_panel_id(c.next.popup).child(SEARCH))
 }
 
-priv fn search_step(key: ui.KeyIn) -> Option<Step> {
-    if key is .Home | .End { .None } else { select_step(key) }
+priv fn search_step(key: ui.KeyIn, mods: ui.Mods) -> Option<Step> needs { Places } {
+    if key is .Home | .End { .None } else { select_step(key, mods) }
 }
 
 priv fn Select.Change.choose(mut c: Select.Change, items: [Item], index: u64, source: Source) {

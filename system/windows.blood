@@ -126,24 +126,13 @@ priv fn appearance() -> u32 needs { Api } {
 priv fn windows_choose(request: sinew.FileRequest) -> Vec<str> needs { Api, ui.desktop.Host } {
     let window = Api.active_window()
     let _ = Api.enable(window, 0)
-    let options = ui.desktop.OpenFileOptions {
-        can_choose_files: !request.directory, can_choose_directories: request.directory
-        allows_multiple: request.multiple && !request.directory, allowed_extensions: if request.directory { [] } else { request.extensions() }
-    }
-    let chosen = ui.desktop.open_files(options) catch { _ => .None }
+    let chosen = desktop_choose(request)
     let _ = Api.enable(window, 1)
     let _ = Api.to_front(window)
-    chosen ?? []
+    chosen
 }
 
 priv fn windows_clipboard() -> sinew.CopiedFiles needs { Api } {
     let held = Api.clipboard()
     if held & HOLDS_FILES == 0 { .None } else if held & HOLDS_TEXT == 0 { .Files } else { .FilesAndText }
-}
-
-priv fn windows_copied_paths() -> Vec<str> needs { ui.desktop.Host } { ui.desktop.clipboard_read_files() catch { _ => [] } }
-
-priv fn windows_copied_picture() -> Vec<u8> needs { ui.desktop.Host } {
-    let picture = ui.desktop.clipboard_read_png() catch { _ => .None }
-    picture ?? []
 }

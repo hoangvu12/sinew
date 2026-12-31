@@ -38,12 +38,15 @@ pub struct PointerKind {
     pub any_hover: PointerHover = .Unknown
 }
 
-/// How the computer is set up now. The package `sinew.system` answers it on Windows and
-/// Linux. Ask while you draw: [[run]] and [[next]] draw again when an answer changes.
+/// How the computer is set up now. The package `sinew.system` answers it on Windows, Mac
+/// and Linux. Ask while you draw: [[run]] and [[next]] draw again when an answer changes.
 pub service System {
     fn color_scheme() -> SystemColorScheme
     fn pointer_kind() -> PointerKind
     /// Whether the person asked for less motion. Ask [[Places.reduces_motion]] for what holds in
     /// the app.
     fn prefers_reduced_motion() -> bool
+    /// How high the title bar is that lies on top of this window's page. Ask
+    /// [[Places.title_bar_height]] for the window you draw.
+    fn title_bar_of(window: u64) -> f32
 }

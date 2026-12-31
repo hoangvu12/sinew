@@ -108,6 +108,8 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 - **Empty states.** Say what is missing and how to add the first one.
 - **Long text wraps**; Blood never cuts it with "…". Give the text that can be long `.Fill` as width, everything else in its row `.Hug`, and the row itself `.Hug` as height, so the row grows.
 - **Less movement.** What Sinew moves follows the person's wish. For a spring of your own, `v.spring(key, target, sinew.calm(token))` does.
+- **The title bar of a Mac** lies on your page, with the window's buttons in its left corner. Add `sinew.Places.title_bar_height()` to the space above what you draw there, as the starter does. It is zero on Windows and Linux.
+- **Keys in words** come from `sinew.format_shortcut("mod+k")`: "Ctrl+K", and "⌘K" on a Mac.
 - **A light page** calls `sinew.Places.set_light(true)` while it draws. Until then the title bar, the focus outline, and words without a color of their own are made for a dark page.
 - **Fields**: leave `color` out of a field's style, and Blood draws the typed text and the paler hint itself.
 
@@ -126,7 +128,7 @@ fn dropdown_list<Msg: std.Storable>(mut v: ui.View<Msg>, select: sinew.Select, i
 
 ## 6. What the system knows
 
-These need `sinew.system` (see SKILL.md, Set up). It answers on Windows and Linux with the same code in your app; on a Mac the answers are unknown and no files come:
+These need `sinew.system` (see SKILL.md, Set up). It answers on Windows, Linux and Mac with the same code in your app:
 
 - Light or dark, less motion, whether there is a mouse: `provide { sinew.system.Api, sinew.system.Live }` inside `sinew.Places.Live`. `ground` does it, with `ColorScheme` and settings kept by `Preference`.
 - The person's language for dates and numbers: `sinew.system.locale()`, a `Locale` that calendars, date and number fields take. `dates` does it.

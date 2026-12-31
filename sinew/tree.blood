@@ -72,6 +72,9 @@ pub struct Tree {
     pub loads_children: bool = false
     /// What a screen reader says while a branch loads, and once an action takes a second.
     pub loading_text: str = "Loading"
+    /// What a screen reader says on a Mac when the focused branch opens and closes. Others notice.
+    pub expanded_text: str = "Expanded"
+    pub collapsed_text: str = "Collapsed"
     /// What a screen reader says when a branch couldn't load. `{label}` is the branch's text.
     pub failed_text: str = "Couldn't load {label}."
     /// The springs its groups open and close on. Without them they do at once.
@@ -507,7 +510,7 @@ priv fn Tree.Change.navigate(mut c: Tree.Change, shape: TreeShape, from: str, st
     }
 }
 
-priv fn Tree.Change.step_in(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+priv fn Tree.Change.step_in(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) needs { Places } {
     if !shape.tree.is_branch(value) { return }
     let is_disabled = shape.disabled.contains(value)
     if mods.opt {
@@ -524,7 +527,7 @@ priv fn Tree.Change.step_in(mut c: Tree.Change, shape: TreeShape, value: str, mo
     }
 }
 
-priv fn Tree.Change.step_out(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+priv fn Tree.Change.step_out(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) needs { Places } {
     let can_close = shape.tree.is_branch(value) && !shape.disabled.contains(value)
     if can_close && mods.opt {
         c.collapse_deep(shape, value, .ListNavigation, .Keyboard)
@@ -568,7 +571,7 @@ priv fn Tree.Change.follow(mut c: Tree.Change, shape: TreeShape, to: str) {
     c.choose(shape, to, false, .ListNavigation, .Keyboard)
 }
 
-priv fn Tree.Change.press(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods, source: Source) {
+priv fn Tree.Change.press(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods, source: Source) needs { Places } {
     if shape.disabled.contains(value) || c.next.is_pending(value) { return }
     if c.next.is_multiple() && mods.shift {
         c.extend(shape, value, value, .ItemPress, source)
@@ -579,7 +582,7 @@ priv fn Tree.Change.press(mut c: Tree.Change, shape: TreeShape, value: str, mods
     c.action = .Some(value.clone())
 }
 
-priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent) {
+priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent) needs { Places } {
     if c.next.typeahead.is_typing(input.time_ns) {
         c.type_text(shape, value, " ", input.time_ns)
     } else if c.next.checkable {
@@ -591,7 +594,7 @@ priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str
     }
 }
 
-priv fn Tree.Change.press_indicator(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) {
+priv fn Tree.Change.press_indicator(mut c: Tree.Change, shape: TreeShape, value: str, mods: ui.Mods) needs { Places } {
     if shape.disabled.contains(value) { return }
     let is_open = c.next.is_expanded(value)
     if !mods.opt {
@@ -633,7 +636,7 @@ priv fn Tree.Change.select(mut c: Tree.Change, move selection: Selection, reason
     c.next.selection = selection
 }
 
-priv fn Tree.Change.set_open(mut c: Tree.Change, shape: TreeShape, value: str, is_open: bool, reason: Reason, source: Source) {
+priv fn Tree.Change.set_open(mut c: Tree.Change, shape: TreeShape, value: str, is_open: bool, reason: Reason, source: Source) needs { Places } {
     if !is_open { c.next.deep = without(c.next.deep, value) }
     if c.next.is_expanded(value) == is_open || !shape.tree.is_branch(value) { return }
     if is_open && c.next.needs_load(shape, value) {
@@ -641,6 +644,7 @@ priv fn Tree.Change.set_open(mut c: Tree.Change, shape: TreeShape, value: str, i
         return
     }
     c.expand(if is_open { c.next.opened(shape, [value.clone()]) } else { without(c.next.expanded, value) }, reason, source)
+    if Places.is_apple() && c.next.focused() == .Some(value.clone()) { c.says = if is_open { c.next.expanded_text.clone() } else { c.next.collapsed_text.clone() } }
 }
 
 priv fn Tree.Change.expand_deep(mut c: Tree.Change, shape: TreeShape, value: str, reason: Reason, source: Source) {

@@ -1,0 +1,12 @@
+namespace sinew.system
+
+priv const MAC_DARK: u32 = 2
+priv const MAC_FEWER: u32 = 4
+
+priv fn mac_color_scheme() -> sinew.SystemColorScheme needs { Api } { if Api.mac_answers() & MAC_DARK != 0 { .Dark } else { .Light } }
+
+priv fn mac_wants_fewer_animations() -> bool needs { Api } { Api.mac_answers() & MAC_FEWER != 0 }
+
+priv fn mac_pointers() -> sinew.PointerKind { sinew.PointerKind { pointer: .Fine, hover: .Hover, any_pointer: .Fine, any_hover: .Hover } }
+
+priv fn mac_locale(tag: str) -> sinew.Locale needs { Api } { told_locale { mut out => Api.mac_language(std.bytes.of_str(tag), mut out) } }

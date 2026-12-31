@@ -47,6 +47,7 @@ priv fn first_difference<P: TestPage<Msg>, Msg: std.Clone + std.Storable>(
     on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
     snapshot: |mut TestWindow<P, Msg>| -> str from {},
 ) -> str needs { Places } {
+    Places.set_platform(if one.settings.text("platform") == "apple" { .Apple } else { .Other })
     let window = test_window<P, Msg>(move page)
     let is_animated = one.settings.is_on("animated")
     run_acts(mut window, [.Pass { ms: 0 }], draw, on)
@@ -110,7 +111,7 @@ priv fn point_of<P: TestPage<Msg>, Msg>(w: TestWindow<P, Msg>, target: str) -> (
     (rect.x + std.num.min(10.0, rect.w / 2.0), rect.y + rect.h / 2.0)
 }
 
-priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, step: str) -> Option<Vec<Act<Msg>>> {
+priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, step: str) -> Option<Vec<Act<Msg>>> needs { Places } {
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []

@@ -753,3 +753,25 @@ do 503 press item:lemon
 is open | input | lemon | apple+banana+lemon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,melon | 40,136,160,176 | 0 | - | clear; Apple, Banana, and 1 more | - | - | value apple+banana+lemon item-press
 do 553 press item:melon
 is open | input | melon | apple+banana+lemon+melon | - | 0,0 | +apple,+banana,blueberry,grapex,+lemon,+melon | 40,136,160,176 | 0 | - | clear; Apple, Banana, and 2 more | - | - | value apple+banana+lemon+melon item-press
+case the keys of a Mac
+set platform apple
+do 398 key Tab
+is closed | before | - | - | - | - | - | - | 0 | - | - | - | - | -
+do 463 key Tab
+is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | -
+do 514 key Meta+ArrowDown
+is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | -
+do 560 key Control+p
+is open | input | melon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
+do 644 key Control+n
+is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
+do 693 key Meta+ArrowDown
+is open | input | melon | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
+do 743 key Meta+ArrowUp
+is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -
+do 794 key Escape
+is closed | input | - | - | - | 0,0 | - | - | 0 | - | - | - | - | close escape-key
+do 841 key Control+n
+is open | input | apple | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | open trigger-press
+do 894 key Control+n
+is open | input | banana | - | - | 0,0 | apple,banana,blueberry,grapex,lemon,melon | 40,136,160,176 | 0 | - | - | - | - | -

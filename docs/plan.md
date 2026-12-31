@@ -1,6 +1,6 @@
 # What gets ported
 
-Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. It runs on Windows and Linux. Mac and phones come later.
+Every behavior and every component of [UI SDK](https://ui-sdk.dev) at commit `15e4f4b`, and what happens to it in Sinew. It runs on Windows, Linux and Mac. Phones come later.
 
 - **Done**: works, and does the same as UI SDK in every recorded case.
 - **Planned**: the number is the batch it is in.

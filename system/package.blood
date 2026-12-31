@@ -7,12 +7,17 @@ Package {
     ]
     ffi: Ffi {
         symbols: [
-            "blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState", "GetUserDefaultLocaleName", "GetLocaleInfoEx", "GetActiveWindow", "EnableWindow", "SetForegroundWindow", "sinew_win_*", "sinew_linux_*"
+            "blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState", "GetUserDefaultLocaleName", "GetLocaleInfoEx", "GetActiveWindow", "EnableWindow", "SetForegroundWindow", "sinew_win_*", "sinew_linux_*", "sinew_mac_*"
         ]
         linux: Link {
-            c_sources: ["linux/desk.c", "linux/portal.c", "linux/x11.c", "linux/wayland.c", "linux/pointers.c", "linux/language.c"]
+            c_sources: ["linux/desk.c", "linux/portal.c", "linux/x11.c", "linux/wayland.c", "linux/pointers.c", "linux/language.c", "unicode/patterns.c"]
             c_flags: ["-std=c23", "-Wall", "-Wextra"]
             libs: ["dl"]
+        }
+        macos: Link {
+            c_sources: ["mac/settings.m", "mac/files.m", "mac/language.m", "unicode/patterns.c"]
+            c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"]
+            frameworks: ["AppKit", "Foundation"]
         }
         windows: Link {
             c_sources: ["windows/file_drop.c"]

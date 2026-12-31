@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { flushSync } from "react-dom"
+import { setPlatform } from "./ui-sdk/packages/core/src/foundation/platform/platform"
 import { setAnnouncer } from "./ui-sdk/packages/core/src/foundation/platform/announce"
 
 const reports = []
@@ -18,5 +19,8 @@ export function checkedWord(name) {
 }
 
 export function show(Page) {
-  window.start = (settings) => flushSync(() => createRoot(document.getElementById("app")).render(<Page {...settings} />))
+  window.start = ({ platform = "other", ...settings }) => {
+    setPlatform(platform)
+    flushSync(() => createRoot(document.getElementById("app")).render(<Page {...settings} />))
+  }
 }

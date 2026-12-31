@@ -261,13 +261,13 @@ priv fn one_further(text: str, caret: Caret) -> u64 {
     caret.head
 }
 
-priv fn Autocomplete.takes_key(a: Autocomplete, key: ui.KeyIn, mods: ui.Mods) -> bool {
+priv fn Autocomplete.takes_key(a: Autocomplete, key: ui.KeyIn, mods: ui.Mods) -> bool needs { Places } {
     if !a.can_edit() { return false }
     match key {
-        .Up | .Down | .Enter => true
-        .PageUp | .PageDown => a.is_open()
+        .Enter => true
+        .Home => false
         .Right | .End => a.typed is .Some(_) && !mods.shift
-        _ => false
+        _ => if a.is_open() { list_step(key, mods) is .Some(_) } else { is_single_step(key, mods) }
     }
 }
 
@@ -380,10 +380,6 @@ priv fn Autocomplete.Change.on_key(mut c: Autocomplete.Change, key: ui.KeyIn, mo
     let is_open = c.next.is_open()
     match key {
         .Up if mods.opt => if is_open { c.close(.EscapeKey, .Keyboard) }
-        .Up | .Down if !is_open => {
-            c.open_list(.TriggerPress, .Keyboard)
-            if !mods.opt { c.start_at(items, key is .Up) }
-        }
         .Enter => if c.next.highlighted(items) is .Some(at) {
             c.choose(items[at], .Keyboard)
         } else {
@@ -397,7 +393,11 @@ priv fn Autocomplete.Change.on_key(mut c: Autocomplete.Change, key: ui.KeyIn, mo
             c.next.input.field.select(to, to)
             c.next.typed = .None
         }
-        _ => if list_step(key) is .Some(step) {
+        _ if !is_open => {
+            c.open_list(.TriggerPress, .Keyboard)
+            if !mods.opt { c.start_at(items, list_step(key, mods) == .Some(.By(-1))) }
+        }
+        _ => if list_step(key, mods) is .Some(step) {
             c.next.list.highlighted = if c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }
             c.next.list.move_by(items, step, c.next.wrap)
             if c.next.list.index(items) is .Some(at) {

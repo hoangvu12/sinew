@@ -218,9 +218,9 @@ priv fn is_hidden(list: ui.Id, id: ui.Id) -> bool needs { Places } {
     row.y + row.h <= shown.y || row.y >= shown.y + shown.h
 }
 
-priv fn listbox_step(key: ui.KeyIn, orientation: Orientation, is_right_to_left: bool) -> Option<Step> {
+priv fn listbox_step(key: ui.KeyIn, orientation: Orientation, is_right_to_left: bool) -> Option<Step> needs { Places } {
     match key {
-        .PageUp | .PageDown => list_step(key)
+        .PageUp | .PageDown => list_step(key, ui.Mods {})
         _ => roving_step(key, ui.Mods {}, orientation, is_right_to_left)
     }
 }
@@ -233,7 +233,7 @@ priv fn has_modifier(mods: ui.Mods) -> bool {
     mods.ctrl || mods.cmd
 }
 
-priv fn ListboxRoot.Change.on_item(mut c: ListboxRoot.Change, value: str, input: ui.InputEvent, is_right_to_left: bool, items: [Item]) {
+priv fn ListboxRoot.Change.on_item(mut c: ListboxRoot.Change, value: str, input: ui.InputEvent, is_right_to_left: bool, items: [Item]) needs { Places } {
     match input.kind {
         .Focus => c.next.list.highlighted = .Some(value.clone())
         .Blur => if c.next.list.highlighted == .Some(value.clone()) { c.next.list.highlighted = .None }

@@ -14,6 +14,7 @@ const cases = [
   ["opened while typing", { inDialog: true, items: "rows" }, ["press field", "type a", "key Control+k", "key ArrowUp", "type 1", "key Escape", "key Escape", "type b", "key Control+k", "key ArrowUp", "key Escape", "key Control+k"]],
   ["opened while an empty dropdown is open", { inDialog: true, soldOut: true }, ["press food", "key Control+k"]],
   ["opened while a dropdown is open", { inDialog: true }, ["press food", "key ArrowDown", "key Control+k", "type set", "key ArrowDown"]],
+  ["the keys of a Mac", { platform: "apple" }, ["press input", "key Control+n", "key Control+n", "key Control+p", "key Meta+ArrowDown", "key Meta+ArrowUp", "key Control+s", "key Meta+p"]],
 ]
 
 const style = `

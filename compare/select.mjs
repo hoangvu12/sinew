@@ -27,6 +27,7 @@ const cases = [
   ["tab goes on from the trigger", {}, ["key Tab", "key Tab", "key Enter", "key Tab", "key Shift+Tab", "key Enter", "key Shift+Tab"]],
   ["presses of a screen reader", {}, ["activate trigger", "activate item:cherry", "activate trigger"]],
   ["animated", { items: "towns", values: ["town30"], animated: true }, ["press trigger", "key End", "wait 700", "key ArrowUp", "key Escape", "press trigger", "wait 700", "key Escape", "wait 700"]],
+  ["the keys of a Mac", { platform: "apple" }, ["press trigger", "key Control+n", "key Control+n", "key Control+p", "key Meta+ArrowDown", "key Meta+ArrowUp"]],
 ]
 
 function random(seed) {

@@ -26,6 +26,7 @@ const cases = [
   ["tokens", { tokens: true }, ["press input", "type hi @an", "key Enter", "type @b", "key Enter", "type #n", "key Enter", "key Backspace", "key Backspace", "type @", "key Enter", "key ArrowLeft", "key ArrowLeft", "key ArrowRight"]],
   ["a token that takes time", { tokens: true, slow: "ana" }, ["press input", "type @an", "key Enter", "wait 1100", "finish Ana Lee", "type @an", "key Enter", "fail"]],
   ["the closing list keeps its rows", { animated: true }, ["press input", "type @a", "wait 600", "key Enter", "wait 100", "wait 700"]],
+  ["the keys of a Mac", { platform: "apple" }, ["press input", "type @", "key Control+n", "key Control+n", "key Control+p", "key Meta+ArrowDown"]],
 ]
 
 const style = `

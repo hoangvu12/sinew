@@ -138,6 +138,15 @@ pub service Places {
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
     fn is_light() -> Option<bool>
+    /// How much of the page lies under the title bar. On a Mac the window's buttons stand there, on
+    /// top of what you draw, so leave it free in the left corner. Zero elsewhere and in full screen.
+    fn title_bar_height() -> f32
+    /// Whether keys work and are shown as on a Mac.
+    fn is_apple() -> bool
+    /// Says it in place of the computer, for a test of the other one's keys. Text fields stay as
+    /// they are on this one.
+    fn set_platform(platform: Platform)
+    fn note_title_bar(height: f32)
     fn draw_toasts(drawn: ToastsDrawn)
     fn toasts_drawn() -> Vec<ToastsDrawn>
     fn see_toasts(drawn: Vec<ToastsDrawn>)
@@ -165,6 +174,13 @@ pub service Places {
     fn picture(name: str) -> ui.ImageId
     fn take_new_pictures() -> Vec<NewPicture>
     fn note_picture(name: str, id: ui.ImageId)
+}
+
+/// Whose keys an app uses.
+@derive(Copy, Eq, Show)
+pub enum Platform {
+    Apple
+    Other
 }
 
 /// How soon a screen reader says a text.
@@ -343,6 +359,8 @@ priv struct Known {
     system_reduces_motion: bool = false
     reduces_motion: Option<bool> = .None
     is_light: Option<bool> = .None
+    title_bar_height: f32 = 0.0
+    platform: Option<Platform> = .None
     toasts: Vec<ToastsDrawn> = []
     drawers: Vec<DrawerDrawn> = []
     carousels: Vec<CarouselDrawn> = []
@@ -357,6 +375,8 @@ priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
     if before.rect != place.rect || before.content != place.content { k.has_changed = true }
     k.places.insert(id, place)
 }
+
+priv const USUAL_MAC_TITLE_BAR: f32 = 28.0
 
 /// Knows nothing of [[System]] and [[Files]]: provide layers inside it that do, like
 /// `sinew.system.Live` and `sinew.system.LiveFiles`.
@@ -760,6 +780,18 @@ pub layer Places.Live: Places, System, Files {
     fn is_light() -> Option<bool> {
         known.with { mut k => k.is_light }
     }
+    fn title_bar_height() -> f32 {
+        known.with { mut k => k.title_bar_height }
+    }
+    fn note_title_bar(height: f32) {
+        known.with { mut k => k.title_bar_height = height }
+    }
+    fn is_apple() -> bool {
+        known.with { mut k => if k.platform is .Some(platform) { platform is .Apple } else { std.os.macos() } }
+    }
+    fn set_platform(platform: Platform) {
+        known.with { mut k => k.platform = .Some(platform) }
+    }
     fn draw_toasts(drawn: ToastsDrawn) {
         known.with { mut k =>
             let at = k.toasts.find_index { other => other.is_same(drawn) }
@@ -837,6 +869,7 @@ pub layer Places.Live: Places, System, Files {
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
     fn prefers_reduced_motion() -> bool { false }
+    fn title_bar_of(_window: u64) -> f32 { if std.os.macos() { USUAL_MAC_TITLE_BAR } else { 0.0 } }
 }
 
 priv struct Looked {
@@ -1081,6 +1114,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
                 let leased = runner.take_slot(slot)
                 if move leased is .Some(held) {
                     upload_pictures(mut held.sh)
+                    Places.note_title_bar(System.title_bar_of(held.sh.core.host_handle()))
                     draw(window, state, mut held.session.scene.draft)
                     runner.restore_slot(slot, move held)
                 }

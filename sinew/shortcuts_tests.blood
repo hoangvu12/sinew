@@ -37,17 +37,17 @@ priv fn KeysPage.draw(p: KeysPage, mut v: ui.View<KeysMsg>) needs { Places } {
     }
 }
 
-priv fn KeysPage.on(mut p: KeysPage, move msg: KeysMsg, mut cmds: ui.Cmds<KeysMsg>) {
+priv fn KeysPage.on(mut p: KeysPage, move msg: KeysMsg, mut cmds: ui.Cmds<KeysMsg>) needs { Places } {
     match move msg {
         .Heard(event) => p.ran.append_move(move p.shortcuts.on(move event, p.list, mut cmds) { move event => .Heard(event) })
         .Scope { is_on } => p.shortcuts.set_scope("inbox", is_on)
     }
 }
 
-priv fn KeysPage.snapshot(mut p: KeysPage) -> str {
+priv fn KeysPage.snapshot(mut p: KeysPage) -> str needs { Places } {
     let ran = joined(p.ran, "; ")
     p.ran.clear()
-    let hints = [format_shortcut_on(shortcut.keys, false) for shortcut in p.shortcuts.list(p.list)]
+    let hints = [format_shortcut(shortcut.keys) for shortcut in p.shortcuts.list(p.list)]
     "$ran | ${joined(hints, ", ")}"
 }
 
@@ -64,7 +64,7 @@ test "shortcuts run what UI SDK's do" {
     }
 }
 
-priv fn pressed_input(keys: str) -> ui.InputEvent {
+priv fn pressed_input(keys: str) -> ui.InputEvent needs { Places } {
     let names = keys.split("+")
     let mods = ui.Mods {}
     for name in names { let _ = hold_key(mut mods, name, true) }
@@ -72,11 +72,11 @@ priv fn pressed_input(keys: str) -> ui.InputEvent {
 }
 
 test "shortcuts are matched and shown like UI SDK's" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Places.Live } {
         let found = table_differences("shortcut_keys") { question, given =>
+            Places.set_platform(if question == "mac" { .Apple } else { .Other })
             match question {
-                "windows" => format_shortcut_on(given[0], false)
-                "mac" => format_shortcut_on(given[0], true)
+                "windows" | "mac" => format_shortcut(given[0])
                 _ => "${matches_shortcut(pressed_input(given[0]), given[1])}"
             }
         }?

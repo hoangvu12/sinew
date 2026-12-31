@@ -191,7 +191,7 @@ pub fn above(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     draw_palette(s, mut v)
 }
 
-fn listen(s: State, mut v: ui.View<Msg>) {
+fn listen(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     s.keys.listen(mut v, [sinew.Shortcut { keys: OPEN_PALETTE, action: "palette" }]) { move e => .Keys(e) }
     s.palette.listen(mut v, actions()) { move e => .Palette(e) }
 }

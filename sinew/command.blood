@@ -3,7 +3,7 @@ namespace sinew
 /// What happened on a command palette's parts. Hand it to [[Command.on]] or [[Command.propose]].
 pub enum Command.Event {
     Input(Input.Event)
-    Key { key: ui.KeyIn }
+    Key { key: ui.KeyIn, mods: ui.Mods }
     Item { value: str, input: ui.InputEvent }
     Run { value: str, reason: Reason, source: Source }
     /// A press beside the commands, which leaves focus in the field.
@@ -137,7 +137,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
             change.source = .Keyboard
             change.input = .Some(move edit)
         }
-        .Key { key } => change.on_key(key, items, commands)
+        .Key { key, mods } => change.on_key(key, mods, items, commands)
         .Item { value, input } => match input.kind {
             .Move => if Places.part_named(rows_name(c)) is .Some(list) && enabled_row_at(list, items, input.rect.x + input.x, input.rect.y + input.y) is .Some(at) {
                 change.highlights = c.list.index(items) != .Some(at)
@@ -221,7 +221,7 @@ pub fn Command.on<Msg>(mut c: Command, move event: Command.Event, commands: [Ite
 
 /// Hears the commands' shortcuts while the part being drawn is there, whatever page and text hide
 /// them. Call it in the window's outermost part, or in the content of the popup the palette is in.
-pub fn Command.listen<Msg>(c: Command, mut v: ui.View<Msg>, commands: [Item], wrap: (move Command.Event) -> Msg) {
+pub fn Command.listen<Msg>(c: Command, mut v: ui.View<Msg>, commands: [Item], wrap: (move Command.Event) -> Msg) needs { Places } {
     c.shortcuts.listen(mut v, shortcuts_of(commands)) { move e => wrap(.Shortcut(e)) }
 }
 
@@ -232,7 +232,7 @@ pub fn Command.text_field<Msg>(c: Command, mut v: ui.View<Msg>, key: str, label:
     v.on_input { move input =>
         match input.kind {
             .Focus => .Send(wrap(.Input(.Focused)))
-            .Key { key: pressed, .. } => if c.takes_key(pressed, input, shortcuts) { .Send(wrap(.Key { key: pressed })) } else { .Pass }
+            .Key { key: pressed, .. } => if c.takes_key(pressed, input, shortcuts) { .Send(wrap(.Key { key: pressed, mods: input.mods })) } else { .Pass }
             _ => .Pass
         }
     }
@@ -285,17 +285,17 @@ priv fn Command.drawn(c: Command) -> Option<DrawnList> needs { Places } {
     listbox_drawn(list)
 }
 
-priv fn Command.takes_key(c: Command, key: ui.KeyIn, input: ui.InputEvent, shortcuts: [Shortcut<str>]) -> bool {
+priv fn Command.takes_key(c: Command, key: ui.KeyIn, input: ui.InputEvent, shortcuts: [Shortcut<str>]) -> bool needs { Places } {
     match key {
-        .Up | .Down | .PageUp | .PageDown => true
         .Enter => !shortcuts.any { shortcut => matches_shortcut(input, shortcut.keys) }
         .Escape => c.input.is_filled() || !c.pages.is_empty()
         .Backspace => !c.input.is_filled() && !c.pages.is_empty()
-        _ => false
+        .Home | .End => false
+        _ => list_step(key, input.mods) is .Some(_)
     }
 }
 
-priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, items: [Item], commands: [Item]) needs { Places } {
+priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, mods: ui.Mods, items: [Item], commands: [Item]) needs { Places } {
     match key {
         .Enter => if c.next.list.index(items) is .Some(at) { c.run(items[at].value, .ItemPress, .Keyboard, commands) }
         .Escape if c.next.input.is_filled() => {
@@ -304,7 +304,7 @@ priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, items: [Item
             c.source = .Keyboard
         }
         .Escape | .Backspace => c.go_back(if key is .Escape { .EscapeKey } else { .Back })
-        _ => if list_step(key) is .Some(step) {
+        _ => if list_step(key, mods) is .Some(step) {
             let before = c.next.list.index(items)
             c.next.list.move_by(items, step, c.next.wrap)
             if c.next.list.highlighted is .Some(value) && c.next.list.index(items) != before { c.reveal(value) }

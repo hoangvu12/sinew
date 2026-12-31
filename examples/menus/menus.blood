@@ -91,7 +91,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 24.0, style: look.page(mut v) }) { mut v =>
             site(s, mut v)
             bar(s, mut v)
-            look.example(mut v, "Press it, or Ctrl+N and Ctrl+E") { mut v => file(s, mut v) }
+            look.example(mut v, "Press it, or ${sinew.format_shortcut("mod+n")} and ${sinew.format_shortcut("mod+e")}") { mut v => file(s, mut v) }
             look.example(mut v, "Right-click a file") { mut v => files(s, mut v) }
             last(s, mut v)
         }

@@ -3,6 +3,10 @@ namespace sinew.system
 priv const DRAGGED_OVER: u32 = 1
 priv const DROPPED: u32 = 2
 
+priv const COPIED_PATHS: u32 = 1
+priv const COPIED_PICTURE: u32 = 2
+priv const COPIED_TEXT: u32 = 4
+
 priv struct SeenDrag {
     turn: u32 = 0
     files: Vec<sinew.File> = []
@@ -11,20 +15,20 @@ priv struct SeenDrag {
 
 /// Answers [[sinew.Files]] with the system's file window, the clipboard and the files that are dragged
 /// onto the window. Provide [[Api]], `ui.desktop.DesktopSys`, `ui.desktop.Host.Live` and this inside
-/// [[sinew.Places.Live]]. On systems other than Windows and Linux there are no files.
+/// [[sinew.Places.Live]]. On systems other than Windows, Mac and Linux there are no files.
 pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
     let seen: std.sync.Mutex<SeenDrag> = std.sync.Mutex.new<SeenDrag>(SeenDrag {})
     fn choose(request: sinew.FileRequest) -> Vec<sinew.File> {
-        let paths: Vec<str> = match std.os.target() { .Windows => windows_choose(request), .Linux => linux_choose(request), _ => [] }
+        let paths: Vec<str> = match std.os.target() { .Windows => windows_choose(request), .Linux => linux_choose(request), .MacOs => desktop_choose(request), _ => [] }
         sinew.files_at(paths)
     }
     fn clipboard() -> sinew.CopiedFiles {
-        match std.os.target() { .Windows => windows_clipboard(), .Linux => linux_clipboard(), _ => .None }
+        match std.os.target() { .Windows => windows_clipboard(), .Linux => copied_kind(Api.linux_copied()), .MacOs => copied_kind(Api.mac_copied()), _ => .None }
     }
     fn copied() -> Vec<sinew.File> {
-        let paths: Vec<str> = match std.os.target() { .Windows => windows_copied_paths(), .Linux => linux_copied_paths(), _ => [] }
+        let paths: Vec<str> = match std.os.target() { .Windows | .MacOs => desktop_copied_paths(), .Linux => linux_copied_paths(), _ => [] }
         if !paths.is_empty() { return sinew.files_at(paths) }
-        let bytes: Vec<u8> = match std.os.target() { .Windows => windows_copied_picture(), .Linux => linux_copied_picture(), _ => [] }
+        let bytes: Vec<u8> = match std.os.target() { .Windows | .MacOs => desktop_copied_picture(), .Linux => linux_copied_picture(), _ => [] }
         if bytes.is_empty() { [] } else { [sinew.File { name: "image.png", mime: "image/png", size: bytes.len(), bytes }] }
     }
     fn drag(window: u64, zones: [sinew.DropZone]) -> Option<sinew.FileDrag> {
@@ -33,6 +37,7 @@ pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
         let state = match std.os.target() {
             .Windows => Api.file_drag(window, sides_of(zones), mut place, mut turn)
             .Linux => Api.linux_file_drag(window, sides_of(zones), mut place, mut turn)
+            .MacOs => Api.mac_file_drag(window, sides_of(zones), mut place, mut turn)
             _ => 0
         }
         if state != DRAGGED_OVER && state != DROPPED { return .None }
@@ -43,6 +48,26 @@ pub layer LiveFiles: sinew.Files needs { Api, ui.desktop.Host, std.sys.Fs } {
             .Some(sinew.FileDrag { files, has_folders: held.has_folders, x: place[0], y: place[1], is_dropped })
         }
     }
+}
+
+priv fn copied_kind(copied: u32) -> sinew.CopiedFiles {
+    if copied & COPIED_PATHS != 0 { return .Files }
+    if copied & COPIED_PICTURE == 0 { .None } else if copied & COPIED_TEXT == 0 { .Files } else { .FilesAndText }
+}
+
+priv fn desktop_choose(request: sinew.FileRequest) -> Vec<str> needs { ui.desktop.Host } {
+    let options = ui.desktop.OpenFileOptions {
+        can_choose_files: !request.directory, can_choose_directories: request.directory
+        allows_multiple: request.multiple && !request.directory, allowed_extensions: if request.directory { [] } else { request.extensions() }
+    }
+    (ui.desktop.open_files(options) catch { _ => .None }) ?? []
+}
+
+priv fn desktop_copied_paths() -> Vec<str> needs { ui.desktop.Host } { ui.desktop.clipboard_read_files() catch { _ => [] } }
+
+priv fn desktop_copied_picture() -> Vec<u8> needs { ui.desktop.Host } {
+    let picture = ui.desktop.clipboard_read_png() catch { _ => .None }
+    picture ?? []
 }
 
 priv fn sides_of(zones: [sinew.DropZone]) -> Vec<f32> {
@@ -62,6 +87,7 @@ priv fn dragged_paths() -> Vec<str> needs { Api } {
     match std.os.target() {
         .Windows => texts_in(bytes_from { mut out => Api.file_drag_paths(mut out) })
         .Linux => texts_in(bytes_from { mut out => Api.linux_file_drag_paths(mut out) })
+        .MacOs => texts_in(bytes_from { mut out => Api.mac_file_drag_paths(mut out) })
         _ => []
     }
 }

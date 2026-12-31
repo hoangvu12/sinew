@@ -462,12 +462,11 @@ priv fn Combobox.takes_key(c: Combobox, key: ui.KeyIn, mods: ui.Mods, is_rtl: bo
     if !c.can_edit() { return false }
     let is_empty = c.input.field.value.is_empty()
     match key {
-        .Up | .Down => true
-        .PageUp | .PageDown => c.is_open()
         .Enter => c.is_open() || (c.selection.multiple && c.allows_custom && !c.is_empty())
         .Backspace => c.selection.multiple && is_empty && !c.selection.values.is_empty()
         .Left | .Right => (key is .Left) != is_rtl && !mods.shift && Places.caret() is .Some(caret) && caret.is_empty() && caret.head == 0 && !c.drawn_chips().is_empty()
-        _ => false
+        .Home | .End => false
+        _ => if c.is_open() { list_step(key, mods) is .Some(_) } else { is_single_step(key, mods) }
     }
 }
 
@@ -561,10 +560,6 @@ priv fn Combobox.Change.on_key(mut c: Combobox.Change, key: ui.KeyIn, mods: ui.M
     match key {
         .Up if mods.opt => if is_open { c.close(.EscapeKey, .Keyboard) }
         .Down if mods.opt => if !is_open { c.open_list(.TriggerPress, .Keyboard) }
-        .Up | .Down if !is_open => {
-            c.open_list(.TriggerPress, .Keyboard)
-            c.start_at(items, key is .Up)
-        }
         .Enter => c.on_enter(items)
         .Backspace => c.remove(c.next.selection.values[c.next.selection.values.len() - 1], .Keyboard)
         .Left | .Right => {
@@ -572,7 +567,11 @@ priv fn Combobox.Change.on_key(mut c: Combobox.Change, key: ui.KeyIn, mods: ui.M
             c.next.input.field.select(0, 0)
             c.focus = Places.part_named(chip_name(c.next, chips[chips.len() - 1]))
         }
-        _ => if list_step(key) is .Some(step) {
+        _ if !is_open => {
+            c.open_list(.TriggerPress, .Keyboard)
+            c.start_at(items, list_step(key, mods) == .Some(.By(-1)))
+        }
+        _ => if list_step(key, mods) is .Some(step) {
             c.next.list.highlighted = if c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }
             c.next.list.move_by(items, step, c.next.wrap)
             if c.next.list.index(items) is .Some(at) { c.show_row(items, at) }
