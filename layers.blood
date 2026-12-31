@@ -1,0 +1,494 @@
+namespace sinew
+
+priv const LAYERS: str = "layers"
+priv const GROUND: str = "ground"
+priv const WARM_NS: u64 = 400_000_000
+
+/// The window's root: the page, and every popup above it. Draw it outermost, with popups after
+/// the page as its direct children, so a popup covers the window and can find its own parts.
+/// `direction` is the way the app's language is read. The id of a part in it starts with
+/// `ui.key("layers")`, as in `ui.key("layers").child("page").child("name")`.
+pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_page_free = for popup in Places.popups() { if popup.is_open() && !keeps_press(popup) { break true } } else { false }
+    v.stack(LAYERS, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { direction }) }) { mut v =>
+        if is_page_free {
+            v.spacer(GROUND, .Fill, .Fill)
+            v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take }
+        }
+        body(mut v)
+    }
+}
+
+/// Draws `body` above every popup, like a stack of toasts: it stays usable, and a press in it
+/// closes none of them. Call it after them, as a direct child of [[layers]].
+pub fn persistent_layer<Msg>(mut v: ui.View<Msg>, name: str, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.stack(name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { mut v => body(mut v) }
+    Places.keep_usable(last_part(v))
+}
+
+/// What the window noticed for a popup, away from the popup's own parts.
+@derive(Copy, Eq, Hash, Show)
+pub enum Notice {
+    PressOutside
+    /// A press on the trigger, which didn't get it or is another control's.
+    PressTrigger
+    FocusEntered
+    FocusLeft
+    WindowLeft
+    ParentClosed
+    PointerEntered
+    PointerLeft
+    /// Another popup opened under the pointer.
+    PointerMovedOn
+    /// The trigger is no longer drawn.
+    TriggerGone
+}
+
+/// A part that opens or closes a popup.
+@derive(Copy, Eq)
+pub struct PopupPart {
+    priv id: ui.Id
+    priv popup: ui.Id
+    priv role: PartRole
+}
+
+@derive(Copy, Eq)
+priv enum PartRole {
+    Trigger
+    Listener
+    Close
+}
+
+/// What the window looked like at the last [[look]].
+@derive(Eq)
+pub struct Seen {
+    priv focus: ui.Id = ui.Id.none()
+    priv focus_is_in: Vec<ui.Id> = []
+    priv restores_pointer_focus: Option<bool> = .None
+    priv is_from_pointer: bool = false
+    priv is_held: bool = false
+    priv pressed_ns: u64 = 0
+    priv press: Option<Press> = .None
+    priv over: Vec<ui.Id> = []
+    priv near: Vec<ui.Id> = []
+    priv open: Vec<Opened> = []
+    priv tabs: Vec<ui.Id> = []
+    priv warm_until_ns: u64 = 0
+    priv is_warm: bool = false
+}
+
+@derive(Eq)
+priv struct Opened {
+    popup: ui.Id
+    turn: u64
+    parent: ui.Id
+    kind: PopupKind
+    focus_after: Vec<ui.Id>
+}
+
+@derive(Eq)
+priv struct Press {
+    path: Vec<ui.Id>
+    x: f32
+    y: f32
+}
+
+priv struct Stack {
+    popups: Vec<Popup>
+    ids: Vec<ui.Id>
+    parents: Vec<ui.Id>
+    openers: Vec<PopupPart>
+    closers: Vec<PopupPart>
+    usable: Vec<ui.Id>
+}
+
+@derive(Copy)
+priv struct Stop {
+    id: ui.Id
+    owner: ui.Id
+    takes_tab: bool = true
+}
+
+priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switched: bool) -> (bool, Vec<ui.Input>) needs { Places } {
+    let seen = Places.seen()
+    if seen.restores_pointer_focus is .Some(is_from_pointer) && scene.focused() == seen.focus { scene.eph.pointer_focus = is_from_pointer }
+    let stack = stack_of(mut scene, seen)
+    let next = Seen { restores_pointer_focus: .None, ..seen.clone() }
+    let told: Vec<ui.Input> = []
+    if has_switched && !is_active {
+        for i in 0..stack.ids.len() { if closes_with_window(stack.popups[i].kind) { tell(mut told, stack.ids[i], .WindowLeft) } }
+    }
+    notice_opened(mut scene, stack, seen, mut next, mut told)
+    if is_active {
+        notice_press(mut scene, stack, seen, mut next, mut told)
+        notice_pointer(scene, stack, seen, mut next, mut told)
+        if Places.take_tab() is .Some(way) {
+            let _ = Places.take_leave()
+            focus_part(mut scene, next_stop(scene, stack, way))
+        }
+        if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
+    }
+    next.focus = scene.focused()
+    next.tabs = [stop.id for stop in tab_stops(scene, stack)]
+    next.focus_is_in = stack.holding(path_to(scene, next.focus))
+    let is_waiting = !Places.moving_to().is_none() && next.focus != Places.moving_to()
+    if next.focus == Places.moving_to() && !next.focus.is_none() { scene.eph.pointer_focus = next.is_held || Places.is_moved_by_pointer() }
+    next.is_from_pointer = scene.eph.pointer_focus
+    if !is_waiting { Places.note_mover(next.is_from_pointer) }
+    if !told.is_empty() { next.restores_pointer_focus = .Some(next.is_from_pointer) }
+    let has_changed = next.focus_is_in != seen.focus_is_in || next.open != seen.open
+    if next.focus != seen.focus { told.push(.Tick { now_ns: scene.now_ns }) }
+    Places.see(next)
+    (has_changed, told)
+}
+
+priv fn stack_of<Msg>(mut scene: ui.Scene<Msg>, seen: Seen) -> Stack needs { Places } {
+    let stack = Stack { popups: [], ids: [], parents: [], openers: [], closers: [], usable: [] }
+    for popup in Places.popups() {
+        let id = popup_content_id(popup)
+        if scene.rect_of(id) is .None {
+            Places.forget_popup(id)
+            let _ = scene.eph.scroll_by(popup_frame_id(popup), 0.0, 0.0, scene.now_ns)
+        } else if popup.is_open() {
+            stack.popups.push(popup.clone())
+            stack.ids.push(id)
+        }
+    }
+    for part in Places.popup_parts() {
+        if scene.rect_of(part.id) is .None {
+            Places.forget_part(part)
+        } else if part.role is .Close {
+            stack.closers.push(part)
+        } else {
+            stack.openers.push(part)
+        }
+    }
+    for id in Places.usable() { if scene.rect_of(id) is .Some(_) { stack.usable.push(id) } }
+    for i in 0..stack.ids.len() {
+        let path = path_to(scene, stack.popups[i].trigger ?? stack.popups[i].focused_before)
+        stack.parents.push(if opened_before(seen, stack.popups[i]) is .Some(before) { before.parent } else { stack.innermost(path) })
+    }
+    stack
+}
+
+priv fn ground_id() -> ui.Id {
+    ui.key(LAYERS).child(GROUND)
+}
+
+priv fn Stack.index(s: Stack, id: ui.Id) -> Option<u64> {
+    for i in 0..s.ids.len() { if s.ids[i] == id { return .Some(i) } }
+    .None
+}
+
+priv fn Stack.is_cover(s: Stack, id: ui.Id) -> bool {
+    for popup in s.popups { if popup_cover_id(popup) == id { return true } }
+    false
+}
+
+priv fn Stack.innermost(s: Stack, path: Vec<ui.Id>) -> ui.Id {
+    for id in path { if s.ids.contains(id) { return id } }
+    ui.Id.none()
+}
+
+priv fn Stack.around(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
+    let around: Vec<ui.Id> = []
+    let id = s.innermost(path)
+    while s.index(id) is .Some(at) {
+        around.push(id)
+        id = s.parents[at]
+    }
+    around
+}
+
+priv fn Stack.holding(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
+    for id in s.usable { if path.contains(id) { return s.ids.clone() } }
+    s.around(path)
+}
+
+priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
+    if s.popups[at].trigger is .Some(id) && path.contains(id) { return true }
+    for opener in s.openers { if opener.popup == s.ids[at] && path.contains(opener.id) { return true } }
+    false
+}
+
+priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> {
+    let beside: Vec<u64> = []
+    for id in s.usable { if press.path.contains(id) { return beside } }
+    let around = s.around(press.path)
+    let is_kept = false
+    let i = s.ids.len()
+    while i > 0 {
+        i -= 1
+        let popup = s.popups[i]
+        if !is_among(open, s.ids[i]) { continue }
+        let is_inside = around.contains(s.ids[i]) || s.is_on_trigger(i, press.path)
+        if is_inside && is_preview(popup.kind) && !press.path.contains(s.ids[i]) { continue }
+        if is_inside || (popup.kind is .Dialog && is_kept) { return beside }
+        if keeps_press(popup) { is_kept = true }
+        beside.push(i)
+    }
+    beside
+}
+
+priv fn notice_key(site: ui.Id, notice: Notice) -> ui.KeyIn {
+    .Hotkey { id: (site.child("notice").index(notice.hash()).bits & 0x7fff_ffff).to_u32() }
+}
+
+priv fn tell(mut told: Vec<ui.Input>, site: ui.Id, notice: Notice) {
+    told.push(.Key { key: notice_key(site, notice) })
+}
+
+priv fn focus_part<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) {
+    let .Some(pick) = scene.control(id) else { return }
+    let _ = ui.focus_button(mut scene.eph, id)
+    scene.eph.focus_owner = .Some(pick.target.owner)
+    let _ = ui.engine.place_field_focus(mut scene, id)
+}
+
+priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
+    next.open = []
+    for i in 0..stack.ids.len() {
+        let popup = stack.popups[i]
+        let known = opened_before(seen, popup)
+        if known is .Some(before) {
+            next.open.push(before.clone())
+            if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None { tell(mut told, stack.ids[i], .TriggerGone) }
+            continue
+        }
+        next.open.push(Opened { popup: stack.ids[i], turn: popup.turn, parent: stack.parents[i], kind: popup.kind, focus_after: focus_after(stack, i, seen.tabs) })
+        if popup.opened_by is .Hover | .Focus { close_previews(stack, i, seen.focus_is_in, path_to(scene, popup.trigger ?? ui.Id.none()), mut told) }
+        if takes_focus(popup) && popup.initial_focus is .Auto | .Close {
+            let first: Option<ui.Id> = .None
+            for stop in tab_stops(scene, stack) {
+                if stop.owner != stack.ids[i] { continue }
+                if popup.initial_focus is .Auto || is_closer(stack, stop.id) { first = .Some(stop.id); break }
+                if first is .None { first = .Some(stop.id) }
+            }
+            if first is .Some(id) {
+                Places.move_focus(id)
+                focus_part(mut scene, id)
+            }
+        }
+    }
+    for before in seen.open {
+        if is_among(next.open, before.popup) { continue }
+        if scene.focused().is_none() && !Places.moving_to().is_none() && scene.control(Places.moving_to()) is .None {
+            for id in before.focus_after { if scene.control(id) is .Some(_) { focus_part(mut scene, id); break } }
+        }
+        if before.kind is .Tooltip { next.warm_until_ns = scene.now_ns + WARM_NS }
+        for opened in next.open { if opened.parent == before.popup { tell(mut told, opened.popup, .ParentClosed) } }
+    }
+    next.is_warm = scene.now_ns < next.warm_until_ns
+    for opened in next.open { if opened.kind is .Tooltip { next.is_warm = true } }
+}
+
+priv fn opened_before(seen: Seen, popup: Popup) -> Option<Opened> {
+    for before in seen.open { if before.popup == popup_content_id(popup) && before.turn == popup.turn { return .Some(before.clone()) } }
+    .None
+}
+
+priv fn is_closer(stack: Stack, id: ui.Id) -> bool {
+    for closer in stack.closers { if closer.id == id { return true } }
+    false
+}
+
+priv fn focus_after(stack: Stack, at: u64, tabs: [ui.Id]) -> Vec<ui.Id> {
+    let popup = stack.popups[at]
+    let ids: Vec<ui.Id> = [popup.focused_before]
+    if stack.index(stack.parents[at]) is .Some(parent) && stack.popups[parent].trigger is .Some(id) { ids.push(id) }
+    let trigger = popup.trigger ?? popup.focused_before
+    let before: Vec<ui.Id> = []
+    let is_past = false
+    for id in tabs { if id == trigger { is_past = true } else if is_past { ids.push(id) } else { before.push(id) } }
+    for i in 1..=before.len() { ids.push(before[before.len() - i]) }
+    ids
+}
+
+priv fn dialogs_above(open: [Opened], popup: ui.Id) -> u64 {
+    let most: u64 = 0
+    for opened in open { if opened.parent == popup && opened.kind is .Dialog { most = std.num.max(most, dialogs_above(open, opened.popup) + 1) } }
+    most
+}
+
+priv fn is_among(open: [Opened], popup: ui.Id) -> bool {
+    for opened in open { if opened.popup == popup { return true } }
+    false
+}
+
+priv fn close_previews(stack: Stack, but: u64, focus_is_in: Vec<ui.Id>, path: Vec<ui.Id>, mut told: Vec<ui.Input>) {
+    let is_tooltip = stack.popups[but].kind is .Tooltip
+    for i in 0..stack.ids.len() {
+        let other = stack.popups[i]
+        if i == but || (other.kind is .Tooltip) != is_tooltip { continue }
+        if !is_tooltip && (!(other.opened_by is .Hover) || path.contains(stack.ids[i]) || focus_is_in.contains(stack.ids[i])) { continue }
+        tell(mut told, stack.ids[i], if stack.popups[but].opened_by is .Focus { .FocusLeft } else { .PointerMovedOn })
+    }
+}
+
+priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
+    let held = if scene.eph.input_grip is .Some(grip) {
+        ui.Id { bits: grip.owner.key }
+    } else if scene.eph.grip is .Some(pick) {
+        ui.Id { bits: pick.target.owner.key }
+    } else {
+        ui.Id.none()
+    }
+    let clicks = scene.eph.input_clicks
+    let is_counted = clicks.has_last && clicks.last_ns != seen.pressed_ns
+    let has_focused = scene.eph.pointer_focus && scene.focused() != seen.focus
+    next.is_held = !held.is_none()
+    if is_counted { next.pressed_ns = clicks.last_ns }
+    if (next.is_held && !seen.is_held) || is_counted || has_focused {
+        let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
+        let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y }
+        if part == ground_id() {
+            let _ = scene.eph.focus_to(ui.Id.none())
+        } else if stack.is_cover(part) {
+            focus_part(mut scene, seen.focus)
+            scene.eph.pointer_focus = seen.is_from_pointer
+        }
+        for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
+        let beside = stack.beside(press, seen.open)
+        next.press = .None
+        if beside.is_empty() { return }
+        if !(stack.popups[beside[0]].kind is .Dialog) {
+            tell_beside(stack, beside, press, mut told)
+        } else if !is_counted || clicks.last_button is .Left {
+            next.press = .Some(press)
+        }
+    }
+    if next.is_held { return }
+    let waiting = next.press.clone()
+    if waiting is .Some(press) {
+        next.press = .None
+        let beside = stack.beside(press, seen.open)
+        if beside.is_empty() || stack.around(path_under_pointer(scene)).contains(stack.ids[beside[0]]) { return }
+        tell_beside(stack, beside, press, mut told)
+    }
+}
+
+priv fn tell_beside(stack: Stack, beside: [u64], press: Press, mut told: Vec<ui.Input>) needs { Places } {
+    for i in beside {
+        let is_on_trigger = keeps_trigger(stack.popups[i].kind) && popup_anchor(stack.popups[i]).contains(press.x, press.y)
+        tell(mut told, stack.ids[i], if is_on_trigger { .PressTrigger } else { .PressOutside })
+    }
+}
+
+priv fn path_under_pointer<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Id> {
+    let is_here = scene.eph.pointer is .Hovers
+    if is_here && scene.pick(.Control, scene.eph.pointer_x, scene.eph.pointer_y) is .Some(pick) { return path_to(scene, ui.Id { bits: pick.target.owner.key }) }
+    []
+}
+
+priv fn notice_pointer<Msg>(scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
+    let path = path_under_pointer(scene)
+    next.over = []
+    next.near = []
+    for opener in stack.openers {
+        if !(opener.role is .Listener) { continue }
+        let was_over = seen.over.contains(opener.id)
+        if path.contains(opener.id) {
+            next.over.push(opener.id)
+            if !was_over { tell(mut told, opener.id, .PointerEntered) }
+        } else if was_over && stack.index(opener.popup) is .None {
+            tell(mut told, opener.id, .PointerLeft)
+        }
+    }
+    for i in 0..stack.ids.len() {
+        let id = stack.ids[i]
+        let was_near = !is_among(seen.open, id) || seen.near.contains(id)
+        let is_on = stack.is_on_trigger(i, path) || stack.around(path).contains(id)
+        let is_crossing = was_near && scene.eph.pointer is .Hovers && Places.of(id) is .Some(rect)
+            && is_between(popup_anchor(stack.popups[i]), rect, scene.eph.pointer_x, scene.eph.pointer_y)
+        if is_on || is_crossing { next.near.push(id) }
+        if is_on && !was_near { tell(mut told, id, .PointerEntered) }
+        if was_near && !is_on && !is_crossing { tell(mut told, id, .PointerLeft) }
+    }
+}
+
+priv fn notice_focus<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut told: Vec<ui.Input>) needs { Places } {
+    let focus = scene.focused()
+    let was_moved_back = Places.moving_to() == focus
+    if focus == seen.focus { return }
+    if focus.is_none() {
+        if scene.control(seen.focus) is .Some(_) { return }
+        for id in seen.focus_is_in { if stack.ids.contains(id) { focus_part(mut scene, id); return } }
+        return
+    }
+    let (path, before) = (path_to(scene, focus), path_to(scene, seen.focus))
+    let around = stack.holding(path)
+    for i in 0..stack.ids.len() {
+        let was_inside = seen.focus_is_in.contains(stack.ids[i])
+        let trigger = stack.popups[i].trigger ?? ui.Id.none()
+        let was_on_trigger = before.contains(trigger) && !(stack.popups[i].opened_by is .Hover)
+        let is_here = around.contains(stack.ids[i]) || path.contains(trigger)
+        if (was_inside || was_on_trigger) && !is_here && closes_without_focus(stack.popups[i]) { tell(mut told, stack.ids[i], .FocusLeft) }
+    }
+    for opener in stack.openers {
+        if !(opener.role is .Listener) || path.contains(opener.id) == before.contains(opener.id) { continue }
+        if before.contains(opener.id) {
+            if stack.index(opener.popup) is .None { tell(mut told, opener.id, .FocusLeft) }
+        } else if !scene.eph.pointer_focus && !was_moved_back {
+            tell(mut told, opener.id, .FocusEntered)
+        }
+    }
+}
+
+priv fn tab_stops<Msg>(scene: ui.Scene<Msg>, stack: Stack) -> Vec<Stop> needs { Places } {
+    let stops: Vec<Stop> = []
+    let members = Places.joined()
+    let focused = member_at(members, scene.focused())
+    for target in scene.routing.displayed.tabs {
+        let id = ui.Id { bits: target.owner.key }
+        if member_at(members, id) is .Some(member) {
+            let is_stop = if focused is .Some(on) && on.group == member.group { on.id == id } else { tab_stop(members, member.group) is .Some(one) && one.id == id }
+            if !is_stop { continue }
+        }
+        if id == ground_id() || stack.ids.contains(id) || stack.is_cover(id) || Places.passing_of(id) is .Always { continue }
+        stops.push(Stop { id, owner: stack.innermost(path_to(scene, id)) })
+    }
+    stops.filter { stop => !(Places.passing_of(stop.id) is .WhenFull && holds_stop(scene, stops, stop.id)) }
+}
+
+priv fn holds_stop<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>, id: ui.Id) -> bool {
+    for stop in stops { if stop.id != id && path_to(scene, stop.id).contains(id) { return true } }
+    false
+}
+
+priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id needs { Places } {
+    let focus = scene.focused()
+    let root = ui.Id.none()
+    for id in stack.around(path_to(scene, focus)) {
+        if stack.index(id) is .Some(at) && tab_mode(stack.popups[at]) is .Trap { root = id; break }
+    }
+    let order: Vec<Stop> = []
+    add_stops(stack, tab_stops(scene, stack), root, mut order)
+    let count = order.len()
+    let at = for i in 0..count { if order[i].id == focus { break i } } else { if way is .Forward { count - 1 } else { 0 } }
+    for step in 1..=count {
+        let i = (at + (if way is .Forward { step } else { count - step })) % count
+        if order[i].takes_tab { return order[i].id }
+    }
+    focus
+}
+
+priv fn add_stops(stack: Stack, stops: [Stop], owner: ui.Id, mut order: Vec<Stop>) {
+    let start = order.len()
+    let placed: Vec<ui.Id> = []
+    if !owner.is_none() { order.push(Stop { id: owner, owner, takes_tab: false }) }
+    for stop in stops {
+        if stop.owner != owner { continue }
+        order.push(Stop { id: stop.id, owner })
+        for i in 0..stack.ids.len() {
+            if tab_mode(stack.popups[i]) is .Flow && stack.popups[i].trigger == .Some(stop.id) {
+                placed.push(stack.ids[i])
+                add_stops(stack, stops, stack.ids[i], mut order)
+            }
+        }
+    }
+    for i in 0..stack.ids.len() {
+        if stack.parents[i] == owner && !placed.contains(stack.ids[i]) && stack.ids[i] != owner { add_stops(stack, stops, stack.ids[i], mut order) }
+    }
+    let is_empty = order.len() == start + 1
+    if is_empty && stack.index(owner) is .Some(at) && !is_preview(stack.popups[at].kind) { order[start].takes_tab = true }
+}

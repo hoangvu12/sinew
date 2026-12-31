@@ -162,8 +162,9 @@ pub fn RovingFocus.focus_stop<Msg>(r: RovingFocus, mut cmds: ui.Cmds<Msg>) needs
     if tab_stop(Places.members(group), group) is .Some(stop) { r.focus(stop.key, mut cmds) }
 }
 
-priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>) needs { Places } {
-    Places.await_member(.Some(Awaited { group, key: key.clone() }))
+priv fn focus_member<Msg>(group: ui.Id, key: str, mut cmds: ui.Cmds<Msg>, is_from_pointer: bool = false) needs { Places } {
+    Places.await_member(.Some(Awaited { group, key: key.clone(), is_from_pointer }))
+    if is_from_pointer { return }
     for member in Places.members(group) { if member.key == key && member.focusable { cmds.focus(member.id) } }
 }
 
@@ -213,6 +214,7 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
         let ready = members.find_index { member => member.group == awaited.group && member.key == awaited.key && member.focusable }
         if ready is .Some(at) {
             if scene.focused() != members[at].id { let _ = scene.eph.focus_to(members[at].id) }
+            if awaited.is_from_pointer { scene.eph.pointer_focus = true }
             Places.note_focus(.Some(members[at].clone()))
             Places.await_member(.None)
         } else {
@@ -221,7 +223,8 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
         }
     }
     if !scene.eph.pointer_focus { tab_on(mut scene, members) }
-    Places.note_focus(member_at(members, scene.focused()))
+    let on = member_at(members, scene.focused())
+    Places.note_focus(if on is .Some(member) && member.focusable { on } else { .None })
     scene.focused() != before
 }
 
@@ -229,7 +232,7 @@ priv fn tab_on<Msg>(mut scene: ui.Scene<Msg>, members: [Member]) needs { Places 
     let .Some(on) = member_at(members, scene.focused()) else { return }
     if Places.focused_group() == .Some(on.group) { return }
     let .Some(stop) = tab_stop(members, on.group) else { return }
-    let from = Places.focused_before()
+    let from = Places.followed_focus()
     let way = tab_way(scene, from)
     let was_inside = is_inside(scene, members, on.group, from)
     for _ in 0..members.len() {

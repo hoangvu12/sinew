@@ -1,0 +1,115 @@
+namespace sinew
+
+@derive(Eq)
+priv enum SliderMsg {
+    Slider(Slider.Event)
+    Disable
+    Nothing
+}
+
+priv struct SliderPage {
+    slider: Slider
+    direction: ui.Direction
+    log: Vec<str> = []
+}
+
+priv fn SliderPage.open(settings: Settings) -> SliderPage {
+    let slider = Slider.new("slider", [parsed(value) for value in settings.words("values")])
+    if settings.is_given("min") { slider.min = parsed(settings.text("min")) }
+    if settings.is_given("max") { slider.max = parsed(settings.text("max")) }
+    if settings.is_given("step") { slider.step = parsed(settings.text("step")) }
+    if settings.is_given("minStepsBetweenThumbs") { slider.min_steps_between = parsed(settings.text("minStepsBetweenThumbs")) }
+    if settings.is_given("largeStep") { slider.large_step = .Some(parsed(settings.text("largeStep"))) }
+    if settings.is_given("format") { slider.format = NumberFormat { style: .Percent } }
+    if settings.text("orientation") == "vertical" { slider.orientation = .Vertical }
+    if settings.text("thumbAlignment") == "edge" { slider.alignment = .Edge }
+    slider.read_only = settings.is_on("readOnly")
+    SliderPage { slider, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+}
+
+impl TestPage<SliderMsg> for SliderPage {
+    fn part(_p: SliderPage, name: str) -> ui.Id {
+        let page = ui.key("page")
+        if name == "before" { return page.child("before") }
+        if name == "after" { return page.child("last").child("after") }
+        let track = page.child("line").child("way").child("slider").child("track")
+        track.child(name).child("reach").child("room").child(if name == "indicator" { "indicator" } else { "thumb" })
+    }
+
+    fn step(_p: SliderPage, word: str, _rest: str) -> Option<SliderMsg> { if word == "disable" { .Some(.Disable) } else { .None } }
+}
+
+priv fn SliderPage.draw(p: SliderPage, mut v: ui.View<SliderMsg>) needs { Places } {
+    let is_vertical = p.slider.orientation is .Vertical
+    let control = if is_vertical { ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 200.0 }, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 } } } else { ui.Box { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 24.0 }, pad: ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 10.0 } } }
+    let track = if is_vertical { ui.Box.fixed(4.0, 200.0) } else { ui.Box.fixed(200.0, 4.0) }
+    let outer = v.style(ui.Style { direction: .LeftToRight })
+    let inner = v.style(ui.Style { direction: p.direction })
+    v.col("page", ui.Box { w: .Fill, h: .Fill, style: outer }) { mut v =>
+        v.rect("before", ui.Box.fixed(20.0, 20.0))
+        v.on_click(.Nothing)
+        v.col("line", ui.Box { w: .Fixed { pt: 240.0 }, h: .Fixed { pt: 420.0 }, pad: ui.Insets { left: 40.0, top: 40.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.col("way", ui.Box { style: inner }) { mut v =>
+                p.slider.control(mut v, control, { move e => .Slider(e) }) { mut v =>
+                    p.slider.track(mut v, track) { mut v =>
+                        p.slider.indicator(mut v, ui.StyleId.none())
+                        for index in 0..p.slider.values.len() {
+                            p.slider.thumb(mut v, index, ui.Size { w: 20.0, h: 20.0 }, "Thumb $index", { move e => .Slider(e) }) { mut v => v.space() }
+                        }
+                    }
+                }
+            }
+        }
+        v.space()
+        v.row("last", ui.Box { w: .Fill }) { mut v =>
+            v.space()
+            v.rect("after", ui.Box.fixed(20.0, 20.0))
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn values_text(values: [f64]) -> str {
+    std.text.join([format_number(value, NumberFormat { max_decimals: .Some(6) }) for value in values], "+")
+}
+
+priv fn SliderPage.on(mut p: SliderPage, move msg: SliderMsg, mut cmds: ui.Cmds<SliderMsg>) needs { Places } {
+    match move msg {
+        .Slider(event) => {
+            let change = p.slider.on(event, mut cmds)
+            let thumb = if change.thumb is .Some(index) { "$index" } else { "null" }
+            if change.commit is .Some(commit) { p.log.push("commit ${values_text(commit.value)} ${reason_word(commit.reason)} $thumb") }
+            if change.values is .Some(values) { p.log.push("value ${values_text(values)} ${reason_word(change.reason)} $thumb") }
+        }
+        .Disable => p.slider.disabled = true
+        .Nothing => ()
+    }
+}
+
+priv fn SliderPage.snapshot(mut p: SliderPage, scene: ui.Scene<SliderMsg>) -> str needs { Places } {
+    let names: Vec<str> = ["before", "after"]
+    let thumbs: Vec<str> = []
+    let dragging = "-"
+    for index in 0..p.slider.values.len() {
+        let name = "thumb$index"
+        thumbs.push(rect_text(scene.rect_of(p.part(name)) ?? ui.Rect.zero()))
+        if p.slider.is_dragging(index) { dragging = name.clone() }
+        names.push(name)
+    }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    let indicator = rect_text(scene.rect_of(p.part("indicator")) ?? ui.Rect.zero())
+    "$indicator | ${std.text.join(thumbs, " ")} | $dragging | ${focused_name(p, scene, names)} | ${p.slider.text()} | $events"
+}
+
+test "a slider does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("slider")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, SliderPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

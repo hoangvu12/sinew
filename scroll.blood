@@ -20,7 +20,7 @@ pub struct Scroll {
     priv centers: bool = false
     priv glide: Option<motion.WheelEase> = .None
     priv pace: f64 = 1.0
-    priv roll: Option<Roll> = .None
+    priv roll: Option<ArrowScroll> = .None
     priv turn: u64 = 0
 }
 
@@ -30,7 +30,7 @@ pub fn Scroll.new() -> Scroll {
 }
 
 @derive(Copy, Eq)
-priv struct Roll {
+priv struct ArrowScroll {
     way: f32
     steps_left: u64
 }
@@ -153,18 +153,18 @@ priv fn scroll_glide(mut s: Scroll, drawn: DrawnList, turn: u64) -> u64 {
 priv fn scroll_roll(mut s: Scroll, way: f32) -> u64 {
     if s.roll is .Some(roll) && roll.way == way { return 0 }
     scroll_stop(mut s)
-    s.roll = .Some(Roll { way, steps_left: ROLL_STEPS })
+    s.roll = .Some(ArrowScroll { way, steps_left: ROLL_STEPS })
     ROLL_STEPS
 }
 
-priv fn Scroll.roll_on(mut s: Scroll, drawn: DrawnList, roll: Roll) -> u64 {
+priv fn Scroll.roll_on(mut s: Scroll, drawn: DrawnList, roll: ArrowScroll) -> u64 {
     s.offset = clamped(drawn, s.offset + roll.way * ROLL_PER_MS * GLIDE_STEP_MS.to_f32())
     if scroll_room(drawn, s.offset, roll.way) < 1.0 {
         scroll_stop(mut s)
         return 0
     }
     let is_last = roll.steps_left == 1
-    s.roll = .Some(Roll { way: roll.way, steps_left: if is_last { ROLL_STEPS } else { roll.steps_left - 1 } })
+    s.roll = .Some(ArrowScroll { way: roll.way, steps_left: if is_last { ROLL_STEPS } else { roll.steps_left - 1 } })
     if is_last { ROLL_STEPS } else { 0 }
 }
 

@@ -14,11 +14,13 @@ pub struct Collapsible.Change {
     pub open: Option<bool>
     pub reason: Reason = .TriggerPress
     pub source: Source = .Programmatic
+    /// Whether it is open, once its panel has finished moving.
+    pub finished: Option<bool> = .None
     priv settled: Option<Presence.Event> = .None
 }
 
 /// A part that a button shows and hides. Draw it with [[Panel.content]] of `panel`.
-@derive(Eq, std.Default)
+@derive(Eq)
 pub struct Collapsible {
     pub panel: Panel = Panel {}
     pub disabled: bool = false
@@ -32,7 +34,10 @@ pub fn Collapsible.is_open(c: Collapsible) -> bool {
 pub fn Collapsible.propose(c: Collapsible, event: Collapsible.Event) -> Collapsible.Change {
     match event {
         .Pressed { source } => Collapsible.Change { open: .Some(!c.is_open()), source }
-        .Settled(settled) => Collapsible.Change { open: .None, settled: .Some(settled) }
+        .Settled(settled) => {
+            let panel = c.panel.clone()
+            Collapsible.Change { open: .None, finished: panel.presence.on(settled), settled: .Some(settled) }
+        }
     }
 }
 

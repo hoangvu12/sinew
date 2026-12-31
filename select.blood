@@ -86,7 +86,7 @@ pub struct Select {
 
 /// A closed select. `name` tells its popup from the window's others.
 pub fn Select.new(name: str) -> Select {
-    Select { popup: Popup { name: name.clone(), max_height: .Some(std.f32.INFINITY), takes_wheel: true } }
+    Select { popup: Popup { name: name.clone(), kind: .Select, modal: .Pointer, initial_focus: .Content, max_height: .Some(std.f32.INFINITY), handles_keys: true } }
 }
 
 pub fn Select.is_open(s: Select) -> bool {
@@ -119,7 +119,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
             .Move => change.glide_steps = scroll_roll(mut change.next.scroll, scroll_sign(way))
             _ => scroll_stop(mut change.next.scroll)
         }
-        .Search { input } => change.on_search(input, items)
+        .Search { input } => change.on_list_input(input, items)
         .Query { text } => {
             change.query = .Some(text)
             change.reason = .InputChange
@@ -178,9 +178,7 @@ pub fn Select.apply<Msg>(mut s: Select, move change: Select.Change, mut cmds: ui
         s.list.typeahead.reset()
     }
     if !s.is_open() && was_open { return }
-    if focus is .Some(part) {
-        popup_focus(mut cmds, part) { move e => wrap(.Popup(e)) }
-    }
+    if focus is .Some(part) { popup_focus(mut cmds, part) }
     for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: s.scroll.turn })) }
 }
 
@@ -213,7 +211,7 @@ pub fn Select.trigger<Msg>(s: Select, mut v: ui.View<Msg>, wrap: (move Select.Ev
 /// and draw every item with [[Select.item]] directly in `body`. It scrolls when it is taller than
 /// `popup.max_height` or the room beside the trigger.
 @inline
-pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+pub fn Select.content<Msg: std.Storable>(s: Select, mut v: ui.View<Msg>, items: [Item], surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => s.rows(mut v, items, surface) { mut v => body(mut v) } }
 }
 
@@ -221,7 +219,7 @@ pub fn Select.content<Msg>(s: Select, mut v: ui.View<Msg>, items: [Item], surfac
 /// [[Select.search]] and [[Select.rows]] directly in `body`, with anything else that belongs
 /// there, such as a line that says nothing was found. The rows scroll, and the rest stays.
 @inline
-pub fn Select.panel<Msg>(s: Select, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+pub fn Select.panel<Msg: std.Storable>(s: Select, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Select.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
     s.popup.content(mut v, { move e => wrap(.Popup(e)) }) { mut v => v.col(PANEL, select_panel_box(s, mut v, surface)) { mut v => body(mut v) } }
 }
 
@@ -231,7 +229,6 @@ pub fn Select.search<Msg>(s: Select, mut v: ui.View<Msg>, label: str, spec: ui.F
     if !s.is_open() { return }
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Focus | .Blur => true
             .Key { key, .. } => key is .Enter | .Escape | .Tab || search_step(key) is .Some(_)
             _ => false
         }
@@ -275,7 +272,7 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, item: Item, row: ui.Box,
     v.on_click(wrap(.Chosen { value: item.value.clone() }))
     v.on_input { move input =>
         match input.kind {
-            .Move | .Focus | .Blur | .Key { .. } | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
+            .Move | .Focus | .Key { .. } | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
             _ => .Pass
         }
     }
@@ -326,7 +323,7 @@ priv fn Select.Change.on_popup(mut c: Select.Change, s: Select, move event: Popu
     match move event {
         .Trigger { input, .. } => c.on_trigger(input, items)
         .Content { input } => match input.kind {
-            .Key { key: .Escape | .Tab, .. } | .Blur => c.take_popup()
+            .Key { key: .Escape | .Tab, .. } => c.take_popup()
             .Focus => c.focus_highlighted(items)
             _ => c.on_list_input(input, items)
         }
@@ -427,10 +424,7 @@ priv fn Select.Change.type_on_trigger(mut c: Select.Change, items: [Item], typed
 
 priv fn Select.Change.on_item(mut c: Select.Change, value: str, input: ui.InputEvent, items: [Item]) needs { Places } {
     match input.kind {
-        .Focus | .Blur => {
-            c.popup = c.next.popup.propose(.Content { input: input.clone() })
-            if input.kind is .Focus && c.next.searches { c.focus_search() }
-        }
+        .Focus => if c.next.searches { c.focus_search() }
         .Move => {
             let point = (input.rect.x + input.x, input.rect.y + input.y)
             let is_still = c.next.pointer is .Some(before) && before == point
@@ -504,14 +498,6 @@ priv fn Select.Change.focus_search(mut c: Select.Change) {
 
 priv fn search_step(key: ui.KeyIn) -> Option<Step> {
     if key is .Home | .End { .None } else { select_step(key) }
-}
-
-priv fn Select.Change.on_search(mut c: Select.Change, input: ui.InputEvent, items: [Item]) needs { Places } {
-    if input.kind is .Focus | .Blur {
-        c.popup = c.next.popup.propose(.Content { input: input.clone() })
-    } else {
-        c.on_list_input(input, items)
-    }
 }
 
 priv fn Select.Change.choose(mut c: Select.Change, items: [Item], index: u64, source: Source) {

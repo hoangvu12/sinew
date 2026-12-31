@@ -15,11 +15,13 @@ pub struct Accordion.Change {
     pub value: Option<Vec<str>>
     pub reason: Reason
     pub source: Source
+    /// The item whose panel just finished moving, and whether it is open.
+    pub finished: Option<(str, bool)> = .None
     priv settled: Option<Accordion.Event> = .None
 }
 
 /// Headings that open and close the part under them. Tab stops at every heading.
-@derive(Eq, std.Default)
+@derive(Eq)
 pub struct Accordion {
     /// The items that are open.
     pub value: Vec<str> = []
@@ -31,6 +33,11 @@ pub struct Accordion {
     /// The springs the panels open and close on. Without them they do at once.
     pub token: Option<motion.Token> = .None
     priv panels: Map<str, Panel> = Map.new()
+}
+
+/// An accordion with every item closed.
+pub fn Accordion.new() -> Accordion {
+    Accordion {}
 }
 
 pub fn Accordion.is_open(a: Accordion, value: str) -> bool {
@@ -46,7 +53,11 @@ pub fn Accordion.panel(a: Accordion, value: str) -> Panel {
 pub fn Accordion.propose(a: Accordion, event: Accordion.Event) -> Accordion.Change {
     match event {
         .Pressed { value, source } => a.changing(a.turned(value, !a.is_open(value)), .TriggerPress, source)
-        .Settled { .. } => Accordion.Change { value: .None, reason: .Imperative, source: .Programmatic, settled: .Some(event.clone()) }
+        .Settled { value, event: settled } => {
+            let panel = a.panel(value)
+            let finished: Option<(str, bool)> = if panel.presence.on(settled) is .Some(is_open) { .Some((value.clone(), is_open)) } else { .None }
+            Accordion.Change { value: .None, reason: .Imperative, source: .Programmatic, finished, settled: .Some(event.clone()) }
+        }
     }
 }
 

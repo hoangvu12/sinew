@@ -3,7 +3,7 @@ namespace sinew
 priv fn history_answer(question: str, words: [str]) -> str {
     let entries: Vec<str> = ["one", "two", "three"]
     let shown = "new"
-    let history = InputHistory {}
+    let history = InputHistory.new()
     let texts: Vec<str> = []
     for step in words[0].split(" ") {
         if step == "send" {

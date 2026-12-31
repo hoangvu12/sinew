@@ -127,7 +127,7 @@ pub fn InlineEdit.on<Msg>(mut e: InlineEdit, move event: InlineEdit.Event, mut c
 }
 
 priv fn InlineEdit.begin(mut e: InlineEdit, id: str, text: str, typed: Option<str>) needs { Places } {
-    e.origin = Places.focused_before()
+    e.origin = Places.followed_focus()
     e.id = .Some(id.clone())
     e.before = text.clone()
     e.field = ui.TextField {}

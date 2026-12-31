@@ -1,6 +1,6 @@
 namespace sinew
 
-priv enum TreeMsg {
+priv enum FilesMsg {
     Tree(Tree.Event)
     Take { value: str }
     All { is_open: bool }
@@ -13,7 +13,7 @@ priv enum TreeMsg {
     Nothing
 }
 
-priv struct TreePage {
+priv struct FilesPage {
     tree: Tree
     items: Vec<TreeItem>
     settings: Settings
@@ -41,7 +41,7 @@ priv fn test_tree() -> Vec<TreeItem> {
     ]
 }
 
-priv fn TreePage.open(settings: Settings) -> TreePage {
+priv fn FilesPage.open(settings: Settings) -> FilesPage {
     let tree = Tree.new("files")
     tree.selects = settings.text("mode") != "none"
     tree.selection = Selection { values: settings.words("values"), multiple: settings.text("mode") == "multiple" }
@@ -57,11 +57,11 @@ priv fn TreePage.open(settings: Settings) -> TreePage {
     if settings.is_on("animated") { tree.token = .Some(motion.SWIFT) }
     if settings.is_given("current") { tree.current = .Some(settings.text("current")) }
     let items: Vec<TreeItem> = if settings.is_on("long") { [folder("top", [leaf("town$at") for at in 0..40])] } else { test_tree() }
-    TreePage { tree, items, settings: settings.clone() }
+    FilesPage { tree, items, settings: settings.clone() }
 }
 
-impl TestPage<TreeMsg> for TreePage {
-    fn part(p: TreePage, name: str) -> ui.Id {
+impl TestPage<FilesMsg> for FilesPage {
+    fn part(p: FilesPage, name: str) -> ui.Id {
         let page = ui.key("layers").child("page")
         if name == "before" || name == "after" { return page.child(name) }
         let id = page.child("line").child("files")
@@ -71,7 +71,7 @@ impl TestPage<TreeMsg> for TreePage {
         if words.len() == 1 { id.child(name) } else { id.child(words[0]).child(words[1]) }
     }
 
-    fn step(_p: TreePage, word: str, rest: str) -> Option<TreeMsg> {
+    fn step(_p: FilesPage, word: str, rest: str) -> Option<FilesMsg> {
         match word {
             "take" => .Some(.Take { value: rest.clone() })
             "all" => .Some(.All { is_open: rest == "open" })
@@ -86,7 +86,7 @@ impl TestPage<TreeMsg> for TreePage {
     }
 }
 
-priv fn TreePage.draw(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
+priv fn FilesPage.draw(p: FilesPage, mut v: ui.View<FilesMsg>) needs { Places } {
     layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
         v.col("page", ui.Box.fill()) { mut v =>
             v.row("before", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
@@ -102,7 +102,7 @@ priv fn TreePage.draw(p: TreePage, mut v: ui.View<TreeMsg>) needs { Places } {
     }
 }
 
-priv fn TreePage.draw_items(p: TreePage, mut v: ui.View<TreeMsg>, items: [TreeItem]) needs { Places } {
+priv fn FilesPage.draw_items(p: FilesPage, mut v: ui.View<FilesMsg>, items: [TreeItem]) needs { Places } {
     for item in items {
         p.tree.item(mut v, item, ui.Box { h: .Fixed { pt: 24.0 } }, { move event => .Tree(event) }) { mut v =>
             v.spacer("indent", .Fixed { pt: 40.0 }, .Fill)
@@ -124,7 +124,7 @@ priv fn TreePage.draw_items(p: TreePage, mut v: ui.View<TreeMsg>, items: [TreeIt
     }
 }
 
-priv fn TreePage.on(mut p: TreePage, move msg: TreeMsg, mut cmds: ui.Cmds<TreeMsg>) needs { Places } {
+priv fn FilesPage.on(mut p: FilesPage, move msg: FilesMsg, mut cmds: ui.Cmds<FilesMsg>) needs { Places } {
     match move msg {
         .Tree(event) => {
             let change = p.tree.propose(move event, p.items)
@@ -168,11 +168,11 @@ priv fn TreePage.on(mut p: TreePage, move msg: TreeMsg, mut cmds: ui.Cmds<TreeMs
     }
 }
 
-priv fn TreePage.report_open(mut p: TreePage, before: Vec<str>) {
+priv fn FilesPage.report_open(mut p: FilesPage, before: Vec<str>) {
     if p.tree.expanded != before { p.log.push("open ${joined(p.tree.expanded, "+")} imperative programmatic") }
 }
 
-priv fn TreePage.report(mut p: TreePage, change: Tree.Change) {
+priv fn FilesPage.report(mut p: FilesPage, change: Tree.Change) {
     let why = "${reason_word(change.reason)} ${source_word(change.source)}"
     if change.values is .Some(values) { p.log.push("values ${joined(values, "+")} $why") }
     if change.expanded is .Some(open) { p.log.push("open ${joined(open, "+")} $why") }
@@ -195,7 +195,7 @@ priv fn less(items: [TreeItem], value: str) -> Vec<TreeItem> {
     kept
 }
 
-priv fn TreePage.snapshot(mut w: TestWindow<TreePage, TreeMsg>) -> str needs { Places } {
+priv fn FilesPage.snapshot(mut w: TestWindow<FilesPage, FilesMsg>) -> str needs { Places } {
     let tree = w.page.tree.clone()
     let shown: Vec<str> = [key.clone() for key in TreeCollection.new(tree_nodes(w.page.items)).keys() if w.scene.rect_of(w.page.part(key)) is .Some(_)]
     let names = shown.clone()
@@ -224,7 +224,7 @@ test "a tree does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("tree")? {
             provide { Places.Live } {
-                found.push(first_difference(one, TreePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => TreePage.snapshot(mut w) })
+                found.push(first_difference(one, FilesPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => FilesPage.snapshot(mut w) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)

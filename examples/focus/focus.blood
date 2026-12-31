@@ -1,0 +1,155 @@
+namespace focus
+
+enum Msg {
+    Tab(sinew.Tabs.Event)
+    Shortcut(sinew.Shortcuts.Event)
+    Plan(sinew.RadioGroup.Event)
+    View(sinew.RadioGroup.Event)
+    Stars(sinew.Rating.Event)
+    Bar(sinew.RovingFocus.Event)
+    Align(sinew.RadioGroup.Event)
+    Mark(sinew.ToggleGroup.Event)
+    Nothing
+    Typed(ui.FieldChange)
+    Question(sinew.Accordion.Event)
+    More(sinew.Collapsible.Event)
+    Step(sinew.Stepper.Event)
+    Page(sinew.Pagination.Event)
+    Cell(sinew.CellRangeSelection.Event)
+    Lasso(sinew.Lasso.Event)
+    Card(sinew.RovingFocus.Event)
+    Pressed { card: str }
+    Remove
+}
+
+struct State {
+    tabs: sinew.Tabs
+    pages: Vec<sinew.Item>
+    shortcuts: sinew.Shortcuts
+    plan: sinew.RadioGroup
+    view: sinew.RadioGroup
+    stars: sinew.Rating
+    bar: sinew.Toolbar
+    align: sinew.RadioGroup
+    marks: sinew.ToggleGroup
+    find: ui.TextField = ui.TextField {}
+    questions: sinew.Accordion
+    more: sinew.Collapsible
+    steps: sinew.Stepper
+    checkout: Vec<sinew.StepperItem>
+    results: sinew.Pagination
+    sheet: sinew.CellRangeSelection
+    lasso: sinew.Lasso
+    around: sinew.RovingFocus
+    cards: Vec<sinew.Item>
+    selected: Vec<str>
+}
+
+fn items(names: [str]) -> Vec<sinew.Item> {
+    [sinew.Item { value: name.clone(), label: name.clone() } for name in names]
+}
+
+fn start() -> State {
+    let pages = items(PAGES)
+    let plan = sinew.RadioGroup.new("plan")
+    plan.value = .Some("Free")
+    let view = sinew.RadioGroup.new("view")
+    view.value = .Some("Week")
+    let bar = sinew.Toolbar.new("bar")
+    let marks = sinew.ToggleGroup.new("marks")
+    marks.multiple = true
+    marks.roving = bar.roving.clone()
+    let align = sinew.RadioGroup.in_toolbar("align", bar)
+    align.value = .Some("Left")
+    let questions = sinew.Accordion.new()
+    questions.value = ["Can I change my plan?"]
+    questions.token = .Some(motion.SETTLE)
+    let more = sinew.Collapsible {}
+    more.panel.presence.token = .Some(motion.SETTLE)
+    State {
+        tabs: sinew.Tabs.new("pages", pages), shortcuts: sinew.Shortcuts.new(), pages, questions, plan, view, bar, marks, align, more
+        stars: sinew.Rating { name: "stars", value: 3.5, step: 0.5, deselectable: true }
+        steps: sinew.Stepper.new("checkout")
+        checkout: [sinew.StepperItem { value: name.clone(), disabled: name == "Gift" } for name in ["Cart", "Address", "Gift", "Payment", "Done"]]
+        results: sinew.Pagination { page: 5, page_count: 12 }
+        sheet: sinew.CellRangeSelection.new(sinew.GridFocus { name: "sheet", rows: 7, cols: 5 })
+        lasso: sinew.Lasso.new("board")
+        around: sinew.RovingFocus { name: "cards", orientation: .Spatial }
+        cards: items(CARDS)
+        selected: []
+    }
+}
+
+fn shortcuts() -> Vec<sinew.Shortcut<str>> {
+    let go = [sinew.Shortcut { keys: "mod+${at + 1}", action: PAGES[at].clone() } for at in 0..4u64]
+    go.push(sinew.Shortcut { keys: "delete", action: "remove", scope: "Board" })
+    go
+}
+
+const PAGES: [str; 4] = ["Choices", "Steps", "Sheet", "Board"]
+const MARKS: [str; 2] = ["Bold", "Italic"]
+const CARDS: [str; 6] = ["Oak", "Elm", "Ash", "Fir", "Yew", "Bay"]
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Tab(event) => {
+            let _ = s.tabs.on(event, s.pages, mut cmds)
+            s.follow_page()
+        }
+        .Shortcut(event) => {
+            let actions = s.shortcuts.on(event, shortcuts(), mut cmds) { move event => .Shortcut(event) }
+            for action in actions {
+                if action == "remove" { s.remove() } else {
+                    s.tabs.value = .Some(action.clone())
+                    s.follow_page()
+                }
+            }
+        }
+        .Plan(event) => { let _ = s.plan.on(event, mut cmds) }
+        .View(event) => { let _ = s.view.on(event, mut cmds) }
+        .Stars(event) => { let _ = s.stars.on(event, mut cmds) }
+        .Bar(event) => s.enter_field(s.bar.roving.on(event, mut cmds), event)
+        .Align(event) => {
+            let change = s.align.on(event.clone(), mut cmds)
+            if event is .Key(pressed) && change.focus is .Some(moved) { s.enter_field(moved, pressed) }
+        }
+        .Mark(event) => { let _ = s.marks.on(event, items(MARKS), mut cmds) }
+        .Nothing => ()
+        .Typed(change) => { let _ = s.find.apply_change(change) }
+        .Question(event) => { let _ = s.questions.on(event, mut cmds) { move event => .Question(event) } }
+        .More(event) => { let _ = s.more.on(event, mut cmds) { move event => .More(event) } }
+        .Step(event) => { let _ = s.steps.on(event, s.checkout, mut cmds) }
+        .Page(event) => { let _ = s.results.on(event) }
+        .Cell(event) => {
+            let change = s.sheet.on(event, mut cmds) { _cell => false }
+            if change.message() is .Some(bounds) { sinew.Places.announce(sinew.cell_range_message(bounds), .Polite) }
+        }
+        .Lasso(event) => if s.lasso.on(event, s.cards, s.selected).selected is .Some(selected) {
+            s.selected = selected.clone()
+            sinew.Places.announce(sinew.lasso_message(selected.len()), .Polite)
+        }
+        .Card(event) => { let _ = s.around.on(event, mut cmds) }
+        .Pressed { card } => s.selected = [card]
+        .Remove => s.remove()
+    }
+}
+
+fn State.follow_page(mut s: State) {
+    s.shortcuts.set_scope("Board", s.tabs.is_selected("Board"))
+}
+
+fn State.enter_field(mut s: State, moved: sinew.RovingFocus.Change, event: sinew.RovingFocus.Event) {
+    if moved.to == .Some("Find") { s.bar.place_caret(event, mut s.find) }
+}
+
+fn State.remove(mut s: State) {
+    let gone = s.selected.clone()
+    s.cards = s.cards.filter { card => !gone.contains(card.value) }
+    s.selected = []
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew focus", 640.0, 560.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}

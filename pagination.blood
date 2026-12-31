@@ -101,8 +101,7 @@ pub fn pagination_range(page: u64, page_count: u64, siblings: u64 = 1, boundarie
     items
 }
 
-/// `page` brought within 1 and `page_count`.
-pub fn clamp_page(page: u64, page_count: u64) -> u64 {
+priv fn clamp_page(page: u64, page_count: u64) -> u64 {
     std.num.min(std.num.max(page, 1), std.num.max(page_count, 1))
 }
 

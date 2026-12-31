@@ -15,6 +15,8 @@ pub enum Reason {
     ClosePress
     /// A control of one part was pressed: a checkbox, a switch, a toggle.
     Press
+    /// A list beside the control was used, like the one that turns a calendar to a month.
+    SelectChange
     /// Arrow keys, Home or End moved the selection, typing picked an item, or Ctrl+A selected them all.
     ListNavigation
     /// A link was pressed, which closes the navigation menu it is in.
@@ -85,6 +87,8 @@ pub enum Reason {
     TrackPress
     /// A thumb, a handle or an item was dragged.
     Drag
+    /// A rectangle drawn around items was let go.
+    Lasso
     /// The keyboard dropped an item in a new place, or an arrow key moved or resized a span.
     MoveKey
     /// A key on a handle resized a box.
@@ -103,6 +107,10 @@ pub enum Reason {
     Wheel
     /// A drag beside a number changed it.
     Scrub
+    /// `+`, `-` or `0` zoomed.
+    ZoomKey
+    /// Enter or Space made a connection.
+    ConnectKey
     /// A screen reader raised or lowered the value.
     AccessibilityAdjust
     /// Files, text or chips were dropped on it.
