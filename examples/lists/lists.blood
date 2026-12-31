@@ -94,7 +94,8 @@ fn files_in(s: State, mut v: ui.View<Msg>, files: [sinew.TreeItem], depth: u64) 
         if file.children is .Some(inside) {
             let panel = s.tree.group(file.value)
             let key = "${file.value} inside"
-            let outer = ui.Box { w: .Fill, h: panel.height(mut v, key), style: clipped }
+            let height = panel.height(mut v, key)
+            let outer = if height is .Hug { ui.Box { w: .Fill, h: height } } else { ui.Box { w: .Fill, h: height, style: clipped } }
             let folder = v.scope_id().child(file.value)
             panel.content(mut v, key, outer, ui.Box { w: .Fill }, folder) { mut v => files_in(s, mut v, inside, depth + 1) }
         }
