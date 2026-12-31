@@ -5,7 +5,7 @@ import { partOf, report, rounded, show, takeReports } from "./page.jsx"
 const names = ["apple", "banana", "blueberry", "grape", "lemon", "melon", "orange", "orange fig"]
 const towns = Array.from({ length: 30 }, (_, at) => `town${at}`)
 
-function Page({ items: list, disabledItems = ["grape"], values: start = [], refuses, ...options }) {
+function Page({ items: list, values: start = [], refuses, ...options }) {
   const [items, setItems] = useState(list === "towns" ? towns : names)
   const [values, setValues] = useState(options.multiple ? start : (start[0] ?? null))
   window.steps = {
@@ -17,7 +17,7 @@ function Page({ items: list, disabledItems = ["grape"], values: start = [], refu
     if (refuses) details.cancel()
     else setValues(next)
   }
-  const row = (name) => <ListboxItem key={name} value={name} disabled={disabledItems.includes(name)} data-part={name}>{name}</ListboxItem>
+  const row = (name) => <ListboxItem key={name} value={name} disabled={name === "grape"} data-part={name}>{name}</ListboxItem>
   return (
     <>
       <button data-part="before" />

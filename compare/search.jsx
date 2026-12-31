@@ -16,7 +16,7 @@ const short = (one, query) => (one.label.toLowerCase().includes(query.toLowerCas
 const filters = { startsWith: "startsWith", none: false, short }
 let now
 
-function Page({ items: list = "food", values: start = [], multiple, filter, all, isRough, isComposed, loads, arrows, readOnly, loop, animated, plain }) {
+function Page({ items: list = "food", values: start = [], multiple, filter, all, isRough, isComposed, loads, arrows, loop, animated, plain }) {
   const [items, setItems] = useState(list === "food" ? food : towns(0, 40))
   const [values, setValues] = useState(multiple ? start : (start[0] ?? null))
   const [query, setQuery] = useState("")
@@ -33,7 +33,7 @@ function Page({ items: list = "food", values: start = [], multiple, filter, all,
   return (
     <>
       <Select
-        items={isComposed ? undefined : items} multiple={multiple} filter={filters[filter]} readOnly={readOnly} loop={loop} status={status} value={values}
+        items={isComposed ? undefined : items} multiple={multiple} filter={filters[filter]} loop={loop} status={status} value={values}
         onValueChange={(next, { reason }) => { report(`value ${[].concat(next ?? []).join("+")} ${reason}`); setValues(next) }}
         onQueryChange={(next, { reason }) => { report(`query ${next} ${reason}`); setQuery(next) }}
         onOpenChange={(open, { reason }) => report(`${open ? "open" : "close"} ${reason}`)}

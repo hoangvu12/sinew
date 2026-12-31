@@ -34,12 +34,12 @@ function Nested(waits) {
   )
 }
 
-function Page({ orientation, rtl, nested, current, follow, tall, slides, ...options }) {
-  const place = (index) => (orientation === "vertical" ? at(100, 60 + index * 24, 60, 24) : at(rtl ? 480 - index * 60 : 100 + index * 60, 60, 60, tall ? 40 : 24))
+function Page({ rtl, nested, current, follow, tall, slides, ...options }) {
+  const place = (index) => at(rtl ? 480 - index * 60 : 100 + index * 60, 60, 60, tall ? 40 : 24)
   return (
     <>
       <button data-part="before" style={at(0, 0, 20, 20)} />
-      <NavigationMenu orientation={orientation} controller={controller} onValueChange={(value, { reason, source }) => report(`${value ?? "-"} ${reason} ${source}`)} data-slides={slides} {...options}>
+      <NavigationMenu controller={controller} onValueChange={(value, { reason, source }) => report(`${value ?? "-"} ${reason} ${source}`)} data-slides={slides} {...options}>
         <NavigationMenuList>
           <Panel value="guides" place={place(0)} size={[200, 80]}><Link name="intro" /><Link name="setup" row={1} closeOnSelect={false} /></Panel>
           <NavigationMenuItem><NavigationMenuLink data-part="docs" href="#" current={current} style={place(1)}>docs</NavigationMenuLink></NavigationMenuItem>

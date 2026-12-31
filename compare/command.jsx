@@ -26,14 +26,12 @@ const lists = {
 }
 const waiting = {}
 
-function Page({ items: list = "git", recent, filter, auto, loop, slow = [], loads, inDialog, refuse, soldOut, start = [] }) {
-  const [items, setItems] = useState(lists[list])
+function Page({ items: list = "git", recent, auto, loop, slow = [], loads, inDialog, refuse, soldOut, start = [] }) {
   const [pages, setPages] = useState(start)
   const [status, setStatus] = useState("idle")
   const meals = soldOut ? [] : ["one", "two"]
   const [isOpen, setIsOpen] = useState(false)
   window.steps = {
-    results: (names) => setItems(names.split(",").filter(Boolean).map((name) => command(name, name))),
     status: setStatus,
     finish: (value) => waiting[value].done(),
     fail: (value) => waiting[value].fail(new Error("no")),
@@ -50,7 +48,7 @@ function Page({ items: list = "git", recent, filter, auto, loop, slow = [], load
   )
   const palette = (
     <Command
-      items={items} emptyItems={recent && recent.map((name) => command(name, name))} filter={filter === "none" ? false : filter}
+      items={lists[list]} emptyItems={recent && recent.map((name) => command(name, name))}
       autoHighlight={auto !== "off"} loop={loop} status={status} pages={pages}
       onAction={(value) => {
         report(`run ${value}`)

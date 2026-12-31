@@ -6,7 +6,6 @@ priv enum CommandMsg {
     Food(Select.Event)
     Keys(Shortcuts.Event)
     Text(Input.Event)
-    Results { names: Vec<str> }
     Status { status: LoadStatus }
     Done { value: str, has_failed: bool }
     Nothing
@@ -45,7 +44,6 @@ priv fn CommandPage.open(settings: Settings) -> CommandPage {
     palette.recent = settings.words("recent")
     palette.wrap = settings.text("loop") != "false"
     palette.list.picks_first = settings.text("auto") != "off"
-    if settings.text("filter") == "none" { palette.filter = .Everything }
     palette.open_pages(settings.words("start"))
     CommandPage { palette, commands, settings: settings.clone(), food: Select.new("food"), field: Input.new("field") }
 }
@@ -68,7 +66,6 @@ impl TestPage<CommandMsg> for CommandPage {
 
     fn step(_p: CommandPage, word: str, rest: str) -> Option<CommandMsg> {
         match word {
-            "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
             "status" => .Some(.Status { status: match rest {
                 "loading" => .Loading
                 "error" => .Error
@@ -172,7 +169,6 @@ priv fn CommandPage.on(mut p: CommandPage, move msg: CommandMsg, mut cmds: ui.Cm
             if change.open is .Some(open) { p.log.push("food ${if open { "open" } else { "close" }}") }
         }
         .Text(event) => { let _ = p.field.on(move event, mut cmds) { move e => .Text(e) } }
-        .Results { names } => p.commands = [Item { value: name.clone(), label: name.clone() } for name in names]
         .Status { status } => p.palette.more.status = status
         .Done { value, has_failed } => p.palette.finish(value, has_failed)
         .Nothing => ()

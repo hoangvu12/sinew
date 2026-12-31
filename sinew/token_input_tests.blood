@@ -20,7 +20,6 @@ priv fn TokenInputPage.open(settings: Settings) -> TokenInputPage {
     let parts = [match part { .Text(_) => part.clone(), .Token(token) => TokenPart.Token(Token { trigger: trigger.clone(), ..token.clone() }) } for part in parse_tokens(settings.text("value"))]
     let input = TokenInput.new("prompt", parts)
     input.disabled = settings.is_on("disabled")
-    input.read_only = settings.is_on("readOnly")
     input.deletion = match settings.text("tokenDeletion") { "select" => .Select, "revert" => .Revert, _ => .Whole }
     TokenInputPage { input, refuse: if settings.is_given("refuse") { settings.text("refuse") } else { "nothing" } }
 }

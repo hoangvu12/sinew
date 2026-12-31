@@ -42,7 +42,6 @@ priv fn DrawerPage.open(settings: Settings) -> DrawerPage {
     if settings.is_given("snaps") { outer.snap_points = [snap_named(word) for word in settings.words("snaps")] }
     if settings.is_given("start") { outer.default_snap = .Some(snap_named(settings.text("start"))) }
     if settings.is_given("above") { outer.modal_above = .Some(snap_named(settings.text("above"))) }
-    if settings.is_given("modal") { outer.modal = modal_named(settings.text("modal")) }
     if settings.is_on("open") { outer.popup.phase = .Open }
     outer.popup.dismissible = settings.text("dismissible") != "false"
     outer.expand_on_scroll = settings.text("expandOnScroll") != "false"

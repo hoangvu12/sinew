@@ -48,7 +48,7 @@ priv fn navigation_item(value: str, has_inner: bool) -> NavigationItem {
 }
 
 priv fn NavigationPage.open(settings: Settings) -> NavigationPage {
-    let outer = NavigationMenu.new("outer", if settings.text("orientation") == "vertical" { .Vertical } else { .Horizontal })
+    let outer = NavigationMenu.new("outer", .Horizontal)
     let inner = NavigationMenu.new("inner", .Vertical)
     if settings.is_given("delay") {
         let wait = std.time.millis(settings.numbers("delay")[0].to_i64())
@@ -99,7 +99,6 @@ impl TestPage<NavigationMsg> for NavigationPage {
 
 priv fn NavigationPage.place(p: NavigationPage, at: u64) -> ui.Rect {
     let along = at.to_f32()
-    if p.outer.orientation is .Vertical { return ui.Rect.new(100.0, 60.0 + along * 24.0, 60.0, 24.0) }
     ui.Rect.new(if p.direction is .RightToLeft { 480.0 - along * 60.0 } else { 100.0 + along * 60.0 }, 60.0, 60.0, if p.is_tall { 40.0 } else { 24.0 })
 }
 

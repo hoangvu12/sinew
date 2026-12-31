@@ -20,7 +20,7 @@ function told(name, refuses) {
   }
 }
 
-function Page({ snaps, start, above, modal, dismissible, expandOnScroll, skip, side, size, refuses = [], popover, open, reduces }) {
+function Page({ snaps, start, above, dismissible, expandOnScroll, skip, side, size, refuses = [], popover, open, reduces }) {
   window.hasLessMotion = reduces
   const [length, setLength] = useState(size ?? 240)
   const [points, setPoints] = useState(snaps)
@@ -42,7 +42,7 @@ function Page({ snaps, start, above, modal, dismissible, expandOnScroll, skip, s
           <PopoverContent data-part="popup" style={box}><button data-part="first" style={at(10, 30, 60, 24)} /></PopoverContent>
         </Popover>
       ) : (
-        <Drawer controller={outer} side={side} snapPoints={points} defaultSnapPoint={start} modalAbove={above} modal={modal} dismissible={dismissible} expandOnScroll={expandOnScroll} physics={skip === false ? { skipSnapPoints: false } : undefined} defaultOpen={open} {...told("", refuses)}>
+        <Drawer controller={outer} side={side} snapPoints={points} defaultSnapPoint={start} modalAbove={above} dismissible={dismissible} expandOnScroll={expandOnScroll} physics={skip === false ? { skipSnapPoints: false } : undefined} defaultOpen={open} {...told("", refuses)}>
           <DrawerTrigger data-part="trigger" style={at(100, 0, 60, 24)} />
           <DrawerBackdrop data-part="backdrop" />
           <DrawerContent data-part="popup" style={box}>

@@ -16,14 +16,13 @@ priv struct SlidesPage {
     has_links: bool
     shows_ring: bool
     is_rtl: bool
-    refuses: Vec<str>
     log: Vec<str> = []
 }
 
 priv fn SlidesPage.open(settings: Settings) -> SlidesPage {
     let is_vertical = settings.is_on("vertical")
     let carousel = Carousel.new("photos")
-    carousel.gap = if settings.is_given("gap") { number(settings.text("gap")) } else { 10.0 }
+    carousel.gap = 10.0
     carousel.interval = std.time.millis(2000)
     carousel.wraps = settings.is_on("loop")
     carousel.skips_pages = settings.is_on("skipSnaps")
@@ -42,7 +41,7 @@ priv fn SlidesPage.open(settings: Settings) -> SlidesPage {
     let count: u64 = if settings.is_given("slides") { number(settings.text("slides")).to_u64() } else { 5 }
     SlidesPage {
         carousel, slides: ["$slide" for slide in 1..=count], widths: settings.numbers("widths"), heights: settings.numbers("heights"), room: if is_vertical { 200.0 } else { 300.0 }
-        has_links: settings.is_on("links"), shows_ring: settings.is_on("ring"), is_rtl: settings.is_on("rtl"), refuses: settings.words("refuses")
+        has_links: settings.is_on("links"), shows_ring: settings.is_on("ring"), is_rtl: settings.is_on("rtl")
     }
 }
 
@@ -101,24 +100,17 @@ priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmd
     match move msg {
         .Slides(event) => {
             let change = p.carousel.propose(move event)
-            let reason = reason_word(change.reason)
-            let why = "$reason ${source_word(change.source)}"
-            let is_refused = p.refuses.contains(reason)
+            let why = "${reason_word(change.reason)} ${source_word(change.source)}"
             if change.pressed is .Some(slide) { p.log.push("link $slide ${source_word(change.source)}") }
             if change.playing is .Some(plays) { p.log.push("${if plays { "play" } else { "stop" }} $why") }
             if change.page is .Some(page) { p.log.push("page $page $why") }
             if change.rested_on is .Some(page) { p.log.push("rest $page") }
-            if is_refused {
-                change.page = .None
-                change.playing = .None
-            }
             p.carousel.apply(change, mut cmds) { move event => .Slides(event) }
         }
         .Do { word, rest } => {
             let before = p.carousel.page
             match word {
                 "page" => p.carousel.set_page(number(rest).to_u64())
-                "next" => p.carousel.next()
                 "play" => {
                     if !p.carousel.playing { p.log.push("play imperative programmatic") }
                     p.carousel.playing = true

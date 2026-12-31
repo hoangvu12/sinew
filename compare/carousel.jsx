@@ -8,7 +8,7 @@ const controller = createCarouselController()
 let isMoved = false
 for (const type of ["pointermove", "keydown"]) window.addEventListener(type, () => (isMoved = true), true)
 
-function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links, refuses = [], page, playing, reduces, ring, ...options }) {
+function Page({ slides = 5, view = 1, widths, heights, vertical, links, page, playing, reduces, ring, ...options }) {
   window.hasLessMotion = reduces
   window.showsRing = ring
   const [names, setNames] = useState(Array.from({ length: slides }, (_, index) => `${index + 1}`))
@@ -16,19 +16,15 @@ function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links
   const [shown, setShown] = useState(true)
   window.steps = {
     page: (word) => void controller.setPage(Number(word), void (isMoved = true)),
-    next: () => void controller.next(),
     play: () => void controller.play(),
     names: (word) => setNames(word.split(","), (isMoved = false)),
     room: (word) => setRoom(Number(word), (isMoved = false)),
     away: () => setShown(false),
     return: () => setShown(true),
   }
-  const size = (name) => (widths ? widths[Number(name) - 1] : (room - gap * (view - 1)) / view)
+  const size = (name) => (widths ? widths[Number(name) - 1] : (room - 10 * (view - 1)) / view)
   const slide = (name) => ({ flex: `0 0 ${size(name)}px`, ...(heights ? { height: heights[Number(name) - 1] } : {}) })
-  const told = (word, details) => {
-    report(`${word} ${details.reason} ${details.source}`)
-    if (refuses.includes(details.reason)) details.cancel()
-  }
+  const told = (word, details) => report(`${word} ${details.reason} ${details.source}`)
   return (
     <>
       <button data-part="before" style={at(0, 0, 40, 20)} />
@@ -41,7 +37,7 @@ function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links
         >
           <CarouselPlayToggle data-part="toggle" style={at(0, 210, 40, 20)} />
           <CarouselViewport data-part="viewport" style={{ ...at(50, 0, vertical ? 300 : room, vertical ? room : 200) }}>
-            <CarouselContent style={{ gap, width: "100%", height: "100%", alignItems: heights ? "start" : undefined }}>
+            <CarouselContent style={{ gap: 10, width: "100%", height: "100%", alignItems: heights ? "start" : undefined }}>
               {names.map((name) => (
                 <CarouselItem key={name} data-slide={name} style={slide(name)}>
                   {links ? <button data-part={`link${name}`} style={{ ...at(10, 10, 60, 30), position: "relative" }} onClick={(event) => report(`link ${name} ${!event.isTrusted || event.detail ? "mouse" : "keyboard"}`)} /> : null}

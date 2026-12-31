@@ -59,7 +59,7 @@ priv fn CalendarTestPage.open(settings: Settings) -> CalendarTestPage {
     calendar.months = number_given(settings, "months") ?? 1
     if settings.text("pageBy") == "page" { calendar.page_by = .Page }
     if settings.text("weekStartsOn") == "1" { calendar.locale.week_starts_on = .Mon }
-    calendar.weekday_format = match settings.text("weekdayFormat") { "narrow" => .Narrow, "two-letter" => .TwoLetter, "long" => .Long, _ => .Short }
+    calendar.weekday_format = match settings.text("weekdayFormat") { "narrow" => .Narrow, "two-letter" => .TwoLetter, _ => .Short }
     calendar.month_format = match settings.text("monthFormat") { "narrow" => .Narrow, "short" => .Short, _ => .Long }
     calendar.has_fixed_weeks = settings.is_on("fixedWeeks")
     calendar.shows_outside_days = settings.text("showOutsideDays") != "false"

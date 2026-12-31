@@ -10,7 +10,7 @@ let isGiving = false
 const short = (date) => date.slice(2)
 const written = (value) => [value ?? []].flat().map(short).join("+") || "none"
 
-function Page({ values = [], refuse = [], months = 1, mode, untriggered, ...options }) {
+function Page({ values = [], refuse = [], mode, ...options }) {
   const [isGone, setIsGone] = useState(false)
   window.steps.gone = () => setIsGone(true)
   const isRange = mode === "range"
@@ -24,7 +24,7 @@ function Page({ values = [], refuse = [], months = 1, mode, untriggered, ...opti
     <form onSubmit={(event) => event.preventDefault()}>
       <button type="button" data-part="before" />
       <DatePicker
-        today="2026-10-16" locale="en-US" controller={controller} mode={mode} months={months} name="due" {...options}
+        today="2026-10-16" locale="en-US" controller={controller} mode={mode} name="due" {...options}
         defaultValue={isRange ? (values.length ? values : null) : values[0]}
         onValueChange={(value, details) => answer("value", written(value), details)}
         onMonthChange={(month, details) => answer("month", short(month), details)}
@@ -33,7 +33,7 @@ function Page({ values = [], refuse = [], months = 1, mode, untriggered, ...opti
         {!isGone && <DatePickerInput data-part="field" />}
         {isRange && <DatePickerInput end data-part="end" />}
         <DatePickerClear data-part="clear" />
-        {!untriggered && <DatePickerTrigger data-part="trigger" />}
+        <DatePickerTrigger data-part="trigger" />
         <DatePickerHint data-part="hint" />
         <DatePickerContent data-part="popup">
           <CalendarPrevious data-part="previous" />
@@ -41,12 +41,10 @@ function Page({ values = [], refuse = [], months = 1, mode, untriggered, ...opti
           <CalendarNext data-part="next" />
           <DatePickerPreset value={preset} data-part="preset" />
           <div className="grids">
-            {Array.from({ length: months }, (_, offset) => (
-              <CalendarGrid key={offset} offset={offset}>
-                <CalendarWeekdays>{(index) => <CalendarWeekday index={index} />}</CalendarWeekdays>
-                <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} data-part={`day:${short(cell.date)}`} />}</CalendarWeeks>
-              </CalendarGrid>
-            ))}
+            <CalendarGrid>
+              <CalendarWeekdays>{(index) => <CalendarWeekday index={index} />}</CalendarWeekdays>
+              <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} data-part={`day:${short(cell.date)}`} />}</CalendarWeeks>
+            </CalendarGrid>
           </div>
         </DatePickerContent>
       </DatePicker>

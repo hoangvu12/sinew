@@ -39,7 +39,7 @@ function transfer(files) {
 
 const names = (files) => files.map(relativePath).join(",")
 
-function Page({ files = "", nested, whole, refuse, unique, quiet, paste, after = [], ...options }) {
+function Page({ files = "", nested, whole, refuse, unique, quiet, paste, ...options }) {
   const [value, setValue] = useState(() => filesOf(files))
   return (
     <>

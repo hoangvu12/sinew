@@ -23,7 +23,6 @@ priv fn SearchPage.open(settings: Settings) -> SearchPage {
     food.scroll.padding = 4.0
     food.selection.values = settings.words("values")
     food.selection.multiple = settings.is_on("multiple")
-    food.read_only = settings.is_on("readOnly")
     food.wrap = settings.text("loop") != "false"
     if settings.is_on("animated") { food.popup.exit = std.time.millis(150) }
     SearchPage { food, items: if settings.text("items") == "towns" { plain_towns(0, 40) } else { foods() }, settings: settings.clone() }
@@ -85,7 +84,7 @@ priv fn SearchPage.draw(p: SearchPage, mut v: ui.View<SearchMsg>) needs { Places
                 v.row("trigger", ui.Box.fixed(160.0, 32.0)) { mut v => v.space() }
                 p.food.trigger(mut v, { move e => .Food(e) })
                 v.spacer("between", .Fixed { pt: 10.0 }, .Fixed { pt: 0.0 })
-                if !p.food.selection.values.is_empty() && !p.food.read_only {
+                if !p.food.selection.values.is_empty() {
                     v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
                     p.food.clear(mut v, parts.child("trigger"), { move e => .Food(e) })
                 }
