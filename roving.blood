@@ -205,8 +205,9 @@ priv fn rove<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let before = scene.focused()
     let leave = Places.take_leave()
     if leave is .Some(way) && Places.focused_group() is .Some(group) {
-        for _ in 0..members.len() {
-            if !(member_at(members, scene.focused()) is .Some(on)) || on.group != group { break }
+        for _ in 0..scene.node_count() {
+            let is_member = member_at(members, scene.focused()) is .Some(on) && on.group == group
+            if !is_member && !is_past(mut scene) { break }
             let _ = scene.eph.focus_to(ui.tab_focus(scene, way is .Back))
         }
     }
