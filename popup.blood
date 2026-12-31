@@ -441,6 +441,7 @@ pub fn Popup.content<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, wrap: (mo
         v.on_input { move input =>
             match input.kind {
                 .Down { .. } => .Take
+                .Key { .. } if has_modifier(input.mods) => .Pass
                 .Wheel { .. } | .Focus | .Key { .. } | .Text { .. } => if handles_keys { .Send(wrap(.Content { input })) } else { .Pass }
                 _ => .Pass
             }

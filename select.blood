@@ -274,6 +274,7 @@ pub fn Select.item<Msg>(s: Select, mut v: ui.View<Msg>, item: Item, row: ui.Box,
     v.on_click(wrap(.Chosen { value: item.value.clone() }))
     v.on_input { move input =>
         match input.kind {
+            .Key { .. } if has_modifier(input.mods) => .Pass
             .Move | .Focus | .Key { .. } | .Text { .. } => .Send(wrap(.Item { value: item.value.clone(), input }))
             _ => .Pass
         }
