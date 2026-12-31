@@ -3,6 +3,8 @@ namespace sinew
 priv enum TriggerMsg {
     Menu(TriggerMenu.Event)
     Results { names: Vec<str> }
+    Late { name: str }
+    Other(Input.Event)
     Finish { label: str }
     Fail
     Nothing
@@ -11,7 +13,9 @@ priv enum TriggerMsg {
 priv struct TriggerPage {
     menu: TriggerMenu
     settings: Settings
+    other: Input
     asked: str = ""
+    asked_before: str = ""
     log: Vec<str> = []
 }
 
@@ -22,7 +26,7 @@ priv fn named_items(names: [str]) -> Vec<TriggerItem> { trigger_items([named_ite
 priv fn people(settings: Settings) -> Vec<TriggerItem> {
     if settings.is_on("many") { return trigger_items([named_item("person$at") for at in 0..30u64]) }
     trigger_items([Item {
-        disabled: name == "anton",
+        disabled: name == (if settings.is_on("grouped") { "ana" } else { "anton" }) || name == "anton",
         keywords: if name == "ben" { ["admin"] } else { [] },
         group: if !settings.is_on("grouped") { "" } else if name == "ana" || name == "andrew" { "Team" } else { "Guests" },
         ..named_item(name)
@@ -58,9 +62,10 @@ priv fn TriggerPage.open(settings: Settings) -> TriggerPage {
     menu.scroll.padding = 4.0
     menu.auto_highlight = settings.text("autoHighlight") != "false"
     menu.wrap = settings.text("loop") != "false"
+    if settings.is_on("animated") { menu.popup.exit = std.time.millis(500) }
     menu.shows_empty = settings.is_on("empty")
     if settings.is_given("shortcut") { menu.shortcut = settings.text("shortcut") }
-    TriggerPage { menu, settings: settings.clone() }
+    TriggerPage { menu, other: Input.new("other"), settings: settings.clone() }
 }
 
 impl TestPage<TriggerMsg> for TriggerPage {
@@ -69,7 +74,8 @@ impl TestPage<TriggerMsg> for TriggerPage {
         match name {
             "before" => page.child("before")
             "after" => page.child("corner").child("after")
-            "input" => page.child("line").child("input")
+            "input" | "other" => page.child("line").child(name)
+            "empty" => popup_panel_id(p.menu.popup).child("empty")
             "list" => popup_content_id(p.menu.popup)
             _ => popup_list_id(p.menu.popup, true).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
         }
@@ -78,6 +84,7 @@ impl TestPage<TriggerMsg> for TriggerPage {
     fn step(_p: TriggerPage, word: str, rest: str) -> Option<TriggerMsg> {
         match word {
             "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
+            "late" => .Some(.Late { name: rest.clone() })
             "open" => .Some(.Menu(.Open { trigger: if rest.is_empty() { "@" } else { rest.clone() } }))
             "close" => .Some(.Menu(.Close))
             "choose" => .Some(.Menu(.Chosen { value: rest.clone() }))
@@ -94,6 +101,8 @@ priv fn TriggerPage.draw(p: TriggerPage, mut v: ui.View<TriggerMsg>) needs { Pla
     layers(mut v) { mut v =>
         test_page(mut v, .Nothing) { mut v =>
             p.menu.text_field(mut v, "input", "Message", ui.FieldSpec { w: .Fixed { pt: 400.0 }, h: .Fixed { pt: 32.0 }, font: .Some(ui.Font { size_pt: 20.0 }) }) { move e => .Menu(e) }
+            v.spacer("between", .Fixed { pt: 20.0 }, .Fixed { pt: 0.0 })
+            p.other.text_field(mut v, "other", "Other", ui.FieldSpec { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Other(e) }
         }
         p.menu.panel(mut v, ui.Box { w: .Fixed { pt: 160.0 } }, { move e => .Menu(e) }) { mut v =>
             p.menu.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }, { move e => .Menu(e) }) { mut v =>
@@ -102,10 +111,13 @@ priv fn TriggerPage.draw(p: TriggerPage, mut v: ui.View<TriggerMsg>) needs { Pla
                     p.menu.item(mut v, items, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Menu(e) }) { mut v => v.space() }
                 }
             }
+            if p.shows_nothing() { v.rect("empty", ui.Box { h: .Fixed { pt: 24.0 } }) }
         }
         p.menu.ghost(mut v) { mut v => v.row("hint", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() } }
     }
 }
+
+priv fn TriggerPage.shows_nothing(p: TriggerPage) -> bool { p.settings.is_on("empty") && p.menu.items().is_empty() }
 
 priv fn TriggerPage.on(mut p: TriggerPage, move msg: TriggerMsg, mut cmds: ui.Cmds<TriggerMsg>) needs { Places } {
     match move msg {
@@ -137,6 +149,7 @@ priv fn TriggerPage.on(mut p: TriggerPage, move msg: TriggerMsg, mut cmds: ui.Cm
             if change.submits { p.log.push("submit") }
             if change.loads is .Some(text) {
                 p.log.push("load ${if text.is_empty() { "-" } else { text }}")
+                p.asked_before = p.asked.clone()
                 p.asked = text.clone()
             }
             p.menu.apply(move change, mut cmds) { move e => .Menu(e) }
@@ -144,6 +157,8 @@ priv fn TriggerPage.on(mut p: TriggerPage, move msg: TriggerMsg, mut cmds: ui.Cm
         .Results { names } => {
             let _ = p.on(.Menu(.Loaded { query: p.asked.clone(), items: named_items(names) }), mut cmds)
         }
+        .Late { name } => p.on(.Menu(.Loaded { query: p.asked_before.clone(), items: named_items([name]) }), mut cmds)
+        .Other(event) => { let _ = p.other.on(move event, mut cmds) { move e => .Other(e) } }
         .Finish { label } => p.on(.Menu(.Finished { value: p.asked.clone(), label }), mut cmds)
         .Fail => p.on(if p.settings.is_on("loads") { .Menu(.LoadFailed { query: p.asked.clone() }) } else { .Menu(.Failed { value: p.asked.clone() }) }, mut cmds)
         .Nothing => ()
@@ -158,15 +173,15 @@ priv fn argument_of_change(change: TriggerMenu.Change) -> Option<str> {
 priv fn TriggerPage.snapshot(mut p: TriggerPage, said: str, scene: ui.Scene<TriggerMsg>) -> str needs { Places } {
     let items = p.menu.items()
     let is_open = p.menu.is_open()
-    let focus = focused_name(p, scene, ["before", "input", "after"])
+    let focus = focused_name(p, scene, ["before", "input", "other", "after"])
     let (highlighted, rows): (str, Vec<str>) = ("-", [])
     for i in 0..items.len() {
-        if !is_open { break }
-        if part_says(scene, p.part(items[i].value), ui.SELECTED) { highlighted = items[i].value.clone() }
+        if p.menu.popup.phase is .Closed { break }
+        if is_open && part_says(scene, p.part(items[i].value), ui.SELECTED) { highlighted = items[i].value.clone() }
         if starts_group(items, i) { rows.push("heading:${items[i].group}") }
         rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}")
     }
-    let empty = if is_open && p.settings.is_on("empty") && !p.menu.is_loading() { "none" } else { "-" }
+    let empty = if is_open && p.shows_nothing() { "none" } else { "-" }
     let (popup, scroll) = ("-", 0i64)
     if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = "${column(rect.x)},${whole(rect.y)},${whole(rect.w)},${whole(rect.h)}" }
     if is_open && scene.rect_of(popup_list_id(p.menu.popup, true)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }

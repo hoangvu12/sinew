@@ -69,10 +69,8 @@ pub service Places {
     /// for it: its place is then known as the mark's, and the caret's as the mark's child "caret".
     fn mark_text(mark: TextMark)
     fn marks() -> Vec<TextMark>
-    /// Where the caret is for a mark and its turn. A mark drawn for another turn than the last one
-    /// told here says nothing.
-    fn see_mark(id: ui.Id, seen: SeenMark)
-    fn seen_mark(id: ui.Id) -> Option<SeenMark>
+    fn see_mark(id: ui.Id, caret: MarkCaret)
+    fn seen_mark(id: ui.Id) -> Option<MarkCaret>
     /// Keeps the caret of this field out of the inside of these ranges, so each of them is selected
     /// whole or not at all.
     fn keep_whole(id: ui.Id, ranges: Vec<Caret>)
@@ -176,8 +174,8 @@ pub enum TabWay {
 }
 
 /// A text in a field that something hangs on, like the "@" that a list opens for. `at` is where it
-/// starts, in bytes. Once the caret was outside of `from` and `to`, it is over for this `turn`. An open popup on
-/// it notices by itself when focus leaves the field.
+/// starts, in bytes. Once the caret was outside of `from` and `to` it is gone, until you set it back
+/// with [[Places.see_mark]]. An open popup on it notices by itself when focus leaves the field.
 @derive(Copy, Eq)
 pub struct TextMark {
     pub id: ui.Id
@@ -185,15 +183,7 @@ pub struct TextMark {
     pub at: u64
     pub from: u64
     pub to: u64
-    pub turn: u64
     pub has_popup: bool
-}
-
-/// Where the caret is for a [[TextMark]] of this turn.
-@derive(Copy, Eq)
-pub struct SeenMark {
-    pub turn: u64
-    pub caret: MarkCaret
 }
 
 /// Whether the caret has been where a [[TextMark]] wants it.
@@ -285,7 +275,7 @@ priv struct Known {
     repeats_move: bool = false
     caret: Option<Caret> = .None
     marks: Map<ui.Id, TextMark> = Map.new()
-    seen_marks: Map<ui.Id, SeenMark> = Map.new()
+    seen_marks: Map<ui.Id, MarkCaret> = Map.new()
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
     is_light: Option<bool> = .None
@@ -498,10 +488,10 @@ pub layer Places.Live: Places, System {
     fn marks() -> Vec<TextMark> {
         known.with { mut k => k.marks.values_view().to_vec() }
     }
-    fn see_mark(id: ui.Id, seen: SeenMark) {
-        known.with { mut k => k.seen_marks.insert(id, seen) }
+    fn see_mark(id: ui.Id, caret: MarkCaret) {
+        known.with { mut k => k.seen_marks.insert(id, caret) }
     }
-    fn seen_mark(id: ui.Id) -> Option<SeenMark> {
+    fn seen_mark(id: ui.Id) -> Option<MarkCaret> {
         known.with { mut k => k.seen_marks.lookup(id) }
     }
     fn keep_whole(id: ui.Id, ranges: Vec<Caret>) {
@@ -671,13 +661,12 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
 }
 
 priv fn look_at_mark<Msg>(scene: ui.Scene<Msg>, mark: TextMark) needs { Places } {
-    let .Some(seen) = Places.seen_mark(mark.id) else { return }
     let is_focused = scene.focused() == mark.field
-    if seen.turn != mark.turn || mark.has_popup && !is_focused { return }
+    if mark.has_popup && !is_focused { return }
     let caret: Option<Caret> = if is_focused { caret_in(scene) } else { .None }
     let is_in = caret is .Some(now) && now.is_empty() && now.head >= mark.from && now.head <= mark.to
-    let is_gone = seen.caret is .Gone || !is_in
-    Places.see_mark(mark.id, SeenMark { turn: mark.turn, caret: if is_gone { .Gone } else { .Inside } })
+    let is_gone = Places.seen_mark(mark.id) == .Some(.Gone) || !is_in
+    Places.see_mark(mark.id, if is_gone { .Gone } else { .Inside })
     let cursor = scene.slab.shown.ime_cursor
     let place: Option<ui.Rect> = if is_gone { .None } else { .Some(ui.Rect.new(cursor.x, cursor.y, cursor.w, cursor.h)) }
     Places.put(mark.id.child(CARET), place)

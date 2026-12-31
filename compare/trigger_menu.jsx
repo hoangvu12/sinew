@@ -8,7 +8,7 @@ import { partOf, report, show, takeReports, takeSaid } from "./page.jsx"
 
 const item = (value, more) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...more })
 const people = [item("ana"), item("andrew"), item("anton", { disabled: true }), item("ben", { keywords: ["admin"] })]
-const team = [{ type: "group", label: "Team", items: people.slice(0, 2) }, { type: "group", label: "Guests", items: people.slice(2) }]
+const team = [{ type: "group", label: "Team", items: [item("ana", { disabled: true }), people[1]] }, { type: "group", label: "Guests", items: people.slice(2) }]
 const commands = [
   item("clear", { after: "submit" }),
   item("model", { arguments: [{ name: "name", required: true, allowCustomValue: false, items: [item("opus"), item("sonnet")] }, { name: "effort", hint: "low or high" }] }),
@@ -21,10 +21,11 @@ const tokens = createTokenInputController()
 const said = []
 const waiting = {}
 
-function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, slow, loads, many, ...options }) {
+function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, slow, loads, many, animated, ...options }) {
   const names = grouped ? team : many ? Array.from({ length: 30 }, (_, at) => item(`person${at}`)) : people
   window.steps = {
     results: (list) => waiting.done(list.split(",").filter(Boolean).map((name) => item(name))),
+    late: (value) => waiting.late([item(value)]),
     open: (trigger) => { menu.open(trigger ? { trigger } : {}) },
     close: () => menu.close(),
     choose: (value) => menu.choose(value),
@@ -40,7 +41,7 @@ function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, s
     <TriggerMenu
       {...options} controller={menu}
       triggers={[
-        { char: "@", items: loads ? (query) => { report(`load ${query || "-"}`); return new Promise((done, fail) => Object.assign(waiting, { done, fail })) } : names },
+        { char: "@", items: loads ? (query) => { report(`load ${query || "-"}`); return new Promise((done, fail) => Object.assign(waiting, { late: waiting.done, done, fail })) } : names },
         { char: "#", boundary: "anywhere", spaces: 2, maxVisible: 2, type: "tag", items: [item("next week"), item("next month"), item("news")] },
         { char: "/", boundary: "start", items: commands },
         { char: "[[", spaces: true, pattern: /[\p{L}:]/u, maxLength: 6, items: [item("plan:a"), item("plan:b")], insert: (one) => `[[${one.label}]]` },
@@ -59,7 +60,7 @@ function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, s
       {field}
       <TriggerMenuStatus data-part="status" />
       <TriggerMenuHint data-part="hint" />
-      <TriggerMenuContent data-part="list">
+      <TriggerMenuContent data-part="list" className={animated ? "animated" : ""}>
         <TriggerMenuList data-part="rows">
           {(state) => state.items.map((one) => one.type === "group" ? (
             <TriggerMenuGroup key={one.label}>
@@ -78,6 +79,7 @@ function Page({ grouped, tokens: hasTokens, text = "", empty, refuse, prevent, s
       <form data-part="line" onSubmit={(event) => { event.preventDefault(); report("submit") }}>
         {hasTokens ? <TokenInput controller={tokens} defaultValue={fromText(text)}>{list}</TokenInput> : list}
       </form>
+      <input data-part="other" />
       <button data-part="after" />
     </>
   )
@@ -99,9 +101,10 @@ const letter = () => {
 
 window.snapshot = () => {
   const input = part("input")
-  const isOpen = !!part("list")
+  const isShown = !!part("list")
+  const isOpen = isShown && !part("list").hasAttribute("data-closed")
   const rect = isOpen && part("list").getBoundingClientRect()
-  const rows = isOpen ? [...part("rows").querySelectorAll("[data-part]")].filter((row) => !row.closest("[hidden]")).map((row) => `${nameOf(row)}${row.hasAttribute("data-disabled") ? "x" : ""}`) : []
+  const rows = isShown ? [...part("rows").querySelectorAll("[data-part]")].filter((row) => !row.closest("[hidden]")).map((row) => `${nameOf(row)}${row.hasAttribute("data-disabled") ? "x" : ""}`) : []
   const hint = part("hint")
   const isFocused = input === document.activeElement
   const parts = input.value === undefined ? tokens.getValue() : [input.value]
@@ -112,7 +115,7 @@ window.snapshot = () => {
     highlighted: isOpen ? nameOf(document.querySelector("[data-highlighted]")) : "-",
     text: parts.map((one) => (typeof one === "string" ? one : `<${one.type} ${one.label}${one.status === "pending" ? "…" : ""}>`)).join("") || "-",
     caret: isFocused && caret ? `${caret.start},${caret.end}` : "-",
-    rows: rows.join(",") || (part("empty")?.textContent || "-"),
+    rows: rows.join(",") || (isOpen && part("empty")?.textContent || "-"),
     scroll: isOpen ? Math.round(part("rows").scrollTop) : 0,
     popup: rect ? `${Math.round((rect.x - 40) / letter())},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}` : "-",
     hint: hint ? `${hint.textContent} at ${Math.round((hint.getBoundingClientRect().x - 40) / letter())}` : "-",
