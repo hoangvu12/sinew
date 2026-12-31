@@ -146,6 +146,9 @@ pub service Places {
     /// Takes out what [[observe]] and agents keep about the window. Put it back when you are done.
     fn take_watched() -> Watched
     fn put_watched(move watched: Watched)
+    /// The parts that take dropped files, and the files that are dragged over the window.
+    fn file_drops() -> FileDrops
+    fn note_file_drops(drops: FileDrops)
 }
 
 /// How soon a screen reader says a text.
@@ -303,6 +306,7 @@ priv struct Known {
     drawers: Vec<DrawerDrawn> = []
     carousels: Vec<CarouselDrawn> = []
     watched: Watched = Watched {}
+    file_drops: FileDrops = FileDrops {}
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -311,8 +315,9 @@ priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
     k.places.insert(id, place)
 }
 
-/// Knows nothing of [[System]]: provide a layer inside it that does, like `sinew.windows.Live`.
-pub layer Places.Live: Places, System {
+/// Knows nothing of [[System]] and [[Files]]: provide layers inside it that do, like
+/// `sinew.windows.Live` and `sinew.windows.LiveFiles`.
+pub layer Places.Live: Places, System, Files {
     let known: std.sync.Mutex<Known> = std.sync.Mutex.new<Known>(Known {})
     fn of(id: ui.Id) -> Option<ui.Rect> {
         known.with { mut k =>
@@ -745,6 +750,20 @@ pub layer Places.Live: Places, System {
     fn put_watched(move watched: Watched) {
         known.with { mut k => k.watched = watched.clone() }
     }
+    fn file_drops() -> FileDrops {
+        known.with { mut k => k.file_drops.clone() }
+    }
+    fn note_file_drops(drops: FileDrops) {
+        known.with { mut k =>
+            if k.file_drops == drops { return }
+            k.file_drops = drops.clone()
+            k.has_changed = true
+        }
+    }
+    fn choose(_request: FileRequest) -> Vec<File> { [] }
+    fn clipboard() -> CopiedFiles { .None }
+    fn copied() -> Vec<File> { [] }
+    fn drag(_window: u64, _zones: [DropZone]) -> Option<FileDrag> { .None }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
     fn prefers_reduced_motion() -> bool { false }
@@ -758,6 +777,7 @@ priv struct Looked {
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
     if scene.staged { return Looked { has_changed: false, inputs: [] } }
     for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
+    look_at_drops(scene)
     add_hidden_stops(mut scene)
     let before = Places.followed_focus()
     let has_followed = is_active && follow_name(mut scene)
@@ -901,7 +921,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
     shell: |S, mut ui.app.Shell<WinId, Msg>| -> (),
     draw: |WinId, S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-) -> bool from {} needs { ui.WindowHost, Places, System } {
+) -> bool from {} needs { ui.WindowHost, Places, System, Files } {
     if runner.should_exit() { return false }
     let shell_retries: u8 = 0
     let is_shell_due = true
@@ -975,8 +995,10 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
     !runner.should_exit()
 }
 
-priv fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
+priv fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System, Files } {
     Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
+    let drops = Places.file_drops()
+    Places.note_file_drops(FileDrops { drag: Files.drag(runner.window_handle(id), drops.zones), clipboard: Files.clipboard(), ..drops })
     let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
@@ -1021,7 +1043,7 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     move state: S,
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
-) -> u8 from {} needs { ui.WindowHost, Places, System } {
+) -> u8 from {} needs { ui.WindowHost, Places, System, Files } {
     run_telling(title, w, h, move state, draw, on, { move _ => .None })
 }
 
@@ -1034,7 +1056,7 @@ priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
     heard: (move WindowEvent) -> Option<Msg>,
-) -> u8 from {} needs { ui.WindowHost, Places, System } {
+) -> u8 from {} needs { ui.WindowHost, Places, System, Files } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let app = move state

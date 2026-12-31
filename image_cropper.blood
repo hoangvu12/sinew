@@ -1,0 +1,463 @@
+namespace sinew
+
+priv const WHEEL_PAUSE_MS: i64 = 300
+
+/// How a person changes the crop.
+@derive(Copy, Eq, Hash, Show)
+pub enum CropMode {
+    /// They move and resize a selection on the whole image.
+    Box
+    /// The selection stays put, as large as it fits, and they pan and zoom the image under it, like
+    /// for a profile picture.
+    Frame
+}
+
+/// What happened to an image cropper. The last three are for code.
+@derive(Eq)
+pub enum ImageCropper.Event {
+    /// The app shows another image from now on, which gets a crop of its own.
+    Replaced
+    /// The image is there, this many pixels large. After the first one, the crop starts anew.
+    Loaded { width: u32, height: u32 }
+    Failed
+    Handle { handle: ResizeHandle, input: ui.InputEvent }
+    Viewport { input: ui.InputEvent }
+    Zoom(Slider.Event)
+    /// Turns the image a quarter clockwise, or the other way with `is_back`.
+    Rotate { is_back: bool, source: Source }
+    /// Mirrors the image left to right, or top to bottom with `is_vertical`.
+    Flip { is_vertical: bool, source: Source }
+    /// The wheel came to rest.
+    Settled { turn: u64 }
+    /// Brings the crop within the limits first.
+    Set { crop: ImageCrop }
+    /// Zooms around the middle of the crop.
+    ZoomTo { zoom: f64 }
+    /// Keeps the crop's width over its height from now on, and fits the crop to it.
+    Aspect { ratio: Option<f64> }
+}
+
+/// What an image cropper wants to change. Set `crop` to `.None` to refuse it.
+@derive(Eq)
+pub struct ImageCropper.Change {
+    /// The new crop, also in the middle of a drag.
+    pub crop: Option<ImageCrop> = .None
+    pub reason: Reason
+    pub source: Source
+    /// The crop once a drag, a key or the wheel has ended, to save it once. It is not for a `crop`
+    /// you refuse.
+    pub commit: Option<Commit<ImageCrop>> = .None
+    priv next: ImageCropper
+    priv zoomed: Option<Slider.Change> = .None
+    priv waits: bool = false
+}
+
+/// Lets a person choose the part of an image to keep. The crop is in the image's own pixels, ready
+/// for [[crop_image]]. They drag the selection or a handle, and Escape puts it back. With focus on
+/// one, the arrows move it, ten times as far with Shift, `+` and `-` zoom, and R turns the image, or
+/// back with Shift. `name` tells it from the window's others.
+///
+/// The app loads the image and sends `Loaded`. [[ImageCropper.viewport]] draws the area, with
+/// [[ImageCropper.picture]], [[ImageCropper.selection]] and [[ImageCropper.handle]] in it.
+@derive(Eq)
+pub struct ImageCropper {
+    pub name: str
+    /// `.None` until the image has loaded.
+    pub crop: Option<ImageCrop> = .None
+    pub mode: CropMode = .Box
+    /// The crop's width over its height. Without one, Shift on a handle keeps the ratio it has. Code
+    /// changes it with the event `Aspect`.
+    pub aspect_ratio: Option<f64> = .None
+    /// The narrowest the crop gets, in pixels of the image.
+    pub min_width: u32 = 1
+    pub min_height: u32 = 1
+    /// How far the crop magnifies the image at most. At 1 it is as large as the image allows.
+    pub max_zoom: f64 = 10.0
+    /// Keeps the image and the selection off the edges of the viewport.
+    pub padding: ui.Insets = ui.Insets {}
+    /// Disabled in the middle of a drag, it lets go at the next move of the mouse.
+    pub disabled: bool = false
+    pub status: LoadingStatus = .Loading
+    /// How the slider for the zoom lies: its `orientation` and `alignment`. Draw [[ImageCropper.zoom_slider]].
+    pub slider: Slider
+    priv natural: PixelSize = PixelSize { w: 0.0, h: 0.0 }
+    priv keeps_crop: bool = false
+    priv drag: Drag = Drag { cancel_on_escape: true }
+    priv grab: Option<CropGrab> = .None
+    priv before: Option<ImageCrop> = .None
+    priv turn: u64 = 0
+}
+
+@derive(Copy, Eq)
+priv struct CropGrab {
+    handle: ResizeHandle
+    crop: ImageCrop
+    x: f32
+    y: f32
+    scale: f64
+}
+
+/// Without a `crop`, the first one is in the middle once the image has loaded: four fifths of the
+/// largest in a box, the largest in a frame.
+pub fn ImageCropper.new(name: str, crop: Option<ImageCrop> = .None) -> ImageCropper {
+    let slider = Slider.new("$name zoom", [1.0])
+    slider.min = 1.0
+    slider.format = NumberFormat { style: .Percent, max_decimals: .Some(0) }
+    ImageCropper { name: name.clone(), crop, keeps_crop: crop is .Some(_), slider }
+}
+
+/// How far the crop magnifies the image: 1 when it is as large as the image allows.
+pub fn ImageCropper.zoom(c: ImageCropper) -> f64 {
+    if c.crop is .Some(crop) && c.status is .Loaded { crop_zoom(crop, c.natural) } else { 1.0 }
+}
+
+/// What the mouse drags: a handle, or `.Move` for the selection or the image under a frame.
+pub fn ImageCropper.dragging(c: ImageCropper) -> Option<ResizeHandle> {
+    let grab = c.grab?
+    if c.is_locked() { return .None }
+    if c.drag.is_dragging() || c.mode is .Frame { .Some(grab.handle) } else { .None }
+}
+
+/// The turned image's width over its height, for a viewport that fits it. `.None` until it has loaded.
+pub fn ImageCropper.image_ratio(c: ImageCropper) -> Option<f64> {
+    let crop = c.crop?
+    if !(c.status is .Loaded) { return .None }
+    let shown = shown_size(c.natural, crop.rotation)
+    .Some(shown.w / shown.h)
+}
+
+/// The crop as a screen reader says it, like "300 by 300 pixels, at 50, 0".
+pub fn ImageCropper.text(c: ImageCropper) -> str {
+    if c.crop is .Some(crop) { "${crop.width} by ${crop.height} pixels, at ${crop.x}, ${crop.y}" } else { "" }
+}
+
+/// The whole image as the crop turns and flips it, to draw in [[ImageCropper.picture]].
+pub fn turned_image(source: image.Image, crop: ImageCrop) -> image.Image {
+    let whole = shown_size(PixelSize { w: source.w.to_f64(), h: source.h.to_f64() }, crop.rotation)
+    turned(source, ImageCrop { x: 0, y: 0, width: whole.w.to_u32(), height: whole.h.to_u32(), ..crop })
+}
+
+/// Draws the area the image is in. In a frame, a drag pans the image and the wheel zooms it.
+pub fn ImageCropper.viewport<Msg>(c: ImageCropper, mut v: ui.View<Msg>, box: ui.Box, wrap: (move ImageCropper.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let clip = v.style(ui.Style { clip_children: true })
+    v.stack(c.name, box) { mut v =>
+        v.stack("area", ui.Box { w: .Fill, h: .Fill, style: clip }) { mut v => body(mut v) }
+        if c.mode is .Box { return }
+        v.row("cover", ui.Box.fill()) { mut v => v.space() }
+        Places.pass_over(last_part(v), .Always)
+        v.on_input { move input => if c.wants_in_frame(input) { .Send(wrap(.Viewport { input })) } else { .Pass } }
+    }
+    Places.name_part(ui.key(c.name), last_part(v))
+}
+
+/// Room for the image where the crop has it. `body` draws [[turned_image]] at the size it gets.
+/// `label` is what a screen reader calls the image.
+pub fn ImageCropper.picture<Msg>(c: ImageCropper, mut v: ui.View<Msg>, label: str, body: (mut ui.View<Msg>, move ui.Size) -> ()) -> () needs { Places } {
+    let .Some(at) = c.layout() else { return }
+    let size = ui.Size { w: at.image.w, h: at.image.h }
+    placed(mut v, "picture", at.image) { mut v =>
+        v.stack("picture", ui.Box.fill()) { mut v => body(mut v, size) }
+        v.describe_image(label)
+    }
+}
+
+/// Draws the selection once the image has loaded, with what marks it in `body`.
+pub fn ImageCropper.selection<Msg>(c: ImageCropper, mut v: ui.View<Msg>, label: str, wrap: (move ImageCropper.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let .Some(at) = c.layout() else { return }
+    let .Some(crop) = c.crop else { return }
+    placed(mut v, "selection", at.selection) { mut v =>
+        v.stack("selection", ui.Box.fill()) { mut v => body(mut v) }
+        Places.name_part(c.selection_name(), v.scope_id().child("selection"))
+        let room = shown_size(c.natural, crop.rotation).w - crop.width.to_f64()
+        c.describe_part(mut v, label, c.text(), crop.x.to_f64(), 0.0, room)
+        v.on_input { move input =>
+            if c.wants(input) { .Send(wrap(.Handle { handle: .Move, input })) } else { .Pass }
+        }
+    }
+}
+
+/// Draws a handle with its center on an edge or a corner of the selection, in a box. Draw it after
+/// the selection. [[crop_handle_label]] has names for them in English.
+pub fn ImageCropper.handle<Msg>(c: ImageCropper, mut v: ui.View<Msg>, handle: ResizeHandle, size: ui.Size, label: str, wrap: (move ImageCropper.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    if c.mode is .Frame { return }
+    let .Some(at) = c.layout() else { return }
+    let .Some(crop) = c.crop else { return }
+    let (across, down) = handle_spot(handle)
+    let rect = ui.Rect.new(at.selection.x + across * at.selection.w - size.w / 2.0, at.selection.y + down * at.selection.h - size.h / 2.0, size.w, size.h)
+    placed(mut v, "handle $handle", rect) { mut v =>
+        v.stack("handle", ui.Box.fill()) { mut v => body(mut v) }
+        let shown = shown_size(c.natural, crop.rotation)
+        let least = smallest_crop(shown, c.limits())
+        let text = "${crop.width} by ${crop.height} pixels"
+        if handle is .N | .S {
+            c.describe_part(mut v, label, text, crop.height.to_f64(), least.h, shown.h)
+            Places.show_cursor(last_part(v), .ResizeNS)
+        } else {
+            c.describe_part(mut v, label, text, crop.width.to_f64(), least.w, shown.w)
+            if handle is .E | .W { Places.show_cursor(last_part(v), .ResizeEW) }
+        }
+        v.on_input { move input => if c.wants(input) { .Send(wrap(.Handle { handle, input })) } else { .Pass } }
+    }
+}
+
+/// What a screen reader calls a handle, in English, like "Top left corner".
+pub fn crop_handle_label(handle: ResizeHandle) -> str {
+    match handle {
+        .N => "Top edge"
+        .E => "Right edge"
+        .S => "Bottom edge"
+        .W => "Left edge"
+        .Ne => "Top right corner"
+        .Nw => "Top left corner"
+        .Se => "Bottom right corner"
+        .Sw => "Bottom left corner"
+        .Move => "Crop"
+    }
+}
+
+/// The slider for the zoom, from 1 to `max_zoom`. Draw it as any [[Slider]], and hand its events on
+/// as `Zoom`.
+pub fn ImageCropper.zoom_slider(c: ImageCropper) -> Slider {
+    let slider = c.slider.clone()
+    slider.max = c.max_zoom
+    slider.step = (c.max_zoom - 1.0) / 100.0
+    slider.values = [c.zoom()]
+    slider.disabled = c.is_locked()
+    slider
+}
+
+/// Makes the part drawn last the button that turns the image a quarter clockwise.
+pub fn ImageCropper.rotate_part<Msg>(c: ImageCropper, mut v: ui.View<Msg>, wrap: (move ImageCropper.Event) -> Msg) {
+    if c.is_locked() { v.describe(ui.DISABLED, "") }
+    press_part(mut v, { source => ImageCropper.Event.Rotate { is_back: false, source } }, wrap)
+}
+
+/// Makes the part drawn last the button that mirrors the image left to right, or top to bottom with
+/// `is_vertical`.
+pub fn ImageCropper.flip_part<Msg>(c: ImageCropper, mut v: ui.View<Msg>, wrap: (move ImageCropper.Event) -> Msg, is_vertical: bool = false) {
+    if c.is_locked() { v.describe(ui.DISABLED, "") }
+    press_part(mut v, { source => ImageCropper.Event.Flip { is_vertical, source } }, wrap)
+}
+
+/// Moves focus to the selection.
+pub fn ImageCropper.focus<Msg>(c: ImageCropper, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if Places.part_named(c.selection_name()) is .Some(selection) { cmds.focus(selection) }
+}
+
+/// What `event` would change, without changing it.
+pub fn ImageCropper.propose(c: ImageCropper, move event: ImageCropper.Event) -> ImageCropper.Change needs { Places } {
+    let change = ImageCropper.Change { reason: .Imperative, source: .Programmatic, next: c.clone() }
+    match move event {
+        .Replaced => {
+            change.next.status = .Loading
+            change.next.keeps_crop = false
+        }
+        .Loaded { width, height } => change.load(width, height)
+        .Failed => change.next.status = .Error
+        .Handle { handle, input } => if input.kind is .Key { .. } | .Text { .. } && !c.drag.wants(input) { change.on_key(handle, input) } else { change.on_mouse(handle, input) }
+        .Viewport { input } => if input.kind is .Wheel { dy, .. } { change.on_wheel(input, dy) } else { change.on_mouse(.Move, input) }
+        .Zoom(event) => change.on_slider(move event)
+        .Rotate { is_back, source } => change.turn(is_back, if source is .Programmatic { .Imperative } else { .RotatePress }, source)
+        .Flip { is_vertical, source } => if c.now() is .Some(crop) { change.step(flipped_crop(crop, c.natural, is_vertical), if source is .Programmatic { .Imperative } else { .FlipPress }, source) }
+        .Settled { turn } => if turn == c.turn { change.finish(.Wheel, .Mouse) }
+        .Set { crop } => if c.now() is .Some(_) { change.step(limited_crop(crop, c.natural, c.limits()), .Imperative, .Programmatic) }
+        .ZoomTo { zoom } => if c.now() is .Some(crop) { change.step(zoomed_crop(crop, c.natural, zoom, c.limits()), .Imperative, .Programmatic) }
+        .Aspect { ratio } => {
+            change.next.aspect_ratio = ratio
+            if c.now() is .Some(crop) { change.step(fitted_crop(crop, c.natural, change.next.limits()), .AspectRatioChange, .Programmatic) }
+        }
+    }
+    change
+}
+
+/// Carries out what [[ImageCropper.propose]] returned.
+pub fn ImageCropper.apply<Msg>(mut c: ImageCropper, move change: ImageCropper.Change, mut cmds: ui.Cmds<Msg>, wrap: (move ImageCropper.Event) -> Msg) needs { Places } {
+    c = change.next
+    if change.zoomed is .Some(zoomed) { c.slider.apply(zoomed, mut cmds) }
+    if change.crop is .Some(_) || change.commit is .Some(_) { report_until_commit(change.commit, change.reason, change.source) }
+    if change.crop is .Some(_) { c.crop = change.crop }
+    if change.waits {
+        c.turn += 1
+        cmds.after(std.time.millis(WHEEL_PAUSE_MS), wrap(.Settled { turn: c.turn }))
+    }
+}
+
+/// [[ImageCropper.propose]] and [[ImageCropper.apply]] in one, for an app that refuses nothing.
+pub fn ImageCropper.on<Msg>(mut c: ImageCropper, move event: ImageCropper.Event, mut cmds: ui.Cmds<Msg>, wrap: (move ImageCropper.Event) -> Msg) -> ImageCropper.Change needs { Places } {
+    let change = c.propose(move event)
+    c.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+priv fn handle_spot(handle: ResizeHandle) -> (f32, f32) {
+    match handle {
+        .N => (0.5, 0.0)
+        .E => (1.0, 0.5)
+        .S => (0.5, 1.0)
+        .W => (0.0, 0.5)
+        .Ne => (1.0, 0.0)
+        .Nw => (0.0, 0.0)
+        .Se => (1.0, 1.0)
+        .Sw => (0.0, 1.0)
+        .Move => (0.5, 0.5)
+    }
+}
+
+priv fn ImageCropper.selection_name(c: ImageCropper) -> ui.Id { ui.key(c.name).child("selection") }
+
+priv fn ImageCropper.is_locked(c: ImageCropper) -> bool { c.disabled || !(c.status is .Loaded) }
+
+priv fn ImageCropper.now(c: ImageCropper) -> Option<ImageCrop> { if c.is_locked() { .None } else { c.crop } }
+
+priv fn ImageCropper.limits(c: ImageCropper) -> CropLimits {
+    CropLimits { aspect: c.aspect_ratio, min: PixelSize { w: std.num.max(c.min_width, 1).to_f64(), h: std.num.max(c.min_height, 1).to_f64() }, max_zoom: std.num.max(c.max_zoom, 1.0) }
+}
+
+priv fn ImageCropper.layout(c: ImageCropper) -> Option<CropLayout> needs { Places } {
+    let crop = c.crop?
+    let frame = named_place(ui.key(c.name))?
+    let area = ui.Rect.new(c.padding.left, c.padding.top, frame.w - c.padding.left - c.padding.right, frame.h - c.padding.top - c.padding.bottom)
+    if !(c.status is .Loaded) || area.w <= 0.0 || area.h <= 0.0 { return .None }
+    .Some(crop_layout(crop, c.natural, area, c.mode, c.aspect_ratio))
+}
+
+priv fn ImageCropper.describe_part<Msg>(c: ImageCropper, mut v: ui.View<Msg>, label: str, text: str, value: f64, least: f64, most: f64) {
+    v.describe_label(label)
+    v.describe_range(value.to_f32(), least.to_f32(), most.to_f32(), true, true)
+    v.describe(if c.disabled { ui.DISABLED } else { 0 }, text)
+}
+
+priv fn ImageCropper.wants_in_frame(c: ImageCropper, input: ui.InputEvent) -> bool {
+    !(c.now() is .None) && (input.kind is .Wheel { .. } || c.drag.wants(input))
+}
+
+priv fn ImageCropper.wants(c: ImageCropper, input: ui.InputEvent) -> bool {
+    if c.mode is .Box && c.drag.wants(input) { return true }
+    if c.now() is .None || has_shortcut(input) { return false }
+    match input.kind {
+        .Key { key, .. } => arrow(key) is .Some(_)
+        .Text { text } => zoom_factor(text) is .Some(_) || text == "r" || text == "R"
+        _ => false
+    }
+}
+
+priv fn zoom_factor(text: str) -> Option<f64> {
+    match text {
+        "+" | "=" => .Some(1.25)
+        "-" | "_" => .Some(0.8)
+        _ => .None
+    }
+}
+
+priv fn ImageCropper.Change.set(mut c: ImageCropper.Change, to: ImageCrop, reason: Reason, source: Source) {
+    if c.next.crop != .Some(to) { c.crop = .Some(to) }
+    c.reason = reason
+    c.source = source
+}
+
+priv fn ImageCropper.Change.finish(mut c: ImageCropper.Change, reason: Reason, source: Source) {
+    let .Some(before) = c.next.before else { return }
+    let .Some(value) = (if c.crop is .Some(_) { c.crop } else { c.next.crop }) else { return }
+    c.next.before = .None
+    c.reason = reason
+    c.source = source
+    if value != before { c.commit = .Some(Commit { value, reason, source }) }
+}
+
+priv fn ImageCropper.Change.step(mut c: ImageCropper.Change, to: ImageCrop, reason: Reason, source: Source) {
+    c.next.before = c.next.crop
+    c.set(to, reason, source)
+    c.finish(reason, source)
+}
+
+priv fn ImageCropper.Change.turn(mut c: ImageCropper.Change, is_back: bool, reason: Reason, source: Source) {
+    if c.next.now() is .Some(crop) { c.step(turned_crop(crop, c.next.natural, is_back, c.next.limits()), reason, source) }
+}
+
+priv fn ImageCropper.Change.load(mut c: ImageCropper.Change, width: u32, height: u32) {
+    c.next.status = if width == 0 || height == 0 { .Error } else { .Loaded }
+    if c.next.status is .Error { return }
+    c.next.natural = PixelSize { w: width.to_f64(), h: height.to_f64() }
+    if std.mem.replace(mut c.next.keeps_crop, false) { return }
+    let first = first_crop(c.next.natural, c.next.limits(), c.next.mode)
+    c.set(first, .ImageLoad, .Programmatic)
+    c.commit = .Some(Commit { value: first, reason: .ImageLoad, source: .Programmatic })
+}
+
+priv fn ImageCropper.Change.on_key(mut c: ImageCropper.Change, handle: ResizeHandle, input: ui.InputEvent) needs { Places } {
+    let .Some(crop) = c.next.now() else { return }
+    let (natural, limits) = (c.next.natural, c.next.limits())
+    if input.kind is .Key { key, .. } && arrow(key) is .Some((x, y)) {
+        let scale = if c.next.layout() is .Some(at) { at.scale } else { 1.0 }
+        let by = std.num.max(1.0, std.f64.floor(1.0 / scale + 0.5)) * if input.mods.shift { 10.0 } else { 1.0 }
+        c.step(resized_crop(crop, natural, handle, x.to_f64() * by, y.to_f64() * by, limits), .StepKey, .Keyboard)
+    } else if input.kind is .Text { text } {
+        if zoom_factor(text) is .Some(factor) {
+            c.step(zoomed_crop(crop, natural, crop_zoom(crop, natural) * factor, limits), .ZoomKey, .Keyboard)
+        } else {
+            c.turn(text == "R", .RotateKey, .Keyboard)
+        }
+    }
+}
+
+priv fn ImageCropper.Change.on_mouse(mut c: ImageCropper.Change, handle: ResizeHandle, input: ui.InputEvent) needs { Places } {
+    if c.next.is_locked() {
+        c.next.drag.stop()
+        c.next.grab = .None
+        c.finish(.Drag, .Mouse)
+        return
+    }
+    let is_frame = c.next.mode is .Frame
+    if input.kind is .Down { .. } { c.next.drag.threshold = if is_frame { 0.0 } else { DRAG_THRESHOLD } }
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => if c.next.now() is .Some(crop) && c.next.layout() is .Some(at) { c.next.grab = .Some(CropGrab { handle, crop, x, y, scale: at.scale }) }
+        .Moved(moved) => {
+            let .Some(grab) = c.next.grab else { return }
+            if c.next.before is .None { c.next.before = .Some(grab.crop) }
+            let way = if is_frame { -1.0 } else { 1.0 }
+            let (dx, dy) = ((moved.x - grab.x).to_f64() * way / grab.scale, (moved.y - grab.y).to_f64() * way / grab.scale)
+            c.set(resized_crop(grab.crop, c.next.natural, grab.handle, dx, dy, c.next.limits(), input.mods.shift), .Drag, .Mouse)
+        }
+        .Ended { canceled, .. } => {
+            let .Some(grab) = c.next.grab else { return }
+            c.next.grab = .None
+            if canceled { c.set(grab.crop, .Drag, .Mouse) }
+            c.finish(.Drag, .Mouse)
+        }
+        .Nothing => ()
+    }
+}
+
+priv fn ImageCropper.Change.on_wheel(mut c: ImageCropper.Change, input: ui.InputEvent, dy: f32) needs { Places } {
+    let .Some(crop) = c.next.now() else { return }
+    let (Option.Some(at), Option.Some(frame)) = (c.next.layout(), named_place(ui.key(c.next.name))) else { return }
+    let x = (input.rect.x + input.x - frame.x - at.image.x).to_f64() / at.scale
+    let y = (input.rect.y + input.y - frame.y - at.image.y).to_f64() / at.scale
+    if c.next.before is .None { c.next.before = .Some(crop) }
+    let zoom = crop_zoom(crop, c.next.natural) * std.f64.exp(std.num.clamp(dy.to_f64(), -50.0, 50.0) * -0.01)
+    c.set(zoomed_crop(crop, c.next.natural, zoom, c.next.limits(), .Some((x, y))), .Wheel, .Mouse)
+    c.waits = true
+}
+
+priv fn ImageCropper.Change.on_slider(mut c: ImageCropper.Change, move event: Slider.Event) needs { Places } {
+    let slider = c.next.zoom_slider()
+    if event is .Thumb { input, is_rtl, .. } && input.kind is .Key { key, .. } && step_from_key(key, input.mods, .All, is_rtl && slider.orientation is .Horizontal) is .Some(way) {
+        let zoom = match way {
+            .ToMin => slider.min
+            .ToMax => slider.max
+            .Step { is_up, size } => c.next.zoom() + slider.step * (if size is .Large { 10.0 } else { 1.0 }) * (if is_up { 1.0 } else { -1.0 })
+        }
+        if c.next.now() is .Some(crop) { c.step(zoomed_crop(crop, c.next.natural, zoom, c.next.limits()), .ZoomInput, .Keyboard) }
+        return
+    }
+    let (is_key, has_ended) = (event is .Thumb { .. }, !(event is .Control { input, .. }) || !(input.kind is .Down { .. } | .Move))
+    if !is_key { slider.step = 0.0 }
+    let zoomed = slider.propose(move event)
+    let source: Source = if is_key { .Keyboard } else { .Mouse }
+    if zoomed.values is .Some(values) && c.next.now() is .Some(crop) {
+        if c.next.before is .None { c.next.before = .Some(crop) }
+        c.set(zoomed_crop(crop, c.next.natural, values[0], c.next.limits()), .ZoomInput, source)
+    }
+    c.zoomed = .Some(zoomed)
+    if has_ended { c.finish(.ZoomInput, source) }
+}

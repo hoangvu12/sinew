@@ -1,0 +1,354 @@
+case loading, failing and another image
+do 363 load 800x600
+is loaded | 80,60,640,480 | 1.250 | 50,50,400,300 | 90,80,320,240 | - | - | 640 by 480 pixels, at 80, 60 | image-load 80,60,640,480; commit image-load
+do 415 replace
+is loading | 80,60,640,480 | 1.000 | - | - | - | - | - | -
+do 463 load 300x600
+is loaded | 30,60,240,480 | 1.250 | 175,50,150,300 | 190,80,120,240 | - | - | 240 by 480 pixels, at 30, 60 | image-load 30,60,240,480; commit image-load
+do 514 fail
+is error | 30,60,240,480 | 1.000 | - | - | - | - | - | -
+do 563 load 80x60
+is loaded | 8,6,64,48 | 1.250 | 50,50,400,300 | 90,80,320,240 | - | - | 64 by 48 pixels, at 8, 6 | image-load 8,6,64,48; commit image-load
+do 614 press selection
+is loaded | 8,6,64,48 | 1.250 | 50,50,400,300 | 90,80,320,240 | - | selection | 64 by 48 pixels, at 8, 6 | -
+do 681 key ArrowLeft
+is loaded | 7,6,64,48 | 1.250 | 50,50,400,300 | 85,80,320,240 | - | selection | 64 by 48 pixels, at 7, 6 | step-key 7,6,64,48; commit step-key
+case the first crop at a ratio
+set aspectRatio 2
+set minWidth 700
+do 350 load 800x600
+is loaded | 50,125,700,350 | 1.143 | 50,50,400,300 | 75,113,350,175 | - | - | 700 by 350 pixels, at 50, 125 | image-load 50,125,700,350; commit image-load
+do 399 aspect 1
+is loaded | 50,0,700,700 | 0.857 | 50,50,400,300 | 75,50,350,350 | - | - | 700 by 700 pixels, at 50, 0 | aspect-ratio-change 50,0,700,700; commit aspect-ratio-change
+do 445 aspect 0
+is loaded | 50,0,700,700 | 0.857 | 50,50,400,300 | 75,50,350,350 | - | - | 700 by 700 pixels, at 50, 0 | -
+do 494 set 10,10,60,700
+is loaded | 10,0,700,600 | 1.000 | 50,50,400,300 | 55,50,350,300 | - | - | 700 by 600 pixels, at 10, 0 | imperative 10,0,700,600; commit imperative
+case a crop of your own
+set crop 100,50,300,200
+do 376 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 428 load 400x300
+is loaded | 40,30,320,240 | 1.250 | 50,50,400,300 | 90,80,320,240 | - | - | 320 by 240 pixels, at 40, 30 | image-load 40,30,320,240; commit image-load
+case dragging the selection
+set crop 100,50,300,200
+do 291 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 351 move 150,120
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 459 down
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | selection | 300 by 200 pixels, at 100, 50 | -
+do 510 move 151,121
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | selection | 300 by 200 pixels, at 100, 50 | -
+do 626 move 190,150
+is loaded | 180,110,300,200 | 2.667 | 50,50,400,300 | 140,105,150,100 | selection | selection | 300 by 200 pixels, at 180, 110 | drag 180,110,300,200
+do 742 move 0,0
+is loaded | 0,0,300,200 | 2.667 | 50,50,400,300 | 50,50,150,100 | selection | selection | 300 by 200 pixels, at 0, 0 | drag 0,0,300,200
+do 859 up
+is loaded | 0,0,300,200 | 2.667 | 50,50,400,300 | 50,50,150,100 | - | selection | 300 by 200 pixels, at 0, 0 | commit drag
+do 908 press selection
+is loaded | 0,0,300,200 | 2.667 | 50,50,400,300 | 50,50,150,100 | - | selection | 300 by 200 pixels, at 0, 0 | -
+case dragging its handles
+set crop 200,150,400,300
+do 392 load 800x600
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | - | 400 by 300 pixels, at 200, 150 | -
+do 441 move nw
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | - | 400 by 300 pixels, at 200, 150 | -
+do 557 down
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | nw | 400 by 300 pixels, at 200, 150 | -
+do 608 move 100,100
+is loaded | 100,100,500,350 | 1.600 | 50,50,400,300 | 100,100,250,175 | nw | nw | 500 by 350 pixels, at 100, 100 | drag 100,100,500,350
+do 725 up
+is loaded | 100,100,500,350 | 1.600 | 50,50,400,300 | 100,100,250,175 | - | nw | 500 by 350 pixels, at 100, 100 | commit drag
+do 773 move e
+is loaded | 100,100,500,350 | 1.600 | 50,50,400,300 | 100,100,250,175 | - | nw | 500 by 350 pixels, at 100, 100 | -
+do 890 down
+is loaded | 100,100,500,350 | 1.600 | 50,50,400,300 | 100,100,250,175 | - | e | 500 by 350 pixels, at 100, 100 | -
+do 940 move 400,10
+is loaded | 100,100,600,350 | 1.333 | 50,50,400,300 | 100,100,300,175 | e | e | 600 by 350 pixels, at 100, 100 | drag 100,100,600,350
+do 1059 up
+is loaded | 100,100,600,350 | 1.333 | 50,50,400,300 | 100,100,300,175 | - | e | 600 by 350 pixels, at 100, 100 | commit drag
+do 1107 move s
+is loaded | 100,100,600,350 | 1.333 | 50,50,400,300 | 100,100,300,175 | - | e | 600 by 350 pixels, at 100, 100 | -
+do 1224 down
+is loaded | 100,100,600,350 | 1.333 | 50,50,400,300 | 100,100,300,175 | - | s | 600 by 350 pixels, at 100, 100 | -
+do 1274 move 100,150
+is loaded | 100,100,600,100 | 1.333 | 50,50,400,300 | 100,100,300,50 | s | s | 600 by 100 pixels, at 100, 100 | drag 100,100,600,100
+do 1390 up
+is loaded | 100,100,600,100 | 1.333 | 50,50,400,300 | 100,100,300,50 | - | s | 600 by 100 pixels, at 100, 100 | commit drag
+do 1440 move sw
+is loaded | 100,100,600,100 | 1.333 | 50,50,400,300 | 100,100,300,50 | - | s | 600 by 100 pixels, at 100, 100 | -
+do 1558 down
+is loaded | 100,100,600,100 | 1.333 | 50,50,400,300 | 100,100,300,50 | - | sw | 600 by 100 pixels, at 100, 100 | -
+do 1607 move 600,0
+is loaded | 620,100,80,60 | 10.000 | 50,50,400,300 | 360,100,40,30 | sw | sw | 80 by 60 pixels, at 620, 100 | drag 620,100,80,60
+do 1723 up
+is loaded | 620,100,80,60 | 10.000 | 50,50,400,300 | 360,100,40,30 | - | sw | 80 by 60 pixels, at 620, 100 | commit drag
+do 1774 move n
+is loaded | 620,100,80,60 | 10.000 | 50,50,400,300 | 360,100,40,30 | - | sw | 80 by 60 pixels, at 620, 100 | -
+do 1891 down
+is loaded | 620,100,80,60 | 10.000 | 50,50,400,300 | 360,100,40,30 | - | n | 80 by 60 pixels, at 620, 100 | -
+do 1939 move 200,40
+is loaded | 620,0,80,160 | 3.750 | 50,50,400,300 | 360,50,40,80 | n | n | 80 by 160 pixels, at 620, 0 | drag 620,0,80,160
+do 2057 up
+is loaded | 620,0,80,160 | 3.750 | 50,50,400,300 | 360,50,40,80 | - | n | 80 by 160 pixels, at 620, 0 | commit drag
+do 2108 move w
+is loaded | 620,0,80,160 | 3.750 | 50,50,400,300 | 360,50,40,80 | - | n | 80 by 160 pixels, at 620, 0 | -
+do 2225 down
+is loaded | 620,0,80,160 | 3.750 | 50,50,400,300 | 360,50,40,80 | - | w | 80 by 160 pixels, at 620, 0 | -
+do 2275 move 100,300
+is loaded | 100,0,600,160 | 1.333 | 50,50,400,300 | 100,50,300,80 | w | w | 600 by 160 pixels, at 100, 0 | drag 100,0,600,160
+do 2391 up
+is loaded | 100,0,600,160 | 1.333 | 50,50,400,300 | 100,50,300,80 | - | w | 600 by 160 pixels, at 100, 0 | commit drag
+do 2441 move ne
+is loaded | 100,0,600,160 | 1.333 | 50,50,400,300 | 100,50,300,80 | - | w | 600 by 160 pixels, at 100, 0 | -
+do 2558 down
+is loaded | 100,0,600,160 | 1.333 | 50,50,400,300 | 100,50,300,80 | - | ne | 600 by 160 pixels, at 100, 0 | -
+do 2608 move 300,70
+is loaded | 100,40,400,120 | 2.000 | 50,50,400,300 | 100,70,200,60 | ne | ne | 400 by 120 pixels, at 100, 40 | drag 100,40,400,120
+do 2724 up
+is loaded | 100,40,400,120 | 2.000 | 50,50,400,300 | 100,70,200,60 | - | ne | 400 by 120 pixels, at 100, 40 | commit drag
+case dragging with Shift
+set crop 200,150,400,200
+do 344 load 800x600
+is loaded | 200,150,400,200 | 2.000 | 50,50,400,300 | 150,125,200,100 | - | - | 400 by 200 pixels, at 200, 150 | -
+do 393 move se
+is loaded | 200,150,400,200 | 2.000 | 50,50,400,300 | 150,125,200,100 | - | - | 400 by 200 pixels, at 200, 150 | -
+do 507 hold Shift
+is loaded | 200,150,400,200 | 2.000 | 50,50,400,300 | 150,125,200,100 | - | - | 400 by 200 pixels, at 200, 150 | -
+do 556 down
+is loaded | 200,150,400,200 | 2.000 | 50,50,400,300 | 150,125,200,100 | - | se | 400 by 200 pixels, at 200, 150 | -
+do 606 move 420,200
+is loaded | 200,150,540,270 | 1.481 | 50,50,400,300 | 150,125,270,135 | se | se | 540 by 270 pixels, at 200, 150 | drag 200,150,540,270
+do 724 release Shift
+is loaded | 200,150,540,270 | 1.481 | 50,50,400,300 | 150,125,270,135 | se | se | 540 by 270 pixels, at 200, 150 | -
+do 772 move 421,200
+is loaded | 200,150,542,150 | 1.476 | 50,50,400,300 | 150,125,271,75 | se | se | 542 by 150 pixels, at 200, 150 | drag 200,150,542,150
+do 889 up
+is loaded | 200,150,542,150 | 1.476 | 50,50,400,300 | 150,125,271,75 | - | se | 542 by 150 pixels, at 200, 150 | commit drag
+case dragging at a ratio, no smaller than allowed
+set crop 200,150,400,300
+set aspectRatio 1.3333333333333333
+set minWidth 100
+set minHeight 90
+do 343 load 800x600
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | - | 400 by 300 pixels, at 200, 150 | -
+do 391 move se
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | - | 400 by 300 pixels, at 200, 150 | -
+do 505 down
+is loaded | 200,150,400,300 | 2.000 | 50,50,400,300 | 150,125,200,150 | - | se | 400 by 300 pixels, at 200, 150 | -
+do 555 move 160,300
+is loaded | 200,150,120,90 | 6.667 | 50,50,400,300 | 150,125,60,45 | se | se | 120 by 90 pixels, at 200, 150 | drag 200,150,120,90
+do 672 up
+is loaded | 200,150,120,90 | 6.667 | 50,50,400,300 | 150,125,60,45 | - | se | 120 by 90 pixels, at 200, 150 | commit drag
+do 722 move e
+is loaded | 200,150,120,90 | 6.667 | 50,50,400,300 | 150,125,60,45 | - | se | 120 by 90 pixels, at 200, 150 | -
+do 838 down
+is loaded | 200,150,120,90 | 6.667 | 50,50,400,300 | 150,125,60,45 | - | e | 120 by 90 pixels, at 200, 150 | -
+do 887 move 460,150
+is loaded | 200,0,520,390 | 1.538 | 50,50,400,300 | 150,50,260,195 | e | e | 520 by 390 pixels, at 200, 0 | drag 200,0,520,390
+do 1004 up
+is loaded | 200,0,520,390 | 1.538 | 50,50,400,300 | 150,50,260,195 | - | e | 520 by 390 pixels, at 200, 0 | commit drag
+case keys
+set crop 100,50,300,200
+do 436 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 486 press before
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | before | 300 by 200 pixels, at 100, 50 | -
+do 553 key Tab
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | selection | 300 by 200 pixels, at 100, 50 | -
+do 604 key ArrowRight
+is loaded | 102,50,300,200 | 2.667 | 50,50,400,300 | 101,75,150,100 | - | selection | 300 by 200 pixels, at 102, 50 | step-key 102,50,300,200; commit step-key
+do 653 key Shift+ArrowDown
+is loaded | 102,70,300,200 | 2.667 | 50,50,400,300 | 101,85,150,100 | - | selection | 300 by 200 pixels, at 102, 70 | step-key 102,70,300,200; commit step-key
+do 703 type +
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | selection | 240 by 160 pixels, at 132, 90 | zoom-key 132,90,240,160; commit zoom-key
+do 753 type =
+is loaded | 156,106,192,128 | 4.167 | 50,50,400,300 | 128,103,96,64 | - | selection | 192 by 128 pixels, at 156, 106 | zoom-key 156,106,192,128; commit zoom-key
+do 808 type -
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | selection | 240 by 160 pixels, at 132, 90 | zoom-key 132,90,240,160; commit zoom-key
+do 854 type r
+is loaded | 350,132,160,240 turn90 | 3.333 | 138,50,225,300 | 269,100,60,90 | - | selection | 160 by 240 pixels, at 350, 132 | rotate-key 350,132,160,240 turn90; commit rotate-key
+do 902 hold Shift
+is loaded | 350,132,160,240 turn90 | 3.333 | 138,50,225,300 | 269,100,60,90 | - | selection | 160 by 240 pixels, at 350, 132 | -
+do 953 type R
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | selection | 240 by 160 pixels, at 132, 90 | rotate-key 132,90,240,160; commit rotate-key
+do 1002 release Shift
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | selection | 240 by 160 pixels, at 132, 90 | -
+do 1053 key Control+ArrowLeft
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | selection | 240 by 160 pixels, at 132, 90 | -
+do 1103 key Tab
+is loaded | 132,90,240,160 | 3.333 | 50,50,400,300 | 116,95,120,80 | - | n | 240 by 160 pixels, at 132, 90 | -
+do 1152 key ArrowUp
+is loaded | 132,88,240,162 | 3.333 | 50,50,400,300 | 116,94,120,81 | - | n | 240 by 162 pixels, at 132, 88 | step-key 132,88,240,162; commit step-key
+do 1202 key ArrowLeft
+is loaded | 132,88,240,162 | 3.333 | 50,50,400,300 | 116,94,120,81 | - | n | 240 by 162 pixels, at 132, 88 | -
+do 1254 key Tab
+is loaded | 132,88,240,162 | 3.333 | 50,50,400,300 | 116,94,120,81 | - | e | 240 by 162 pixels, at 132, 88 | -
+do 1303 key Shift+ArrowRight
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | e | 260 by 162 pixels, at 132, 88 | step-key 132,88,260,162; commit step-key
+do 1353 key Tab
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | s | 260 by 162 pixels, at 132, 88 | -
+do 1403 key Tab
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | w | 260 by 162 pixels, at 132, 88 | -
+do 1453 key Tab
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | ne | 260 by 162 pixels, at 132, 88 | -
+do 1502 key Tab
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | nw | 260 by 162 pixels, at 132, 88 | -
+do 1553 key Tab
+is loaded | 132,88,260,162 | 3.077 | 50,50,400,300 | 116,94,130,81 | - | se | 260 by 162 pixels, at 132, 88 | -
+do 1603 key ArrowLeft
+is loaded | 132,88,258,162 | 3.101 | 50,50,400,300 | 116,94,129,81 | - | se | 258 by 162 pixels, at 132, 88 | step-key 132,88,258,162; commit step-key
+do 1653 type _
+is loaded | 100,68,322,202 | 2.484 | 50,50,400,300 | 100,84,161,101 | - | se | 322 by 202 pixels, at 100, 68 | zoom-key 100,68,322,202; commit zoom-key
+do 1702 key Tab
+is loaded | 100,68,322,202 | 2.484 | 50,50,400,300 | 100,84,161,101 | - | sw | 322 by 202 pixels, at 100, 68 | -
+do 1753 key Tab
+is loaded | 100,68,322,202 | 2.484 | 50,50,400,300 | 100,84,161,101 | - | zoom | 322 by 202 pixels, at 100, 68 | -
+case the most and the least it zooms
+set crop 100,50,300,200
+set maxZoom 3
+do 418 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 470 zoom 9
+is loaded | 117,61,267,178 | 2.996 | 50,50,400,300 | 109,81,134,89 | - | - | 267 by 178 pixels, at 117, 61 | imperative 117,61,267,178; commit imperative
+do 519 zoom 0
+is loaded | 0,0,800,533 | 1.000 | 50,50,400,300 | 50,50,400,267 | - | - | 800 by 533 pixels, at 0, 0 | imperative 0,0,800,533; commit imperative
+do 569 focus
+is loaded | 0,0,800,533 | 1.000 | 50,50,400,300 | 50,50,400,267 | - | selection | 800 by 533 pixels, at 0, 0 | -
+do 622 type -
+is loaded | 0,0,800,533 | 1.000 | 50,50,400,300 | 50,50,400,267 | - | selection | 800 by 533 pixels, at 0, 0 | -
+case the zoom slider
+set crop 100,50,300,300
+do 349 load 800x600
+is loaded | 100,50,300,300 | 2.000 | 50,50,400,300 | 100,75,150,150 | - | - | 300 by 300 pixels, at 100, 50 | -
+do 401 move 140,408
+is loaded | 100,50,300,300 | 2.000 | 50,50,400,300 | 100,75,150,150 | - | - | 300 by 300 pixels, at 100, 50 | -
+do 516 down
+is loaded | 195,145,109,109 | 5.505 | 50,50,400,300 | 148,123,55,55 | - | zoom | 109 by 109 pixels, at 195, 145 | zoom-input 195,145,109,109
+do 567 move 100,408
+is loaded | 166,116,169,169 | 3.550 | 50,50,400,300 | 133,108,85,85 | - | zoom | 169 by 169 pixels, at 166, 116 | zoom-input 166,116,169,169
+do 685 up
+is loaded | 166,116,169,169 | 3.550 | 50,50,400,300 | 133,108,85,85 | - | zoom | 169 by 169 pixels, at 166, 116 | commit zoom-input
+do 733 key ArrowRight
+is loaded | 168,118,165,165 | 3.636 | 50,50,400,300 | 134,109,83,83 | - | zoom | 165 by 165 pixels, at 168, 118 | zoom-input 168,118,165,165; commit zoom-input
+do 783 key Home
+is loaded | 0,0,600,600 | 1.000 | 50,50,400,300 | 50,50,300,300 | - | zoom | 600 by 600 pixels, at 0, 0 | zoom-input 0,0,600,600; commit zoom-input
+do 833 key ArrowLeft
+is loaded | 0,0,600,600 | 1.000 | 50,50,400,300 | 50,50,300,300 | - | zoom | 600 by 600 pixels, at 0, 0 | -
+do 883 key End
+is loaded | 270,270,60,60 | 10.000 | 50,50,400,300 | 185,185,30,30 | - | zoom | 60 by 60 pixels, at 270, 270 | zoom-input 270,270,60,60; commit zoom-input
+case the buttons
+set crop 100,50,300,200
+do 448 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 500 press rotate
+is loaded | 350,100,200,300 turn90 | 2.667 | 138,50,225,300 | 269,88,75,113 | - | rotate | 200 by 300 pixels, at 350, 100 | rotate-press 350,100,200,300 turn90; commit rotate-press
+do 566 press flip
+is loaded | 50,100,200,300 turn90 flipX | 2.667 | 138,50,225,300 | 156,88,75,113 | - | flip | 200 by 300 pixels, at 50, 100 | flip-press 50,100,200,300 turn90 flipX; commit flip-press
+do 617 press flip-down
+is loaded | 50,400,200,300 turn90 flipX flipY | 2.667 | 138,50,225,300 | 156,200,75,113 | - | flip-down | 200 by 300 pixels, at 50, 400 | flip-press 50,400,200,300 turn90 flipX flipY; commit flip-press
+do 666 key Enter
+is loaded | 50,100,200,300 turn90 flipX | 2.667 | 138,50,225,300 | 156,88,75,113 | - | flip-down | 200 by 300 pixels, at 50, 100 | flip-press 50,100,200,300 turn90 flipX; commit flip-press
+do 716 press rotate
+is loaded | 400,50,300,200 turn180 flipY | 2.667 | 50,50,400,300 | 250,75,150,100 | - | rotate | 300 by 200 pixels, at 400, 50 | rotate-press 400,50,300,200 turn180 flipY; commit rotate-press
+do 765 press rotate
+is loaded | 350,400,200,300 turn270 flipX | 2.667 | 138,50,225,300 | 269,200,75,113 | - | rotate | 200 by 300 pixels, at 350, 400 | rotate-press 350,400,200,300 turn270 flipX; commit rotate-press
+do 814 unturn
+is loaded | 400,50,300,200 turn180 flipY | 2.667 | 50,50,400,300 | 250,75,150,100 | - | rotate | 300 by 200 pixels, at 400, 50 | imperative 400,50,300,200 turn180 flipY; commit imperative
+case turning at a ratio
+set crop 0,0,400,200
+set aspectRatio 2
+set maxZoom 2
+do 412 load 800x600
+is loaded | 0,0,400,200 | 2.000 | 50,50,400,300 | 50,50,200,100 | - | - | 400 by 200 pixels, at 0, 0 | -
+do 465 press rotate
+is loaded | 300,125,300,150 turn90 | 2.000 | 138,50,225,300 | 250,97,113,56 | - | rotate | 300 by 150 pixels, at 300, 125 | rotate-press 300,125,300,150 turn90; commit rotate-press
+do 532 press rotate
+is loaded | 400,350,400,200 turn180 | 2.000 | 50,50,400,300 | 250,225,200,100 | - | rotate | 400 by 200 pixels, at 400, 350 | rotate-press 400,350,400,200 turn180; commit rotate-press
+do 581 set 10,10,401,200
+is loaded | 10,10,401,200 | 1.995 | 50,50,400,300 | 55,55,201,100 | - | rotate | 401 by 200 pixels, at 10, 10 | imperative 10,10,401,200; commit imperative
+do 631 aspect 1.999
+is loaded | 10,10,401,200 | 1.995 | 50,50,400,300 | 55,55,201,100 | - | rotate | 401 by 200 pixels, at 10, 10 | -
+case a frame
+set mode frame
+set aspectRatio 1.5
+do 345 load 800x600
+is loaded | 0,33,800,533 | 1.000 | 50,50,400,300 | 50,67,400,267 | - | - | 800 by 533 pixels, at 0, 33 | image-load 0,33,800,533; commit image-load
+do 396 move 250,200
+is loaded | 0,33,800,533 | 1.000 | 50,50,400,300 | 50,67,400,267 | - | - | 800 by 533 pixels, at 0, 33 | -
+do 512 down
+is loaded | 0,33,800,533 | 1.000 | 50,50,400,300 | 50,67,400,267 | selection | - | 800 by 533 pixels, at 0, 33 | -
+do 562 move 300,190
+is loaded | 0,53,800,533 | 1.000 | 50,40,400,300 | 50,67,400,267 | selection | - | 800 by 533 pixels, at 0, 53 | drag 0,53,800,533
+do 680 up
+is loaded | 0,53,800,533 | 1.000 | 50,40,400,300 | 50,67,400,267 | - | - | 800 by 533 pixels, at 0, 53 | commit drag
+do 728 wheel -100
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | wheel 197,150,485,323; commit wheel
+do 1296 move 200,150
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | -
+do 1413 down
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | selection | - | 485 by 323 pixels, at 197, 150 | -
+do 1462 move 230,190
+is loaded | 161,102,485,323 | 1.649 | -83,-17,660,495 | 50,67,400,267 | selection | - | 485 by 323 pixels, at 161, 102 | drag 161,102,485,323
+do 1579 key Escape
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | drag 197,150,485,323
+do 1628 up
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | -
+do 1681 type +
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | -
+do 1728 key ArrowRight
+is loaded | 197,150,485,323 | 1.649 | -112,-57,660,495 | 50,67,400,267 | - | - | 485 by 323 pixels, at 197, 150 | -
+do 1778 press rotate
+is loaded | 107,318,364,243 turn90 | 1.648 | -68,-283,659,879 | 50,67,400,267 | - | rotate | 364 by 243 pixels, at 107, 318 | rotate-press 107,318,364,243 turn90; commit rotate-press
+do 1845 zoom 10
+is loaded | 259,420,60,40 turn90 | 10.000 | -1677,-2733,4000,5333 | 50,67,400,267 | - | rotate | 60 by 40 pixels, at 259, 420 | imperative 259,420,60,40 turn90; commit imperative
+do 1896 focus
+is loaded | 259,420,60,40 turn90 | 10.000 | -1677,-2733,4000,5333 | 50,67,400,267 | - | selection | 60 by 40 pixels, at 259, 420 | -
+do 1945 key Tab
+is loaded | 259,420,60,40 turn90 | 10.000 | -1677,-2733,4000,5333 | 50,67,400,267 | - | zoom | 60 by 40 pixels, at 259, 420 | -
+case set by code
+set crop 100,50,300,200
+do 378 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 428 set 700,500,300,200 turn90 flipX
+is loaded | 300,500,300,200 turn90 flipX | 2.000 | 138,50,225,300 | 250,238,113,75 | - | - | 300 by 200 pixels, at 300, 500 | imperative 300,500,300,200 turn90 flipX; commit imperative
+do 476 set 0,0,20,20
+is loaded | 0,0,80,60 | 10.000 | 50,50,400,300 | 50,50,40,30 | - | - | 80 by 60 pixels, at 0, 0 | imperative 0,0,80,60; commit imperative
+do 528 zoom 2
+is loaded | 0,0,400,300 | 2.000 | 50,50,400,300 | 50,50,200,150 | - | - | 400 by 300 pixels, at 0, 0 | imperative 0,0,400,300; commit imperative
+do 577 set 0,0,900,900
+is loaded | 0,0,800,600 | 1.000 | 50,50,400,300 | 50,50,400,300 | - | - | 800 by 600 pixels, at 0, 0 | imperative 0,0,800,600; commit imperative
+case disabled
+set crop 100,50,300,200
+do 357 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 410 disable
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 460 move 150,120
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 576 down
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 626 move 190,150
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 741 up
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 791 press rotate
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 857 press before
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | before | 300 by 200 pixels, at 100, 50 | -
+do 907 key Tab
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | after | 300 by 200 pixels, at 100, 50 | -
+do 959 set 0,0,80,60
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | after | 300 by 200 pixels, at 100, 50 | -
+case refused
+set crop 100,50,300,200
+set refuse step-key
+do 439 load 800x600
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | - | 300 by 200 pixels, at 100, 50 | -
+do 491 press selection
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | selection | 300 by 200 pixels, at 100, 50 | -
+do 557 key ArrowRight
+is loaded | 100,50,300,200 | 2.667 | 50,50,400,300 | 100,75,150,100 | - | selection | 300 by 200 pixels, at 100, 50 | step-key 102,50,300,200
+do 611 type +
+is loaded | 130,70,240,160 | 3.333 | 50,50,400,300 | 115,85,120,80 | - | selection | 240 by 160 pixels, at 130, 70 | zoom-key 130,70,240,160; commit zoom-key

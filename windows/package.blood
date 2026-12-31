@@ -1,9 +1,18 @@
 Package {
     name: "sinew.windows"
     caps: []
-    deps: [Dep { name: "sinew" }]
+    deps: [
+        Dep { name: "sinew" },
+        Dep { name: "ui.desktop", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e6c42ddbd5820fa8d3daaee6bb52e6c50f60bdd3", path: "pkg/ui/desktop" }, allow_ffi: true }
+    ]
     ffi: Ffi {
-        symbols: ["blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState", "GetUserDefaultLocaleName", "GetLocaleInfoEx"]
-        windows: Link { libs: ["user32", "kernel32"] }
+        symbols: [
+            "blood_win_system_appearance", "GetSystemMetrics", "GetAutoRotationState", "GetUserDefaultLocaleName", "GetLocaleInfoEx", "GetActiveWindow", "EnableWindow", "SetForegroundWindow", "sinew_win_*"
+        ]
+        windows: Link {
+            c_sources: ["file_drop.c"]
+            c_flags: ["-std=c23", "-DCOBJMACROS", "-DUNICODE", "-D_UNICODE", "-Wall", "-Wextra"]
+            libs: ["user32", "kernel32", "ole32", "shell32", "uuid"]
+        }
     }
 }

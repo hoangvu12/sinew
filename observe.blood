@@ -237,7 +237,7 @@ pub fn run_watched<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
     heard: (move WindowEvent) -> Option<Msg>,
-) -> u8 from {} needs { ui.WindowHost, Places, System } {
+) -> u8 from {} needs { ui.WindowHost, Places, System, Files } {
     observe()
     run_telling(title, w, h, move state, draw, on, heard)
 }
