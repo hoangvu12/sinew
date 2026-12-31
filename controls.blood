@@ -25,6 +25,7 @@ priv struct Control {
     row: str = ""
     value: Option<str> = .None
     number: Option<f32> = .None
+    amount: Option<Amount> = .None
     checked: Option<CheckedState> = .None
     open: Option<bool> = .None
     items: Vec<str> = []
@@ -34,8 +35,11 @@ priv struct Control {
     read_only: bool = false
     confirm: str = ""
     secret: str = ""
+    is_secret: bool = false
     is_hidden: bool = false
     is_popup_list: bool = false
+    is_covered: bool = false
+    held: Option<HeldNote> = .None
     content: ui.Id = ui.Id.none()
     path: Vec<ui.Id> = []
     parts: Vec<ui.Id> = []
@@ -57,7 +61,16 @@ pub struct AgentMark {
 priv struct PartNote {
     opens: Option<ui.Id> = .None
     label: str = ""
+    held: Option<HeldNote> = .None
+    amount: Option<Amount> = .None
+    is_secret: bool = false
     mark: AgentMark = AgentMark {}
+}
+
+@derive(Eq)
+priv struct HeldNote {
+    words: str
+    is_range: bool
 }
 
 /// Sets what agents may see and do on the part drawn last, and on everything inside it.
@@ -65,8 +78,6 @@ pub fn agent_mark<Msg>(v: ui.View<Msg>, mark: AgentMark) needs { Places } {
     note_part(last_part(v)) { mut note => note.mark = mark.clone() }
 }
 
-/// Tells screen readers and agents that the part drawn last shows and hides something: `content`
-/// for a popup, which holds the items to choose from.
 priv fn describe_opener<Msg>(mut v: ui.View<Msg>, is_open: bool, content: ui.Id) needs { Places } {
     v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
     note_part(last_part(v)) { mut note => note.opens = .Some(content) }
@@ -80,6 +91,13 @@ priv fn note_part(id: ui.Id, change: (mut PartNote) -> ()) needs { Places } {
         watched.notes.insert(id, note)
     }
     Places.put_watched(move watched)
+}
+
+@derive(Copy, Eq)
+priv struct Amount {
+    now: Option<f64>
+    min: f64
+    max: f64
 }
 
 @derive(Copy)
@@ -151,7 +169,7 @@ priv fn read_said(decl: ui.engine.Decl) -> Vec<Said> {
     said
 }
 
-priv fn read_controls(decl: ui.engine.Decl, mut watched: Watched, members: [Member]) -> Vec<Control> {
+priv fn read_controls(decl: ui.engine.Decl, shown: ui.engine.Shown, mut watched: Watched, members: [Member]) -> Vec<Control> {
     let said = read_said(decl)
     let controls: Vec<Control> = []
     let groups: Vec<ui.Id> = []
@@ -163,14 +181,31 @@ priv fn read_controls(decl: ui.engine.Decl, mut watched: Watched, members: [Memb
         guard_control(mut control, watched.notes)
     }
     join_popup_lists(mut controls)
+    cover_controls(decl, shown, mut controls)
     controls
+}
+
+priv fn cover_controls(decl: ui.engine.Decl, shown: ui.engine.Shown, mut controls: Vec<Control>) {
+    let top: Option<u64> = .None
+    for at in 0..decl.len() { if ui.engine.modal_backdrop_cover(decl, shown, at) is .Some(_) { top = .Some(at) } }
+    let .Some(cover) = top else { return }
+    for control in mut controls {
+        control.is_covered = is_drawn_before(decl, control.id, cover) && (control.content.is_none() || is_drawn_before(decl, control.content, cover))
+    }
+}
+
+priv fn is_drawn_before(decl: ui.engine.Decl, id: ui.Id, cover: u64) -> bool {
+    match decl.find(id) {
+        .Some(node) => node.to_u64() < cover
+        .None => true
+    }
 }
 
 priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], at: u64, mut controls: Vec<Control>, mut groups: Vec<ui.Id>) {
     let part = said[at]
     let note = notes.lookup(decl.id[at]) ?? PartNote {}
     if part.range is .None && is_choice_item(decl, said, members, at) {
-        add_choice_item(decl, said, members, at, mut controls, mut groups)
+        add_choice_item(decl, said, notes, members, at, mut controls, mut groups)
         return
     }
     let kind: ControlKind = if part.range is .Some(_) { .Slider } else if note.opens is .Some(_) { .Opener } else {
@@ -188,7 +223,10 @@ priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartN
     control.read_only = (part.flags & ui.READ_ONLY) != 0
     match kind {
         .Switch => control.checked = .Some(if value == "mixed" { .Indeterminate } else if (part.flags & ui.CHECKED) != 0 { .Checked } else { .Unchecked })
-        .Input => control.value = .Some(value)
+        .Input => {
+            control.value = .Some(value)
+            control.amount = note.amount
+        }
         .Slider => {
             control.value = .Some(value)
             if part.range is .Some(range) {
@@ -238,15 +276,12 @@ priv fn group_of(members: [Member], id: ui.Id) -> Option<ui.Id> {
     .None
 }
 
-priv fn add_choice_item(decl: ui.engine.Decl, said: [Said], members: [Member], at: u64, mut controls: Vec<Control>, mut groups: Vec<ui.Id>) {
-    let around = decl.parent[at].to_u64()
-    let group = group_of(members, decl.id[at]) ?? decl.id[around]
+priv fn add_choice_item(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], at: u64, mut controls: Vec<Control>, mut groups: Vec<ui.Id>) {
+    let group = group_of(members, decl.id[at]) ?? decl.id[decl.parent[at].to_u64()]
     let known = groups.find_index { held => held == group }
     let index = known ?? controls.len()
     if known is .None {
-        let choice = new_control(decl, said, around, .Choice)
-        choice.label = words_at(decl, said[around].label)
-        choice.disabled = true
+        let choice = new_choice(decl, said, notes, members, group, at)
         controls.push(choice)
         groups.push(group)
     }
@@ -256,18 +291,38 @@ priv fn add_choice_item(decl: ui.engine.Decl, said: [Said], members: [Member], a
     if (flags & ui.DISABLED) == 0 { controls[index].disabled = false }
     controls[index].items.push(words)
     controls[index].parts.push(decl.id[at])
-    controls[index].value = .Some(std.text.join(controls[index].chosen.clone(), ", "))
+    if controls[index].held is .None { controls[index].value = .Some(std.text.join(controls[index].chosen.clone(), ", ")) }
+}
+
+priv fn new_choice(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], group: ui.Id, first: u64) -> Control {
+    let last = first
+    for at in first..decl.len() { if group_of(members, decl.id[at]) == .Some(group) && is_choice_item(decl, said, members, at) { last = at } }
+    let around = decl.parent[first].to_u64()
+    let held: Option<HeldNote> = .None
+    loop {
+        if notes.lookup(decl.id[around]) is .Some(note) && note.held is .Some(_) { held = note.held }
+        let is_item = group_of(members, decl.id[around]) == .Some(group)
+        if !is_item && decl.end[around].to_u64() > last { break }
+        around = decl.parent[around].to_u64()
+    }
+    let choice = new_control(decl, said, around, .Choice)
+    choice.label = words_at(decl, said[around].label)
+    choice.disabled = true
+    if held is .Some(now) { choice.value = .Some(now.words.clone()) }
+    choice.held = held
+    choice
 }
 
 priv fn guard_control(mut control: Control, notes: Map<ui.Id, PartNote>) {
     for id in control.path {
         let .Some(note) = notes.lookup(id) else { continue }
         if note.mark.hidden { control.is_hidden = true }
-        if note.mark.secret && control.value is .Some(value) && !value.is_empty() && control.secret.is_empty() {
-            control.secret = value.clone()
-            control.value = .Some(REDACTED)
-        }
+        if note.mark.secret || note.is_secret { control.is_secret = true }
         if control.confirm.is_empty() { control.confirm = note.mark.confirm.clone() }
+    }
+    if control.is_secret && control.value is .Some(value) && !value.is_empty() {
+        control.secret = value.clone()
+        control.value = .Some(REDACTED)
     }
 }
 

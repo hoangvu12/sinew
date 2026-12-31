@@ -40,6 +40,7 @@ priv struct HeldChange {
     key: str
     previous: str
     secret: str
+    reason: Option<Reason>
 }
 
 /// What happened in a window that the app watches.
@@ -84,15 +85,16 @@ pub fn take_events() -> Vec<WindowEvent> needs { Places } {
     events
 }
 
-/// Says why and with what a control changes. A component calls it when it applies a change that a
-/// person can see, and when an interaction that made steps is over.
 priv fn report(reason: Reason, source: Source) needs { Places } {
     note_report(ChangeReport { reason, source, is_step: false })
 }
 
-/// Says that a control changes on the way to its final value, as in a drag. [[report]] ends it.
 priv fn report_step(reason: Reason, source: Source) needs { Places } {
     note_report(ChangeReport { reason, source, is_step: true })
+}
+
+priv fn report_until_commit<Value>(commit: Option<Commit<Value>>, reason: Reason, source: Source) needs { Places } {
+    if commit is .Some(done) { report(done.reason, done.source) } else if source is .Programmatic { report(reason, source) } else { report_step(reason, source) }
 }
 
 priv fn note_report(report: ChangeReport) needs { Places } {
@@ -112,7 +114,7 @@ priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<
     let watched = Places.take_watched()
     if watched.is_on {
         let before = std.mem.replace(mut watched.controls, [])
-        watched.controls = read_controls(scene.slab.v.decl, mut watched, Places.joined())
+        watched.controls = read_controls(scene.slab.v.decl, scene.slab.shown, mut watched, Places.joined())
         let near = path_to(scene, scene.focused())
         for id in path_to(scene, scene.hovered()) { near.push(id) }
         watched.compare(before, near, scene.focused())
@@ -133,7 +135,8 @@ priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<
 priv fn Watched.compare(mut w: Watched, before: [Control], near: Vec<ui.Id>, focused: ui.Id) {
     let changes = w.differences(before)
     if agent_works(w.agent) {
-        for change in changes { w.hold(change, before) }
+        let reason: Option<Reason> = if agent_presses(w.agent) && w.report is .Some(why) { .Some(why.reason) } else { .None }
+        for change in changes { w.hold(change, before, reason) }
         return
     }
     let is_one = changes.all { change => change.ref == changes[0].ref }
@@ -143,7 +146,7 @@ priv fn Watched.compare(mut w: Watched, before: [Control], near: Vec<ui.Id>, foc
             known.reason = why.reason
             known.source = why.source
             if !w.is_live && (why.is_step || w.is_held(change)) {
-                w.hold(change, before)
+                w.hold(change, before, .None)
                 continue
             }
         } else if change.kind is .Input && change.id == focused {
@@ -174,8 +177,8 @@ priv fn Watched.differences(w: Watched, before: [Control]) -> Vec<ObservedChange
 priv fn observed(control: Control, key: str, previous: str) -> ObservedChange {
     ObservedChange {
         ref: control.ref.clone(), id: control.id, kind: control.kind, label: control.label.clone(), row: control.row.clone()
-        key: key.clone(), value: held_word(control, key), previous: previous.clone(), reason: .Imperative, source: .Programmatic
-        path: control.path.clone(), is_secret: !control.secret.is_empty() || (key == "value" && previous == REDACTED)
+        key: key.clone(), value: if control.is_secret { REDACTED } else { held_word(control, key) }, previous: if control.is_secret { REDACTED } else { previous.clone() }, reason: .Imperative, source: .Programmatic
+        path: control.path.clone(), is_secret: control.is_secret
     }
 }
 
@@ -188,10 +191,10 @@ priv fn Watched.is_held(w: Watched, change: ObservedChange) -> bool {
     w.held.any { held => held.ref == change.ref && held.key == change.key }
 }
 
-priv fn Watched.hold(mut w: Watched, change: ObservedChange, before: [Control]) {
+priv fn Watched.hold(mut w: Watched, change: ObservedChange, before: [Control], reason: Option<Reason>) {
     if w.is_held(change) { return }
     let secret = if control_named(before, change.ref) is .Some(old) { old.secret } else { "" }
-    w.held.push(HeldChange { ref: change.ref.clone(), key: change.key.clone(), previous: change.previous.clone(), secret })
+    w.held.push(HeldChange { ref: change.ref.clone(), key: change.key.clone(), previous: change.previous.clone(), secret, reason })
 }
 
 priv fn let_go(mut w: Watched, why: ChangeReport) -> Vec<ObservedChange> {
@@ -199,7 +202,7 @@ priv fn let_go(mut w: Watched, why: ChangeReport) -> Vec<ObservedChange> {
     for held in std.mem.replace(mut w.held, []) {
         let .Some(control) = control_named(w.controls, held.ref) else { continue }
         if held_word(control, held.key) == held.previous && (held.key != "value" || control.secret == held.secret) { continue }
-        changes.push(ObservedChange { reason: why.reason, source: why.source, ..observed(control, held.key, held.previous) })
+        changes.push(ObservedChange { reason: held.reason ?? why.reason, source: why.source, ..observed(control, held.key, held.previous) })
     }
     changes
 }

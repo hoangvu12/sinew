@@ -1,0 +1,145 @@
+namespace sinew
+
+priv enum FieldsMsg {
+    Price(NumberInput.Event)
+    Password(PasswordInput.Event)
+    Code(OtpInput.Event)
+    Email(Input.Event)
+    Day(Calendar.Event)
+    Edit(Popup.Event)
+    Title(Input.Event)
+    More(Popup.Event)
+    Act { steps: Vec<AgentStep> }
+    Pressed
+}
+
+priv struct FieldsPage {
+    price: NumberInput = NumberInput.new("price", .Some(5.0), NumberRange { min: 0.0 }, NumberFormat { style: .Currency { symbol: "$$" } })
+    password: PasswordInput
+    code: OtpInput = OtpInput { name: "code", length: 4 }
+    field: Field = Field { label: "Email", description: "We write once a month" }
+    email: Input = Input { name: "email" }
+    day: Calendar
+    edit: Popup = dialog("edit")
+    title: Input = Input { name: "title" }
+    more: Popup = popover("more")
+    keeps: bool
+    told: Vec<str> = []
+}
+
+priv fn FieldsPage.open(settings: Settings) -> FieldsPage {
+    let day = Calendar.new("day", date_in("2026-10-16"))
+    if settings.is_on("range") { day.mode = .Range } else { day.values = [date_in("2026-10-16")] }
+    let page = FieldsPage { day, password: PasswordInput.new("password"), keeps: settings.is_on("animated") }
+    page.title.field.set("Trip")
+    page
+}
+
+impl TestPage<FieldsMsg> for FieldsPage {
+    fn part(p: FieldsPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        let grid = page.child("day").child("grid")
+        if name == "code" { return page.child("code").child("field") }
+        for week in p.day.weeks(0) {
+            for cell in week { if name == "day:${short_date(cell.date)}" { return grid.child(short_date(week[0].date)).child(name) } }
+        }
+        page.child(name)
+    }
+
+    fn step(_p: FieldsPage, _word: str, rest: str) -> Option<FieldsMsg> { .Some(.Act { steps: agent_steps(rest) }) }
+}
+
+priv fn fields_draw(p: FieldsPage, mut v: ui.View<FieldsMsg>) needs { Places } {
+    let spec = ui.FieldSpec { w: .Fixed { pt: 60.0 }, h: .Fixed { pt: 24.0 } }
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            p.price.text_field(mut v, "price", "Price", spec) { move event => .Price(event) }
+            p.password.text_field(mut v, "password", "Password", spec) { move event => .Password(event) }
+            p.code.root(mut v, "code", "Code", ui.Box.fixed(80.0, 24.0), { move event => .Code(event) }) { mut v => v.space() }
+            p.email.text_field(mut v, "email", "", spec) { move event => .Email(event) }
+            p.field.control(mut v)
+            v.row("up", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.price.button(mut v, true) { move event => .Price(event) }
+            v.col("day", ui.Box {}) { mut v =>
+                v.describe_label("Day")
+                v.col("grid", ui.Box {}) { mut v =>
+                    for week in p.day.weeks(0) {
+                        v.row(short_date(week[0].date), ui.Box {}) { mut v => for cell in week {
+                            v.row("day:${short_date(cell.date)}", ui.Box.fixed(30.0, 22.0)) { mut v => v.space() }
+                            p.day.day(mut v, cell) { move event => .Day(event) }
+                        } }
+                    }
+                }
+                p.day.grid(mut v, 0) { move event => .Day(event) }
+            }
+            fields_button(mut v, "save", "Save")
+            v.on_click(.Pressed)
+            fields_button(mut v, "edit", "Edit")
+            p.edit.trigger(mut v) { move event => .Edit(event) }
+            fields_button(mut v, "more", "More")
+            p.more.trigger(mut v) { move event => .More(event) }
+            v.row("next", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.day.step(mut v, .Next) { move event => .Day(event) }
+        }
+        p.edit.content(mut v, { move event => .Edit(event) }) { mut v =>
+            v.col("box", ui.Box.fixed(200.0, 120.0)) { mut v =>
+                p.title.text_field(mut v, "title", "Title", spec) { move event => .Title(event) }
+                for name in ["Cancel", "Apply"] {
+                    fields_button(mut v, name, name)
+                    p.edit.close(mut v) { move event => .Edit(event) }
+                }
+            }
+        }
+        p.more.content(mut v, { move event => .More(event) }) { mut v =>
+            fields_button(mut v, "copy", "Copy")
+            v.on_click(.Pressed)
+        }
+    }
+}
+
+priv fn fields_button(mut v: ui.View<FieldsMsg>, key: str, name: str) {
+    let words = v.style(ui.Style {})
+    v.row(key, ui.Box.fixed(60.0, 24.0)) { mut v => v.text("label", name, words) }
+}
+
+priv fn fields_on(mut p: FieldsPage, move msg: FieldsMsg, mut cmds: ui.Cmds<FieldsMsg>) needs { Places } {
+    match move msg {
+        .Price(event) => { let _ = p.price.on(move event, mut cmds) { move event => .Price(event) } }
+        .Password(event) => { let _ = p.password.on(move event, mut cmds) { move event => .Password(event) } }
+        .Code(event) => { let _ = p.code.on(move event) }
+        .Email(event) => { let _ = p.email.on(move event, mut cmds) { move event => .Email(event) } }
+        .Day(event) => { let _ = p.day.on(move event, mut cmds) }
+        .Edit(event) => { let _ = p.edit.on(move event, mut cmds) { move event => .Edit(event) } }
+        .Title(event) => { let _ = p.title.on(move event, mut cmds) { move event => .Title(event) } }
+        .More(event) => { let _ = p.more.on(move event, mut cmds) { move event => .More(event) } }
+        .Act { steps } => {
+            p.told = []
+            let _ = agent_act(steps)
+        }
+        .Pressed => ()
+    }
+}
+
+priv fn FieldsPage.told_now(mut p: FieldsPage) -> str needs { Places } {
+    if !p.keeps { p.told = [] }
+    for event in take_events() { p.told.push(without_labels(agent_told(event))) }
+    std.text.join(p.told.clone(), "; ")
+}
+
+priv fn without_labels(told: str) -> str {
+    let parts = told.split("Its labels: ")
+    if parts.len() == 1 { told.clone() } else { "${parts[0]}${after(parts[1], "${parts[1].split(". ")[0]}. ")}" }
+}
+
+test "the fields, a calendar and dialogs are watched and used by an agent as with UI SDK" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("watched_fields")? {
+            provide { Places.Live } {
+                observe()
+                found.push(first_difference(one, FieldsPage.open(one.settings), { p, mut v => fields_draw(p, mut v) }, { mut p, move msg, mut cmds => fields_on(mut p, move msg, mut cmds) }) { mut w => w.page.told_now() })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
