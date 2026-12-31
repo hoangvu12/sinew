@@ -155,9 +155,10 @@ fn button(mut v: ui.View<Msg>, label: str) {
 
 fn choice(mut v: ui.View<Msg>, key: str, label: str, one: sinew.Checkbox, wrap: (move sinew.Checkbox.Event) -> Msg) {
     v.row(key, ui.Box { w: .Fill, h: .Fixed { pt: 34.0 }, align: .Center, gap: 10.0 }) { mut v =>
-        let face = v.style(ui.Style { bg: color(if one.checked is .Checked { ACCENT } else { PANEL }), border: color(LINE), border_w: 1.0, radius: 5.0 })
+        let face = v.style(ui.Style { bg: color(if one.checked is .Checked { ACCENT } else { PANEL }), border: color(LINE), border_w: 1.0, radius: 5.0, focus_for: v.scope_id().child("box") })
         v.rect("box", ui.Box { w: .Fixed { pt: 18.0 }, h: .Fixed { pt: 18.0 }, style: face })
         one.part(mut v, wrap)
+        v.describe_label(label)
         words(mut v, "label", label, TEXT)
     }
 }
