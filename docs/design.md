@@ -185,13 +185,26 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Digits in other scripts in a code | All become 0 to 9 | Arabic, Persian, Hindi, Bengali, Thai and wide digits do | Blood has no table for the others |
 | A percent field without a step | Steps by 1% | Steps by 100%, so give it a step of 0.01 | A percent is a fraction |
 | A photo that a phone saved sideways | Turned upright before the cut | Cut as it is stored | Blood's image package doesn't read that note |
+| A slider, a divider or an area is disabled in the middle of a drag | The drag ends at once | It ends at the next move or when you let go | Nothing watches the state |
+| Two thumbs of a slider lie on each other | The last used is on top | The later one is on top | Blood draws in order |
+| A divider or an empty track of spans is dragged | Focus stays where it was | It has focus during the drag, and gives it back | Blood gives a pressed part focus |
+| The panes get wider or narrower with the window | Reported as a change | Not reported | Their shares stay the same |
+| Space with a button inside a scroll area focused | Scrolls when the button doesn't want it | Doesn't scroll | The button has the key |
+| A list with Blood's own scroll inside a scroll area | The inner one scrolls first | The outer one takes the wheel | Use a `ScrollArea` inside too |
+| Arrow keys in a list of previews or swipe rows | You add them | They are built in, and Tab goes to one item | One part instead of two |
+| An option of a preview is pressed | It doesn't take focus | It does | Blood gives a pressed part focus |
+| A row is swiped open, and another button on the page is pressed | The row closes | It stays open unless you send `.Close` | The button takes the press |
+| A span is dropped on another track | Focus can get lost | Focus stays on it | Losing your place helps nobody |
+| A screen reader presses a button that wants to be held | A press that starts and ends | One click | Blood sends it as one event |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
 
 - Several windows: `Places` and `layers` know one window, and Blood doesn't tell an app which window a message came from.
 - A popover or a dialog inside a frame of the page: they always cover the window.
-- Tab doesn't reach a part that is scrolled out of view, for example in a dialog taller than the window. Blood counts only what is drawn.
+- Tab doesn't reach a part that is scrolled out of view, in a scroll area or in a dialog taller than the window, and nothing scrolls to the part that has focus. Blood counts only what is drawn.
+- A scroll area glides also when Windows is set to fewer animations.
+- Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
 - Dates and numbers in languages other than English, and the person's language.
 - Dragging the mouse inside a text field selects nothing in a real window on Linux. Blood does the same without Sinew.
