@@ -98,7 +98,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `position` | Done |
-| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards, dropdowns, menus and navigation menus. The kind for comboboxes is written, and gets compared with its component, 2 |
+| `createPopup`, `popupState`, `popupTrigger`, `popupContent` | Done for popovers, dialogs, tooltips, hover cards, dropdowns, menus, navigation menus and comboboxes |
 | `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupSlots` | Done, as methods of `Popup` |
 | `popupViewport` | Done, with nothing to call: a dialog taller than the window scrolls by itself |
 | `bindLayer`, `bindPersistentLayer`, `isDismissal` | Done, as `layers`, `persistent_layer` and `Reason.is_dismissal` |
@@ -182,8 +182,9 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `input`, `number-input`, `password-input`, `otp-input`, `token-input`, `date-input`, `time-input` | Done. A time is `DateInput.for_time` |
 | `textarea` | Waits for Blood, which can't edit several lines on the desktop |
 | `slider`, `resizable`, `scroll-area` | Done |
-| `menu`, `menubar`, `navigation-menu` | Done, without the form as a sheet, 2 |
-| `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
+| `menu`, `menubar`, `navigation-menu` | Done. As a sheet on small screens: left out until phones |
+| `command`, `combobox`, `autocomplete` | Done. As a sheet on small screens: left out until phones |
+| `trigger-menu` | Done for fields of one line. Several lines wait for Blood |
 | `calendar`, `date-picker` | Done. Dates that can't be picked are listed, not asked from a function. As a sheet on small screens: left out until phones |
 | `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
 | `image-cropper` | Done. You draw the grid and the round shape. Pinching waits for touch |

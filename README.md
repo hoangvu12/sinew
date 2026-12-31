@@ -4,7 +4,7 @@
 
 A dropdown is a popup, arrow keys that move through a list, typing to jump to an item, and a selection. Sinew has each of those as its own piece, and also put together as a finished control.
 
-**Status: early.** Most of UI SDK works: popups and dialogs, menus, drawers, toasts, carousels, lists, trees, tabs, fields, sliders, calendars, files and colors, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
+**Status: early.** Most of UI SDK works: popups and dialogs, menus, drawers, toasts, carousels, command palettes, comboboxes, lists, trees, tabs, fields, sliders, calendars, files and colors, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
 
 ## Try it
 
@@ -24,6 +24,7 @@ blood build
 | [menus](examples/menus/menus.blood) | A site menu, a menu bar, and right-click menus on files |
 | [lists](examples/lists/lists.blood) | Searching a list, files and folders, a log, a timeline |
 | [values](examples/values/values.blood) | Fields for text, passwords, numbers, dates and mentions |
+| [search](examples/search/search.blood) | People as chips, a city that completes itself, "@" and "/" in a note, and a command palette |
 | [dates](examples/dates/dates.blood) | Calendars, date pickers, and how five languages write a date |
 | [pictures](examples/pictures/pictures.blood) | Choosing files, cropping a photo, and picking a color |
 | [drag](examples/drag/drag.blood) | Reordering, a board, an outline, and a canvas |

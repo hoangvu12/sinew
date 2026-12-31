@@ -301,6 +301,18 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The ratio of a crop changes | You change a prop | You send the event `Aspect` | The crop has to be fitted at that moment |
 | The area and the tracks of a color picker | Gradients | A picture from `area_image`, and tracks with as many colors as you ask for. 25 look exact | Blood mixes the colors of a gradient differently from what a press picks |
 | The color space changes, and changes back, on a gray | The hue is lost | The hue stays | Theirs looks like a mistake |
+| Focus leaves from a chip of a combobox while its list is open | The list stays open | It closes | An open list with nobody in it helps nobody |
+| A list grows above what you see | The rows you see stay in place | The scroll position stays | The browser does it, not UI SDK |
+| The wheel glides away from the end of a list that loads page by page | No new page | May ask for the next page | Not built. One page comes early, and nothing is lost |
+| Your code refuses a typed text | The caret goes to the end | The caret stays | Losing your place helps nobody |
+| Right takes a completion in a field read from the right | The caret moves the way the text runs | The caret goes forward | Not built. The completion is taken in both |
+| A command palette that was opened over an open dropdown closes | Focus goes to the button that opens the palette | Focus goes back to the item of the dropdown | That is where the person was |
+| Ctrl+Enter in a command palette | Runs the highlighted command, unless any shortcut of the app has these keys | The same, but only the shortcuts of the palette's own commands count | The palette doesn't know the others |
+| The height of a list in a popup | You set a style | You say how high the rows are, and Sinew limits it to the window | Blood has no greatest height |
+| How many chips fit in a line | Measured | You give their widths to `chips_that_fit` | A width isn't known before it is drawn |
+| The highlight of a combobox moves | `onHighlight` is called | You read `highlighted` | It is in the state you hold |
+| The letters and words a trigger menu takes | `pattern`, a regular expression, and `spaces` | `letters`, a list of extra letters, and `words`, a number | A list and a number say it all |
+| Your own way to insert a choice | `insert`, a function | You replace `Change.inserts` | A change is data in Sinew |
 
 ## Not solved yet
 
@@ -324,6 +336,10 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
 - Going from one item to another with the same label isn't told to who watches: it reads the words on the screen, and those stay the same.
 - A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
+- A screen reader isn't told which row of a combobox is highlighted, because focus stays in the field. It hears the number of results.
+- What Sinew says about results, and `label_summary`, is English. Turn it off with `tells_results`, and say your own with `Places.announce`.
+- A press on a disabled button beside a field takes focus out of the field.
+- `cmds.focus` on a chip goes on to the next part that Tab reaches. The arrow keys reach chips.
 - A long list doesn't notice that a row out of view got higher until the row is drawn.
 - A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.
 - A disabled menu item isn't told as disabled to a screen reader or an agent, because the arrow keys still have to reach it. Pressing it does nothing.
