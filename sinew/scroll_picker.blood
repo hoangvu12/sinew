@@ -235,7 +235,7 @@ priv fn ScrollPicker.Change.pick_passing(mut c: ScrollPicker.Change, reason: Rea
     if can_choose(items[at]) { c.choose(items[at].value, reason, .Mouse) }
 }
 
-priv fn ScrollPicker.Change.settle_at(mut c: ScrollPicker.Change, position: f32, reason: Reason, source: Source, items: [Item]) needs { Places } {
+priv fn ScrollPicker.Change.settle_at(mut c: ScrollPicker.Change, position: f32, reason: Reason, source: Source, items: [Item]) {
     let .Some(at) = nearest_choice(position, items) else { return }
     c.choose(items[at].value, reason, source)
     c.centers = .Some(items[at].value.clone())

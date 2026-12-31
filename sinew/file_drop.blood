@@ -30,8 +30,7 @@ priv struct DroppedFiles {
     turn: u64
 }
 
-/// Which of these zones takes a drop at this point.
-pub fn drop_zone_at(zones: [DropZone], x: f32, y: f32) -> Option<DropZone> {
+priv fn drop_zone_at(zones: [DropZone], x: f32, y: f32) -> Option<DropZone> {
     let found: Option<DropZone> = .None
     for zone in zones {
         if !zone.is_window && zone.rect.contains(x, y) || zone.is_window && found is .None { found = .Some(zone.clone()) }

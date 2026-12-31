@@ -582,7 +582,7 @@ priv fn Tree.Change.press(mut c: Tree.Change, shape: TreeShape, value: str, mods
     c.action = .Some(value.clone())
 }
 
-priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent) needs { Places } {
+priv fn Tree.Change.press_space(mut c: Tree.Change, shape: TreeShape, value: str, input: ui.InputEvent) {
     if c.next.typeahead.is_typing(input.time_ns) {
         c.type_text(shape, value, " ", input.time_ns)
     } else if c.next.checkable {

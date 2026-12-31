@@ -90,7 +90,7 @@ pub fn Virtualizer.on<Msg>(mut r: Virtualizer, event: Virtualizer.Event, keys: [
             _ => std.f32.INFINITY
         }, mut cmds, wrap)
         .Glide { turn } => if turn == r.turn && r.glide is .Some(held) {
-            let glide = held.clone()
+            let glide = held
             let before = glide.value().to_f32()
             glide.advance(GLIDE_STEP_MS.to_f64() / 1000.0 * r.glide_pace, false)
             r.glide = if glide.done() { .None } else { .Some(glide) }
@@ -245,7 +245,6 @@ priv fn index_near(keys: [str], key: str, at: u64) -> u64 {
 }
 
 priv fn Virtualizer.seated(r: Virtualizer, keys: [str], from: VirtualTop) -> VirtualTop needs { Places } {
-    let view = r.view()
     let below = r.room_below(keys, from, 0.0)
     let raised = r.raised(keys, VirtualTop { at: from.at, top: from.top - std.num.min(below, 0.0) })
     if raised.at == 0 && raised.top > 0.0 { return VirtualTop { at: 0, top: 0.0 } }

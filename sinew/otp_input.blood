@@ -116,7 +116,7 @@ pub fn OtpInput.root<Msg>(o: OtpInput, mut v: ui.View<Msg>, key: str, label: str
         v.text_field("field", label, o.field, ui.FieldSpec { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: UNSEEN_BUT_PRESSABLE }) }) { move edit => wrap(.Field(edit)) }
         Places.name_part(field_name(o.name), v.last_id())
         note_part(v.last_id()) { mut note => note.is_secret = true }
-        v.on_input { move input => if o.wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
+        v.on_input { move input => if otp_wants(input) { .Send(wrap(.Control { input, is_rtl })) } else { .Pass } }
         if o.disabled { v.describe(ui.DISABLED, "") }
     }
 }
@@ -131,7 +131,7 @@ priv const UNSEEN_BUT_PRESSABLE: f32 = 0.001
 
 priv fn slot_name(name: str, index: u64) -> ui.Id { ui.key("slot").child(name).child("$index") }
 
-priv fn OtpInput.wants(_o: OtpInput, input: ui.InputEvent) -> bool {
+priv fn otp_wants(input: ui.InputEvent) -> bool {
     match input.kind {
         .Focus | .Blur | .Down { button: .Left, .. } => true
         .Key { key: .Left | .Right | .Home | .End, .. } => !(input.mods.shift || input.mods.ctrl || input.mods.opt || input.mods.cmd)
