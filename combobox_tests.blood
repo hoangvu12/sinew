@@ -85,7 +85,11 @@ impl TestPage<ComboboxMsg> for ComboboxPage {
         let names: Vec<str> = if rest.is_empty() { [] } else { rest.split(",") }
         match word {
             "results" => .Some(.Results { names })
-            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "status" => .Some(.Status { status: match rest {
+                "loading" => .Loading
+                "error" => .Error
+                _ => .Idle
+            } })
             "query" => .Some(.Query { text: rest.clone() })
             "set" => .Some(.Set { values: names })
             "done" => .Some(.Done)

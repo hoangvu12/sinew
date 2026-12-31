@@ -214,7 +214,7 @@ pub fn Combobox.Change.wait(mut c: Combobox.Change) {
 pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) -> Combobox.Change needs { Places } {
     let change = Combobox.Change { next: c.clone(), popup: popup_unchanged(c.popup), known: [] }
     let drawn = popup_drawn_list(c.popup, true)
-    if drawn is .Some(list) { scroll_settle(mut change.next.scroll, list) }
+    let has_scrolled = if drawn is .Some(list) { settles_at_end(c.scroll, mut change.next.scroll, list) } else { false }
     match move event {
         .Popup(e) => change.on_popup(move e, items)
         .Input(e) => change.on_text(move e, items)
@@ -245,7 +245,7 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
         .NotCreated => change.next.creating = .None
     }
     let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.highlighted(items) }
-    let has_scrolled = if drawn is .Some(list) { has_reached_end(c.scroll, change.next.scroll, list) } else { false }
+    if drawn is .Some(list) && settles_at_end(c.scroll, mut change.next.scroll, list) { has_scrolled = true }
     if has_scrolled || change.highlights && is_last_choice(items, highlighted) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
     change
 }
@@ -616,7 +616,7 @@ priv fn Combobox.Change.on_item(mut c: Combobox.Change, value: str, input: ui.In
         c.focus = Places.part_named(field_name(c.next.input.name))
         return
     }
-    c.highlights = true
+    c.highlights = c.next.list.highlighted != .Some(value.clone())
     c.next.list.highlighted = .Some(value.clone())
 }
 

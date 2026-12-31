@@ -127,7 +127,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
     let change = Command.Change { next: c.clone() }
     let items = c.items(commands)
     let drawn = c.drawn()
-    if drawn is .Some(list) { scroll_settle(mut change.next.scroll, list) }
+    let has_scrolled = if drawn is .Some(list) { settles_at_end(c.scroll, mut change.next.scroll, list) } else { false }
     match move event {
         .Input(e) => {
             let edit = c.input.propose(move e)
@@ -139,7 +139,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
         .Key { key } => change.on_key(key, items, commands)
         .Item { value, input } => match input.kind {
             .Move => if Places.part_named(rows_name(c)) is .Some(list) && enabled_row_at(list, items, input.rect.x + input.x, input.rect.y + input.y) is .Some(at) {
-                change.highlights = true
+                change.highlights = c.list.index(items) != .Some(at)
                 change.next.list.highlighted = .Some(items[at].value.clone())
             }
             _ => if input.x >= 0.0 && input.y >= 0.0 && input.x < input.rect.w && input.y < input.rect.h { change.run(value, .ItemPress, .Mouse, commands) }
@@ -162,7 +162,7 @@ pub fn Command.propose(c: Command, move event: Command.Event, commands: [Item]) 
         }
         .WaitDue { turn } => if turn == c.wait_turn && !c.pending.is_empty() { change.says = "Loading" }
     }
-    let has_scrolled = if drawn is .Some(list) { has_reached_end(c.scroll, change.next.scroll, list) } else { false }
+    if drawn is .Some(list) && settles_at_end(c.scroll, mut change.next.scroll, list) { has_scrolled = true }
     if has_scrolled || change.highlights && is_last_choice(items, change.next.list.index(items)) {
         change.loads_more = reached_end(mut change.next.more, result_count(items), c.input.field.value)
     }
@@ -303,8 +303,9 @@ priv fn Command.Change.on_key(mut c: Command.Change, key: ui.KeyIn, items: [Item
         }
         .Escape | .Backspace => c.go_back(if key is .Escape { .EscapeKey } else { .Back })
         _ => if list_step(key) is .Some(step) {
+            let before = c.next.list.index(items)
             c.next.list.move_by(items, step, c.next.wrap)
-            if c.next.list.highlighted is .Some(value) { c.reveal(value) }
+            if c.next.list.highlighted is .Some(value) && c.next.list.index(items) != before { c.reveal(value) }
         }
     }
 }

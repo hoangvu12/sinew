@@ -42,9 +42,9 @@ priv fn is_last_choice(items: [Item], at: Option<u64>) -> bool {
     true
 }
 
-priv fn has_reached_end(before: Scroll, now: Scroll, drawn: DrawnList) -> bool needs { Places } {
-    let offset = scroll_offset(now, drawn)
-    offset != before.offset && offset + drawn.view >= drawn.height - NEAR_END
+priv fn settles_at_end(before: Scroll, mut now: Scroll, drawn: DrawnList) -> bool needs { Places } {
+    scroll_settle(mut now, drawn)
+    now.offset != before.offset && now.offset + drawn.view >= drawn.height - NEAR_END
 }
 
 priv fn reached_end(mut l: LoadMore, count: u64, query: str) -> bool {

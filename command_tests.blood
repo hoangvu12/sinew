@@ -69,7 +69,11 @@ impl TestPage<CommandMsg> for CommandPage {
     fn step(_p: CommandPage, word: str, rest: str) -> Option<CommandMsg> {
         match word {
             "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
-            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "status" => .Some(.Status { status: match rest {
+                "loading" => .Loading
+                "error" => .Error
+                _ => .Idle
+            } })
             "finish" | "fail" => .Some(.Done { value: rest.clone(), has_failed: word == "fail" })
             _ => .None
         }
@@ -141,14 +145,12 @@ priv fn CommandPage.on(mut p: CommandPage, move msg: CommandMsg, mut cmds: ui.Cm
         .Palette(event) => {
             let change = p.palette.propose(move event, p.commands)
             let why = reason_word(change.reason)
+            let is_refused = change.pages is .Some(pages) && pages.contains(p.settings.text("refuse"))
             if change.pages is .Some(pages) {
                 p.log.push("pages ${joined(pages, "/")} $why")
-                if pages.contains(p.settings.text("refuse")) {
-                    change.pages = .None
-                    change.query = .None
-                }
+                if is_refused { change.pages = .None }
             }
-            if change.query is .Some(text) { p.log.push("query ${if text.is_empty() { "-" } else { text }} $why") }
+            if change.query is .Some(text) && !is_refused { p.log.push("query ${if text.is_empty() { "-" } else { text }} $why") }
             if change.runs is .Some(value) {
                 p.log.push("run $value")
                 if p.settings.words("slow").contains(value) { change.wait() }
@@ -186,7 +188,7 @@ priv fn CommandPage.snapshot(mut p: CommandPage, said: str, scene: ui.Scene<Comm
     for i in 0..items.len() {
         if !is_shown { break }
         if starts_group(items, i) { rows.push("heading:${items[i].group}") }
-        rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}${if p.palette.is_pending(items[i].value) { "…" } else { "" }}${if p.palette.has_failed(items[i].value) { "!" } else { "" }}")
+        rows.push("${items[i].value}${if part_says(scene, p.part(items[i].value), ui.DISABLED) { "x" } else { "" }}${if p.palette.is_pending(items[i].value) { "…" } else { "" }}${if p.palette.has_failed(items[i].value) { "!" } else { "" }}")
     }
     let scroll = if is_shown && scene.rect_of(p.part("rows")) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { whole(rect.y + 4.0 - top.y) } else { 0i64 }
     let text = p.palette.input.field.value.clone()

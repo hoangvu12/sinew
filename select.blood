@@ -146,7 +146,7 @@ pub fn Select.propose(s: Select, move event: Select.Event, items: [Item]) -> Sel
     }
     if change.next.list.highlighted is .Some(_) { change.next.list.picks_first = false }
     let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.list.index(items) }
-    let has_scrolled = if popup_drawn_list(s.popup, s.searches) is .Some(list) { has_reached_end(s.scroll, change.next.scroll, list) } else { false }
+    let has_scrolled = if popup_drawn_list(s.popup, s.searches) is .Some(list) { settles_at_end(s.scroll, mut change.next.scroll, list) } else { false }
     let is_at_end = has_scrolled || change.highlights && is_last_choice(items, highlighted)
     if is_at_end { change.loads_more = reached_end(mut change.next.more, result_count(items), s.query) }
     change
