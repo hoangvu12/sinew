@@ -16,8 +16,32 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, 
             v.spacer(GROUND, .Fill, .Fill)
             v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take }
         }
+        for popup in Places.popups() {
+            if popup.inline && popup.is_open() && keeps_press(popup) && Places.of(popup_content_id(popup)) is .Some(rect) {
+                cover_around(mut v, popup, rect)
+            }
+        }
         body(mut v)
     }
+}
+
+priv fn cover_around<Msg>(mut v: ui.View<Msg>, popup: Popup, hole: ui.Rect) {
+    let (top, left) = (std.num.max(0.0, hole.y), std.num.max(0.0, hole.x))
+    let blocking = v.style(ui.Style { overlay: true, blocks_input: popup.modal is .Full })
+    v.col(popup_cover_name(popup), ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: false, direction: .LeftToRight }) }) { mut v =>
+        cover_piece(mut v, "above", ui.Box { w: .Fill, h: .Fixed { pt: top }, style: blocking })
+        v.row("beside", ui.Box { w: .Fill, h: .Fixed { pt: std.num.max(0.0, hole.y + hole.h - top) } }) { mut v =>
+            cover_piece(mut v, "before", ui.Box { w: .Fixed { pt: left }, h: .Fill, style: blocking })
+            v.spacer("hole", .Fixed { pt: std.num.max(0.0, hole.x + hole.w - left) }, .Fill)
+            cover_piece(mut v, "after", ui.Box { w: .Fill, h: .Fill, style: blocking })
+        }
+        cover_piece(mut v, "below", ui.Box { w: .Fill, h: .Fill, style: blocking })
+    }
+}
+
+priv fn cover_piece<Msg>(mut v: ui.View<Msg>, name: str, box: ui.Box) {
+    v.col(name, box) { mut v => v.space() }
+    v.on_input_masked(ui.InputMask.of(.Down)) { move _ => .Take }
 }
 
 /// Draws `body` above every popup, like a stack of toasts: it stays usable, and a press in it
@@ -31,8 +55,12 @@ pub fn persistent_layer<Msg>(mut v: ui.View<Msg>, name: str, body: (mut ui.View<
 }
 
 priv fn keep_at_root<Msg>(mut v: ui.View<Msg>, name: str) {
+    set_last_id(mut v, ui.key(LAYERS).child(name))
+}
+
+priv fn set_last_id<Msg>(mut v: ui.View<Msg>, id: ui.Id) {
     let last = v.decl.id.len() - 1
-    v.decl.id[last] = ui.key(LAYERS).child(name)
+    v.decl.id[last] = id
 }
 
 /// What the window noticed for a popup, away from the popup's own parts.
@@ -201,6 +229,11 @@ priv fn Stack.is_cover(s: Stack, path: Vec<ui.Id>) -> bool {
     false
 }
 
+priv fn Stack.is_inline_backdrop(s: Stack, id: ui.Id) -> bool {
+    for popup in s.popups { if popup.inline && id == popup_cover_id(popup) { return true } }
+    false
+}
+
 priv fn Stack.innermost(s: Stack, path: Vec<ui.Id>) -> ui.Id {
     for id in path { if s.ids.contains(id) { return id } }
     ui.Id.none()
@@ -273,7 +306,7 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
         let known = opened_before(seen, popup)
         if known is .Some(before) {
             next.open.push(before.clone())
-            if popup.anchor is .Trigger && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None {
+            if popup.anchor is .Trigger && !popup.inline && !(popup.kind is .Dialog) && popup.trigger is .Some(id) && Places.of(id) is .None {
                 let is_in_other_panel = stack.index(before.parent) is .Some(at) && stack.popups[at].kind is .NavigationMenu
                 tell(mut told, stack.ids[i], if is_in_other_panel { .ParentClosed } else { .TriggerGone })
             }
@@ -366,7 +399,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, ha
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
         let is_right = if scene.eph.input_grip is .Some(grip) { grip.button is .Right } else { is_counted && clicks.last_button is .Right }
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y, is_right }
-        if part == ground_id() || (seen.focus.is_none() && stack.is_cover(press.path)) {
+        if part == ground_id() || stack.is_inline_backdrop(part) || (seen.focus.is_none() && stack.is_cover(press.path)) {
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if !press.path.is_empty() && (stack.is_cover(press.path) || (is_right && is_in_area(press.path) && Places.moving_to().is_none())) {
             focus_part(mut scene, seen.focus)
@@ -492,7 +525,8 @@ priv fn holds_stop<Msg>(scene: ui.Scene<Msg>, stops: Vec<Stop>, id: ui.Id) -> bo
 priv fn next_stop<Msg>(scene: ui.Scene<Msg>, stack: Stack, way: TabWay) -> ui.Id needs { Places } {
     let focus = scene.focused()
     let root = ui.Id.none()
-    for id in stack.around(path_to(scene, focus)) {
+    let path: Vec<ui.Id> = if focus.is_none() && !stack.ids.is_empty() { [stack.ids[stack.ids.len() - 1]] } else { path_to(scene, focus) }
+    for id in stack.around(path) {
         if stack.index(id) is .Some(at) && tab_mode(stack.popups[at]) is .Trap { root = id; break }
     }
     let order: Vec<Stop> = []

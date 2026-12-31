@@ -1,0 +1,141 @@
+namespace sinew
+
+@derive(Eq)
+priv enum PopupInlineMsg {
+    Panel(Popup.Event)
+    Outer(Popup.Event)
+    Inner(Popup.Event)
+    Pressed { name: str }
+    PageEscape
+    Gone
+    Nothing
+}
+
+priv struct PopupInlinePage {
+    panel: Popup
+    outer: Popup
+    inner: Popup = popover("inner")
+    scrolls: bool
+    is_gone: bool = false
+    log: Vec<str> = []
+    presses: Vec<str> = []
+}
+
+priv fn PopupInlinePage.open(settings: Settings) -> PopupInlinePage {
+    let outer = Popup { inline: true, ..dialog("popup") }
+    if settings.is_given("modal") { outer.modal = modal_named(settings.text("modal")) }
+    if settings.is_on("stays") { outer.closes_on_outside_press = .Some(false) }
+    if settings.is_on("exits") { outer.exit = std.time.millis(300) }
+    PopupInlinePage { panel: Popup { inline: true, ..popover("panel") }, outer, scrolls: settings.is_on("scrolls") }
+}
+
+impl TestPage<PopupInlineMsg> for PopupInlinePage {
+    fn part(p: PopupInlinePage, name: str) -> ui.Id {
+        match name {
+            "popup" => popup_content_id(p.outer)
+            "panel" => popup_content_id(p.panel)
+            "write" | "send" => placed_id(popup_content_id(p.panel).child("box"), name)
+            "first" | "nest" | "close" => placed_id(popup_content_id(p.outer).child("box"), name)
+            "deep" => placed_id(popup_content_id(p.inner).child("box"), name)
+            "trigger" | "under" => placed_id(placed_id(ui.key(LAYERS).child("page"), "frame").child("inside"), name)
+            _ => placed_id(ui.key(LAYERS).child("page"), name)
+        }
+    }
+
+    fn step(_p: PopupInlinePage, word: str, _rest: str) -> Option<PopupInlineMsg> {
+        if word == "gone" { .Some(.Gone) } else { .None }
+    }
+}
+
+priv fn PopupInlinePage.draw(p: PopupInlinePage, mut v: ui.View<PopupInlineMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.key(.Escape, ui.Mods {}, .PageEscape)
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 20.0, 20.0), .Pressed { name: "before" })
+            put(mut v, "panel", 10.0, 380.0) { mut v =>
+                p.panel.content(mut v, { move event => .Panel(event) }) { mut v =>
+                    v.stack("box", ui.Box.fixed(80.0, 60.0)) { mut v =>
+                        placed_button(mut v, "write", ui.Rect.new(10.0, 10.0, 60.0, 16.0), .Nothing)
+                        place(mut v, "send", "Send", ui.Rect.new(10.0, 34.0, 60.0, 16.0)) { mut v => p.panel.close(mut v) { move event => .Panel(event) } }
+                    }
+                }
+            }
+            if !p.is_gone { place(mut v, "feedback", "Feedback", ui.Rect.new(10.0, 450.0, 80.0, 24.0)) { mut v => p.panel.trigger(mut v) { move event => .Panel(event) } } }
+            put(mut v, "frame", 100.0, 60.0) { mut v =>
+                v.scroll("frame", ui.Box.fixed(440.0, 320.0)) { mut v =>
+                    v.stack("inside", ui.Box.fixed(440.0, if p.scrolls { 600.0 } else { 320.0 })) { mut v => p.draw_frame(mut v) }
+                }
+            }
+            placed_button(mut v, "after", ui.Rect.new(620.0, 460.0, 20.0, 20.0), .Pressed { name: "after" })
+        }
+        p.inner.content(mut v, { move event => .Inner(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(90.0, 50.0)) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing) }
+        }
+    }
+}
+
+priv fn put(mut v: ui.View<PopupInlineMsg>, name: str, x: f32, y: f32, body: (mut ui.View<PopupInlineMsg>) -> ()) -> () {
+    v.col("$name at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.spacer("above", .Fill, .Fixed { pt: y })
+        v.row("line", ui.Box {}) { mut v =>
+            v.spacer("beside", .Fixed { pt: x }, .Fixed { pt: 0.0 })
+            body(mut v)
+        }
+    }
+}
+
+priv fn PopupInlinePage.draw_frame(p: PopupInlinePage, mut v: ui.View<PopupInlineMsg>) needs { Places } {
+    place(mut v, "trigger", "Delete", ui.Rect.new(20.0, 20.0, 80.0, 24.0)) { mut v => p.outer.trigger(mut v) { move event => .Outer(event) } }
+    placed_button(mut v, "under", ui.Rect.new(20.0, 60.0, 80.0, 24.0), .Pressed { name: "under" })
+    p.outer.backdrop(mut v, ui.Style {})
+    put(mut v, "popup", 200.0, 100.0) { mut v =>
+        p.outer.content(mut v, { move event => .Outer(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(200.0, 120.0)) { mut v =>
+                placed_button(mut v, "first", ui.Rect.new(10.0, 10.0, 60.0, 24.0), .Nothing)
+                place(mut v, "nest", "Nest", ui.Rect.new(80.0, 10.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+                place(mut v, "close", "Close", ui.Rect.new(10.0, 44.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
+            }
+        }
+    }
+}
+
+priv fn PopupInlinePage.on(mut p: PopupInlinePage, move msg: PopupInlineMsg, mut cmds: ui.Cmds<PopupInlineMsg>) needs { Places } {
+    match move msg {
+        .Panel(event) => p.log.push(popup_said("panel ", p.panel.on(move event, mut cmds) { move event => .Panel(event) }))
+        .Outer(event) => p.log.push(popup_said("", p.outer.on(move event, mut cmds) { move event => .Outer(event) }))
+        .Inner(event) => p.log.push(popup_said("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) }))
+        .Pressed { name } => p.presses.push(name)
+        .PageEscape => p.log.push("page escape")
+        .Gone => p.is_gone = true
+        .Nothing => ()
+    }
+}
+
+priv fn inline_place(popup: Popup, id: ui.Id, scene: ui.Scene<PopupInlineMsg>) -> str {
+    let place = rect_or_dash(scene.rect_of(id))
+    if place == "-" || popup.is_open() { place } else { "$place leaving" }
+}
+
+priv fn PopupInlinePage.snapshot(mut p: PopupInlinePage, scene: ui.Scene<PopupInlineMsg>) -> str needs { Places } {
+    let (popup, backdrop) = (inline_place(p.outer, popup_content_id(p.outer), scene), inline_place(p.outer, popup_cover_id(p.outer), scene))
+    let panel = inline_place(p.panel, popup_content_id(p.panel), scene)
+    let named = if panel == "-" { "-" } else { scene.a11y.speak(popup_content_id(p.panel)).split(", ")[0] }
+    let events = joined(p.log.filter { said => !said.is_empty() }, "; ")
+    let pressed = joined(p.presses, "; ")
+    p.log.clear()
+    p.presses.clear()
+    let focus = name_among(p, scene, ["trigger", "feedback", "before", "after", "under", "popup", "first", "nest", "close", "panel", "write", "send", "inner", "deep"])
+    "$popup | $backdrop | ${if p.inner.is_open() { "open" } else { "-" }} | $panel | $named | $focus | $pressed | $events"
+}
+
+test "a popup inside the page does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("popup_inline")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, PopupInlinePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
