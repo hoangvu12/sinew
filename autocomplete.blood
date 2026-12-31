@@ -21,7 +21,7 @@ pub enum Autocomplete.Event {
 pub struct Autocomplete.Change {
     /// The text in the field.
     pub text: Option<str> = .None
-    /// The value of the suggestion that `text` comes from, when one was chosen.
+    /// The value of the suggestion that was chosen. `text` is `.None` when the field had it already.
     pub chosen: Option<str> = .None
     pub open: Option<bool> = .None
     /// The text to search for or send now: Enter was pressed, or a suggestion chosen with
@@ -111,14 +111,11 @@ pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, ite
     let drawn = popup_drawn_list(a.popup, true)
     let has_scrolled = if drawn is .Some(list) { settles_at_end(a.scroll, mut change.next.scroll, list) } else { false }
     match move event {
-        .Popup(e) => change.on_popup(move e, items)
+        .Popup(e) => change.on_popup(move e)
         .Input(e) => change.on_text(move e, items)
         .Key { key, mods } => change.on_key(key, mods, items)
         .FieldPressed => if a.opens_on_focus && !a.is_open() && a.can_edit() { change.open_list(.TriggerPress, .Mouse) }
-        .Clear { source } => {
-            change.edit(a.input.propose(.Clear { source }), .None)
-            change.next.is_typed = false
-        }
+        .Clear { source } => change.edit(a.input.propose(.Clear { source }), .None)
         .Item { value, input } => if input.kind is .Focus {
             change.focus = Places.part_named(field_name(a.input.name))
         } else {
@@ -170,7 +167,6 @@ pub fn Autocomplete.apply<Msg>(mut a: Autocomplete, move change: Autocomplete.Ch
     a.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
     if is_seen { report(change.reason, change.source) }
     if a.is_open() && !was_open { a.list.highlighted = change.start }
-    if !a.is_open() { a.list.highlighted = .None }
     if !change.says.is_empty() { Places.announce(change.says, .Polite) }
     if change.focus is .Some(part) { popup_focus(mut cmds, part) }
     for step in 1..=change.glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: a.scroll.turn })) }
@@ -287,16 +283,9 @@ priv fn Autocomplete.Change.write(mut c: Autocomplete.Change, text: str, from: u
     c.edit(Input.Change { value: if is_new { .Some(text.clone()) } else { .None }, reason, source, next: field }, typed)
 }
 
-priv fn Autocomplete.Change.on_popup(mut c: Autocomplete.Change, move event: Popup.Event, items: [Item]) needs { Places } {
+priv fn Autocomplete.Change.on_popup(mut c: Autocomplete.Change, move event: Popup.Event) needs { Places } {
     match move event {
-        .Trigger { input, .. } => match input.kind {
-            .Key { key: .Up | .Down, .. } if c.next.is_open() => ()
-            .Key { key, .. } => {
-                c.press_trigger(.Keyboard)
-                if key is .Up | .Down { c.start_at(items, key is .Up) }
-            }
-            _ => c.press_trigger(.Mouse)
-        }
+        .Trigger { .. } => c.press_trigger(.Mouse)
         .Activated { .. } => c.press_trigger(.Virtual)
         .Content { input } => match input.kind {
             .Focus => c.focus = Places.part_named(field_name(c.next.input.name))
@@ -349,10 +338,12 @@ priv fn Autocomplete.Change.show_row(mut c: Autocomplete.Change, items: [Item], 
 
 priv fn Autocomplete.Change.on_text(mut c: Autocomplete.Change, move event: Input.Event, items: [Item]) needs { Places } {
     let is_focus = event is .Focused
+    let is_edit = event is .Field(change) && !(change.operation is .Select)
     let is_undone = event is .Field(change) && change.operation is .Undo | .Redo
     let before = c.next.input.field.clone()
     let edit = c.next.input.propose(move event)
-    if edit.value.clone() is .Some(text) {
+    if is_edit {
+        let text = edit.next.value.clone()
         let is_added = text.len() > before.value.len() - before.selected().len() && edit.next.selection.caret == text.len() && !is_undone
         let match_at: Option<u64> = if c.next.completes_text && is_added { starting_with(items, text) } else { .None }
         let typed: Option<str> = .None
@@ -361,12 +352,13 @@ priv fn Autocomplete.Change.on_text(mut c: Autocomplete.Change, move event: Inpu
             if !rest.is_empty() {
                 let _ = edit.next.paste(rest)
                 edit.next.select(text.len(), edit.next.value.len())
-                edit.value = .Some(edit.next.value.clone())
                 typed = .Some(text)
             }
         }
+        edit.value = if edit.next.value == before.value { .None } else { .Some(edit.next.value.clone()) }
         if !c.next.is_open() { c.open_list(.InputChange, .Keyboard) }
         c.next.is_typed = true
+        c.next.typed = typed.clone()
         c.edit(move edit, typed)
         return
     }
@@ -413,10 +405,9 @@ priv fn Autocomplete.Change.fill_in(mut c: Autocomplete.Change, label: str) {
 }
 
 priv fn Autocomplete.Change.choose(mut c: Autocomplete.Change, item: Item, source: Source) {
-    if item.disabled || !c.next.can_edit() { return }
     c.close(.ItemPress, source)
     c.write(item.label, item.label.len(), .None, .ItemPress, source)
     c.next.is_typed = false
-    if c.text is .Some(_) { c.chosen = .Some(item.value.clone()) }
+    c.chosen = .Some(item.value.clone())
     if c.next.submits_choice { c.submits = .Some(item.label.clone()) }
 }
