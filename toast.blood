@@ -1,0 +1,610 @@
+namespace sinew
+
+/// What a toast is about. An error is read out at once, and a loading one stays until it is changed.
+@derive(Copy, Eq, Hash, Show)
+pub enum ToastKind {
+    Plain
+    Success
+    Error
+    Info
+    Warning
+    Loading
+}
+
+/// How long a toast shows, while nothing stops its time.
+@derive(Copy, Eq, Show)
+pub enum ToastDuration {
+    /// [[Toasts.duration]], and forever for `.Loading`.
+    Usual
+    Lasts { time: std.time.Duration }
+    /// Until it is closed.
+    Forever
+}
+
+/// A short message that goes away on its own.
+@derive(Eq)
+pub struct Toast {
+    /// Tells it from the others. Without one, [[Toasts.show]] picks it.
+    pub id: str = ""
+    pub title: str = ""
+    pub description: str = ""
+    pub kind: ToastKind = .Plain
+    pub duration: ToastDuration = .Usual
+    /// How soon a screen reader reads it: errors at once, others when it has finished speaking.
+    pub priority: Option<Priority> = .None
+    /// The label of a button that does something, like "Undo".
+    pub action: str = ""
+    /// Whether a press on the action closes the toast.
+    pub action_closes: bool = true
+    /// Whether the action goes on after the press. The toast stays until [[Toasts.finish]].
+    pub action_waits: bool = false
+    /// The label of a button that closes it, like "Cancel".
+    pub cancel: str = ""
+    /// The same as `action_waits`, for the button that closes it.
+    pub close_waits: bool = false
+    /// Whether swiping and Escape close it. Its close button, its time and your code always can.
+    pub dismissible: bool = true
+}
+
+/// The buttons of a toast.
+@derive(Copy, Eq, Hash, Show)
+pub enum ToastButton {
+    Action
+    Close
+}
+
+/// The edge of the window a stack of toasts sits on. Swiping toward it closes a toast.
+@derive(Copy, Eq, Hash, Show)
+pub enum ToastSide {
+    Top
+    Bottom
+}
+
+/// What happened to the toasts. Hand it to [[Toasts.on]].
+@derive(Eq)
+pub enum Toasts.Event {
+    Swipe { id: str, input: ui.InputEvent, is_right_to_left: bool }
+    Pressed { id: str, button: ToastButton, source: Source }
+    Escape { id: str }
+    /// The key that moves focus to the toasts and back.
+    Shortcut
+    Tab { way: TabWay }
+    Noticed
+    Waited { id: str, button: ToastButton, event: Button.Event }
+    Due { id: str, run: u64 }
+    Gone { id: str, turn: u64 }
+    Say { turn: u64 }
+}
+
+/// A toast that closes.
+@derive(Eq, Show)
+pub struct ToastClosed {
+    pub id: str
+    /// `.Timeout`, `.ClosePress`, `.Swipe`, `.EscapeKey` or `.Action`.
+    pub reason: Reason
+    pub source: Source
+}
+
+/// A button of a toast that was pressed.
+@derive(Eq, Show)
+pub struct ToastPress {
+    pub id: str
+    pub button: ToastButton
+    pub source: Source
+}
+
+/// What toasts want to change. Set `closed` to `.None` to keep the toast: one whose time ran out
+/// starts over.
+@derive(Eq)
+pub struct Toasts.Change {
+    pub closed: Option<ToastClosed> = .None
+    /// Do what this button does.
+    pub pressed: Option<ToastPress> = .None
+    priv next: Toasts
+    priv is_noticed: bool = false
+    priv expired: Option<str> = .None
+    priv focus: Option<ui.Id> = .None
+    priv tab: Option<TabWay> = .None
+}
+
+/// Messages in a corner of the window, stacked with the newest on top. `name` tells them from
+/// another stack. Show one from anywhere with [[Toasts.show]].
+@derive(Eq)
+pub struct Toasts {
+    pub name: str
+    pub duration: std.time.Duration = std.time.millis(5000)
+    pub side: ToastSide = .Bottom
+    /// Where along that edge. Swiping toward `Start` or `End` closes a toast too.
+    pub align: Align = .End
+    /// How many show at once. Older ones wait, with their time stopped, until there is room.
+    pub max_visible: u64 = 3
+    /// Keeps the stack open. Otherwise it opens under the mouse and with keyboard focus in it.
+    pub expanded: bool = false
+    /// Moves focus to the newest toast and back. Empty for none.
+    pub shortcut: str = "F6"
+    /// Whether the mouse on the stack stops their time. Keyboard focus in it always does.
+    pub pause_on_hover: bool = true
+    /// Whether another window in front stops their time.
+    pub pause_on_window_blur: bool = true
+    /// What a screen reader calls the stack.
+    pub label: str = "Notifications"
+    /// What a screen reader says once a button's work has taken a second.
+    pub pending_announcement: str = "Loading"
+    /// The springs toasts come, move and go on. Without them they are there at once.
+    pub token: Option<motion.Token> = .None
+    priv entries: Vec<ToastEntry> = []
+    priv made: u64 = 0
+    priv turn: u64 = 0
+    priv holds: Vec<str> = []
+    priv drag: Drag = Drag {}
+    priv swipe: Option<ToastSwipe> = .None
+    priv is_hovered: bool = false
+    priv pointed: ui.Id = ui.Id.none()
+    priv is_focused: bool = false
+    priv is_away: bool = false
+    priv speech_turn: u64 = 0
+    priv unsaid_since_ns: Option<u64> = .None
+}
+
+@derive(Eq)
+priv struct ToastEntry {
+    toast: Toast
+    index: u64 = 0
+    offset: f32 = 0.0
+    is_closed: bool = false
+    is_shown: bool = false
+    is_drawn: bool = false
+    is_leaving: bool = false
+    is_let_go: bool = false
+    keeps_open: bool = false
+    turn: u64 = 0
+    speech: ToastSpeech = .New
+    left_ns: Option<u64> = .None
+    since_ns: Option<u64> = .None
+    run: u64 = 0
+    action: Button
+    close: Button
+    swiped_x: f32 = 0.0
+    swiped_y: f32 = 0.0
+    swiped_to: Direction = .Still
+}
+
+@derive(Copy, Eq)
+priv enum ToastSpeech {
+    New
+    Waiting
+    Said
+}
+
+@derive(Eq)
+priv struct ToastSwipe {
+    id: str
+    press_x: f32
+    press_y: f32
+    is_across: Option<bool> = .None
+    speed_x: VelocityTracker = VelocityTracker {}
+    speed_y: VelocityTracker = VelocityTracker {}
+}
+
+pub fn Toasts.new(name: str) -> Toasts {
+    Toasts { name: name.clone() }
+}
+
+/// Shows a toast and returns its id. One with the id of a toast that is still there changes that
+/// one: what is empty or usual here stays as it was, and its time starts over.
+pub fn Toasts.show(mut t: Toasts, move toast: Toast) -> str {
+    if toast.id.is_empty() {
+        t.made += 1
+        toast.id = "toast ${t.made}"
+    }
+    let id = toast.id.clone()
+    if (t.update(id) { mut shown => shown.take_over(toast) }) { return id }
+    t.entries.retain { entry => entry.toast.id != id }
+    let button = Button { pending_announcement: t.pending_announcement.clone(), ..Button.new() }
+    let entries: Vec<ToastEntry> = [ToastEntry { left_ns: t.time_of(toast), toast: move toast, action: button.clone(), close: button }]
+    entries.append_move(t.entries.clone())
+    t.entries = move entries
+    t.arrange()
+    id
+}
+
+/// Changes a toast that is still there, and starts its time over. A new kind brings its own usual
+/// duration and priority. Returns whether the toast was there: one that was closed stays closed, so
+/// show a `.Loading` toast, and turn it into a `.Success` or an `.Error` when the work is done.
+pub fn Toasts.update(mut t: Toasts, id: str, change: (mut Toast) -> ()) -> bool {
+    let .Some(at) = t.at(id) else { return false }
+    let before = t.entries[at].toast.clone()
+    let next = before.clone()
+    change(mut next)
+    next.id = id.clone()
+    if next.kind != before.kind {
+        if next.duration == before.duration { next.duration = .Usual }
+        if next.priority == before.priority { next.priority = .None }
+    }
+    t.entries[at].left_ns = t.time_of(next)
+    t.entries[at].since_ns = .None
+    t.entries[at].run += 1
+    t.entries[at].speech = .New
+    t.entries[at].toast = next
+    t.turn += 1
+    true
+}
+
+/// Closes a toast from code.
+pub fn Toasts.dismiss(mut t: Toasts, id: str) {
+    let .Some(at) = t.at(id) else { return }
+    t.entries[at].is_closed = true
+    t.arrange()
+}
+
+pub fn Toasts.dismiss_all(mut t: Toasts) {
+    for toast in t.list() { t.dismiss(toast.id) }
+}
+
+/// The toasts that were not closed, newest first, also the ones that wait for room.
+pub fn Toasts.list(t: Toasts) -> Vec<Toast> {
+    [entry.toast.clone() for entry in t.entries if !entry.is_closed]
+}
+
+/// Ends the work of a button that `waits`: the toast closes, or stays with the `error`.
+pub fn Toasts.finish(mut t: Toasts, id: str, button: ToastButton, error: Option<str> = .None) {
+    let .Some(at) = t.at(id) else { return }
+    let waiting = t.entries[at].button(button)
+    waiting.finish(error)
+    t.entries[at].put(button, waiting)
+    t.turn += 1
+    if error is .None && (button is .Close || t.entries[at].toast.action_closes) { t.dismiss(id) }
+}
+
+/// Whether the button's work still runs. Presses do nothing until it is done.
+pub fn Toasts.is_pending(t: Toasts, id: str, button: ToastButton) -> bool {
+    t.at(id) is .Some(at) && t.entries[at].button(button).pending
+}
+
+/// Why the button's work failed, until it is pressed again.
+pub fn Toasts.error(t: Toasts, id: str, button: ToastButton) -> Option<str> {
+    let at = t.at(id)?
+    t.entries[at].button(button).error
+}
+
+/// Stops every toast's time for a reason of your own, until [[Toasts.resume]] with the same reason.
+pub fn Toasts.pause(mut t: Toasts, reason: str) {
+    t.resume(reason)
+    t.holds.push(reason.clone())
+}
+
+pub fn Toasts.resume(mut t: Toasts, reason: str) {
+    t.holds.retain { held => held != reason }
+    t.turn += 1
+}
+
+/// Whether the stack is open, with every toast in full.
+pub fn Toasts.is_expanded(t: Toasts) -> bool {
+    t.expanded || t.is_hovered || t.is_focused
+}
+
+/// What `event` would change, without changing it.
+pub fn Toasts.propose(t: Toasts, move event: Toasts.Event) -> Toasts.Change needs { Places } {
+    let change = Toasts.Change { next: t.clone() }
+    match move event {
+        .Swipe { id, input, is_right_to_left } => change.follow(id, input, is_right_to_left)
+        .Pressed { id, button, source } => change.press(id, button, source)
+        .Escape { id } => change.closed = .Some(ToastClosed { id, reason: .EscapeKey, source: .Keyboard })
+        .Shortcut => change.focus = .Some(toasts_focus(ui.key(t.name)))
+        .Tab { way } => if toasts_way_back(ui.key(t.name), way) is .Some(back) { change.focus = .Some(back) } else { change.tab = .Some(way) }
+        .Noticed => change.is_noticed = true
+        .Waited { id, button, event } => if t.at(id) is .Some(at) {
+            let waiting = t.entries[at].button(button)
+            let _ = waiting.on(event)
+            change.next.entries[at].put(button, waiting)
+        }
+        .Due { id, run } => if t.at(id) is .Some(at) && t.entries[at].run == run {
+            change.expired = .Some(id.clone())
+            change.closed = .Some(ToastClosed { id, reason: .Timeout, source: .Programmatic })
+        }
+        .Gone { id, turn } => {
+            change.next.entries.retain { entry => !(entry.is_leaving && entry.is_closed && entry.toast.id == id && entry.turn == turn) }
+            for i in 0..change.next.entries.len() {
+                let entry = change.next.entries[i].clone()
+                if entry.toast.id == id && entry.turn == turn && entry.is_leaving { change.next.entries[i] = ToastEntry { is_leaving: false, keeps_open: false, ..entry } }
+            }
+            if change.next.entries.is_empty() {
+                change.next.is_hovered = false
+                change.next.is_focused = false
+            }
+            change.next.turn += 1
+        }
+        .Say { turn } => if turn == t.speech_turn { change.next.speak() }
+    }
+    change
+}
+
+/// Carries out what [[Toasts.propose]] returned, and queues the timers it needs.
+pub fn Toasts.apply<Msg: std.Storable>(mut t: Toasts, move change: Toasts.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Toasts.Event) -> Msg) needs { Places } {
+    let Toasts.Change { closed, pressed, next, is_noticed, expired, focus, tab } = move change
+    t = next
+    if focus is .Some(id) { cmds.focus(id) }
+    if tab is .Some(way) { Places.pass_tab(way) }
+    if closed is .Some(closed) {
+        t.dismiss(closed.id)
+    } else if expired is .Some(id) && t.at(id) is .Some(at) {
+        t.entries[at].left_ns = t.time_of(t.entries[at].toast)
+        t.entries[at].since_ns = .None
+        t.turn += 1
+    }
+    for i in 0..t.entries.len() {
+        let entry = t.entries[i].clone()
+        if entry.is_closed || t.is_swiping(entry.toast.id) { continue }
+        t.entries[i].swiped_x = 0.0
+        t.entries[i].swiped_y = 0.0
+        t.entries[i].swiped_to = .Still
+    }
+    if is_noticed { t.sync(mut cmds, wrap) }
+    if pressed is .Some(press) && t.at(press.id) is .Some(at) {
+        let toast = t.entries[at].toast.clone()
+        let waits = if press.button is .Action { toast.action_waits } else { toast.close_waits }
+        if waits {
+            let waiting = t.entries[at].button(press.button)
+            waiting.start(mut cmds) { move event => wrap(.Waited { id: press.id.clone(), button: press.button, event }) }
+            t.entries[at].put(press.button, waiting)
+            t.turn += 1
+        }
+    }
+}
+
+/// [[Toasts.propose]] and [[Toasts.apply]] in one, for an app that refuses nothing.
+pub fn Toasts.on<Msg: std.Storable>(mut t: Toasts, move event: Toasts.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Toasts.Event) -> Msg) -> Toasts.Change needs { Places } {
+    let change = t.propose(move event)
+    t.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+priv const TOAST_SWIPED: f32 = 40.0
+priv const SPEECH_WAIT_NS: u64 = 100_000_000
+priv const SPEECH_LIMIT_NS: u64 = 400_000_000
+
+priv fn Toast.take_over(mut t: Toast, next: Toast) {
+    let before = t.clone()
+    t = next.clone()
+    if next.title.is_empty() { t.title = before.title }
+    if next.description.is_empty() { t.description = before.description }
+    if next.kind is .Plain { t.kind = before.kind }
+    if next.duration is .Usual { t.duration = before.duration }
+    if next.priority is .None { t.priority = before.priority }
+    if next.action.is_empty() { t.action = before.action }
+    if next.cancel.is_empty() { t.cancel = before.cancel }
+}
+
+priv fn ToastEntry.button(e: ToastEntry, button: ToastButton) -> Button {
+    if button is .Action { e.action.clone() } else { e.close.clone() }
+}
+
+priv fn ToastEntry.put(mut e: ToastEntry, button: ToastButton, state: Button) {
+    if button is .Action { e.action = state.clone() } else { e.close = state.clone() }
+}
+
+priv fn Toasts.at(t: Toasts, id: str) -> Option<u64> {
+    t.entries.find_index { entry => !entry.is_closed && entry.toast.id == id }
+}
+
+fn Toasts.time_of(t: Toasts, toast: Toast) -> Option<u64> {
+    let time = match toast.duration {
+        .Forever => return .None
+        .Lasts { time } => time
+        .Usual => if toast.kind is .Loading { return .None } else { t.duration }
+    }
+    .Some(std.num.max(0, time.ns).to_u64())
+}
+
+fn Toasts.is_swiping(t: Toasts, id: str) -> bool {
+    t.swipe is .Some(swipe) && swipe.id == id && swipe.is_across is .Some(_)
+}
+
+priv fn Toasts.has_swipe(t: Toasts) -> bool {
+    t.swipe is .Some(swipe) && swipe.is_across is .Some(_)
+}
+
+fn Toasts.is_paused(t: Toasts) -> bool {
+    !t.holds.is_empty() || (t.is_hovered && t.pause_on_hover) || t.is_focused || (t.is_away && t.pause_on_window_blur) || t.has_swipe()
+}
+
+priv fn Toasts.arrange(mut t: Toasts) {
+    t.turn += 1
+    let room = t.max_visible
+    let index: u64 = 0
+    for i in 0..t.entries.len() {
+        let entry = t.entries[i].clone()
+        let is_shown = !entry.is_closed && index < room
+        if is_shown {
+            t.entries[i] = ToastEntry { is_shown, index, is_leaving: false, is_let_go: false, keeps_open: false, ..entry }
+            index += 1
+        } else if entry.is_shown {
+            let keeps_open = t.is_hovered && t.pointed == toast_part_id(t.name, entry.toast.id)
+            t.entries[i] = ToastEntry { is_shown, is_drawn: false, is_leaving: entry.is_drawn, speech: .Said, keeps_open, turn: entry.turn + 1, ..entry }
+        }
+    }
+    t.entries.retain { entry => !entry.is_closed || entry.is_leaving }
+}
+
+priv fn Toasts.sync<Msg>(mut t: Toasts, mut cmds: ui.Cmds<Msg>, wrap: (move Toasts.Event) -> Msg) needs { Places } {
+    let look = toasts_look(ui.key(t.name))
+    let keeps_open = for entry in t.entries { if entry.keeps_open && entry.is_leaving { break true } } else { false }
+    t.is_hovered = look.is_hovered || (t.is_hovered && (keeps_open || t.has_swipe()))
+    t.pointed = look.pointed
+    t.is_focused = look.is_focused
+    t.is_away = look.is_away
+    t.let_go(mut cmds, wrap)
+    let is_paused = t.is_paused()
+    let has_news = false
+    for i in 0..t.entries.len() {
+        let entry = t.entries[i].clone()
+        let runs = entry.is_shown && !is_paused && !entry.action.pending && !entry.close.pending
+        if entry.left_ns is .Some(left) {
+            if runs && entry.since_ns is .None {
+                entry.since_ns = .Some(look.now_ns)
+                entry.run += 1
+                cmds.after(std.time.Duration { ns: left.to_i64() }, wrap(.Due { id: entry.toast.id.clone(), run: entry.run }))
+            } else if !runs && entry.since_ns is .Some(since) {
+                entry.left_ns = .Some(left - std.num.min(left, look.now_ns - since))
+                entry.since_ns = .None
+                entry.run += 1
+            }
+        }
+        if entry.is_shown {
+            entry.is_drawn = true
+            entry.offset = t.height_before(i)
+        }
+        if entry.is_shown && entry.speech is .New {
+            entry.speech = .Waiting
+            has_news = true
+        }
+        t.entries[i] = entry
+    }
+    if !has_news { return }
+    let since = t.unsaid_since_ns ?? look.now_ns
+    t.unsaid_since_ns = .Some(since)
+    t.speech_turn += 1
+    let limit = since + SPEECH_LIMIT_NS
+    let wait = std.num.min(SPEECH_WAIT_NS, if limit > look.now_ns { limit - look.now_ns } else { 0 })
+    cmds.after(std.time.Duration { ns: wait.to_i64() }, wrap(.Say { turn: t.speech_turn }))
+}
+
+priv fn Toasts.let_go<Msg>(mut t: Toasts, mut cmds: ui.Cmds<Msg>, wrap: (move Toasts.Event) -> Msg) needs { Places } {
+    for i in 0..t.entries.len() {
+        let entry = t.entries[i].clone()
+        if !entry.is_leaving || entry.is_let_go { continue }
+        t.entries[i].is_let_go = true
+        cmds.after(t.exit_time(), wrap(.Gone { id: entry.toast.id.clone(), turn: entry.turn }))
+        if Places.holds_focus(toast_part_id(t.name, entry.toast.id)) { cmds.focus(t.heir_of(i)) }
+    }
+}
+
+priv fn Toasts.exit_time(t: Toasts) -> std.time.Duration {
+    let .Some(token) = t.token else { return std.time.millis(0) }
+    std.time.millis((motion.settling(token.exit, SETTLED) * 1000.0).to_i64())
+}
+
+priv fn Toasts.heir_of(t: Toasts, closing: u64) -> ui.Id needs { Places } {
+    let heir: Option<u64> = .None
+    for i in 0..t.entries.len() {
+        if !t.entries[i].is_shown { continue }
+        heir = .Some(i)
+        if i > closing { break }
+    }
+    let id = if heir is .Some(i) { toast_part_id(t.name, t.entries[i].toast.id) } else { toasts_focus_before(ui.key(t.name)) }
+    if !Places.is_focus_from_keyboard() { Places.move_focus(id) }
+    id
+}
+
+priv fn Toasts.speak(mut t: Toasts) needs { Places } {
+    t.unsaid_since_ns = .None
+    let (polite, assertive): (Vec<str>, Vec<str>) = ([], [])
+    for i in 0..t.entries.len() {
+        if !(t.entries[i].speech is .Waiting) { continue }
+        t.entries[i].speech = .Said
+        let toast = t.entries[i].toast.clone()
+        let text = sentences([toast.title.clone(), toast.description.clone()])
+        if text.is_empty() { continue }
+        let priority = toast.priority ?? (if toast.kind is .Error { .Assertive } else { .Polite })
+        if priority is .Assertive { assertive.push(text) } else { polite.push(text) }
+    }
+    if !assertive.is_empty() { Places.announce(sentences(assertive), .Assertive) }
+    if !polite.is_empty() { Places.announce(sentences(polite), .Polite) }
+}
+
+priv fn sentences(texts: [str]) -> str {
+    let all = ""
+    for text in texts {
+        if text.is_empty() { continue }
+        if !all.is_empty() {
+            let has_stop = for stop in [".", "!", "?", "…", "。", "！", "？"] { if all.ends_with(stop) { break true } } else { false }
+            all.push(if has_stop { " " } else { ". " })
+        }
+        all.push(text)
+    }
+    all
+}
+
+priv fn Toasts.Change.press(mut c: Toasts.Change, id: str, button: ToastButton, source: Source) needs { Places } {
+    let .Some(at) = c.next.at(id) else { return }
+    let toast = c.next.entries[at].toast.clone()
+    let pressed = c.next.entries[at].button(button)
+    if pressed.on(.Pressed { source }) is .None { return }
+    c.next.entries[at].put(button, pressed)
+    c.pressed = .Some(ToastPress { id: id.clone(), button, source })
+    let (waits, closes) = if button is .Action { (toast.action_waits, toast.action_closes) } else { (toast.close_waits, true) }
+    if !waits && closes { c.closed = .Some(ToastClosed { id: id.clone(), reason: if button is .Action { .Action } else { .ClosePress }, source }) }
+}
+
+priv fn Toasts.swipe_ways(t: Toasts, is_rtl: bool) -> Vec<Direction> {
+    let ways: Vec<Direction> = [if t.side is .Top { .Up } else { .Down }]
+    if !(t.align is .Center) { ways.push(if (t.align is .End) != is_rtl { .Right } else { .Left }) }
+    ways
+}
+
+priv fn along(way: Direction, x: f32, y: f32) -> f32 {
+    match way {
+        .Up => -y
+        .Down => y
+        .Left => -x
+        .Right => x
+        .Still => 0.0
+    }
+}
+
+priv fn resisted(distance: f32, forward: Direction, back: Direction, ways: Vec<Direction>) -> f32 {
+    if (distance > 0.0 && ways.contains(forward)) || (distance < 0.0 && ways.contains(back)) { return distance }
+    (if distance < 0.0 { -4.0 } else { 4.0 }) * std.f32.ln(1.0 + std.f32.abs(distance) / 4.0)
+}
+
+priv fn Toasts.Change.follow(mut c: Toasts.Change, id: str, input: ui.InputEvent, is_rtl: bool) {
+    let .Some(at) = c.next.at(id) else { return }
+    let ways = c.next.swipe_ways(is_rtl)
+    match c.next.drag.follow(input) {
+        .Pressed { x, y } => {
+            let swipe = ToastSwipe { id: id.clone(), press_x: x, press_y: y }
+            swipe.speed_x.add(input.time_ns, x)
+            swipe.speed_y.add(input.time_ns, y)
+            c.next.swipe = .Some(swipe)
+        }
+        .Moved(moved) => {
+            let .Some(swipe) = c.next.swipe.clone() else { return }
+            let (dx, dy) = (moved.x - swipe.press_x, moved.y - swipe.press_y)
+            if swipe.is_across is .None {
+                if std.f32.hypot(dx, dy) < SWIPE_SLOP { return }
+                let is_across = std.f32.abs(dx) > std.f32.abs(dy)
+                if is_across && c.next.align is .Center {
+                    c.next.drag.stop()
+                    c.next.swipe = .None
+                    return
+                }
+                swipe.is_across = .Some(is_across)
+                c.next.turn += 1
+            }
+            swipe.speed_x.add(input.time_ns, moved.x)
+            swipe.speed_y.add(input.time_ns, moved.y)
+            let is_across = swipe.is_across == .Some(true)
+            c.next.entries[at].swiped_x = if is_across { resisted(dx, .Right, .Left, ways) } else { 0.0 }
+            c.next.entries[at].swiped_y = if is_across { 0.0 } else { resisted(dy, .Down, .Up, ways) }
+            c.next.swipe = .Some(swipe)
+        }
+        .Ended { canceled, .. } => {
+            let .Some(swipe) = c.next.swipe.clone() else { return }
+            c.next.swipe = .None
+            c.next.turn += 1
+            let .Some(is_across) = swipe.is_across else { return }
+            if canceled { return }
+            let (dx, dy) = (input.rect.x + input.x - swipe.press_x, input.rect.y + input.y - swipe.press_y)
+            for way in ways {
+                let distance = along(way, if is_across { dx } else { 0.0 }, if is_across { 0.0 } else { dy })
+                let speed = along(way, swipe.speed_x.velocity(input.time_ns), swipe.speed_y.velocity(input.time_ns))
+                if distance >= TOAST_SWIPED || (distance > SWIPE_SLOP && speed >= FLICK) {
+                    c.next.entries[at].swiped_to = way
+                    c.closed = .Some(ToastClosed { id: id.clone(), reason: .Swipe, source: .Mouse })
+                    return
+                }
+            }
+        }
+        .Nothing => ()
+    }
+}

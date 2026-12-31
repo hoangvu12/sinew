@@ -1,0 +1,219 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ToastMsg {
+    Toasts(Toasts.Event)
+    Do { word: str, rest: str }
+    Nothing
+}
+
+priv struct ToastPage {
+    toasts: Toasts
+    is_rtl: bool
+    kept: str = ""
+    log: Vec<str> = []
+}
+
+priv const TOAST_GAP: f32 = 10.0
+
+priv fn ToastPage.open(settings: Settings) -> ToastPage {
+    let toasts = Toasts.new("toasts")
+    if settings.text("side") == "top" { toasts.side = .Top }
+    toasts.align = match settings.text("align") {
+        "start" => .Start
+        "center" => .Center
+        _ => .End
+    }
+    if settings.is_given("maxVisible") { toasts.max_visible = number(settings.text("maxVisible")).to_u64() }
+    toasts.expanded = settings.is_on("expanded")
+    if settings.text("shortcut") == "none" { toasts.shortcut = "" }
+    toasts.pause_on_hover = settings.text("pauseOnHover") != "false"
+    toasts.pause_on_window_blur = settings.text("pauseOnWindowBlur") != "false"
+    toasts.token = .Some(motion.Token { enter: motion.Spring { duration: 0.0, bounce: 0.0 }, exit: motion.Spring { duration: 0.2, bounce: 0.0 } })
+    ToastPage { toasts, is_rtl: settings.is_on("rtl") }
+}
+
+priv fn known_toast(name: str) -> Toast {
+    let toast = Toast { id: name.clone() }
+    let brief: ToastDuration = .Lasts { time: std.time.millis(700) }
+    match name {
+        "one" => toast.title = "One"
+        "two" => {
+            toast.title = "Two."
+            toast.description = "More"
+        }
+        "three" => toast.title = "Three"
+        "four" => toast.title = "Four"
+        "quick" => {
+            toast.title = "Quick"
+            toast.duration = brief
+        }
+        "brief" => {
+            toast.title = "Brief"
+            toast.duration = .Lasts { time: std.time.millis(400) }
+        }
+        "now" => {
+            toast.title = "Now"
+            toast.duration = .Lasts { time: std.time.millis(0) }
+        }
+        "undo" => {
+            toast.title = "Gone"
+            toast.action = "Undo"
+        }
+        "copy" => {
+            toast.title = "Link"
+            toast.action = "Copy"
+            toast.action_closes = false
+        }
+        "slow" => {
+            toast.title = "Gone"
+            toast.duration = brief
+            toast.action = "Undo"
+            toast.action_waits = true
+        }
+        "firm" => {
+            toast.title = "Firm"
+            toast.dismissible = false
+        }
+        "broken" => {
+            toast.title = "Broken"
+            toast.kind = .Error
+        }
+        _ => {
+            toast.title = "Saving"
+            toast.kind = .Loading
+        }
+    }
+    toast
+}
+
+impl TestPage<ToastMsg> for ToastPage {
+    fn part(_p: ToastPage, name: str) -> ui.Id {
+        if name == "before" || name == "after" { return placed_id(ui.key(LAYERS).child("page"), name) }
+        let words = name.split("-")
+        let toast = toast_part_id("toasts", words[0])
+        if words.len() == 1 { toast } else { placed_id(toast.child("read").child("content").child("box"), words[1]) }
+    }
+
+    fn step(_p: ToastPage, word: str, rest: str) -> Option<ToastMsg> {
+        match word {
+            "show" | "update" | "dismiss" | "finish" | "keep" => .Some(.Do { word: word.clone(), rest: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn ToastPage.draw(p: ToastPage, mut v: ui.View<ToastMsg>) needs { Places } {
+    layers(mut v, if p.is_rtl { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.stack("page", ui.Box.fill()) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 60.0, 40.0), .Nothing)
+            placed_button(mut v, "after", ui.Rect.new(100.0, 0.0, 60.0, 40.0), .Nothing)
+        }
+        let toasts = Toasts { token: .None, ..p.toasts.clone() }
+        let is_open = p.toasts.is_expanded()
+        let gaps = std.num.max(p.toasts.count(), 1) - 1
+        let height = if is_open { p.toasts.stack_height() + gaps.to_f32() * TOAST_GAP } else { p.toasts.front_height() }
+        toasts.stack(mut v, ui.Size { w: 300.0, h: height }, 20.0, { move e => .Toasts(e) }) { mut v, move item =>
+            let own = if is_open || item.index == 0 { item.height } else { item.front_height }
+            let away = (if is_open { item.offset } else { 0.0 }) + item.depth * TOAST_GAP
+            let y = if p.toasts.side is .Top { away } else { height - own - away }
+            let style = v.style(ui.Style { clip_children: true })
+            p.toasts.toast(mut v, item, ui.Rect.new(item.swipe_x, y + item.swipe_y, 300.0, own), style, ui.Box {}, { move e => .Toasts(e) }) { mut v => p.draw_inside(mut v, item.toast) }
+        }
+    }
+}
+
+priv fn ToastPage.draw_inside(p: ToastPage, mut v: ui.View<ToastMsg>, toast: Toast) needs { Places } {
+    v.stack("box", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+        v.col("text", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets.all(10.0) }) { mut v =>
+            v.spacer("title", .Fill, .Fixed { pt: 20.0 })
+            if !toast.description.is_empty() { v.spacer("description", .Fill, .Fixed { pt: 20.0 }) }
+        }
+        if !toast.action.is_empty() {
+            place(mut v, "action", toast.action, ui.Rect.new(160.0, 10.0, 60.0, 20.0)) { mut v => p.toasts.button(mut v, toast.id, .Action) { move e => .Toasts(e) } }
+        }
+        place(mut v, "close", "", ui.Rect.new(230.0, 10.0, 60.0, 20.0)) { mut v => p.toasts.button(mut v, toast.id, .Close) { move e => .Toasts(e) } }
+    }
+}
+
+priv fn ToastPage.on(mut p: ToastPage, move msg: ToastMsg, mut cmds: ui.Cmds<ToastMsg>) needs { Places } {
+    match move msg {
+        .Toasts(event) => {
+            let change = p.toasts.propose(move event)
+            if change.pressed is .Some(press) && press.button is .Action { p.log.push(if press.id == "copy" { "copy" } else { "undo" }) }
+            if change.closed is .Some(closed) {
+                if closed.id == p.kept { change.closed = .None } else { p.log.push("${closed.id} ${reason_word(closed.reason)}") }
+            }
+            p.toasts.apply(change, mut cmds) { move e => .Toasts(e) }
+        }
+        .Do { word, rest } => p.play(word, rest)
+        .Nothing => ()
+    }
+}
+
+priv fn ToastPage.play(mut p: ToastPage, word: str, rest: str) {
+    let words = rest.split(",")
+    match word {
+        "show" => for name in words { let _ = p.toasts.show(known_toast(name)) }
+        "keep" => p.kept = rest.clone()
+        "finish" => {
+            if rest == "ok" { p.log.push("slow action") }
+            p.toasts.finish("slow", .Action, if rest == "ok" { .None } else { .Some("offline") })
+        }
+        "dismiss" => if rest.is_empty() {
+            for toast in p.toasts.list() { p.log.push("${toast.id} imperative") }
+            p.toasts.dismiss_all()
+        } else {
+            p.log.push("$rest imperative")
+            p.toasts.dismiss(rest)
+        }
+        _ => {
+            let is_there = p.toasts.update(words[0]) { mut toast =>
+                match words[1] {
+                    "title" => toast.title = "New"
+                    "short" => toast.duration = .Lasts { time: std.time.millis(400) }
+                    _ => {
+                        toast.title = "Saved"
+                        toast.kind = .Success
+                    }
+                }
+            }
+            p.log.push("$is_there")
+        }
+    }
+}
+
+priv fn ToastPage.snapshot(mut p: ToastPage, scene: ui.Scene<ToastMsg>, said: str) -> str needs { Places } {
+    let shown: Vec<str> = []
+    let names: Vec<str> = ["before", "after"]
+    for name in ["one", "two", "three", "four", "quick", "brief", "now", "undo", "copy", "slow", "firm", "broken", "busy"] {
+            names.push(name.clone())
+            for button in ["action", "close"] { names.push("$name-$button") }
+        }
+    for entry in p.toasts.entries {
+        let id = entry.toast.id.clone()
+        let .Some(rect) = scene.rect_of(p.part(id)) else { continue }
+        let words: Vec<str> = ["$id ${whole(rect.x)},${whole(rect.y)},${whole(rect.h)}"]
+        let is_paused = !entry.is_leaving && entry.left_ns is .Some(_) && (p.toasts.is_paused() || entry.action.pending)
+        for (word, is_so) in [("front", entry.index == 0), ("paused", is_paused), ("swiping", p.toasts.is_swiping(id)), ("leaving", entry.is_leaving), ("pending", p.toasts.is_pending(id, .Action))] { if is_so { words.push(word.clone()) } }
+        shown.push(std.text.join(words, " "))
+    }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${joined(shown, "; ")} | ${if p.toasts.is_expanded() { "expanded" } else { "-" }} | ${name_among(p, scene, names)} | $said | $events"
+}
+
+test "toasts come, wait and go like UI SDK's" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("toast")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ToastPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(w.scene, said)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
