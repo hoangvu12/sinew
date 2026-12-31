@@ -4,7 +4,7 @@
 
 A dropdown is a popup, arrow keys that move through a list, typing to jump to an item, and a selection. Sinew has each of those as its own piece, and also put together as a finished control.
 
-**Status: early.** Most of UI SDK works: popups and dialogs, lists, trees, tabs, fields, sliders, calendars, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
+**Status: early.** Most of UI SDK works: popups and dialogs, menus, lists, trees, tabs, fields, sliders, calendars, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
 
 ## Try it
 
@@ -21,6 +21,7 @@ blood build
 | [popups](examples/popups/popups.blood) | Popovers, tooltips, dialogs, and one inside another |
 | [ground](examples/ground/ground.blood) | Buttons, switches, a form, saved settings and undo |
 | [focus](examples/focus/focus.blood) | Tabs, steps, shortcuts, and a sheet of cells |
+| [menus](examples/menus/menus.blood) | A site menu, a menu bar, and right-click menus on files |
 | [lists](examples/lists/lists.blood) | Searching a list, files and folders, a log, a timeline |
 | [values](examples/values/values.blood) | Fields for text, passwords, numbers, dates and mentions |
 | [dates](examples/dates/dates.blood) | Calendars for one day and for a stay |

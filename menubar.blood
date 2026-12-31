@@ -1,0 +1,308 @@
+namespace sinew
+
+/// One menu of a [[Menubar]]. `value` tells it from the others, and typing on the bar searches
+/// `label`. The values of all their items differ too.
+@derive(Eq, Show)
+pub struct BarMenu {
+    pub value: str
+    pub label: str
+    /// Keys still reach its trigger, but it doesn't open.
+    pub disabled: bool = false
+    pub items: Vec<MenuItem> = []
+}
+
+/// What happened on a menu bar's parts. Hand it to [[Menubar.on]] or [[Menubar.propose]].
+@derive(Eq)
+pub enum Menubar.Event {
+    Menu(Menu.Event)
+    Trigger { value: str, input: ui.InputEvent, is_right_to_left: bool }
+    /// Assistive technology pressed the trigger.
+    Activated { value: str }
+    Rested { turn: u64 }
+}
+
+/// What a menu bar wants to change.
+@derive(Eq)
+pub struct Menubar.Change {
+    /// What changes in its menu. With a `payload` while a menu is open, that one closes and the menu
+    /// with this value opens in its place.
+    pub menu: Menu.Change
+    priv next: Menubar
+    priv focus: Option<str> = .None
+    priv remembers: Option<str> = .None
+    priv rests: bool = false
+}
+
+/// A row of menus like File, Edit and View: one Tab stop, arrow keys from menu to menu, and while
+/// one is open the pointer opens the others. The app keeps the menus and hands the same ones to
+/// every call. They share one [[Menu]], whose payload is the value of the open one: draw its
+/// lists of [[Menubar.open_items]] with [[Menu.content]] and [[Menu.item]].
+@derive(Eq)
+pub struct Menubar {
+    pub menu: Menu
+    pub roving: RovingFocus
+    /// Keeps every menu closed. Keys still move between the triggers.
+    pub disabled: bool = false
+    priv typeahead: Typeahead = Typeahead {}
+    priv over: Option<str> = .None
+    priv aim: Option<Aim> = .None
+    priv aim_turn: u64 = 0
+    priv is_from_hover: bool = false
+    priv is_held: bool = false
+}
+
+/// A closed menu bar. `name` tells it from the window's other popups and groups. The menus of a
+/// vertical one open beside it.
+pub fn Menubar.new(name: str, orientation: Orientation = .Horizontal) -> Menubar {
+    let menu = Menu.new(name)
+    if orientation is .Vertical { menu.popup.position.side = .End }
+    Menubar { menu, roving: RovingFocus { name: name.clone(), orientation, wrap: true } }
+}
+
+/// The value of the open menu.
+pub fn Menubar.open_menu(b: Menubar) -> Option<str> {
+    if b.menu.is_open() { .Some(b.menu.popup.payload.clone()) } else { .None }
+}
+
+/// The items of the open menu, for [[Menu.lists]].
+pub fn Menubar.open_items(b: Menubar, menus: [BarMenu]) -> Vec<MenuItem> {
+    bar_items(menus, b.menu.popup.payload)
+}
+
+/// What `event` would change, without changing it.
+pub fn Menubar.propose(b: Menubar, move event: Menubar.Event, menus: [BarMenu]) -> Menubar.Change needs { Places } {
+    let change = Menubar.Change { menu: menu_unchanged(b.menu), next: b.clone() }
+    match move event {
+        .Menu(happened) => change.on_menu(b, move happened, menus)
+        .Trigger { value, input, is_right_to_left } => change.on_trigger(b, value, input, is_right_to_left, menus)
+        .Activated { value } => change.press(value, .First, .Virtual, menus)
+        .Rested { turn } => if turn == b.aim_turn && b.aim is .Some(_) && b.over is .Some(value) {
+            change.next.aim = .None
+            change.hover(value, menus)
+        }
+    }
+    change
+}
+
+/// Carries out what [[Menubar.propose]] returned.
+pub fn Menubar.apply<Msg>(mut b: Menubar, move change: Menubar.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Menubar.Event) -> Msg) needs { Places } {
+    let (focus, remembers, rests) = (change.focus.clone(), change.remembers.clone(), change.rests)
+    let menu = change.menu
+    b = change.next
+    b.menu.apply(menu, mut cmds) { move event => wrap(.Menu(move event)) }
+    if remembers is .Some(value) && b.open_menu() == .Some(value.clone()) {
+        for member in Places.members(ui.key(b.roving.name)) { if member.key == value { Places.note_focus(.Some(member.clone())) } }
+    }
+    if focus is .Some(value) && !b.menu.is_open() { b.roving.focus(value, mut cmds) }
+    if rests { cmds.after(std.time.millis(AIM_REST_MS), wrap(.Rested { turn: b.aim_turn })) }
+}
+
+/// [[Menubar.propose]] and [[Menubar.apply]] in one, for an app that refuses nothing.
+pub fn Menubar.on<Msg>(mut b: Menubar, move event: Menubar.Event, menus: [BarMenu], mut cmds: ui.Cmds<Msg>, wrap: (move Menubar.Event) -> Msg) -> Menubar.Change needs { Places } {
+    let change = b.propose(move event, menus)
+    b.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Moves focus to the trigger that Tab goes to, for a key like F10.
+pub fn Menubar.focus<Msg>(b: Menubar, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    b.roving.focus_stop(mut cmds)
+}
+
+/// Makes the part drawn last the trigger of `menu`.
+pub fn Menubar.trigger<Msg>(b: Menubar, mut v: ui.View<Msg>, menu: BarMenu, wrap: (move Menubar.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    watch(id)
+    b.roving.join(mut v, RovingItem { key: menu.value.clone() })
+    Places.draw_part(PopupPart { id, popup: popup_content_id(b.menu.popup), role: .Trigger })
+    let is_open = b.open_menu() == .Some(menu.value.clone())
+    describe_opener(mut v, is_open, popup_content_id(b.menu.popup))
+    v.on_click(wrap(.Activated { value: menu.value.clone() }))
+    let is_right_to_left = v.rtl()
+    let is_live = b.menu.is_open() || b.is_held
+    let is_over = b.over == .Some(menu.value.clone())
+    let is_held = b.is_held
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Key { key: .Tab, .. } => return leave_group(input)
+            .Key { key: .Escape, .. } => is_held
+            .Key { .. } | .Text { .. } => !has_command_key(input.mods)
+            .Down { button: .Left, .. } | .Up { .. } | .Cancel => true
+            .Move => is_live || !is_over
+            .Leave => is_live || is_over
+            .Blur => is_held
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Trigger { value: menu.value.clone(), input, is_right_to_left })) } else { .Pass }
+    }
+}
+
+/// Hears the shortcuts of the items of every menu. Call it in the window's outermost part.
+pub fn Menubar.listen<Msg>(b: Menubar, mut v: ui.View<Msg>, menus: [BarMenu], wrap: (move Menubar.Event) -> Msg) {
+    b.menu.listen(mut v, all_items(menus)) { move event => wrap(.Menu(move event)) }
+}
+
+priv fn bar_items(menus: [BarMenu], value: str) -> Vec<MenuItem> {
+    for menu in menus { if menu.value == value { return menu.items.clone() } }
+    []
+}
+
+priv fn all_items(menus: [BarMenu]) -> Vec<MenuItem> {
+    let items: Vec<MenuItem> = []
+    for menu in menus { if !menu.disabled { items.append_move(menu.items.clone()) } }
+    items
+}
+
+priv fn index_of_menu(menus: [BarMenu], value: str) -> Option<u64> {
+    for at in 0..menus.len() { if menus[at].value == value { return .Some(at) } }
+    .None
+}
+
+priv fn Menubar.trigger_id(b: Menubar, value: str) -> ui.Id needs { Places } {
+    for member in Places.members(ui.key(b.roving.name)) { if member.key == value { return member.id } }
+    ui.Id.none()
+}
+
+priv fn Menubar.trigger_at(b: Menubar, menus: [BarMenu], x: f32, y: f32) -> Option<str> needs { Places } {
+    for menu in menus { if Places.of(b.trigger_id(menu.value)) is .Some(rect) && rect.contains(x, y) { return .Some(menu.value.clone()) } }
+    .None
+}
+
+priv fn bar_arrow(key: ui.KeyIn, is_right_to_left: bool) -> i64 {
+    match key {
+        .Right => if is_right_to_left { -1 } else { 1 }
+        .Left => if is_right_to_left { 1 } else { -1 }
+        _ => 0
+    }
+}
+
+priv fn Menubar.Change.on_menu(mut c: Menubar.Change, b: Menubar, move event: Menu.Event, menus: [BarMenu]) needs { Places } {
+    let is_shortcut = event is .Shortcut(_)
+    let heard: Option<(ui.InputEvent, bool)> = match event {
+        .Item { input, is_right_to_left, .. } => .Some((input.clone(), is_right_to_left))
+        .Popup { event: .Content { input }, is_right_to_left, .. } => .Some((input.clone(), is_right_to_left))
+        _ => .None
+    }
+    c.menu = b.menu.propose(move event, if is_shortcut { all_items(menus) } else { bar_items(menus, b.menu.popup.payload) })
+    let .Some((input, is_right_to_left)) = heard else { return }
+    match input.kind {
+        .Move | .Leave => c.point(input.rect.x + input.x, input.rect.y + input.y, menus)
+        .Key { key, .. } => {
+            let by = bar_arrow(key, is_right_to_left)
+            if by != 0 && c.menu.submenus.is_empty() && c.menu.focus is .None { c.move_from_menu(by, menus) }
+        }
+        _ => ()
+    }
+}
+
+priv fn Menubar.Change.move_from_menu(mut c: Menubar.Change, by: i64, menus: [BarMenu]) needs { Places } {
+    if c.next.roving.orientation is .Vertical {
+        if by < 0 { menu_close(mut c.menu, .EscapeKey, .Keyboard) }
+        return
+    }
+    let .Some(at) = index_of_menu(menus, c.next.menu.popup.payload) else { return }
+    c.go_to(at, moved_index(at, .By(by), menus.len, c.next.roving.wrap), true, menus)
+}
+
+priv fn Menubar.Change.go_to(mut c: Menubar.Change, from: u64, to: u64, opens: bool, menus: [BarMenu]) needs { Places } {
+    if to == from { return }
+    if opens && !c.is_disabled(menus[to]) { c.open(menus[to], .First, .TriggerPress, .Keyboard) } else { c.focus_trigger(menus[to].value, .Keyboard) }
+}
+
+priv fn Menubar.Change.focus_trigger(mut c: Menubar.Change, value: str, source: Source) {
+    if c.next.menu.is_open() { menu_close(mut c.menu, .SubmenuSwitch, source) }
+    c.focus = .Some(value.clone())
+}
+
+priv fn Menubar.Change.is_disabled(c: Menubar.Change, menu: BarMenu) -> bool {
+    c.next.disabled || menu.disabled
+}
+
+priv fn Menubar.Change.open(mut c: Menubar.Change, menu: BarMenu, focus: MenuFocus, reason: Reason, source: Source) needs { Places } {
+    menu_take_over(mut c.menu, c.next.trigger_id(menu.value), menu.value, menu.items, focus, reason, source)
+    c.remembers = .Some(menu.value.clone())
+    c.next.aim = .None
+    c.next.is_held = false
+    c.next.is_from_hover = reason is .TriggerHover
+}
+
+priv fn Menubar.Change.press(mut c: Menubar.Change, value: str, focus: MenuFocus, source: Source, menus: [BarMenu]) needs { Places } {
+    let .Some(at) = index_of_menu(menus, value) else { return }
+    if c.is_disabled(menus[at]) { return }
+    if c.next.open_menu() != .Some(value.clone()) { c.open(menus[at], focus, .TriggerPress, source) } else { menu_close(mut c.menu, .TriggerPress, source) }
+}
+
+priv fn Menubar.Change.on_trigger(mut c: Menubar.Change, b: Menubar, value: str, input: ui.InputEvent, is_right_to_left: bool, menus: [BarMenu]) needs { Places } {
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    match input.kind {
+        .Down { .. } => {
+            c.next.over = .Some(value.clone())
+            if b.is_from_hover && b.open_menu() == .Some(value.clone()) {
+                c.next.is_from_hover = false
+                menu_refocus(mut c.menu)
+                return
+            }
+            c.press(value, .Menu, .Mouse, menus)
+            if c.menu.open == .Some(true) { c.menu.next.press = .Some(HeldPress { x, y, since_ns: input.time_ns }) }
+        }
+        .Move | .Up { .. } | .Cancel => {
+            c.menu = b.menu.propose(.Popup { list: "", event: .Trigger { id: b.trigger_id(value), input: input.clone() } }, bar_items(menus, b.menu.popup.payload))
+            if input.kind is .Move { c.point(x, y, menus) }
+        }
+        .Leave => c.point(x, y, menus)
+        .Blur | .Key { key: .Escape, .. } => c.next.is_held = false
+        .Key { key, .. } => c.on_key(value, key, input.mods, is_right_to_left, menus)
+        .Text { text } => {
+            let at = index_of_menu(menus, value)
+            let labels = [menu.label.clone() for menu in menus]
+            let found = c.next.typeahead.search(text, labels, at, input.time_ns)
+            if at is .Some(from) && found is .Some(to) { c.go_to(from, to, b.open_menu() == .Some(value.clone()), menus) }
+        }
+        _ => ()
+    }
+}
+
+priv fn Menubar.Change.on_key(mut c: Menubar.Change, value: str, key: ui.KeyIn, mods: ui.Mods, is_right_to_left: bool, menus: [BarMenu]) needs { Places } {
+    let .Some(at) = index_of_menu(menus, value) else { return }
+    let is_vertical = c.next.roving.orientation is .Vertical
+    if !mods.shift && roving_step(key, mods, c.next.roving.orientation, is_right_to_left) is .Some(step) {
+        c.go_to(at, moved_index(at, step, menus.len, c.next.roving.wrap), c.next.open_menu() == .Some(value.clone()), menus)
+    } else if key is .Enter | .Space {
+        c.press(value, .First, .Keyboard, menus)
+    } else if !c.is_disabled(menus[at]) && (if is_vertical { bar_arrow(key, is_right_to_left) > 0 } else { key is .Down | .Up }) {
+        c.open(menus[at], if key is .Up { .Last } else { .First }, .TriggerPress, .Keyboard)
+    }
+}
+
+priv fn Menubar.Change.point(mut c: Menubar.Change, x: f32, y: f32, menus: [BarMenu]) needs { Places } {
+    let before = c.next.over.clone()
+    c.next.over = c.next.trigger_at(menus, x, y)
+    let has_moved_on = c.next.over != before
+    let open = c.next.open_menu()
+    if has_moved_on && open is .Some(value) && before == .Some(value.clone()) { c.next.aim = .Some(Aim { list: value.clone(), apex: (x, y), last: (x, y) }) }
+    let popup = Places.of(popup_content_id(c.next.menu.popup))
+    if open is .Some(_) && popup is .Some(rect) && rect.contains(x, y) { return }
+    let .Some(value) = c.next.over.clone() else { return }
+    if !has_moved_on && c.next.aim is .None { return }
+    if c.next.aim.clone() is .Some(aim) && popup is .Some(rect) && goes_on(aim, (x, y), rect, c.next.roving.orientation is .Vertical) {
+        c.next.aim = .Some(Aim { last: (x, y), ..aim })
+        c.next.aim_turn += 1
+        c.rests = true
+        return
+    }
+    c.next.aim = .None
+    c.hover(value, menus)
+}
+
+priv fn Menubar.Change.hover(mut c: Menubar.Change, value: str, menus: [BarMenu]) needs { Places } {
+    let open = c.next.open_menu()
+    let is_live = open is .Some(_) || c.next.is_held
+    let .Some(at) = index_of_menu(menus, value) else { return }
+    if !is_live || open == .Some(value.clone()) { return }
+    if c.is_disabled(menus[at]) {
+        c.focus_trigger(value, .Mouse)
+        c.next.is_held = true
+    } else {
+        c.open(menus[at], .Menu, .TriggerHover, .Mouse)
+    }
+}

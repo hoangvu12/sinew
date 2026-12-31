@@ -1,0 +1,545 @@
+case each key opens it at one end, and closing gives focus back
+do 891 key Tab
+is - | - | - | before | bold+date | - | one | - | -
+do 1026 key Tab
+is - | - | - | trigger | bold+date | - | one | - | -
+do 1113 key Enter
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open trigger-press
+do 1201 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 1263 key Space
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open trigger-press
+do 1309 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 1356 key ArrowDown
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open trigger-press
+do 1406 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 1455 key ArrowUp
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | open trigger-press
+do 1505 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 1554 key Control+m
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open shortcut
+do 1604 key Control+m
+is - | - | - | trigger | bold+date | - | one | - | close shortcut
+case arrows go through every item and around
+do 943 key Tab
+is - | - | - | before | bold+date | - | one | - | -
+do 1102 key Tab
+is - | - | - | trigger | bold+date | - | one | - | -
+do 1186 key Enter
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open trigger-press
+do 1258 key ArrowUp
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1307 key ArrowDown
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1354 key ArrowDown
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1403 key ArrowDown
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | -
+do 1454 key ArrowDown
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 1502 key Enter
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 1552 key End
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1601 key Home
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1652 key PageDown
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1701 key PageUp
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1751 key ArrowUp
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+case arrows stop at the ends
+set loop false
+do 943 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1160 key ArrowUp
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1221 key ArrowDown
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1270 key ArrowUp
+is 200,88,140,281 save | - | File 0 | save | bold+date | - | one | - | -
+do 1321 key ArrowUp
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | -
+case submenus with the keyboard
+do 802 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1056 key ArrowDown
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1122 key ArrowRight
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1167 key ArrowDown
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1217 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | recent open trigger-press
+do 1266 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | -
+do 1314 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | -
+do 1365 key ArrowDown
+is 200,88,140,281 recent | 336,112,140,80 more | File 0 | more | bold+date | - | one | - | -
+do 1415 key ArrowLeft
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+do 1465 key Enter
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | recent open trigger-press
+do 1514 key Escape
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+do 1565 key ArrowLeft
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1614 key ArrowDown
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | -
+do 1664 key ArrowLeft
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | -
+do 1716 key Space
+is 200,88,140,281 share | 336,136,140,32 mail | File 0 | mail | bold+date | - | one | - | share open trigger-press
+do 1764 key Escape
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | share close escape-key
+do 1814 key Enter
+is 200,88,140,281 share | 336,136,140,32 mail | File 0 | mail | bold+date | - | one | - | share open trigger-press
+do 1864 key Enter
+is - | - | - | trigger | bold+date | - | one | - | act mail keyboard; share close parent-close; close item-press
+case submenus with the pointer
+do 799 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1055 move new
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1197 move recent
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1314 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 1498 move more
+is 200,88,140,281 recent | 336,112,140,80 more | File 0 | more | bold+date | - | one | - | -
+do 1613 wait 150
+is 200,88,140,281 recent | 336,112,140,80 more > 472,136,140,56 - | File 0 | more | bold+date | - | one | - | more open trigger-hover
+do 1796 move deep
+is 200,88,140,281 recent | 336,112,140,80 more > 472,136,140,56 deep | File 0 | deep | bold+date | - | one | - | -
+do 1912 move recent
+is 200,88,140,281 recent | 336,112,140,80 more > 472,136,140,56 - | File 0 | recent | bold+date | - | one | - | -
+do 2029 wait 150
+is 200,88,140,281 recent | 336,112,140,80 more > 472,136,140,56 - | File 0 | recent | bold+date | - | one | - | -
+do 2212 move share
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | more close parent-close; recent close submenu-switch
+do 2329 wait 150
+is 200,88,140,281 share | 336,136,140,32 - | File 0 | share | bold+date | - | one | - | share open trigger-hover
+do 2512 move mail
+is 200,88,140,281 share | 336,136,140,32 mail | File 0 | mail | bold+date | - | one | - | -
+do 2629 move 600,300
+is 200,88,140,281 share | 336,136,140,32 - | File 0 | shares | bold+date | - | one | - | -
+do 2746 wait 200
+is 200,88,140,281 share | 336,136,140,32 - | File 0 | shares | bold+date | - | one | - | -
+do 2979 key ArrowLeft
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | share close escape-key
+do 3029 move new
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 3146 move 100,300
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | -
+case the pointer rests on the way to a submenu, or turns around
+do 854 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1070 move 240,130
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1180 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 1362 move 300,150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | -
+do 1477 wait 30
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | recent close submenu-switch
+do 1529 wait 150
+is 200,88,140,281 share | 336,136,140,32 - | File 0 | share | bold+date | - | one | - | share open trigger-hover
+do 1727 move 240,130
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | share close submenu-switch
+do 1844 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 2027 move 300,150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | -
+do 2143 move 250,152
+is 200,88,140,281 share | - | File 0 | share | bold+date | - | one | - | recent close submenu-switch
+case a hovered submenu takes keys from its item
+do 849 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1065 move recent
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1213 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 1395 type b
+is 200,88,140,281 recent | 336,112,140,80 beta | File 0 | beta | bold+date | - | one | - | -
+do 1442 key ArrowLeft
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+do 1494 move 215,117
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1608 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 1791 key Escape
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+do 1841 wait 150
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 2025 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | recent open trigger-press
+do 2074 key ArrowLeft
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+do 2124 move 220,119
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 2241 wait 150
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 2424 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | -
+case pressing a submenu's item
+do 951 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1144 press recent
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-press
+do 1211 press recent
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | -
+do 1274 press more
+is 200,88,140,281 recent | 336,112,140,80 more > 472,136,140,56 - | File 0 | more | bold+date | - | one | - | more open trigger-press
+do 1323 press deeper
+is - | - | - | trigger | bold+date | - | one | - | act deeper mouse; more close parent-close; recent close parent-close; close item-press
+case a disabled submenu
+set subDisabled true
+do 1016 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1140 move recent
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1255 wait 150
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1437 press recent
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1489 key ArrowRight
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1536 key Enter
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+case choosing
+do 787 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1043 press delete
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 1122 press zoom
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | act zoom mouse
+do 1173 key Enter
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | act zoom keyboard
+do 1223 press new
+is - | - | - | trigger | bold+date | - | one | - | act new mouse; close item-press
+do 1286 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1336 key End
+is 200,88,140,281 ask | - | File 0 | ask | bold+date | - | one | - | -
+do 1389 key Space
+is - | - | - | yes | bold+date | - | one | - | act ask keyboard; close item-press
+do 1435 key Escape
+is - | - | - | trigger | bold+date | - | one | - | -
+case checks and choices
+do 840 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1056 press bold
+is 200,88,140,281 bold | - | File 0 | bold | date | - | one | - | check bold false item-press mouse
+do 1153 key Enter
+is 200,88,140,281 bold | - | File 0 | bold | bold+date | - | one | - | check bold true item-press keyboard
+do 1205 press date
+is 200,88,140,281 date | - | File 0 | date | bold+date | - | one | - | -
+do 1270 press wrap
+is - | - | - | trigger | bold+date+wrap | - | one | - | check wrap true item-press mouse; close item-press
+do 1333 key Enter
+is 200,88,140,281 new | - | File 0 | new | bold+date+wrap | - | one | - | open trigger-press
+do 1385 key End
+is 200,88,140,281 ask | - | File 0 | ask | bold+date+wrap | - | one | - | -
+do 1432 press name
+is - | - | - | trigger | bold+name+wrap | - | one | - | pick name item-press mouse; close item-press
+do 1482 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+name+wrap | - | one | - | open trigger-press
+do 1533 press date
+is 200,88,140,281 date | - | File 0 | date | bold+date+wrap | - | one | - | pick date item-press mouse
+case a refused check
+set refuse bold
+do 841 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1095 press bold
+is 200,88,140,281 bold | - | File 0 | bold | bold+date | - | one | - | check bold false item-press mouse
+case typing
+do 903 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1100 type d
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 1169 type d
+is 200,88,140,281 date | - | File 0 | date | bold+date | - | one | - | -
+do 1216 wait 600
+is 200,88,140,281 date | - | File 0 | date | bold+date | - | one | - | -
+do 1845 type s
+is 200,88,140,281 save | - | File 0 | save | bold+date | - | one | - | -
+do 1897 type a
+is 200,88,140,281 save | - | File 0 | save | bold+date | - | one | - | -
+do 1944 wait 600
+is 200,88,140,281 save | - | File 0 | save | bold+date | - | one | - | -
+do 2578 type n
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 2629 type a
+is 200,88,140,281 name | - | File 0 | name | bold+date | - | one | - | -
+do 2678 wait 600
+is 200,88,140,281 name | - | File 0 | name | bold+date | - | one | - | -
+do 3312 type z
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | -
+do 3362 type x
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | -
+do 3412 key Space
+is 200,88,140,281 zoom | - | File 0 | zoom | bold+date | - | one | - | act zoom keyboard
+case press, drag and release
+do 834 move trigger
+is - | - | - | - | bold+date | - | one | - | -
+do 1077 down
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1146 move new
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1261 wait 250
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1543 up
+is - | - | - | trigger | bold+date | - | one | - | act new mouse; close item-press
+do 1593 move trigger
+is - | - | - | trigger | bold+date | - | one | - | -
+do 1709 down
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1759 move recent
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1875 wait 250
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-hover
+do 2159 move beta
+is 200,88,140,281 recent | 336,112,140,80 beta | File 0 | beta | bold+date | - | one | - | -
+do 2276 up
+is - | - | - | trigger | bold+date | - | one | - | act beta mouse; recent close parent-close; close item-press
+do 2326 move trigger
+is - | - | - | trigger | bold+date | - | one | - | -
+do 2442 down
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 2492 move delete
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 2609 wait 250
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 2893 up
+is 200,88,140,281 delete | - | File 0 | delete | bold+date | - | one | - | -
+do 2943 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 2992 move trigger
+is - | - | - | trigger | bold+date | - | one | - | -
+do 3109 down
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 3159 move 600,300
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | -
+do 3275 wait 250
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | -
+do 3559 up
+is - | - | - | - | bold+date | - | one | - | close trigger-release
+do 3609 move trigger
+is - | - | - | - | bold+date | - | one | - | -
+do 3727 down
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 3776 move new
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 3893 up
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+case pressing the trigger and beside it
+do 831 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1037 press trigger
+is - | - | - | trigger | bold+date | - | one | - | close trigger-press
+do 1128 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1196 press other
+is 400,88,140,281 - | - | Edit 0 | other | bold+date | - | two | - | -
+do 1260 press other
+is - | - | - | other | bold+date | - | two | - | close trigger-press
+do 1307 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1358 press recent
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-press
+do 1407 press 600,300
+is - | - | - | trigger | bold+date | - | one | - | recent close outside-press; close outside-press
+case the page beside it stays usable
+set modal false
+do 950 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1107 press recent
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-press
+do 1172 press after
+is - | - | - | after | bold+date | - | one | - | recent close outside-press; close outside-press
+do 1220 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1270 press 600,300
+is - | - | - | trigger | bold+date | - | one | - | close outside-press
+do 1320 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1370 press other
+is 400,88,140,281 - | - | Edit 0 | other | bold+date | - | two | - | -
+case modal
+set modal true
+do 824 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1043 key Tab
+is - | - | - | other | bold+date | - | one | - | close focus-out
+do 1119 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1187 press after
+is - | - | - | trigger | bold+date | - | one | - | close outside-press
+case tab goes on from the trigger
+do 747 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1017 key Tab
+is - | - | - | other | bold+date | - | one | - | close focus-out
+do 1088 key Shift+Tab
+is - | - | - | trigger | bold+date | - | one | - | -
+do 1134 key Enter
+is 200,88,140,281 new | - | File 0 | new | bold+date | - | one | - | open trigger-press
+do 1185 key ArrowDown
+is 200,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1232 key ArrowRight
+is 200,88,140,281 recent | 336,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | recent open trigger-press
+do 1282 key Tab
+is - | - | - | other | bold+date | - | one | - | recent close parent-close; close focus-out
+case it may not be dismissed
+set dismissible false
+do 943 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1115 key Escape
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | refused escape-key
+do 1163 press 600,300
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | refused outside-press
+do 1213 press new
+is - | - | - | trigger | bold+date | - | one | - | act new mouse; close item-press
+case a disabled trigger
+set disabled true
+do 880 key Tab
+is - | - | - | before | bold+date | - | one | - | -
+do 976 key Tab
+is - | - | - | inside | bold+date | - | one | - | -
+do 1060 press trigger
+is - | - | - | - | bold+date | - | one | - | -
+do 1148 press other
+is - | - | - | - | bold+date | - | one | - | -
+case at the pointer
+do 895 press after
+is - | - | - | after | bold+date | - | one | - | -
+do 1012 context 100,250
+is 100,8,140,238 - | - | - 0 | menu | bold+date | - | area | - | open trigger-press
+do 1076 move new
+is 100,8,140,238 new | - | - 0 | new | bold+date | - | area | - | -
+do 1188 context 60,350
+is 60,65,140,281 - | - | - 0 | menu | bold+date | - | area | - | -
+do 1239 press 100,390
+is - | - | - | after | bold+date | - | area | - | close outside-press
+do 1288 context 100,250
+is 100,8,140,238 - | - | - 0 | menu | bold+date | - | area | - | open trigger-press
+do 1338 context 600,300
+is - | - | - | after | bold+date | - | area | - | close outside-press
+do 1388 context 100,250
+is 100,8,140,238 - | - | - 0 | menu | bold+date | - | area | - | open trigger-press
+do 1437 press new
+is - | - | - | after | bold+date | - | area | - | act new mouse; close item-press
+case at the focused part from the keyboard
+do 744 press inside
+is - | - | - | inside | bold+date | - | one | - | -
+do 936 key Shift+F10
+is 30,238,140,234 new | - | - 0 | new | bold+date | - | area | - | open trigger-press
+do 1024 key ArrowDown
+is 30,238,140,234 recent | - | - 0 | recent | bold+date | - | area | - | -
+do 1072 key Escape
+is - | - | - | inside | bold+date | - | area | - | close escape-key
+case shortcuts of items
+do 743 press before
+is - | - | - | before | bold+date | - | one | - | -
+do 942 key Control+n
+is - | - | - | before | bold+date | - | one | - | act new keyboard
+do 996 key Control+b
+is - | - | - | before | bold+date | - | one | - | act beta keyboard
+do 1036 key Control+d
+is - | - | - | before | bold+date | - | one | - | -
+do 1085 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1152 key Control+n
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | act new keyboard
+case work that goes on
+do 912 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1036 press save
+is 200,88,140,281 save | - | File 0 | save | bold+date | save | one | - | act save mouse
+do 1103 key Enter
+is 200,88,140,281 save | - | File 0 | save | bold+date | save | one | - | -
+do 1151 wait 1100
+is 200,88,140,281 save | - | File 0 | save | bold+date | save | one | Loading | -
+do 2281 fail
+is 200,88,140,281 save | - | File 0 | save | bold+date | - | one | - | -
+do 2332 key Enter
+is 200,88,140,281 save | - | File 0 | save | bold+date | save | one | - | act save keyboard
+do 2381 finish
+is - | - | - | trigger | bold+date | - | one | - | close item-press
+do 2432 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 2481 press save
+is 200,88,140,281 save | - | File 0 | save | bold+date | save | one | - | act save mouse
+do 2531 key Escape
+is - | - | - | trigger | bold+date | - | one | - | close escape-key
+do 2581 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 2631 finish
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | -
+case right to left
+set rtl true
+do 892 press trigger
+is 160,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1033 key ArrowDown
+is 160,88,140,281 new | - | File 0 | new | bold+date | - | one | - | -
+do 1081 key ArrowDown
+is 160,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | -
+do 1130 key ArrowLeft
+is 160,88,140,281 recent | 24,112,140,80 alpha | File 0 | alpha | bold+date | - | one | - | recent open trigger-press
+do 1181 key ArrowRight
+is 160,88,140,281 recent | - | File 0 | recent | bold+date | - | one | - | recent close escape-key
+case longer than the window
+set long true
+do 886 press trigger
+is 200,88,140,384 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1032 key ArrowUp
+is 200,88,140,384 row39 | - | File 580 | row39 | bold+date | - | one | - | -
+do 1080 key Home
+is 200,88,140,384 row0 | - | File 4 | row0 | bold+date | - | one | - | -
+do 1131 type l
+is 200,88,140,384 row7 | - | File 4 | row7 | bold+date | - | one | - | -
+do 1183 type l
+is 200,88,140,384 row14 | - | File 4 | row14 | bold+date | - | one | - | -
+do 1229 move 220,200
+is 200,88,140,384 row4 | - | File 4 | row4 | bold+date | - | one | - | -
+do 1345 wheel 100
+is 200,88,140,384 row4 | - | File 104 | row4 | bold+date | - | one | - | -
+do 1894 move 220,95
+is 200,88,140,384 row4 | - | File 104 | row4 | bold+date | - | one | - | -
+do 2011 key ArrowDown
+is 200,88,140,384 row5 | - | File 104 | row5 | bold+date | - | one | - | -
+do 2061 wait 600
+is 200,88,140,384 row5 | - | File 104 | row5 | bold+date | - | one | - | -
+do 2695 type row 2
+is 200,88,140,384 row20 | - | File 124 | row20 | bold+date | - | one | - | -
+case another window comes to the front
+do 799 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 988 press recent
+is 200,88,140,281 recent | 336,112,140,80 - | File 0 | recent | bold+date | - | one | - | recent open trigger-press
+do 1061 window inactive
+is - | - | - | - | bold+date | - | one | - | recent close parent-close; close window-blur
+do 1112 window active
+is - | - | - | - | bold+date | - | one | - | -
+case the trigger goes away
+do 853 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1009 gone trigger
+is - | - | - | other | bold+date | - | one | - | close imperative
+case outlines from the keyboard only
+set ring true
+do 899 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1040 press new
+is - | - | - | trigger | bold+date | - | one | - | act new mouse; close item-press
+do 1108 press trigger
+is 200,88,140,281 - | - | File 0 | menu | bold+date | - | one | - | open trigger-press
+do 1172 key ArrowDown
+is 200,88,140,281 new | - | File 0 | new ring | bold+date | - | one | - | -
+do 1221 key Escape
+is - | - | - | trigger ring | bold+date | - | one | - | close escape-key

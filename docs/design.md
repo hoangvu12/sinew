@@ -230,6 +230,16 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | An agent picks in a tree that has only checkboxes | It can | It can't | A person can't either |
 | An agent opens or checks one of two items with the same label | Not compared | Refused, with the values to choose from | It would be a guess |
 | Your app draws its own words when a search finds nothing | Those are read out | "No results" is read out too, unless `Select.tells_results` is off | Sinew doesn't know what you draw |
+| A right-click menu closes | Focus goes to the next part after the area, or nowhere | Focus goes back to where it was | Losing your place helps nobody |
+| Another menu of a menu bar opens | One closes and one opens | One change: the open menu is another | One menu moves along the bar |
+| A link of a navigation menu is pressed | The browser follows it | You read `Change.link` and go there | A native app has no addresses |
+| A link in a menu inside another is pressed | Both menus close | You close the outer one | Each menu knows only itself |
+| The outer menu switches while focus is in the inner one | The inner one closes with `parent-close` | It closes with `focus-out` | Focus leaves before the panel is gone |
+| The outer menu closes the inner one | Told as the mouse's | Told as `Programmatic` | The person didn't press the inner one |
+| Shift+Tab from the part after an open navigation menu | Goes into the open panel | Goes to the last trigger | The order of the page in the browser |
+| The pointer crosses another trigger and comes straight back | Opens at once | May wait up to 100 ms | The same rest that lets it cross |
+| A navigation menu opens again soon after its outer panel closed | Waits | Opens at once for 300 ms | Not built. It is rare |
+| A navigation menu that starts open | Set at the start | Call `open` after the first frame | Its trigger has to be drawn first |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
@@ -250,7 +260,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
 - A long list doesn't notice that a row out of view got higher until the row is drawn.
 - A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.
-- A click shorter than one frame on a popup's closing button can leave the outline on the button that opened it. A click of normal length doesn't.
+- A disabled menu item isn't told as disabled to a screen reader or an agent, because the arrow keys still have to reach it. Pressing it does nothing.
+- A screen reader hears menu items as buttons, switches and radio buttons, without the names of their groups, and the link of the current page as selected.
+- Links in a panel that is leaving can't be pressed, but other controls in it still can.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
 - A tab outside the visible part of a row isn't scrolled into view.
