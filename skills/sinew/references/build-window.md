@@ -12,7 +12,7 @@
 | Choose independent options | `Checkbox`, `CheckboxGroup` with a "select all" | ground |
 | Choose one of a few, all visible | `RadioGroup` | focus |
 | Choose from a popup list | `Select`, also for several and with a search | dropdown, lists |
-| Choose from a list that stays visible | `ListboxRoot` | lists/below.blood |
+| Choose from a list that stays visible | `ListboxRoot` | lists |
 | Search a list and choose one or several | `Combobox` | search |
 | Type free text with suggestions | `Autocomplete` | search |
 | Search and run commands | `Command` in a `dialog` | search |
