@@ -219,21 +219,30 @@ pub fn TokenInput.focus<Msg>(t: TokenInput, mut cmds: ui.Cmds<Msg>) needs { Plac
 /// Draws the field, with each token as its label. `label` names it for a screen reader, and shows while
 /// it is empty.
 pub fn TokenInput.text_field<Msg>(t: TokenInput, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move TokenInput.Event) -> Msg) needs { Places } {
+    bare_token_field(t, mut v, key, label, spec) { move e => wrap(move e) }
     let is_rtl = v.rtl()
+    v.on_input { move input => if token_field_event(t, input, is_rtl) is .Some(event) { .Send(wrap(event.clone())) } else { .Pass } }
+}
+
+priv fn bare_token_field<Msg>(t: TokenInput, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move TokenInput.Event) -> Msg) needs { Places } {
     let field = ui.TextField { value: token_label(t.parts), rev: t.rev, read_only: t.read_only }
     let shown = t.in_bytes(t.selection)
     field.select(shown.anchor, shown.head)
     v.text_field(key, label, field, spec) { move edit => wrap(.Field(edit)) }
     Places.name_part(field_name(t.name), v.last_id())
     Places.keep_whole(v.last_id(), token_ranges(t.parts))
-    v.on_input { move input =>
-        match input.kind {
-            .Key { key: pressed, .. } => if t.crossing(pressed, is_rtl, input.mods.shift) is .Some(is_forward) { .Send(wrap(.Cross { is_forward, is_selecting: input.mods.shift })) } else { .Pass }
-            .Blur => .Send(wrap(.Left))
-            _ => .Pass
-        }
-    }
     if t.disabled { v.describe(ui.DISABLED, token_label(t.parts)) }
+}
+
+priv fn token_field_event(t: TokenInput, input: ui.InputEvent, is_rtl: bool) -> Option<TokenInput.Event> needs { Places } {
+    match input.kind {
+        .Key { key: pressed, .. } => {
+            let is_forward = t.crossing(pressed, is_rtl, input.mods.shift)?
+            .Some(.Cross { is_forward, is_selecting: input.mods.shift })
+        }
+        .Blur => .Some(.Left)
+        _ => .None
+    }
 }
 
 priv fn TokenInput.crossing(t: TokenInput, key: ui.KeyIn, is_rtl: bool, is_selecting: bool) -> Option<bool> needs { Places } {
