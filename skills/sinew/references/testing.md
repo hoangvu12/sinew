@@ -28,6 +28,6 @@ Leave out what only repeats the code, such as "a new state is empty", and what S
 
 ## Look at the real window
 
-Tests don't see color, overlap or cut words. Build the app, open it and take pictures. On Linux without a screen: `Xvfb :7 -screen 0 1400x1000x24 &`, start the app with `DISPLAY=:7`, use it with `xdotool` (`mousemove x y click 1`, `key Tab`, `type "Emma"`), and take a picture with ImageMagick's `import -window root out.png`. Wait half a second after each step, or you photograph an animation.
+Tests don't see color, overlap or cut words. Build the app, open it and take pictures. On Linux without a screen: `Xvfb :7 -screen 0 1400x1000x24 &`, start the app with `DISPLAY=:7`, use it with `xdotool` (`mousemove x y click 1`, `key Tab`, `type "Emma"`), and take a picture with ImageMagick's `import -window root out.png`. Wait half a second after each step, or you photograph an animation. Leave `xdotool`'s keys at least 30 ms apart (`key --delay 30`): Tab leaves a group on the next drawn frame, so faster ones get lost.
 
 Look for: text that is cut or wraps, parts that touch or overlap, a popup that leaves the window, no visible focus while you press Tab, a color that can't be read, and anything that jumps.

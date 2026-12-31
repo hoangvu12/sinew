@@ -1,6 +1,6 @@
 ---
 name: sinew
-description: Builds native windows in Blood with Sinew, the port of UI SDK: dropdowns, dialogs, menus, tables, forms, date pickers, toasts, drag and drop, command palettes and 40 more. Covers choosing and drawing its components, building one it lacks (like a seat picker or a color palette) from its behaviors, making a window usable by an AI agent, and testing one by keyboard and mouse. Use whenever a `package.blood` depends on `sinew`, the user mentions Sinew, or a Blood app needs a window with controls in it.
+description: Builds native windows in Blood with Sinew, the port of UI SDK, which has dropdowns, dialogs, menus, forms, date pickers, toasts, drag and drop, command palettes and 40 more. Covers choosing and drawing its components, building one it lacks (like a seat picker or a color palette) from its behaviors, making a window usable by an AI agent, and testing one by keyboard and mouse. Use whenever a `package.blood` depends on `sinew`, the user mentions Sinew, or a Blood app needs a window with controls in it.
 ---
 
 # Build windows with Sinew
