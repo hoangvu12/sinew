@@ -2,13 +2,14 @@ namespace sinew
 
 priv const ROLL_NS: u64 = 16_000_000
 
-/// Scrolls a [[ui.View.scroll]] while a drag is held near its top or bottom edge, faster the
-/// closer the mouse is to the edge. It is the innermost one under the mouse that can still scroll.
-/// Held past its edge, it goes on at full speed. [[Reorder]], [[TreeReorder]],
-/// [[Transfer]] and [[Spans]] have one; for a drag of your own, call [[AutoScroll.run]].
+/// Scrolls a [[ScrollArea]] or a [[ui.View.scroll]] while a drag is held near one of its edges,
+/// faster the closer the mouse is to the edge. Each way it is the innermost one under the mouse that
+/// can still scroll. Held past its edge, it goes on at full speed. [[Reorder]], [[TreeReorder]],
+/// [[Transfer]], [[Spans]], [[CellRangeSelection]] and [[Lasso]] have one; for a drag of your own,
+/// call [[AutoScroll.run]].
 @derive(Eq)
 pub struct AutoScroll {
-    /// How far in from an edge scrolling starts, and at most a third of the height.
+    /// How far in from an edge scrolling starts, and at most a third of the way across.
     pub edge: f32 = 48.0
     /// The most it scrolls in 16 ms. At 0 it never does.
     pub speed: f32 = 18.0
@@ -18,9 +19,12 @@ pub struct AutoScroll {
 /// How much of a scrolling part something else covers, like a sticky header. Its edge starts past it.
 @derive(Copy, Eq)
 pub struct Covered {
+    /// The part that scrolls. For a [[ScrollArea]], `ui.key` of its name.
     pub id: ui.Id
     pub top: f32 = 0.0
     pub bottom: f32 = 0.0
+    pub left: f32 = 0.0
+    pub right: f32 = 0.0
 }
 
 @derive(Copy, Eq)
@@ -36,7 +40,7 @@ pub fn AutoScroll.run(a: AutoScroll) needs { Places } {
     Places.ask_auto_scroll(a)
 }
 
-priv fn roll<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
+priv fn roll<Msg>(mut scene: ui.Scene<Msg>, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
     if scene.eph.input_grip is .None {
         Places.note_roll(.None)
         return false
@@ -46,43 +50,48 @@ priv fn roll<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     if before.has_scrolled { Places.repeat_move() }
     let (x, y) = (scene.eph.pointer_x, scene.eph.pointer_y)
     let share = std.num.min(1.0, (scene.now_ns - before.at_ns).to_f32() / ROLL_NS.to_f32())
-    let start = roll_start(scene, before.list, x, y)
-    let next = Roll { list: if start is .Some(i) { .Some(scene.slab.v.decl.id[i]) } else { .None }, at_ns: scene.now_ns }
-    let is_rolling = false
-    let at = start
-    while at is .Some(i) {
+    let at = roll_start(scene, before.list, x, y)
+    let next = Roll { list: if at is .Some(i) { .Some(scene.slab.v.decl.id[i]) } else { .None }, at_ns: scene.now_ns }
+    let (is_across, is_along) = (false, false)
+    while at is .Some(i) && !(is_across && is_along) {
         let id = scene.slab.v.decl.id[i]
-        let by = asked.speed_at(id, scene.slab.shown.presented[i], x, y)
-        let most = if scene.scroll_range_of(id) is .Some(range) { range.most } else { 0.0 }
-        let offset = scene.scroll_of(id)
-        if std.num.clamp(offset + by, 0.0, most) != offset {
-            next.has_scrolled = scene.eph.scroll_by(id, by * share, most, scene.now_ns)
-            scene.scroll_moved = true
-            is_rolling = true
-            break
+        let name = if area_at(id) is .Some(area) { area.name } else { id }
+        let (across, along) = asked.speed_at(name, scene.slab.shown.presented[i], x, y)
+        let shift = ScrollShift { node: i, dx: 0.0, dy: 0.0 }
+        if scroll_reach(scene, i) is .Some(reach) {
+            if !is_across && std.num.clamp(across, -reach.left, reach.right) != 0.0 {
+                shift.dx = std.num.clamp(across * share, -reach.left, reach.right)
+                is_across = true
+            }
+            if !is_along && std.num.clamp(along, -reach.up, reach.down) != 0.0 {
+                shift.dy = std.num.clamp(along * share, -reach.up, reach.down)
+                is_along = true
+            }
         }
+        if scroll_node(mut scene, shift, mut inputs) { next.has_scrolled = true }
         at = scroller_from(scene, scene.slab.v.decl.parent[i])
     }
     Places.note_roll(.Some(next))
-    is_rolling
+    is_across || is_along
 }
 
-priv fn AutoScroll.speed_at(a: AutoScroll, id: ui.Id, rect: ui.Rect, x: f32, y: f32) -> f32 {
-    if x < rect.x || x > rect.x + rect.w { return 0.0 }
-    let (top, bottom) = (rect.y, rect.y + rect.h)
-    for covered in a.covered {
-        if covered.id == id {
-            top += covered.top
-            bottom -= covered.bottom
-        }
-    }
-    let band = std.num.min(a.edge, (bottom - top) / 3.0)
-    if y < top + band { return -a.speed * std.num.min(1.0, (top + band - y) / band) }
-    if y > bottom - band { return a.speed * std.num.min(1.0, (y - bottom + band) / band) }
+priv fn AutoScroll.speed_at(a: AutoScroll, name: ui.Id, rect: ui.Rect, x: f32, y: f32) -> (f32, f32) {
+    let covered = Covered { id: name }
+    for one in a.covered { if one.id == name { covered = one } }
+    let across = a.speed_between(x, rect.x + covered.left, rect.right() - covered.right)
+    let along = a.speed_between(y, rect.y + covered.top, rect.bottom() - covered.bottom)
+    let (is_beside, is_above) = (x < rect.x || x > rect.right(), y < rect.y || y > rect.bottom())
+    (if is_above { 0.0 } else { across }, if is_beside { 0.0 } else { along })
+}
+
+priv fn AutoScroll.speed_between(a: AutoScroll, at: f32, start: f32, end: f32) -> f32 {
+    let band = std.num.min(a.edge, (end - start) / 3.0)
+    if at < start + band { return -a.speed * std.num.min(1.0, (start + band - at) / band) }
+    if at > end - band { return a.speed * std.num.min(1.0, (at - end + band) / band) }
     0.0
 }
 
-priv fn roll_start<Msg>(scene: ui.Scene<Msg>, last: Option<ui.Id>, x: f32, y: f32) -> Option<u64> {
+priv fn roll_start<Msg>(scene: ui.Scene<Msg>, last: Option<ui.Id>, x: f32, y: f32) -> Option<u64> needs { Places } {
     let hit = part_under(scene, x, y)
     if last is .Some(id) && scene.slab.v.decl.find(id) is .Some(found) {
         let i = found.to_u64()
@@ -98,18 +107,19 @@ priv fn part_under<Msg>(scene: ui.Scene<Msg>, x: f32, y: f32) -> Option<u64> {
     while i < decl.len() {
         let is_here = scene.slab.shown.presented[i].contains(x, y)
         let style = decl.style_of(i)
-        let is_passed = (style.overlay && !style.blocks_input) || (decl.kind[i] is .Scroll && !is_here)
+        let clips = decl.kind[i] is .Scroll || decl.clips_children(i)
+        let is_passed = (style.overlay && !style.blocks_input) || (clips && !is_here)
         if is_here && !is_passed && !(decl.kind[i] is .Spacer) { hit = .Some(i) }
         i = if is_passed { decl.end[i].to_u64() } else { i + 1 }
     }
     hit
 }
 
-priv fn scroller_from<Msg>(scene: ui.Scene<Msg>, node: u32) -> Option<u64> {
+priv fn scroller_from<Msg>(scene: ui.Scene<Msg>, node: u32) -> Option<u64> needs { Places } {
     let decl = scene.slab.v.decl
     let at = node
     while at != ui.NO_NODE {
-        if decl.kind[at.to_u64()] is .Scroll { return .Some(at.to_u64()) }
+        if scroll_reach(scene, at.to_u64()) is .Some(_) { return .Some(at.to_u64()) }
         at = decl.parent[at.to_u64()]
     }
     .None

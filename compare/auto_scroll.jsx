@@ -8,7 +8,7 @@ holdFrames()
 
 const rows = (count, name) => Array.from({ length: count }, (_, at) => <div key={at} data-row={`${name}${at + 1}`} />)
 
-function Page({ edge, speed, covered }) {
+function Page({ edge, speed, covered, columns }) {
   const [over, setOver] = useState("-")
   window.over = over
   window.steps = { frames }
@@ -32,17 +32,25 @@ function Page({ edge, speed, covered }) {
     <>
       <div data-part="grip" onPointerDown={press} />
       <div data-part="header" />
-      <div data-part="board">
+      {columns && (
+        <div data-part="columns">
+          <div data-part="wide" />
+          <div data-part="column">{rows(12, "column")}</div>
+        </div>
+      )}
+      <div data-part="board" hidden={columns}>
         <div data-part="tall" />
         <div data-part="list">{rows(12, "list")}</div>
       </div>
-      <div data-part="short">{rows(4, "short")}</div>
+      <div data-part="short" hidden={columns}>{rows(4, "short")}</div>
     </>
   )
 }
 
 window.snapshot = () => ({
   ...Object.fromEntries(["board", "list", "short"].map((name) => [name, Math.round(document.querySelector(`[data-part=${name}]`).scrollTop)])),
+  columns: document.querySelector("[data-part=columns]")?.scrollLeft ?? "-",
+  column: document.querySelector("[data-part=column]")?.scrollTop ?? "-",
   over: window.over,
 })
 

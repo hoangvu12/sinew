@@ -7,6 +7,10 @@ const style = `
   [data-part=tall] { left: 0; top: 0; width: 1px; height: 600px; }
   [data-part=list] { left: 40px; top: 64px; width: 200px; height: 280px; overflow-y: auto; }
   [data-part=short] { left: 440px; top: 100px; width: 120px; height: 60px; overflow-y: auto; }
+  [data-part=columns] { left: 40px; top: 100px; width: 300px; height: 200px; overflow-x: auto; overflow-y: hidden; }
+  [data-part=wide] { left: 0; top: 0; width: 700px; height: 1px; }
+  [data-part=column] { left: 100px; top: 0; width: 240px; height: 200px; overflow-y: auto; }
+  [data-part=columns]::-webkit-scrollbar, [data-part=column]::-webkit-scrollbar { display: none; }
   [data-row] { height: 40px; }
 `
 
@@ -18,6 +22,7 @@ const cases = [
   ["a short list keeps a calm middle", {}, [...grab, "move 500,125", "frames 2", "move 500,150", "frames 2"]],
   ["an edge of its own, a speed of its own, and a header over the list", { edge: 20, speed: 10, covered: 30 }, [...grab, "move 140,380", "frames 2", "move 140,394", "frames 3", "move 140,164", "frames 2", "move 500,150", "frames 2"]],
   ["it stops with the drag, and the next one starts afresh", {}, [...grab, "move 140,372", "frames 1", "up", "frames 2", "move grip", "down", "move 610,440", "move 140,440", "frames 2"]],
+  ["a list that goes down in a board that goes across", { columns: true }, [...grab, "move 250,200", "frames 2", "move 324,200", "frames 2", "move 324,284", "frames 2", "move 324,400", "frames 2", "move 250,108", "frames 2", "move 48,108", "frames 2"]],
 ]
 
 export default { cases, style }

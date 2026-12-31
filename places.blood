@@ -10,7 +10,9 @@ pub service Places {
     fn content_of(id: ui.Id) -> Option<Content>
     fn set_content(id: ui.Id, content: Content)
     fn tracked() -> Vec<ui.Id>
-    fn put(id: ui.Id, rect: Option<ui.Rect>)
+    /// Whether a part can be seen at a point: it is there, and not scrolled out of view.
+    fn shows(id: ui.Id, x: f32, y: f32) -> bool
+    fn put(id: ui.Id, rect: Option<ui.Rect>, shown: ui.Rect)
     fn take_changed() -> bool
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
@@ -215,6 +217,7 @@ pub struct Content {
 @derive(Eq)
 priv struct Place {
     rect: Option<ui.Rect> = .None
+    shown: ui.Rect = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
     content: Option<Content> = .None
     is_asked: bool = true
     name: Option<ui.Id> = .None
@@ -301,7 +304,10 @@ pub layer Places.Live: Places, System {
     fn tracked() -> Vec<ui.Id> {
         known.with { mut k => k.places.keys() }
     }
-    fn put(id: ui.Id, rect: Option<ui.Rect>) {
+    fn shows(id: ui.Id, x: f32, y: f32) -> bool {
+        known.with { mut k => k.places.lookup(id) is .Some(place) && place.shown.contains(x, y) }
+    }
+    fn put(id: ui.Id, rect: Option<ui.Rect>, shown: ui.Rect) {
         known.with { mut k =>
             let place = k.places.lookup(id) ?? Place {}
             if rect is .None && !place.is_asked {
@@ -309,7 +315,7 @@ pub layer Places.Live: Places, System {
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
+            k.change(id, Place { rect, shown, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
         }
     }
     fn take_changed() -> bool {
@@ -662,7 +668,7 @@ priv struct Looked {
 }
 
 priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
-    for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
+    for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
     add_hidden_stops(mut scene)
     let before = Places.followed_focus()
     let has_followed = is_active && follow_name(mut scene)
@@ -680,11 +686,17 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
     Places.note_caret(caret_in(scene))
-    let is_rolling = roll(mut scene)
+    let is_rolling = roll(mut scene, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
     Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }
+}
+
+priv fn rect_in_view<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> ui.Rect {
+    let .Some(node) = scene.slab.v.decl.find(id) else { return ui.Rect.zero() }
+    let i = node.to_u64()
+    ui.engine.clip_to(scene.slab.shown.clip[i], scene.slab.shown.presented[i])
 }
 
 priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {

@@ -71,7 +71,7 @@ priv fn is_hidden_stop<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Pla
     let .Some(right) = scene.authority.right(id.bits) else { return false }
     let shown = scene.slab.shown
     let takes_focus = right.target.action == ui.engine.Action.Press.to_u32() || right.target.action == ui.engine.Action.Field.to_u32()
-    let is_in_view = ui.engine.clip_to(shown.clip[node], shown.presented[node]).h > 0.0
+    let is_in_view = rect_in_view(scene, id).h > 0.0
     if !right.enabled || !takes_focus || is_in_view || !(shown.alpha[node] > 0.0) { return false }
     !ui.engine.focus_occluded(scene.slab.v.decl, shown, id) && shifts_to(scene, node, .Focus, ui.Id.none()) is .Some(_)
 }

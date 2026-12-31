@@ -1,16 +1,21 @@
 namespace sinew
 
 @derive(Eq)
-priv enum AutoScrollMsg { Gripped(ui.InputEvent) }
+priv enum AutoScrollMsg {
+    Gripped(ui.InputEvent)
+    Columns(ScrollArea.Event)
+}
 
 priv struct AutoScrollPage {
     auto_scroll: AutoScroll = AutoScroll {}
     drag: Drag = Drag {}
     over: str = "-"
+    columns: ScrollArea
+    has_columns: bool
 }
 
 priv fn AutoScrollPage.open(settings: Settings) -> AutoScrollPage {
-    let page = AutoScrollPage {}
+    let page = AutoScrollPage { columns: ScrollArea { scrolls_sideways: true, ..ScrollArea.new("columns") }, has_columns: settings.is_on("columns") }
     if !settings.text("edge").is_empty() {
         page.auto_scroll = AutoScroll {
             edge: number(settings.text("edge"))
@@ -28,6 +33,7 @@ impl TestPage<AutoScrollMsg> for AutoScrollPage {
             "list" => page.child("columns").child("board").child("line").child("list")
             "short" => page.child("columns").child("beside").child("short")
             "board" => page.child("columns").child("board")
+            "column" => page.child("line").child("columns").child("window").child("reach").child("space").child("content").child("beside").child("column")
             _ => page.child("top").child("right").child("grip")
         }
     }
@@ -45,6 +51,16 @@ priv fn AutoScrollPage.draw(p: AutoScrollPage, mut v: ui.View<AutoScrollMsg>) ne
                     v.row("grip", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() }
                     v.on_input { move input => if p.drag.wants(input) { .Send(.Gripped(input)) } else { .Pass } }
                 }
+            }
+            if p.has_columns {
+                v.row("line", ui.Box { pad: ui.Insets { top: 40.0, left: 40.0 } }) { mut v =>
+                    p.columns.area(mut v, ui.Box.fixed(300.0, 200.0), { move e => .Columns(e) }) { mut v =>
+                        p.columns.content(mut v) { mut v =>
+                            v.row("beside", ui.Box { w: .Fixed { pt: 700.0 }, pad: ui.Insets { left: 100.0 } }) { mut v => draw_rows(mut v, "column", 240.0, 200.0, 12) }
+                        }
+                    }
+                }
+                return
             }
             v.row("columns", ui.Box { align: .Start }) { mut v =>
                 v.scroll("board", ui.Box.fixed(420.0, 368.0)) { mut v =>
@@ -65,24 +81,24 @@ priv fn draw_rows(mut v: ui.View<AutoScrollMsg>, name: str, width: f32, height: 
             watch(last_part(v))
         }
     }
-    watch(last_part(v))
 }
 
-priv fn AutoScrollPage.on(mut p: AutoScrollPage, msg: AutoScrollMsg) needs { Places } {
-    let .Gripped(input) = msg
-    match p.drag.follow(input) {
-        .Moved(moved) => p.over = p.row_at(moved.x, moved.y)
-        .Ended { .. } => p.over = "-"
-        _ => ()
+priv fn AutoScrollPage.on(mut p: AutoScrollPage, move msg: AutoScrollMsg, mut cmds: ui.Cmds<AutoScrollMsg>) needs { Places } {
+    match move msg {
+        .Columns(event) => p.columns.on(event, mut cmds) { move e => .Columns(e) }
+        .Gripped(input) => match p.drag.follow(input) {
+            .Moved(moved) => p.over = p.row_at(moved.x, moved.y)
+            .Ended { .. } => p.over = "-"
+            _ => ()
+        }
     }
 }
 
 priv fn AutoScrollPage.row_at(p: AutoScrollPage, x: f32, y: f32) -> str needs { Places } {
-    for name in ["list", "short"] {
-        let is_over = Places.of(p.part(name)) is .Some(rect) && rect.contains(x, y)
+    for name in ["list", "short", "column"] {
         for i in 1..=12u64 {
             let row = "$name$i"
-            if is_over && Places.of(p.part(name).child(row)) is .Some(rect) && rect.contains(x, y) { return row }
+            if Places.shows(p.part(name).child(row), x, y) { return row }
         }
     }
     "-"
@@ -97,9 +113,10 @@ test "scrolling while dragging does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("auto_scroll")? {
             provide { Places.Live } {
-                found.push(first_difference(one, AutoScrollPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(msg) }) { mut w =>
+                found.push(first_difference(one, AutoScrollPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(msg, mut cmds) }) { mut w =>
                     let offsets = ["${whole(w.scene.scroll_of(w.page.part(name)))}" for name in ["board", "list", "short"]]
-                    "${std.text.join(offsets, " | ")} | ${w.page.over}"
+                    let columns = if w.page.has_columns { "${whole(w.page.columns.offset(.Horizontal))} | ${whole(w.scene.scroll_of(w.page.part("column")))}" } else { "- | -" }
+                    "${std.text.join(offsets, " | ")} | $columns | ${w.page.over}"
                 })
             }
         }
