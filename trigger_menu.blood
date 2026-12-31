@@ -716,7 +716,7 @@ priv fn TriggerMenu.Change.show_row(mut c: TriggerMenu.Change, value: str) {
     scroll_reveal(mut c.next.scroll, popup_list_id(c.next.popup, true).child(value))
 }
 
-priv fn TriggerMenu.Change.on_text(mut c: TriggerMenu.Change, before: str, text: str, caret: u64) needs { Places } {
+priv fn TriggerMenu.Change.on_text(mut c: TriggerMenu.Change, before: str, text: str, caret: u64) {
     if text == before { return }
     c.next.dismissed = moved_along(c.next.dismissed, text_change(before, text))
     if c.next.level.clone() is .Some(level) && (level.item is .Some(_) || level.is_continued) {
@@ -740,7 +740,7 @@ priv fn TriggerMenu.is_dismissed(m: TriggerMenu, found: TriggerFound) -> bool {
     m.dismissed.any { held => held.start == found.start && held.text == m.triggers[found.rule].text }
 }
 
-priv fn TriggerMenu.Change.follow(mut c: TriggerMenu.Change, level: TriggerLevel, text: str, caret: u64) needs { Places } {
+priv fn TriggerMenu.Change.follow(mut c: TriggerMenu.Change, level: TriggerLevel, text: str, caret: u64) {
     if caret < level.query_start {
         c.step_back(level, text, caret)
         return
@@ -753,7 +753,7 @@ priv fn TriggerMenu.Change.follow(mut c: TriggerMenu.Change, level: TriggerLevel
     c.enter(TriggerLevel { end: caret, typed: if level.item is .None { query.clone() } else { level.typed.clone() }, query, ..level.clone() }, .InputChange, .Keyboard)
 }
 
-priv fn TriggerMenu.Change.step_back(mut c: TriggerMenu.Change, level: TriggerLevel, text: str, caret: u64) needs { Places } {
+priv fn TriggerMenu.Change.step_back(mut c: TriggerMenu.Change, level: TriggerLevel, text: str, caret: u64) {
     if !level.is_continued && level.starts.len() > 1 && level.item is .Some(item) {
         let starts = level.starts[0..level.starts.len() - 1].to_vec()
         let from = starts[starts.len() - 1]
@@ -766,7 +766,7 @@ priv fn TriggerMenu.Change.step_back(mut c: TriggerMenu.Change, level: TriggerLe
     if found is .Some(at) { c.enter(level_at(at, text, caret), .InputChange, .Keyboard) } else { c.end(.InputChange, .Keyboard, false) }
 }
 
-priv fn TriggerMenu.Change.reopen(mut c: TriggerMenu.Change, text: str, caret: u64, reason: Reason, source: Source) needs { Places } {
+priv fn TriggerMenu.Change.reopen(mut c: TriggerMenu.Change, text: str, caret: u64, reason: Reason, source: Source) {
     let .Some(found) = find_trigger(text[0..caret], c.next.triggers) else { return }
     c.next.dismissed.retain { held => held.start != found.start }
     c.enter(level_at(found, text, caret), reason, source)
@@ -863,7 +863,7 @@ priv fn TriggerMenu.Change.accept(mut c: TriggerMenu.Change, value: Option<str>,
     c.enter(TriggerLevel { values, starts, query_start: next, end: next, query: "", ..level }, .ItemPress, source)
 }
 
-priv fn TriggerMenu.Change.finish(mut c: TriggerMenu.Change, chosen: TriggerItem, level: TriggerLevel, at: u64, source: Source, is_tab: bool) needs { Places } {
+priv fn TriggerMenu.Change.finish(mut c: TriggerMenu.Change, chosen: TriggerItem, level: TriggerLevel, at: u64, source: Source, is_tab: bool) {
     let trigger = c.next.triggers[level.rule].clone()
     let mark = if level.is_continued { "" } else { trigger.text.clone() }
     let words: Vec<str> = [chosen.item.label.clone()]
@@ -952,10 +952,12 @@ priv fn accepts_query(trigger: Trigger, letters: [str]) -> bool {
     words - (if previous == " " { 1 } else { 0 }) <= trigger.words
 }
 
-priv fn may_start(trigger: Trigger, before: str) -> bool {
+priv fn may_start(trigger: Trigger, before: [str]) -> bool {
+    if before.len == 0 { return true }
+    let last = before[before.len - 1]
     match trigger.boundary {
-        .Start => before.is_empty()
-        .Word => before.is_empty() || is_space(before) || OPENERS.contains(before)
+        .Start => false
+        .Word => is_space(last) || OPENERS.contains(last)
         .Anywhere => true
     }
 }
@@ -972,7 +974,7 @@ priv fn find_trigger(text: str, triggers: [Trigger]) -> Option<TriggerFound> {
             let mark = letters_in(trigger.text)
             let end = at + mark.len()
             if end > letters.len() || letters[at..end].to_vec() != mark { continue }
-            if !accepts_query(trigger, letters[end..letters.len()]) || !may_start(trigger, if at > 0 { letters[at - 1].clone() } else { "" }) { continue }
+            if !accepts_query(trigger, letters[end..letters.len()]) || !may_start(trigger, letters[0..at]) { continue }
             let query_start = start
             for letter in written[at..end] { query_start += letter.len() }
             return .Some(TriggerFound { rule, start, query_start })
