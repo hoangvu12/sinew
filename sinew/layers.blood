@@ -23,6 +23,7 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, 
         }
         body(mut v)
     }
+    lead_keys_inside(mut v)
 }
 
 priv fn cover_around<Msg>(mut v: ui.View<Msg>, popup: Popup, hole: ui.Rect) {

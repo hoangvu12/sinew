@@ -1,0 +1,206 @@
+case growing
+do 376 press field
+is - | 0,0 | field | 32 | 0 | -
+do 461 type a
+is a | 1,1 | field | 32 | 0 | -
+do 511 key Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 562 type b
+is a/b | 3,3 | field | 32 | 0 | -
+do 610 key Shift+Enter
+is a/b/ | 4,4 | field | 48 | 0 | -
+do 664 type c
+is a/b/c | 5,5 | field | 48 | 0 | -
+do 710 key Enter
+is a/b/c/ | 6,6 | field | 64 | 0 | -
+do 760 key Enter
+is a/b/c// | 7,7 | field | 80 | 0 | -
+do 810 key Enter
+is a/b/c/// | 8,8 | field | 80 | 1 | -
+do 861 type d
+is a/b/c///d | 9,9 | field | 80 | 1 | -
+do 910 key Control+Home
+is a/b/c///d | 0,0 | field | 80 | 0 | -
+do 960 key Shift+End
+is a/b/c///d | 0,1 | field | 80 | 0 | -
+do 1010 key Tab
+is a/b/c///d | - | after | 80 | 0 | -
+case undoing
+do 387 press field
+is - | 0,0 | field | 32 | 0 | -
+do 472 type one two
+is one two | 7,7 | field | 32 | 0 | -
+do 521 key Backspace
+is one tw | 6,6 | field | 32 | 0 | -
+do 572 type x
+is one twx | 7,7 | field | 32 | 0 | -
+do 621 key Enter
+is one twx/ | 8,8 | field | 32 | 0 | -
+do 672 type y
+is one twx/y | 9,9 | field | 32 | 0 | -
+do 721 key Control+z
+is one two | 7,7 | field | 32 | 0 | -
+do 771 key Control+y
+is one twx/y | 9,9 | field | 32 | 0 | -
+do 821 key ArrowLeft
+is one twx/y | 8,8 | field | 32 | 0 | -
+do 871 type a
+is one twx/ay | 9,9 | field | 32 | 0 | -
+do 921 type b
+is one twx/aby | 10,10 | field | 32 | 0 | -
+do 970 key Control+z
+is one twx/y | 8,8 | field | 32 | 0 | -
+do 1021 key Control+z
+is one two | 7,7 | field | 32 | 0 | -
+case paging
+set value line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29
+do 282 key Tab
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | - | before | 80 | 0 | -
+do 336 key Tab
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 0,0 | field | 80 | 0 | -
+do 386 key ArrowRight
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 1,1 | field | 80 | 0 | -
+do 434 key ArrowRight
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 2,2 | field | 80 | 0 | -
+do 483 key PageDown
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 30,30 | field | 80 | 4 | -
+do 533 key PageDown
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 58,58 | field | 80 | 8 | -
+do 586 key Shift+PageUp
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 30,58 | field | 80 | 4 | -
+do 632 key ArrowRight
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 58,58 | field | 80 | 4 | -
+do 682 key Control+End
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 229,229 | field | 80 | 25 | -
+do 732 key PageUp
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 197,197 | field | 80 | 25 | -
+do 782 key Control+Home
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 0,0 | field | 80 | 0 | -
+do 832 key PageDown
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 28,28 | field | 80 | 4 | -
+do 882 key PageUp
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11/line 12/line 13/line 14/line 15/line 16/line 17/line 18/line 19/line 20/line 21/line 22/line 23/line 24/line 25/line 26/line 27/line 28/line 29 | 0,0 | field | 80 | 0 | -
+case wrapped rows
+set value alpha beta gamma delta epsilon zeta eta theta
+do 297 press field
+is alpha beta gamma delta epsilon zeta eta theta | 24,24 | field | 32 | 0 | -
+do 364 key End
+is alpha beta gamma delta epsilon zeta eta theta | 45,45 | field | 32 | 0 | -
+do 414 key ArrowDown
+is alpha beta gamma delta epsilon zeta eta theta | 45,45 | field | 32 | 0 | -
+do 464 key Home
+is alpha beta gamma delta epsilon zeta eta theta | 23,23 | field | 32 | 0 | -
+do 514 key Shift+End
+is alpha beta gamma delta epsilon zeta eta theta | 23,45 | field | 32 | 0 | -
+do 564 key ArrowDown
+is alpha beta gamma delta epsilon zeta eta theta | 45,45 | field | 32 | 0 | -
+do 614 key ArrowUp
+is alpha beta gamma delta epsilon zeta eta theta | 22,22 | field | 32 | 0 | -
+do 665 key Control+Shift+End
+is alpha beta gamma delta epsilon zeta eta theta | 22,45 | field | 32 | 0 | -
+case the wheel
+set value line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11
+do 262 move field
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | - | - | 80 | 0 | -
+do 381 wheel 48
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | - | - | 80 | 3 | -
+do 932 type x
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | - | - | 80 | 3 | -
+do 979 wheel 400
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | - | - | 80 | 7 | -
+do 1530 press 60,108
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 52,52 | field | 80 | 7 | -
+do 1581 type x
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/linxe 7/line 8/line 9/line 10/line 11 | 53,53 | field | 80 | 7 | -
+do 1630 key Control+Home
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/linxe 7/line 8/line 9/line 10/line 11 | 0,0 | field | 80 | 0 | -
+do 1680 type y
+is yline 0/line 1/line 2/line 3/line 4/line 5/line 6/linxe 7/line 8/line 9/line 10/line 11 | 1,1 | field | 80 | 0 | -
+case dragging
+set value line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11
+do 261 move 45,108
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | - | - | 80 | 0 | -
+do 380 down
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 1,1 | field | 80 | 0 | -
+do 429 move 80,140
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 1,20 | field | 80 | 0 | -
+do 545 move 80,400
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 1,85 | field | 80 | 7 | -
+do 662 wait 1500
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 1,85 | field | 80 | 7 | -
+do 2211 up
+is line 0/line 1/line 2/line 3/line 4/line 5/line 6/line 7/line 8/line 9/line 10/line 11 | 1,85 | field | 80 | 7 | -
+case read-only
+set value one/two
+set readOnly true
+set clears true
+set shortcut enter
+do 275 press 60,108
+is one/two | 3,3 | field | 32 | 0 | -
+do 331 type x
+is one/two | 3,3 | field | 32 | 0 | -
+do 378 key Enter
+is one/two | 3,3 | field | 32 | 0 | submit
+do 427 key Escape
+is one/two | 3,3 | field | 32 | 0 | -
+do 477 double 45,108
+is one/two | 0,3 | field | 32 | 0 | -
+case disabled
+set value one
+set disabled true
+do 291 press field
+is one | - | - | 32 | 0 | -
+do 383 type x
+is one | - | - | 32 | 0 | -
+do 425 key Tab
+is one | - | after | 32 | 0 | -
+case clearing
+set value one/two/three/four
+set clears true
+do 289 press field
+is one/two/three/four | 9,9 | field | 64 | 0 | -
+do 376 press clear
+is - | 0,0 | field | 32 | 0 | clear-press
+do 441 type a
+is a | 1,1 | field | 32 | 0 | -
+do 489 key Escape
+is - | 0,0 | field | 32 | 0 | clear-press
+case submitting with Enter
+set shortcut enter
+do 286 press field
+is - | 0,0 | field | 32 | 0 | -
+do 376 type a
+is a | 1,1 | field | 32 | 0 | -
+do 420 key Shift+Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 471 key Control+Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 520 key Alt+Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 572 key Enter
+is a/ | 2,2 | field | 32 | 0 | submit
+case submitting with Ctrl+Enter
+set shortcut mod+enter
+do 299 press field
+is - | 0,0 | field | 32 | 0 | -
+do 374 type a
+is a | 1,1 | field | 32 | 0 | -
+do 433 key Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 483 key Control+Shift+Enter
+is a/ | 2,2 | field | 32 | 0 | -
+do 533 key Control+Enter
+is a/ | 2,2 | field | 32 | 0 | submit
+case composing
+set shortcut enter
+set composes true
+do 280 press field
+is -
+do 367 compose ni
+is -
+do 415 key Enter
+is -
+do 465 commit ni
+is -
+do 515 key Enter
+is submit

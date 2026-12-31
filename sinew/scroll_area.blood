@@ -154,16 +154,24 @@ pub fn ScrollArea.is_sticking(s: ScrollArea) -> bool {
 
 /// Draws the area, with the content and the scrollbars in `body`. Give it a size, and no padding.
 pub fn ScrollArea.area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, box: ui.Box, wrap: (move ScrollArea.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let opened = s.open_area(mut v, box)
+    body(mut v)
+    s.close_area(mut v, move opened, wrap)
+}
+
+fn ScrollArea.open_area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, box: ui.Box) -> ui.Group needs { Places } {
+    Places.name_part(ui.key(s.name), v.scope_id().child(s.name))
+    v.open_stack(s.name, box)
+}
+
+fn ScrollArea.close_area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, move opened: ui.Group, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {
     let is_rtl = v.rtl()
-    let area = v.scope_id().child(s.name)
-    Places.name_part(ui.key(s.name), area)
-    v.stack(s.name, box) { mut v =>
-        body(mut v)
-        v.key(nudge_key(ui.key(s.name)), ui.Mods {}, wrap(.Nudged { is_rtl }))
-        if Places.holds_focus(area) {
-            for key in s.scroll_keys(is_rtl) { v.key(key, ui.Mods {}, wrap(.Key { key, is_rtl })) }
-        }
+    let area = v.scope_id()
+    v.key(nudge_key(ui.key(s.name)), ui.Mods {}, wrap(.Nudged { is_rtl }))
+    if Places.holds_focus(area) {
+        for key in s.scroll_keys(is_rtl) { v.key(key, ui.Mods {}, wrap(.Key { key, is_rtl })) }
     }
+    v.end(move opened)
     Places.pass_over(area, if s.overflows(.Vertical) || s.overflows(.Horizontal) { .WhenFull } else { .Always })
     let (up, down) = s.reach(.Vertical)
     let (back, on) = s.reach(.Horizontal)

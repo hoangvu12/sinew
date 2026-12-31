@@ -1,0 +1,280 @@
+namespace sinew
+
+/// Which keys send the text of a [[Textarea]].
+@derive(Copy, Eq, Hash, Show)
+pub enum SubmitShortcut {
+    /// Enter does, and Shift+Enter starts a new line.
+    Enter
+    /// Ctrl+Enter does, or Command+Enter on a Mac, and Enter starts a new line.
+    ModEnter
+}
+
+/// What happened on a text area's parts. Hand it to [[Textarea.on]] or [[Textarea.propose]].
+pub enum Textarea.Event {
+    Field(ui.EditorChange)
+    Clear { source: Source }
+    /// A press on the group beside its field.
+    Surroundings
+    /// The keys of [[Textarea.submit_shortcut]].
+    Submit
+    /// A key that moves the caret by a row or a page.
+    Key { key: ui.KeyIn, mods: ui.Mods }
+    Scroll(ScrollArea.Event)
+}
+
+/// What a text area wants to change. Set `value` to `.None` to refuse it, or to another text to show
+/// that.
+pub struct Textarea.Change {
+    pub value: Option<str>
+    pub reason: Reason
+    pub source: Source
+    /// Whether to send the text: the person pressed the keys for it.
+    pub submits: bool = false
+    priv next: TextBody
+    priv takes_focus: bool = false
+    priv key: Option<(ui.KeyIn, ui.Mods)> = .None
+    priv scroll: Option<ScrollArea.Event> = .None
+}
+
+/// A field for text of several lines, which grows with its text and then scrolls. `name` tells it
+/// from the window's other fields.
+pub struct Textarea {
+    pub name: str
+    pub disabled: bool = false
+    pub read_only: bool = false
+    /// Whether Escape empties the field. Set it when you draw a part that clears it.
+    pub escape_clears: bool = false
+    /// Without it, Enter always starts a new line.
+    pub submit_shortcut: Option<SubmitShortcut> = .None
+    /// How far the text is scrolled, and when its scrollbar shows.
+    pub area: ScrollArea
+    priv body: TextBody
+}
+
+/// How a text area is laid out. `style` is the box around the text, with its padding, color and font.
+@derive(Copy)
+pub struct TextareaSpec {
+    pub w: ui.Sizing = .Fill
+    pub min_h: f32 = 0.0
+    /// Past this height, the text scrolls.
+    pub max_h: f32 = std.f32.INFINITY
+    pub style: ui.StyleId = ui.StyleId.none()
+    /// How the scrollbar and its thumb look. Without a thumb there is no scrollbar.
+    pub track: ui.StyleId = ui.StyleId.none()
+    pub thumb: ui.StyleId = ui.StyleId.none()
+}
+
+pub fn Textarea.new(name: str, text: str = "") -> Textarea {
+    let area = Textarea { name: name.clone(), area: ScrollArea.new(name), body: TextBody.new(ui.key("textarea").child(name)) }
+    area.set(text)
+    let _ = area.body.send(.Select, ui.doc.Selection {}, "")
+    area
+}
+
+pub fn Textarea.text(t: Textarea) -> str { t.body.doc.text().to_owned() }
+
+/// Shows another text, from code. It can't be undone.
+pub fn Textarea.set(mut t: Textarea, text: str) {
+    let all = ui.doc.Selection { anchor: 0, caret: t.body.doc.len() }
+    let _ = t.body.send(if text.is_empty() { .Cut } else { .Paste }, all, text)
+    t.body.undo = []
+    t.body.redo = []
+    t.body.last = .Select
+}
+
+pub fn Textarea.is_filled(t: Textarea) -> bool { !t.body.doc.is_empty() }
+
+/// Whether there is text the person can clear: draw the part for [[Textarea.clear]] while there is.
+pub fn Textarea.can_clear(t: Textarea) -> bool { t.is_filled() && !t.disabled && !t.read_only }
+
+/// What `event` would change, without changing it.
+pub fn Textarea.propose(t: Textarea, move event: Textarea.Event) -> Textarea.Change needs { Places } {
+    let change = Textarea.Change { value: .None, reason: .InputChange, source: .Keyboard, next: t.body.clone() }
+    match move event {
+        .Field(edit) => if (!t.read_only || edit.change.operation is .Select) && change.next.take(edit) { change.value = .Some(change.next.doc.text().to_owned()) }
+        .Clear { source } => {
+            let _ = change.next.edit(.Cut, ui.doc.Selection { anchor: 0, caret: change.next.doc.len() }, "")
+            change.value = .Some("")
+            change.reason = .ClearPress
+            change.source = source
+            change.takes_focus = true
+        }
+        .Surroundings => change.takes_focus = !t.disabled
+        .Submit => change.submits = !Places.text_stand().is_composing
+        .Key { key, mods } => change.key = .Some((key, mods))
+        .Scroll(e) => change.scroll = .Some(move e)
+    }
+    change
+}
+
+/// Carries out what [[Textarea.propose]] returned. A refused change leaves the text and the caret
+/// alone.
+pub fn Textarea.apply<Msg>(mut t: Textarea, move change: Textarea.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Textarea.Event) -> Msg) needs { Places } {
+    if change.takes_focus { focus_field(t.name, mut cmds) }
+    if change.key is .Some((key, mods)) { t.step_caret(key, mods) }
+    if move change.scroll is .Some(event) { t.area.on(move event, mut cmds) { move e => wrap(.Scroll(move e)) } }
+    if change.value is .None && change.next.doc.rev() != t.body.doc.rev() { return }
+    if change.value is .Some(_) { report(change.reason, change.source) }
+    t.body = change.next
+    if change.value is .Some(value) && value != t.text() { t.set(value) }
+}
+
+/// [[Textarea.propose]] and [[Textarea.apply]] in one, for an app that refuses nothing.
+pub fn Textarea.on<Msg>(mut t: Textarea, move event: Textarea.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Textarea.Event) -> Msg) -> Textarea.Change needs { Places } {
+    let change = t.propose(move event)
+    t.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Moves focus to the field.
+pub fn Textarea.focus<Msg>(t: Textarea, mut cmds: ui.Cmds<Msg>) needs { Places } { focus_field(t.name, mut cmds) }
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn Textarea.text_area<Msg: std.Storable>(t: Textarea, mut v: ui.View<Msg>, key: str, label: str, spec: TextareaSpec, wrap: (move Textarea.Event) -> Msg) needs { Places } {
+    let field = v.scope_id().child(key).child(t.name).child("window").child("reach").child("space").child("content").child("text")
+    let look = v.lookup_style(spec.style)
+    let outside = v.style(ui.Style { pad: ui.Insets {}, focus_for: field, ..look })
+    let inside = v.style(ui.Style { pad: look.pad, color: look.color, font: look.font, caret_ink: if t.read_only { .Some(ui.Color.clear()) } else { look.caret_ink }, text_align: look.text_align })
+    let full = text_height(t.name)
+    let area = if full > spec.max_h { t.area.clone() } else { ScrollArea.new(t.name) }
+    v.stack(key, ui.Box { w: spec.w, h: .Fixed { pt: std.num.clamp(full, spec.min_h, spec.max_h) }, style: outside }) { mut v =>
+        let opened = area.open_area(mut v, ui.Box { w: .Fill, h: .Fill })
+        area.content(mut v) { mut v => t.editor(mut v, label, inside, spec.min_h, wrap) }
+        if full > spec.max_h && spec.thumb != ui.StyleId.none() {
+            area.bar(mut v, .Vertical, spec.track, { move e => wrap(.Scroll(move e)) }) { mut v => v.rect("thumb", ui.Box { w: .Fill, h: .Fill, style: spec.thumb }) }
+        }
+        area.close_area(mut v, move opened) { move e => wrap(.Scroll(move e)) }
+    }
+    Places.name_part(field_name(t.name), field)
+    Places.name_part(inner_field(last_part(v)), field)
+}
+
+/// Attaches to the part drawn last, which empties the field and focuses it.
+pub fn Textarea.clear<Msg>(_t: Textarea, mut v: ui.View<Msg>, wrap: (move Textarea.Event) -> Msg) {
+    v.on_click(wrap(.Clear { source: .Mouse }))
+}
+
+/// Attaches to the container drawn last, so a press on the text and icons in it focuses its field.
+pub fn Textarea.group<Msg>(_t: Textarea, mut v: ui.View<Msg>, wrap: (move Textarea.Event) -> Msg) needs { Places } {
+    v.on_input { move input =>
+        if input.kind is .Down { button: .Left, .. } { .Send(wrap(.Surroundings)) } else { .Pass }
+    }
+    Places.pass_over(last_part(v), .Always)
+}
+
+priv const KEPT_EDITS: ui.doc.HistoryLimit = ui.doc.HistoryLimit { edits: 10_000, bytes: 16_777_216 }
+
+priv fn Textarea.editor<Msg>(t: Textarea, mut v: ui.View<Msg>, label: str, style: ui.StyleId, min_h: f32, wrap: (move Textarea.Event) -> Msg) needs { Places } {
+    v.editor("text", label, t.body.doc, t.body.pane, ui.EditorSpec { style }) { move edit => wrap(.Field(move edit)) }
+    v.decl.min_h[v.node_count() - 1] = min_h
+    if t.disabled { v.describe(ui.DISABLED, t.text()) } else if t.read_only { v.describe(ui.READ_ONLY, t.text()) }
+    for (key, mods) in caret_keys() { v.on_key(key, mods, wrap(.Key { key, mods })) }
+    if t.submit_shortcut is .Some(shortcut) { v.on_key(.Enter, ui.Mods { cmd: shortcut is .ModEnter }, wrap(.Submit)) }
+    if t.escape_clears && t.can_clear() { v.on_key(.Escape, ui.Mods {}, wrap(.Clear { source: .Keyboard })) }
+}
+
+priv fn inner_field(part: ui.Id) -> ui.Id { part.child("field") }
+
+priv fn lead_keys_inside<Msg>(mut v: ui.View<Msg>) needs { Places } {
+    if !v.fields.any({ field => field.editor is .Some(_) }) { return }
+    for bind in mut v.decl.keys {
+        if Places.part_named(inner_field(bind.owner)) is .Some(field) {
+            bind.owner = field
+            bind.scope = field
+        }
+    }
+}
+
+priv fn text_height(name: str) -> f32 needs { Places } {
+    let content = named_place(ui.key(name).child("content")) ?? ui.Rect.zero()
+    if content.w > 0.0 { content.h } else { 0.0 }
+}
+
+priv fn caret_keys() -> Vec<(ui.KeyIn, ui.Mods)> needs { Places } {
+    let keys: Vec<(ui.KeyIn, ui.Mods)> = []
+    for shift in [false, true] {
+        for key in [ui.KeyIn.Home, ui.KeyIn.End, ui.KeyIn.PageUp, ui.KeyIn.PageDown] { keys.push((key, ui.Mods { shift })) }
+        if Places.is_apple() { for key in [ui.KeyIn.Left, ui.KeyIn.Right] { keys.push((key, ui.Mods { shift, cmd: true })) } }
+    }
+    keys
+}
+
+priv fn Textarea.step_caret(t: Textarea, key: ui.KeyIn, mods: ui.Mods) needs { Places } {
+    let .Some(field) = Places.part_named(field_name(t.name)) else { return }
+    let page = (named_place(ui.key(t.name)) ?? ui.Rect.zero()).h * PAGE_SHARE
+    let way: CaretWay = match key {
+        .Home | .Left => .RowStart
+        .End | .Right => .RowEnd
+        .PageUp => .Page { by: -page }
+        _ => .Page { by: page }
+    }
+    Places.step_caret(.Some(CaretStep { field, way, extends: mods.shift }))
+}
+
+priv struct TextBody {
+    doc: ui.SharedDocument
+    pane: ui.authority.Owner
+    undo: Vec<TypingRun> = []
+    redo: Vec<TypingRun> = []
+    last: ui.FieldOperation = .Select
+}
+
+@derive(Copy)
+priv struct TypingRun {
+    edits: u64
+    before: ui.doc.Selection
+}
+
+priv fn TextBody.new(id: ui.Id) -> TextBody {
+    loop {
+        if ui.SharedDocument.new(id, "", KEPT_EDITS, 1) is .Some(doc) {
+            let pane = doc.mount(id.child("pane"), 1) ?? doc.owner
+            return TextBody { doc, pane }
+        }
+    }
+}
+
+priv fn TextBody.send(mut b: TextBody, operation: ui.FieldOperation, selection: ui.doc.Selection, text: str) -> bool {
+    let .Some(right) = b.doc.lifetimes.right(b.pane.key) else { return false }
+    let change = ui.FieldChange { operation, selection, text: text.clone(), basis: .Some(b.doc.rev()) }
+    b.doc.apply_change(ui.EditorChange { document: b.doc.owner, target: right.target, change }) is .Some(_)
+}
+
+priv fn TextBody.take(mut b: TextBody, edit: ui.EditorChange) -> bool {
+    if edit.document != b.doc.owner || edit.change.basis != .Some(b.doc.rev()) { return false }
+    b.edit(edit.change.operation, edit.change.selection, edit.change.text)
+}
+
+priv fn TextBody.edit(mut b: TextBody, operation: ui.FieldOperation, selection: ui.doc.Selection, text: str) -> bool {
+    if operation is .Undo | .Redo { return b.step_back(operation) }
+    let has_changed = b.send(operation, selection, text)
+    let last = std.mem.replace(mut b.last, operation)
+    if !has_changed { return false }
+    let goes_on = match operation {
+        .Type | .Commit => last is .Type | .Commit | .Backspace | .ForwardDelete
+        .Backspace | .ForwardDelete => last is .Backspace | .ForwardDelete
+        _ => false
+    }
+    if goes_on && selection.is_empty() {
+        let run = b.undo.len() - 1
+        b.undo[run].edits += 1
+    } else {
+        b.undo.push(TypingRun { edits: 1, before: selection })
+    }
+    b.redo = []
+    true
+}
+
+priv fn TextBody.step_back(mut b: TextBody, operation: ui.FieldOperation) -> bool {
+    b.last = operation
+    let is_undo = operation is .Undo
+    let run = if is_undo { b.undo.pop() ?? return false } else { b.redo.pop() ?? return false }
+    for _ in 0..run.edits { let _ = b.send(operation, run.before, "") }
+    if is_undo {
+        b.redo.push(run)
+        let _ = b.send(.Select, run.before, "")
+    } else {
+        b.undo.push(run)
+    }
+    true
+}

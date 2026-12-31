@@ -1,0 +1,87 @@
+namespace sinew
+
+priv enum TextareaMsg {
+    Text(Textarea.Event)
+    Pressed
+}
+
+priv struct TextareaPage {
+    text: Textarea
+    composes: bool
+    log: Vec<str> = []
+}
+
+priv fn TextareaPage.open(settings: Settings) -> TextareaPage {
+    let text = Textarea.new("message", settings.text("value").replace("/", "\n"))
+    text.disabled = settings.is_on("disabled")
+    text.read_only = settings.is_on("readOnly")
+    text.escape_clears = settings.is_on("clears")
+    text.submit_shortcut = match settings.text("shortcut") {
+        "enter" => .Some(.Enter)
+        "mod+enter" => .Some(.ModEnter)
+        _ => .None
+    }
+    TextareaPage { text, composes: settings.is_on("composes") }
+}
+
+impl TestPage<TextareaMsg> for TextareaPage {
+    fn part(_p: TextareaPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            _ => page.child("line").child("group").child(name)
+        }
+    }
+
+    fn step(_p: TextareaPage, _word: str, _rest: str) -> Option<TextareaMsg> { .None }
+}
+
+priv fn TextareaPage.draw(p: TextareaPage, mut v: ui.View<TextareaMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        test_page(mut v, .Pressed) { mut v =>
+            let bare = v.style(ui.Style { pad: ui.Insets.all(0.0) })
+            v.row("group", ui.Box { w: .Fixed { pt: 240.0 } }) { mut v =>
+                p.text.text_area(mut v, "field", "Message", TextareaSpec { w: .Fixed { pt: 200.0 }, min_h: 32.0, max_h: 80.0, style: bare }) { move e => .Text(move e) }
+                v.space()
+                if p.text.escape_clears && p.text.can_clear() {
+                    v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                    p.text.clear(mut v) { move e => .Text(move e) }
+                }
+            }
+            p.text.group(mut v) { move e => .Text(move e) }
+        }
+    }
+}
+
+priv fn TextareaPage.on(mut p: TextareaPage, move msg: TextareaMsg, mut cmds: ui.Cmds<TextareaMsg>) needs { Places } {
+    if move msg is .Text(event) {
+        let change = p.text.on(move event, mut cmds) { move e => .Text(move e) }
+        if change.submits { p.log.push("submit") }
+        if change.reason is .ClearPress { p.log.push(reason_word(change.reason)) }
+    }
+}
+
+priv fn TextareaPage.snapshot(mut p: TextareaPage, scene: ui.Scene<TextareaMsg>) -> str needs { Places } {
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    if p.composes { return events }
+    let id = Places.part_named(field_name("message")) ?? ui.Id.none()
+    let focus = if scene.focused() == id { "field" } else { focused_name(p, scene, ["before", "after", "clear"]) }
+    let caret = if focus == "field" && Places.caret() is .Some(now) { "${now.start()},${now.end()}" } else { "-" }
+    let height = (scene.rect_of(p.part("field")) ?? ui.Rect.zero()).h
+    let value = if p.text.is_filled() { p.text.text().replace("\n", "/") } else { "-" }
+    "$value | $caret | $focus | ${whole(height)} | ${whole(p.text.area.offset() / 16.0)} | $events"
+}
+
+test "a text area does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("textarea")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, TextareaPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

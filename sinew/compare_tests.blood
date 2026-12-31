@@ -129,6 +129,8 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             acts.push(.KeyUp { key: key_named(rest) })
         }
         "type" => add_typing(mut acts, w.held, rest)
+        "compose" => acts.push(.Input(.Preedit { text: rest.clone(), cursor_start: rest.len().to_u32(), cursor_end: rest.len().to_u32() }))
+        "commit" => acts.push(.Input(.Commit { text: rest, composed: true }))
         "wait" => add_wait(mut acts, number(rest).to_u64())
         "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
@@ -141,7 +143,10 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
                 "press" | "context" => 1
                 _ => 2
             }
-            for _ in 0..presses { add_press(mut acts, x, y) }
+            for press in 0..presses {
+                if press > 0 { acts.push(.Pass { ms: 16 }) }
+                add_press(mut acts, x, y)
+            }
         }
         "flick" => {
             let (x, y) = point_of(w, rest)
