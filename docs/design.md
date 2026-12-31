@@ -76,6 +76,16 @@ Reading whether Windows is light or dark, and whether the computer has a mouse, 
 
 `Places.set_light(true)` makes the title bar and the focus outline fit a light page. [The settings page](../examples/ground/ground.blood) does all of this.
 
+## Watching a window, and letting an agent use it
+
+`observe` tells every change of a control: which one, from what to what, why, and whether a person, an agent or your code did it. `History` steps back and forward through those changes, or takes back only what an agent did. `agent_tools` gives a model the controls that are on the screen; it uses them with the same input a person has, and `ask_before_agents` lets your app approve or refuse a step. [The example](../examples/watching/) does all of it.
+
+All of this reads what a control draws for a screen reader. A control of your own takes part when it tells its name, its value and its state there, and when the items of a choice have `ui.SELECTABLE`. Its changes count as your code's. `agent_mark` hides a part from an agent, keeps its value secret, or says what a person has to agree to.
+
+## Testing your own app
+
+`test_window(state)` opens a window that no screen shows, and `play` uses it: press, type, drag, wait. Then read the state, where focus is, where a part is drawn, and what a screen reader hears. Sinew's own tests run on it.
+
 ## Checking against UI SDK
 
 `compare/` plays the same steps in both. A script opens UI SDK in Chrome, presses, types, drags and scrolls, and after every step writes down what is open, focused, highlighted and selected, where the popup is, how far the list is scrolled and which changes were reported. The test plays those steps in Sinew and must see the same.
@@ -94,6 +104,13 @@ blood test
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
 2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
 3. `<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `select_tests.blood` is the example.
+
+A component of Sinew also says why and by whom it changed, for [who watches](#watching-a-window-and-letting-an-agent-use-it):
+
+- In `apply`, it calls `report(change.reason, change.source)` when something visible changes, after the `apply` of a popup inside it.
+- A change that is final only later, like the end of a drag, goes through `report_until_commit`.
+- A part that opens something calls `describe_opener` in place of `describe`.
+- A field with a secret says so: `note_part(v.last_id()) { mut note => note.is_secret = true }`.
 
 `first_difference` in `compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
 
@@ -196,6 +213,12 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A row is swiped open, and another button on the page is pressed | The row closes | It stays open unless you send `.Close` | The button takes the press |
 | A span is dropped on another track | Focus can get lost | Focus stays on it | Losing your place helps nobody |
 | A screen reader presses a button that wants to be held | A press that starts and ends | One click | Blood sends it as one event |
+| What a watched change says | The value in the code, like `2026-10-16` | The words on the screen, like "Friday, October 16, 2026" | Sinew reads the screen, so every control takes part without code of its own |
+| An agent sets a date field | One control | Month, day and year are three controls | They are three fields on the screen |
+| An agent picks a day in another month | Sets it at once | Has to press "Next month" first | It can do what a person can do |
+| An agent looks for something in a closed tab, section or list | Finds it and says where it is | Finds only what is drawn | Blood doesn't draw what is closed |
+| Tooltips and hover cards open | Told to who watches | Not told | They hold no value |
+| Names of kinds for an agent | `select`, `checkbox`, `dialog` and so on | `button`, `opener`, `switch`, `choice`, `slider`, `input` | The screen doesn't say which component drew it |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
@@ -204,6 +227,8 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A popover or a dialog inside a frame of the page: they always cover the window.
 - Tab doesn't reach a part that is scrolled out of view, in a scroll area or in a dialog taller than the window, and nothing scrolls to the part that has focus. Blood counts only what is drawn.
 - A scroll area glides also when Windows is set to fewer animations.
+- The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
+- Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
 - Dates and numbers in languages other than English, and the person's language.

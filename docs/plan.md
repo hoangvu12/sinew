@@ -136,7 +136,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `isFocusFromKeyboard` | Done, as `Places.is_focus_from_keyboard` |
 | `createCommit`, `createUndoStack` | Done, both in `UndoStack` |
 | `createController` | Left out. Your code holds the state and can call its methods |
-| `observe`, `createHistory`, `describeEntry`, `stageChanges` | Planned, 3 |
+| `observe`, `createHistory`, `describeEntry`, `stageChanges` | Done, as `observe`, `History`, `describe_entry` and `stage_changes` |
 | `elementOf`, `withSource` | Left out. They find web elements and carry a source across `await` |
 
 ### Building blocks
@@ -147,7 +147,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 
 | UI SDK | Sinew |
 |---|---|
-| `createAgent`, `agentTools` | Planned, 3 |
+| `createAgent`, `agentTools` | Done, as `agent_act`, `agent_snapshot`, `agent_query` and `agent_tools` |
 | `registerTools` | Left out. It offers the tools to an agent inside the browser |
 
 ### Values
@@ -155,6 +155,15 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | Number, date, color and image helpers | Done, in English. Other languages come with `userLocale`, 2. Blood's own library has the plain steps, like the next day or the days of a month |
+
+### Testing your own app
+
+| UI SDK | Sinew |
+|---|---|
+| `mount`, `settle` | Done, as `test_window` and `TestWindow.play` |
+| `partAttrs`, `partState`, `partPresent` | Done, as `TestWindow.speak` and `TestWindow.rect_of` |
+| `checkDirection` | Left out. Draw the page with `layers(.RightToLeft)` and play the arrow keys |
+| `checkPattern`, `checkServer`, `setPlatform` | Left out. They check web pages and web servers |
 
 ## Components
 
