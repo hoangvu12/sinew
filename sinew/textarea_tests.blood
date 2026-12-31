@@ -89,7 +89,7 @@ test "a text area does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("textarea")? {
             provide { Places.Live } {
-                found.push(first_difference(one, TextareaPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+                found.push(first_difference(if std.os.macos() { with_mac_field_keys(one) } else { one }, TextareaPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)

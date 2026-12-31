@@ -95,6 +95,9 @@ priv fn with_mac_field_keys(one: RecordedCase) -> RecordedCase {
             "key Control+ArrowRight" => "key Alt+ArrowRight"
             "key Control+Delete" => "key Alt+Delete"
             "key Control+y" => "key Control+Shift+z"
+            "key Control+Home" => "key Control+ArrowUp"
+            "key Control+Shift+Home" => "key Control+Shift+ArrowUp"
+            "key Control+End" => "key Control+ArrowDown"
             _ => recorded.step.clone()
         }
         steps.push(RecordedStep { step, ..recorded.clone() })
