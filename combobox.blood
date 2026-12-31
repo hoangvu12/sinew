@@ -68,7 +68,6 @@ pub struct Combobox.Change {
     priv closes_next: bool = false
     priv waits: bool = false
     priv counts_again: bool = false
-    priv highlights: bool = false
     priv says: str = ""
     priv glide_steps: u64 = 0
 }
@@ -237,8 +236,7 @@ pub fn Combobox.propose(c: Combobox, move event: Combobox.Event, items: [Item]) 
         .Created => change.finish_creating()
         .NotCreated => change.next.creating = .None
     }
-    let is_at_end = change.highlights_last(items) || change.has_scrolled_to_end(c)
-    if is_at_end { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
+    if change.has_scrolled_to_end(c) { change.loads_more = reached_end(mut change.next.more, result_count(items), change.next.query()) }
     change
 }
 
@@ -550,7 +548,6 @@ priv fn Combobox.Change.start_at(mut c: Combobox.Change, items: [Item], is_last:
 }
 
 priv fn Combobox.Change.show_row(mut c: Combobox.Change, items: [Item], index: u64) {
-    c.highlights = true
     scroll_reveal(mut c.next.scroll, combobox_item_id(c.next, items[index]))
 }
 
@@ -641,7 +638,6 @@ priv fn Combobox.Change.on_item(mut c: Combobox.Change, value: str, input: ui.In
         return
     }
     c.next.list.highlighted = .Some(value.clone())
-    c.highlights = true
 }
 
 priv fn Combobox.Change.choose(mut c: Combobox.Change, items: [Item], index: u64, source: Source) {
@@ -763,13 +759,6 @@ priv fn results_text(count: u64) -> str {
         1 => "1 result"
         _ => "$count results"
     }
-}
-
-priv fn Combobox.Change.highlights_last(c: Combobox.Change, items: [Item]) -> bool {
-    let at = if c.start is .Some(value) { index_of(items, value) } else { c.next.highlighted(items) }
-    if !c.highlights || at is .None { return false }
-    for i in (at ?? 0) + 1..items.len() { if !items[i].disabled { return false } }
-    true
 }
 
 priv fn Combobox.Change.has_scrolled_to_end(c: Combobox.Change, before: Combobox) -> bool needs { Places } {
