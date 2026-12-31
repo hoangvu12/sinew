@@ -330,7 +330,11 @@ priv fn notice_opened<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, m
     for before in seen.open {
         if is_among(next.open, before.popup) { continue }
         if scene.focused().is_none() && !Places.moving_to().is_none() && scene.control(Places.moving_to()) is .None {
-            for id in before.focus_after { if scene.control(id) is .Some(_) { focus_part(mut scene, id); break } }
+            if scene.slab.v.decl.find(Places.moving_to()) is .Some(node) && is_scrolled_away(scene, node.to_u64()) {
+                focus_part(mut scene, Places.moving_to())
+            } else {
+                for id in before.focus_after { if scene.control(id) is .Some(_) { focus_part(mut scene, id); break } }
+            }
         }
         if before.kind is .Tooltip { next.warm_until_ns = scene.now_ns + WARM_NS }
         for opened in next.open { if opened.parent == before.popup { tell(mut told, opened.popup, .ParentClosed) } }

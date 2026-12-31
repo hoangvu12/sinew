@@ -11,7 +11,7 @@ const cases = [
   ["modal", {}, ["press trigger", "press after", "press trigger", "press under", "press trigger", "press first", "press feedback", "press trigger", "press close"]],
   ["another popup opens from it, over the page it blocks", {}, ["press trigger", "press nest", "press deep", "key Escape", "key Escape"]],
   ["escape closes the one opened last", { modal: "trap-focus", stays: true }, ["press trigger", "press feedback", "key Escape", "key Escape", "key Escape"]],
-  ["it scrolls with its frame", { modal: "trap-focus", scrolls: true }, ["press trigger", "move first", "wheel 30", "key Escape"]],
+  ["it scrolls with its frame", { modal: "trap-focus", scrolls: true }, ["press trigger", "move first", "wheel 100", "key Escape"]],
   ["it leaves with an animation", { modal: "trap-focus", exits: true }, ["press trigger", "key Escape", "press under", "wait 500", "press under"]],
 ]
 
