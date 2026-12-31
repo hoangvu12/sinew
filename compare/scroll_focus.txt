@@ -1,0 +1,122 @@
+case tab through a long list and back
+do 283 key Tab
+is before | 0,0
+do 333 key Tab
+is b1 | 0,0
+do 384 key Tab
+is b2 | 0,0
+do 434 key Tab
+is b3 | 0,0
+do 483 key Tab
+is b4 | 0,0
+do 533 key Tab
+is b5 | 0,0
+do 584 key Tab
+is b6 | 0,125
+do 633 key Tab
+is b8 | 0,125
+do 684 key Tab
+is b9 | 0,245
+do 733 key Tab
+is b10 | 0,245
+do 784 key Tab
+is b11 | 0,245
+do 834 key Tab
+is b12 | 0,290
+do 883 key Tab
+is after | 0,290
+do 934 key Shift+Tab
+is b12 | 0,290
+do 984 key Shift+Tab
+is b11 | 0,290
+do 1034 key Shift+Tab
+is b10 | 0,290
+do 1084 key Shift+Tab
+is b9 | 0,290
+do 1134 key Shift+Tab
+is b8 | 0,290
+do 1183 key Shift+Tab
+is b6 | 0,125
+do 1234 key Shift+Tab
+is b5 | 0,125
+do 1283 key Shift+Tab
+is b4 | 0,125
+do 1334 key Shift+Tab
+is b3 | 0,5
+do 1384 key Shift+Tab
+is b2 | 0,5
+do 1434 key Shift+Tab
+is b1 | 0,5
+do 1483 key Shift+Tab
+is before | 0,5
+case tab through a wide scroll area
+set area true
+set wide true
+do 295 key Tab
+is before | 0,0
+do 346 key Tab
+is b1 | 0,0
+do 396 key Tab
+is b2 | 0,0
+do 446 key Tab
+is b3 | 180,0
+do 496 key Tab
+is b4 | 180,0
+do 546 key Tab
+is b5 | 400,0
+do 596 key Tab
+is b6 | 400,0
+do 646 key Tab
+is b8 | 730,0
+do 698 key Shift+Tab
+is b6 | 510,0
+do 746 key Shift+Tab
+is b5 | 510,0
+do 796 key Shift+Tab
+is b4 | 290,0
+do 847 key Shift+Tab
+is b3 | 290,0
+case a closed panel is no stop
+set folded true
+do 278 key Shift+Tab
+is after | 0,0
+do 329 key Shift+Tab
+is b12 | 0,300
+case a press on a part that shows in half, and another window
+set area true
+do 218 scroll 30
+is - | 0,30
+do 269 press 60,45
+is b1 | 0,30
+do 318 key Tab
+is b2 | 0,30
+do 368 scroll 200
+is b2 | 0,200
+do 418 window inactive
+is b2 | 0,200
+do 468 window active
+is b2 | 0,200
+case focus on a part taller than the room
+set area true
+set tall true
+do 200 scroll 200
+is - | 0,200
+do 251 focus b4
+is b4 | 0,200
+do 301 focus b3
+is b3 | 0,5
+do 351 focus b4
+is b4 | 0,130
+do 400 focus b12
+is b12 | 0,560
+do 451 focus b2
+is b2 | 0,0
+case shown from code, across
+set area true
+set wide true
+do 215 show b9
+is - | 790,0
+do 265 show b8
+is - | 780,0
+do 315 show b2
+is - | 120,0

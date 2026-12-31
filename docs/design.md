@@ -52,7 +52,7 @@ A popup sits beside its trigger, and a list scrolls until a row is in view. Both
 
 - `sinew.run` starts a window like `ui.app.run` does, and notes after every frame where the parts are.
 - A part asks `Places.of(id)` while it is drawn or handles an event. When a place changed, the window is drawn once more.
-- An app with a loop of its own calls `sinew.look` after every `Runner.next`.
+- An app with a loop of its own calls `sinew.next` in place of `Runner.next`. So Tab reaches what is scrolled out of view, however fast it is pressed.
 - `main` provides `sinew.Places.Live`, and functions that draw parts or handle their events say `needs { sinew.Places }`.
 
 A part is known from the frame after the first time someone asked for it. So a popup's first frame is drawn almost invisible at its own size, and the next one in its place.
@@ -63,9 +63,9 @@ A part is known from the frame after the first time someone asked for it. So a p
 
 A popup moves focus into itself, and back to its trigger when it closes. What closes it depends on its kind, and each way has its own reason: a dropdown closes on Escape, on Tab, on a press outside and when another window comes to the front, a dialog keeps Tab inside, and an alert dialog waits for an answer. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
 
-Tab closes a list and goes on from the trigger: `look` presses Tab once more when focus is back there.
+Tab closes a list and goes on from the trigger: Sinew presses Tab once more when focus is back there.
 
-Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. `look` does the same.
+Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. Sinew does the same.
 
 ## Following the settings of Windows
 
@@ -240,14 +240,16 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The pointer crosses another trigger and comes straight back | Opens at once | May wait up to 100 ms | The same rest that lets it cross |
 | A navigation menu opens again soon after its outer panel closed | Waits | Opens at once for 300 ms | Not built. It is rare |
 | A navigation menu that starts open | Set at the start | Call `open` after the first frame | Its trigger has to be drawn first |
+| Shift+Tab to Save in a dialog taller than the window | Focus goes there, but nothing scrolls | It scrolls to Save | You see what you are about to press |
+| A lasso is held at the edge | Doesn't scroll by itself | Scrolls | The same as for cells |
+| A drag is held over the scrollbar | Not compared | Scrolls like the edge beside it | Sinew's scrollbars lie over the content |
+| A log goes to its end with fewer animations | Not compared | Lands about 10 points off where a glide would | Rows that were never drawn have an estimated height |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
 
 - Several windows: `Places` and `layers` know one window, and Blood doesn't tell an app which window a message came from.
 - A popover or a dialog inside a frame of the page: they always cover the window.
-- Tab doesn't reach a part that is scrolled out of view, in a scroll area or in a dialog taller than the window, and nothing scrolls to the part that has focus. Blood counts only what is drawn.
-- A scroll area glides also when Windows is set to fewer animations.
 - The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
@@ -264,10 +266,8 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A screen reader hears menu items as buttons, switches and radio buttons, without the names of their groups, and the link of the current page as selected.
 - Links in a panel that is leaving can't be pressed, but other controls in it still can.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
-- The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
-- A tab outside the visible part of a row isn't scrolled into view.
-- Selecting cells doesn't scroll the grid when the mouse comes near its edge.
-- A list drawn with `v.list` doesn't scroll while an item is held near its edge. One drawn with `v.scroll` does.
+- The wheel doesn't follow Windows' setting for scrolling a screen at a time. Blood's own `v.scroll` still glides with fewer animations.
+- Tab doesn't reach the rows of a `v.list` that are out of view, and it doesn't scroll while an item is held near its edge. `v.scroll` and `Virtualizer` do.
 - An item that lies wholly outside the canvas can't be reached with Tab.
 - The items of a `Transfer` have to sit directly in their list, with their value as key.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.

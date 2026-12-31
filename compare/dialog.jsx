@@ -7,9 +7,11 @@ const at = ([left, top, width, height]) => ({ left, top, width, height })
 const said = (name) => (open, { reason, returnValue }) => report(`${name}${open ? "open" : "close"} ${reason}${returnValue ? ` ${returnValue}` : ""}`)
 const asked = (name) => ({ reason }) => report(`${name}refused ${reason}`)
 
+const { focus } = HTMLElement.prototype
 const controllers = [createDialogController(), createAlertDialogController()]
 
-function Page({ modal, alert, dismissible, slow, tall, toast }) {
+function Page({ follows, modal, alert, dismissible, slow, tall, toast }) {
+  if (follows) HTMLElement.prototype.focus = function () { focus.call(this) }
   const Frame = tall ? DialogViewport : Fragment
   const [Root, Trigger, Content, Close] = alert ? [AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogClose] : [Dialog, DialogTrigger, DialogContent, DialogClose]
   const [isGone, setIsGone] = useState(false)

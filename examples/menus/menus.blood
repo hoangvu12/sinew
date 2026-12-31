@@ -195,7 +195,7 @@ fn row(mut v: ui.View<Msg>, m: sinew.Menu, item: sinew.MenuItem, which: Which) n
     let face = v.style(ui.Style { bg: if is_lit { color(LIT) } else { .None }, radius: 6.0, opacity: if item.disabled { 0.45 } else { 1.0 } })
     let ink = if item.destructive { DANGER } else if item.kind is .Label { MUTED } else { TEXT }
     m.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 28.0 }, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 }, gap: 8.0, style: face }, { move event => .Menu { which, event } }) { mut v =>
-        if item.kind is .Checkbox | .Radio { .. } { text(mut v, "mark", if m.is_checked(item.value) { "✓" } else { "  " }, TEXT) }
+        if item.kind is .Checkbox | .Radio { .. } { v.row("mark at", ui.Box { w: .Fixed { pt: 14.0 } }) { mut v => if m.is_checked(item.value) { text(mut v, "mark", "✓", TEXT) } } }
         text(mut v, "label", item.label, ink)
         v.space()
         let note = if item.kind is .Submenu { "›" } else if m.is_pending(item.value) { "…" } else { sinew.format_shortcut(item.shortcut) }

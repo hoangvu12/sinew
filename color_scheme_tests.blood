@@ -17,6 +17,7 @@ priv layer Dialed: System, SystemDial {
     let shown: std.sync.Mutex<SystemColorScheme> = std.sync.Mutex.new<SystemColorScheme>(.Light)
     fn color_scheme() -> SystemColorScheme { shown.with { mut now => now } }
     fn pointer_kind() -> PointerKind { PointerKind {} }
+    fn prefers_reduced_motion() -> bool { false }
     fn turn(scheme: SystemColorScheme) { shown.with { mut now => now = scheme } }
 }
 
