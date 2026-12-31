@@ -143,6 +143,7 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
         if !has_switched { notice_focus(mut scene, stack, seen, mut told) }
     }
     next.focus = scene.focused()
+    if next.focus != seen.focus && (seen.is_held || next.is_held || next.pressed_ns != seen.pressed_ns) { scene.eph.pointer_focus = true }
     next.tabs = [stop.id for stop in tab_stops(scene, stack)]
     next.focus_is_in = stack.holding(path_to(scene, next.focus))
     let is_waiting = !Places.moving_to().is_none() && next.focus != Places.moving_to()

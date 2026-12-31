@@ -123,7 +123,7 @@ priv fn TracePage.snapshot(mut w: TestWindow<TracePage, TraceMsg>) -> str needs 
     w.page.log.clear()
     let top = w.scene.rect_of(w.page.part("page"))
     let scroll = if top is .Some(rect) { whole(30.0 - rect.y) } else { -1 }
-    "${name_of_focused(w, names)} | ${joined(first, "+")} | ${w.page.trace.value ?? "-"} | $scroll | $events"
+    "${name_of_focused(w, names)}${if w.page.settings.is_on("ring") && w.scene.focus_visible() { " ring" } else { "" }} | ${joined(first, "+")} | ${w.page.trace.value ?? "-"} | $scroll | $events"
 }
 
 priv fn range_of(text: str) -> (f64, f64) {

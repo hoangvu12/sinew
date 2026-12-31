@@ -10,6 +10,7 @@ priv enum SliderMsg {
 priv struct SliderPage {
     slider: Slider
     direction: ui.Direction
+    shows_ring: bool
     log: Vec<str> = []
 }
 
@@ -24,7 +25,7 @@ priv fn SliderPage.open(settings: Settings) -> SliderPage {
     if settings.text("orientation") == "vertical" { slider.orientation = .Vertical }
     if settings.text("thumbAlignment") == "edge" { slider.alignment = .Edge }
     slider.read_only = settings.is_on("readOnly")
-    SliderPage { slider, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
+    SliderPage { slider, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }, shows_ring: settings.is_on("ring") }
 }
 
 impl TestPage<SliderMsg> for SliderPage {
@@ -99,7 +100,7 @@ priv fn SliderPage.snapshot(mut p: SliderPage, scene: ui.Scene<SliderMsg>) -> st
     let events = joined(p.log, "; ")
     p.log.clear()
     let indicator = rect_text(scene.rect_of(p.part("indicator")) ?? ui.Rect.zero())
-    "$indicator | ${std.text.join(thumbs, " ")} | $dragging | ${focused_name(p, scene, names)} | ${p.slider.text()} | $events"
+    "$indicator | ${std.text.join(thumbs, " ")} | $dragging | ${focused_name(p, scene, names)}${if p.shows_ring && scene.focus_visible() { " ring" } else { "" }} | ${p.slider.text()} | $events"
 }
 
 test "a slider does what UI SDK's does" {
