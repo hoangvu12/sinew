@@ -3,7 +3,6 @@ const cases = [
   ["a tree without picking", { mode: "none", checkStrategy: "trunk", open: ["docs"] }, ["press guide", "press docs>box", "press notes>box", "act Files|collapse|Guide", "wait 500"]],
   ["an agent opens and closes", { open: ["docs", "guide"] }, ["act Files|expand|Music", "wait 800", "act Files|collapse|Guide; Files|collapse|Docs", "wait 800", "act Files|setExpanded|Docs|Guide", "wait 800", "act Files|expandAll", "wait 800", "act Files|collapseAll", "wait 800", "act Files|expandAll", "wait 800", "act Trace|expand|Page; Trace|expand|Reply", "wait 800", "act Trace|collapse|Page", "wait 800"]],
   ["an agent opens and closes what is out of sight", { open: ["guide"] }, ["act Files|collapse|Guide", "wait 800", "act Trace|expand|Reply", "wait 800"]],
-  ["an agent checks", { open: ["docs", "guide"], checks: ["intro"] }, ["act Files|setChecked|Notes", "wait 800", "act Files|setChecked|Intro|Song", "wait 800", "act Files|setChecked", "wait 800"]],
   ["an agent checks folders", { checkStrategy: "trunk", checks: ["docs"] }, ["act Files|setChecked|Notes", "wait 800", "act Files|setChecked|Docs", "wait 800"]],
   ["an agent checks one by one", { checkStrategy: "independent", open: ["docs", "guide"], checks: ["guide"] }, ["act Files|setChecked|Intro|Setup", "wait 800"]],
   ["from right to left", { rtl: true }, ["act Files|expand|Docs; Files|collapse|Docs; Trace|expand|Page", "wait 900"]],

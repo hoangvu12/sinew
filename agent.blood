@@ -534,9 +534,9 @@ priv fn goal_of_tree(control: Control, tree: TreeNote, action: str, args: [str])
     let keys: Vec<str> = []
     for label in chosen_labels(labels, args) {
         if label.is_empty() { continue }
-        let fitting = [one.key.clone() for one in tree.rows if one.key == label || is_same_text(one.label, label)]
-        if fitting.len() > 1 { fail AgentRefusal { message: "\"$label\" names ${fitting.len()} items in ${called(control)}. Use one of these: ${std.text.join(fitting, ", ")}." } }
         let exact = tree.rows.find_index { one => one.key == label }
+        let fitting = [one.key.clone() for one in tree.rows if is_same_text(one.label, label)]
+        if exact is .None && fitting.len() > 1 { fail AgentRefusal { message: "\"$label\" names ${fitting.len()} items in ${called(control)}. Use one of these: ${std.text.join(fitting, ", ")}." } }
         let row = tree.rows[exact ?? item_named(control, labels, label)?].clone()
         if action != "setChecked" && !row.is_branch { fail AgentRefusal { message: "$action on ${called(control)} takes items with children, and \"${row.label}\" has none." } }
         keys.push(row.key.clone())
