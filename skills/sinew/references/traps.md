@@ -22,7 +22,7 @@ Find the symptom, take the cure.
 
 | What happens | Cause and cure |
 |---|---|
-| A popup is cut off, lies under the page or never shows | It must be a direct child of `sinew.layers`, after the page. One opened from inside another comes after that one |
+| A popup is cut off, lies under the page or never shows | It must be a direct child of `sinew.layers`, after the page, unless it is `inline`. One opened from inside another comes after that one |
 | Arrow keys skip rows of a popup, or it scrolls to the wrong place | `item` must lie directly in the body of `content`, and both get the same items as `on` |
 | A popup vanishes at once instead of fading | Set `popup.exit`, and draw with `popup.progress` |
 | An event does nothing | Its `Msg` case never reaches the control's `on`, or two controls share a name in `new(...)`. Names are unique in a window |

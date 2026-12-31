@@ -37,6 +37,7 @@ To see and try a component, run the gallery in the clone: `cd examples && blood 
 | Answer before something is lost | `alert_dialog` | starter, popups |
 | Do one task over the page | `dialog`, or `Drawer` from an edge | popups, sheets |
 | See or edit something beside its button | `popover` | popups |
+| Keep a panel in a corner of the page, or a dialog inside a preview | `popover` or `dialog` with `inline` | popups |
 | Read a hint, or preview a link | `tooltip`, `hover_card` | popups |
 | Choose an action from a button or a right click | `Menu` | menus |
 | Use a menu bar, or a site menu with panels | `Menubar`, `NavigationMenu` | menus |
@@ -78,6 +79,8 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 **A table whose rows open.** Draw each row in `v.scroll` as two parts side by side: the cells, in one part with `v.on_click(.Open { id })` and a name that says the whole row, and its buttons. Never a button inside the pressable part. For one Tab stop and arrow keys, make both `RovingFocus.item`s of one group with `Orientation.Spatial`.
 
 **One popup for a whole table.** A dialog that edits a row is one `Popup` in the state, plus which row it is for and a draft of its fields. Open it with `popup.open(...)` from the row's message, fill the draft there, and write the draft back only when the person saves. Don't make a popup per row.
+
+**A popup inside the page.** Set `popup.inline = true` in `start()`, and call `backdrop` and `content` where it belongs, inside a `v.stack`: your layout places it. With `popup.modal = .TrapFocus` the page around it stays usable.
 
 ## 3. Changes
 

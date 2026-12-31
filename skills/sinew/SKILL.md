@@ -57,7 +57,7 @@ When it doesn't compile or behaves oddly, look the symptom up in [references/tra
 - **Look in the table before you write a control.** A `v.on_click` that toggles a flag, opens a box or picks a row is almost always a component you would be rewriting without its keys, its focus and its name.
 - **One loop for every control.** It is a value in your state, one `Msg` case carries its events, `draw` attaches it, `on` hands the event back to it. Several controls of one kind share a case with a key in it: `Picked { field: str, event: sinew.Select.Event }`.
 - **Draw a part, then attach.** Everything that takes `mut v` and no body (`trigger`, `close`, `v.on_click`, `v.describe_label`) acts on the part drawn just before it.
-- **`sinew.layers` is the root.** The page is its first child, and every popup, dialog and toast stack comes after it as a direct child, never inside the page.
+- **`sinew.layers` is the root.** The page is its first child, and every popup, dialog and toast stack comes after it as a direct child, never inside the page. The one exception is a popover or a dialog with `inline` set.
 - **Name every control** that shows no words of its own: `v.describe_label("Close")`, or `Field.control` for a field. A button in a row names its row: "Remove Emma".
 - **Key rows by the item's id**, never by their place in the list.
 - **Show focus.** Every part that takes focus has a style with `focus_for: v.scope_id().child(key)`.
