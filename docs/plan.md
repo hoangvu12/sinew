@@ -173,7 +173,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `select` | Done |
-| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. As a sheet, a popover or a dialog is a `Drawer` with `popup.kind` set. `createConfirm` is left out, it needs `await` |
+| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, also inside a frame of the page (`inline`). As a sheet, a popover or a dialog is a `Drawer` with `popup.kind` set. `createConfirm` is left out, it needs `await` |
 | `listbox`, `tree`, `timeline`, `waterfall` | Done. The component is called `ListboxRoot`, because `Listbox` is the behavior |
 | `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
