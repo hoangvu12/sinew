@@ -53,27 +53,23 @@ priv fn add_hidden_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
     let shown = scene.routing.displayed.tabs
     let stops = Vec.with_capacity(shown.len())
     let at: u64 = 0
-    let scroller_end: u64 = 0
     for i in 0..decl.len() {
         if at < shown.len() && shown[at].owner.key == decl.id[i].bits {
             stops.push(shown[at])
             at += 1
-        } else if i < scroller_end && scene.authority.right(decl.id[i].bits) is .Some(right) && is_hidden_stop(scene, i) {
-            stops.push(right.target)
+        } else if scene.authority.right(decl.id[i].bits) is .Some(right) && right.enabled {
+            let takes_focus = right.target.action == ui.engine.Action.Press.to_u32() || right.target.action == ui.engine.Action.Field.to_u32()
+            if takes_focus && is_scrolled_away(scene, i) { stops.push(right.target) }
         }
-        if decl.kind[i] is .Scroll || area_at(decl.id[i]) is .Some(_) { scroller_end = std.num.max(scroller_end, decl.end[i].to_u64()) }
     }
     scene.routing.displayed.tabs = move stops
 }
 
-priv fn is_hidden_stop<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Places } {
-    let id = scene.slab.v.decl.id[node]
-    let .Some(right) = scene.authority.right(id.bits) else { return false }
+priv fn is_scrolled_away<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Places } {
     let shown = scene.slab.shown
-    let takes_focus = right.target.action == ui.engine.Action.Press.to_u32() || right.target.action == ui.engine.Action.Field.to_u32()
-    let is_in_view = rect_in_view(scene, id).h > 0.0
-    if !right.enabled || !takes_focus || is_in_view || !(shown.alpha[node] > 0.0) { return false }
-    !ui.engine.focus_occluded(scene.slab.v.decl, shown, id) && shifts_to(scene, node, .Focus, ui.Id.none()) is .Some(_)
+    if !(shown.alpha[node] > 0.0) || ui.engine.focus_occluded(scene.slab.v.decl, shown, scene.slab.v.decl.id[node]) { return false }
+    let .Some(shifts) = shifts_to(scene, node, .Focus, ui.Id.none()) else { return false }
+    shifts.any { shift => shift.dx != 0.0 || shift.dy != 0.0 }
 }
 
 priv fn scroll_to_shown<Msg>(mut scene: ui.Scene<Msg>, new_focus: ui.Id, mut inputs: Vec<ui.Input>) -> bool needs { Places } {

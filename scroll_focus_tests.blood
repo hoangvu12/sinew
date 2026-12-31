@@ -15,12 +15,13 @@ priv struct FocusScrollPage {
     is_wide: bool
     is_nested: bool
     is_folded: bool
+    is_tall: bool
 }
 
 priv fn FocusScrollPage.open(settings: Settings) -> FocusScrollPage {
     let frame = ScrollArea.new("frame")
     frame.scrolls_sideways = settings.is_on("wide")
-    FocusScrollPage { frame, is_area: settings.is_on("area"), is_wide: settings.is_on("wide"), is_nested: settings.is_on("nested"), is_folded: settings.is_on("folded") }
+    FocusScrollPage { frame, is_area: settings.is_on("area"), is_wide: settings.is_on("wide"), is_nested: settings.is_on("nested"), is_folded: settings.is_on("folded"), is_tall: settings.is_on("tall") }
 }
 
 priv fn FocusScrollPage.names(p: FocusScrollPage) -> Vec<str> {
@@ -76,18 +77,19 @@ priv fn FocusScrollPage.draw(p: FocusScrollPage, mut v: ui.View<FocusScrollMsg>)
 priv fn FocusScrollPage.draw_list(p: FocusScrollPage, mut v: ui.View<FocusScrollMsg>) {
     let box = ui.Box { w: .Hug, h: .Hug, gap: 10.0, pad: ui.Insets.all(10.0) }
     let g = if p.is_wide { v.open_row("list", box) } else { v.open_col("list", box) }
-    draw_buttons(mut v, "b", 12)
-    if p.is_nested { v.scroll("inner", ui.Box.fixed(180.0, 80.0)) { mut v => draw_buttons(mut v, "i", 8) } }
+    draw_buttons(mut v, "b", 12, p.is_tall)
+    if p.is_nested { v.scroll("inner", ui.Box.fixed(180.0, 80.0)) { mut v => draw_buttons(mut v, "i", 8, false) } }
     if p.is_folded {
-        v.col("fold", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v => draw_buttons(mut v, "folded", 1) }
+        v.col("fold", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v => draw_buttons(mut v, "folded", 1, false) }
     }
     v.end(move g)
 }
 
-priv fn draw_buttons(mut v: ui.View<FocusScrollMsg>, name: str, count: u64) {
+priv fn draw_buttons(mut v: ui.View<FocusScrollMsg>, name: str, count: u64, is_tall: bool) {
     for i in 1..=count {
-        v.row("$name$i", ui.Box.fixed(100.0, 30.0)) { mut v => v.space() }
+        v.row("$name$i", ui.Box.fixed(100.0, if is_tall && i == 4 { 300.0 } else { 30.0 })) { mut v => v.space() }
         v.on_click(.Nothing)
+        if name == "b" && i == 7 { v.describe(ui.DISABLED, "") }
     }
 }
 
@@ -116,5 +118,59 @@ test "a part that gets focus is scrolled into view as in a browser" {
             }
         }
         std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+@derive(Eq)
+priv enum StoreMsg {
+    Page(ScrollArea.Event)
+    List(ScrollArea.Event)
+    Help(Popup.Event)
+    Nothing
+}
+
+priv struct StorePage {
+    page: ScrollArea = ScrollArea.new("page")
+    list: ScrollArea = ScrollArea.new("list")
+    help: Popup = dialog("help")
+}
+
+priv fn StorePage.draw(p: StorePage, mut v: ui.View<StoreMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        p.page.area(mut v, ui.Box.fixed(300.0, 200.0), { move e => .Page(e) }) { mut v =>
+            p.page.content(mut v) { mut v =>
+                p.list.area(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 100.0 } }, { move e => .List(e) }) { mut v =>
+                    p.list.content(mut v) { mut v => for i in 0..9u64 { plain_button(mut v, "item$i", .Nothing) } }
+                }
+                v.spacer("text", .Fill, .Fixed { pt: 500.0 })
+                v.row("ghost", ui.Box { style: v.style(ui.Style { opacity: 0.0 }) }) { mut v => plain_button(mut v, "faded", .Nothing) }
+                plain_button(mut v, "last", .Nothing)
+            }
+        }
+        p.help.content(mut v, { move e => .Help(e) }) { mut v => plain_button(mut v, "close", .Nothing) }
+    }
+}
+
+priv fn StorePage.on(mut p: StorePage, move msg: StoreMsg, mut cmds: ui.Cmds<StoreMsg>) needs { Places } {
+    match move msg {
+        .Page(event) => p.page.on(event, mut cmds) { move e => .Page(e) }
+        .List(event) => p.list.on(event, mut cmds) { move e => .List(e) }
+        .Help(event) => { let _ = p.help.on(event, mut cmds) { move e => .Help(e) } }
+        .Nothing => ()
+    }
+}
+
+priv fn StorePage.inside(area: ScrollArea) -> ui.Id needs { Places } {
+    Places.part_named(ui.key(area.name).child("content")) ?? ui.Id.none()
+}
+
+test "showing a part scrolls its own area, and not the page around it" {
+    provide { Places.Live } {
+        let window = test_window<StorePage, StoreMsg>(StorePage {})
+        window.play([.Send(.Page(.To { axis: .Vertical, offset: 150.0 }))], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
+        window.page.list.show(StorePage.inside(window.page.list).child("item8"))
+        window.play([.Send(.Nothing)], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(msg, mut cmds) }?
+        assert window.page.list.is_at_end()
+        assert window.page.page.offset() == 150.0
     }
 }

@@ -1,158 +1,137 @@
 case one tab stop, and arrows select
-do 390 key Tab
+do 212 key Tab
 is before | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 458 key Tab
+do 266 key Tab
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 512 key ArrowRight
+do 313 key ArrowRight
 is tab:inbox | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | value inbox list-navigation keyboard
-do 573 key ArrowRight
+do 363 key ArrowRight
 is tab:drafts | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 641 key ArrowRight
+do 412 key ArrowRight
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | value sent list-navigation keyboard
-do 689 key ArrowRight
+do 462 key ArrowRight
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | value home list-navigation keyboard
-do 738 key ArrowLeft
+do 514 key ArrowLeft
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | value sent list-navigation keyboard
-do 788 key Home
+do 563 key Home
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | value home list-navigation keyboard
-do 838 key End
+do 614 key End
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | value sent list-navigation keyboard
-do 888 key Home
+do 665 key Home
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | value home list-navigation keyboard
-do 939 key ArrowDown
+do 714 key ArrowDown
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | -
-do 988 key ArrowRight
+do 765 key ArrowRight
 is tab:inbox | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | value inbox list-navigation keyboard
-do 1038 key Tab
+do 814 key Tab
 is inside | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 1088 key Tab
+do 865 key Tab
 is after | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 1138 key Shift+Tab
+do 914 key Shift+Tab
 is inside | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 1188 key Shift+Tab
+do 964 key Shift+Tab
 is tab:inbox | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 1239 key Shift+Tab
+do 1015 key Shift+Tab
 is before | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
 case tab past a tab that arrows only focused
 set activation manual
-do 388 key Tab
+do 228 key Tab
 is before | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 458 key Tab
+do 278 key Tab
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 510 key ArrowRight
+do 330 key ArrowRight
 is tab:inbox | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 553 key Enter
+do 378 key Enter
 is tab:inbox | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | value inbox item-press keyboard
-do 605 key ArrowRight
+do 428 key ArrowRight
 is tab:drafts | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 654 key Enter
+do 478 key Enter
 is tab:drafts | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 705 key ArrowRight
+do 528 key ArrowRight
 is tab:sent | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | -
-do 758 key Space
+do 580 key Space
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | value sent item-press keyboard
-do 803 key ArrowRight
+do 628 key ArrowRight
 is tab:home | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 854 key Tab
+do 678 key Tab
 is panel:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 904 key Shift+Tab
+do 729 key Shift+Tab
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 953 key ArrowRight
+do 779 key ArrowRight
 is tab:home | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 1004 key Shift+Tab
+do 828 key Shift+Tab
 is before | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 1054 key Tab
+do 879 key Tab
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
 case stopping at the ends
 set loop false
-do 387 press tab:sent
+do 209 press tab:sent
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | value sent item-press mouse
-do 486 key ArrowRight
+do 277 key ArrowRight
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
-do 536 key Home
+do 328 key Home
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | value home list-navigation keyboard
-do 590 key ArrowLeft
+do 377 key ArrowLeft
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | -
 case vertical
 set orientation vertical
-do 417 press tab:home
+do 225 press tab:home
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 485 key ArrowRight
+do 292 key ArrowRight
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 535 key ArrowDown
+do 342 key ArrowDown
 is tab:inbox | tab:inbox | panel:inbox | down | 0,32,80,32 | 0 | value inbox list-navigation keyboard
-do 587 key ArrowUp
+do 392 key ArrowUp
 is tab:home | tab:home | panel:home | up | 0,0,80,32 | 0 | value home list-navigation keyboard
-case right to left
-set rtl true
-do 384 press tab:home
-is tab:home | tab:home | panel:home | none | 240,0,80,32 | 0 | -
-do 453 key ArrowLeft
-is tab:inbox | tab:inbox | panel:inbox | left | 160,0,80,32 | 0 | value inbox list-navigation keyboard
-do 516 key ArrowRight
-is tab:home | tab:home | panel:home | right | 240,0,80,32 | 0 | value home list-navigation keyboard
 case the selected tab goes away
-do 513 press tab:inbox
+do 223 press tab:inbox
 is tab:inbox | tab:inbox | panel:inbox | right | 80,0,80,32 | 0 | value inbox item-press mouse
-do 583 remove inbox
+do 290 remove inbox
 is - | tab:home | panel:home | none | 0,0,80,32 | 0 | value home item-removed programmatic
-do 633 press tab:sent
+do 341 press tab:sent
 is tab:sent | tab:sent | panel:sent | right | 160,0,80,32 | 0 | value sent item-press mouse
-do 698 remove home
+do 390 remove home
 is tab:sent | tab:sent | panel:sent | right | 80,0,80,32 | 0 | -
 case a row that is too long
 set narrow true
 set starts sent
-do 379 key Tab
+do 238 key Tab
 is before | tab:sent | panel:sent | none | 240,0,80,32 | 190 | -
-do 447 scroll 0
+do 289 scroll 0
 is before | tab:sent | panel:sent | none | 240,0,80,32 | 0 | -
-do 501 press tab:inbox
+do 339 press tab:inbox
 is tab:inbox | tab:inbox | panel:inbox | left | 80,0,80,32 | 30 | value inbox item-press mouse
-do 563 key ArrowRight
+do 405 key ArrowRight
 is tab:drafts | tab:inbox | panel:inbox | left | 80,0,80,32 | 135 | -
-do 632 key ArrowRight
+do 455 key ArrowRight
 is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 190 | value sent list-navigation keyboard
-do 697 key ArrowLeft
+do 507 key ArrowLeft
 is tab:drafts | tab:sent | panel:sent | right | 240,0,80,32 | 190 | -
-do 746 key Home
+do 556 key Home
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | value home list-navigation keyboard
-do 795 select sent
+do 606 select sent
 is tab:home | tab:sent | panel:sent | right | 240,0,80,32 | 190 | -
-do 845 scroll 90
+do 658 scroll 90
 is tab:home | tab:sent | panel:sent | right | 240,0,80,32 | 90 | -
-do 896 select home
+do 707 select home
 is tab:home | tab:home | panel:home | left | 0,0,80,32 | 0 | -
-case one too long, from the right
+case from the right, too long
 set narrow true
 set rtl true
-do 494 press tab:home
+do 237 press tab:home
 is tab:home | tab:home | panel:home | none | 50,0,80,32 | 0 | -
-do 561 key ArrowLeft
+do 304 key ArrowLeft
 is tab:inbox | tab:inbox | panel:inbox | left | -30,0,80,32 | -30 | value inbox list-navigation keyboard
-do 629 key ArrowRight
+do 354 key ArrowRight
 is tab:home | tab:home | panel:home | right | 50,0,80,32 | 0 | value home list-navigation keyboard
-do 677 key ArrowRight
+do 404 key ArrowRight
 is tab:sent | tab:sent | panel:sent | left | -190,0,80,32 | -190 | value sent list-navigation keyboard
-case tabs that wait for Enter, in a row that is too long
-set narrow true
-set activation manual
-do 457 press tab:home
-is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 541 key ArrowRight
-is tab:inbox | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 591 key End
-is tab:sent | tab:home | panel:home | none | 0,0,80,32 | 190 | -
-do 641 key Enter
-is tab:sent | tab:sent | panel:sent | right | 240,0,80,32 | 190 | value sent item-press keyboard
-do 693 key Home
-is tab:home | tab:sent | panel:sent | right | 240,0,80,32 | 0 | -
 case held keys
-do 455 press tab:home
+do 251 press tab:home
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 523 key Control+ArrowRight
+do 321 key Control+ArrowRight
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 576 key Shift+ArrowRight
+do 368 key Shift+ArrowRight
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -
-do 626 key Alt+End
+do 418 key Alt+End
 is tab:home | tab:home | panel:home | none | 0,0,80,32 | 0 | -

@@ -682,7 +682,7 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> 
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
-    let is_new = is_active && !has_switched && !scene.eph.pointer_focus && scene.focused() != before
+    let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
     let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
     Places.note_caret(caret_in(scene))

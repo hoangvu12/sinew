@@ -15,7 +15,7 @@ function Page({ edge, speed, covered, columns }) {
   const press = (event) => {
     let at
     const find = () => flushSync(() => setOver(document.elementFromPoint(at.x, at.y)?.closest("[data-row]")?.dataset.row ?? "-"))
-    const scroll = createAutoScroll({ edge, speed, onScroll: find, inset: (scroller) => (scroller.dataset.part === "list" ? { top: covered } : 0) })
+    const scroll = createAutoScroll({ edge, speed, onScroll: find, inset: (scroller) => ({ list: { top: covered }, columns: { left: covered } })[scroller.dataset.part] })
     bindDrag(event.currentTarget, event.nativeEvent, {
       onMove: ({ x, y }) => {
         at = { x, y }
@@ -32,6 +32,7 @@ function Page({ edge, speed, covered, columns }) {
     <>
       <div data-part="grip" onPointerDown={press} />
       <div data-part="header" />
+      <div data-part="short">{rows(4, "short")}</div>
       {columns && (
         <div data-part="columns">
           <div data-part="wide" />
@@ -42,7 +43,6 @@ function Page({ edge, speed, covered, columns }) {
         <div data-part="tall" />
         <div data-part="list">{rows(12, "list")}</div>
       </div>
-      <div data-part="short" hidden={columns}>{rows(4, "short")}</div>
     </>
   )
 }
