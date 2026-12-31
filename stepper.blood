@@ -97,6 +97,7 @@ pub fn Stepper.propose(s: Stepper, event: Stepper.Event, items: [StepperItem]) -
 /// Carries out what [[Stepper.propose]] returned. A field that goes away with its step hands focus
 /// to the new step.
 pub fn Stepper.apply<Msg>(mut s: Stepper, change: Stepper.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(_) { report(change.reason, change.source) }
     if change.value is .Some(value) { s.take(value) }
     if change.focus is .Some(moved) { s.roving.apply(moved, mut cmds) }
 }

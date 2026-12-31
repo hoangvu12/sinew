@@ -5,27 +5,6 @@ priv trait TestPage<Msg> {
     fn step(p: Self, word: str, rest: str) -> Option<Msg>
 }
 
-priv struct TestWindow<P, Msg> {
-    page: P
-    scene: ui.Scene<Msg>
-    shell: ui.FakeShell = ui.FakeShell {}
-    now_ns: u64 = 1_000_000_000
-    held: ui.Mods = ui.Mods {}
-    button: ui.Button = .Left
-    kept_key: str = ""
-    is_repeating: bool = false
-    is_active: bool = true
-    said: Vec<str> = []
-}
-
-priv enum Act<Msg> {
-    Input(ui.Input)
-    KeyUp { name: str }
-    Tell(Msg)
-    Settle
-    Pass { ms: u64 }
-}
-
 priv struct RecordedStep {
     at_ms: u64
     step: str
@@ -118,101 +97,6 @@ priv fn recorded_cases(name: str) -> Vec<RecordedCase> needs { std.sys.Fs } fail
     cases
 }
 
-priv fn test_window<P, Msg: std.Clone + std.Storable>(move page: P) -> TestWindow<P, Msg> {
-    TestWindow { page: move page, scene: ui.Scene.open<Msg>(256, 640.0, 480.0) }
-}
-
-@inline
-priv fn run_acts<P, Msg: std.Clone + std.Storable>(
-    mut w: TestWindow<P, Msg>,
-    move acts: Vec<Act<Msg>>,
-    draw: |P, mut ui.View<Msg>| -> () from { draw },
-    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
-) needs { Places } {
-    for act in move acts {
-        match move act {
-            .Input(input) => route(mut w, input, draw, on)
-            .KeyUp { name } => {
-                let (driver, pump) = ui.engine.InputDriver.begin_key_up(mut w.scene, key_named(name), w.held, w.now_ns)
-                pump_all(mut w, driver, move pump, draw, on)
-            }
-            .Settle => settle(mut w, draw, on)
-            .Tell(msg) => {
-                pump_all(mut w, ui.engine.InputDriver.for_dispatch(0), .On { msg: move msg }, draw, on)
-                settle(mut w, draw, on)
-            }
-            .Pass { ms } => {
-                w.now_ns += ms * 1_000_000
-                route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
-                settle(mut w, draw, on)
-            }
-        }
-    }
-}
-
-@inline
-priv fn settle<P, Msg: std.Clone + std.Storable>(
-    mut w: TestWindow<P, Msg>,
-    draw: |P, mut ui.View<Msg>| -> () from { draw },
-    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
-) needs { Places } {
-    for _ in 0..12u64 {
-        let _ = w.scene.step_with(w.page, mut w.shell, ui.OutlineText {}, draw)
-        let is_due = w.scene.next_deadline_ns() is .Some(due) && due <= w.now_ns
-        let wants_tick = is_due || w.scene.wants_frame_now()
-        let looked = look_at(mut w.scene, w.is_active)
-        if wants_tick {
-            w.now_ns += 100_000
-            route(mut w, .Tick { now_ns: w.now_ns }, draw, on)
-        }
-        if Places.take_repeat() { route(mut w, .Move { x: w.scene.eph.pointer_x, y: w.scene.eph.pointer_y }, draw, on) }
-        for priority in [Priority.Polite, Priority.Assertive] {
-            let text = Places.take_announcement(priority)
-            if !text.is_empty() { w.said.push(text) }
-        }
-        for input in looked.inputs { route(mut w, input, draw, on) }
-        if looked.has_changed { w.scene.invalidate() } else if looked.inputs.is_empty() && !is_due && !w.scene.wants_frame_now() { return }
-    }
-}
-
-@inline
-priv fn route<P, Msg: std.Clone + std.Storable>(
-    mut w: TestWindow<P, Msg>,
-    input: ui.Input,
-    draw: |P, mut ui.View<Msg>| -> () from { draw },
-    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
-) {
-    let mods = if input is .Key { mods, .. } { mods } else { w.held }
-    let (driver, pump) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, input, 0, ui.engine.InputMeta { button: w.button, mods, time_ns: w.now_ns, repeat: w.is_repeating })
-    pump_all(mut w, driver, move pump, draw, on)
-}
-
-@inline
-priv fn pump_all<P, Msg: std.Clone + std.Storable>(
-    mut w: TestWindow<P, Msg>,
-    fresh: ui.engine.InputDriver,
-    move first: ui.engine.Pump<Msg>,
-    draw: |P, mut ui.View<Msg>| -> () from { draw },
-    on: |mut P, move Msg, mut ui.Cmds<Msg>| -> () from { on },
-) {
-    let (driver, pump) = (fresh.clone(), move first)
-    loop {
-        match move pump {
-            .Done => break
-            .Draw => {
-                draw(w.page, mut w.scene.draft)
-                pump = driver.after_draw(mut w.scene)
-            }
-            .On { msg } => {
-                let cmds = ui.dispatch_prepare(mut w.scene)
-                on(mut w.page, move msg, mut cmds)
-                ui.dispatch_enqueue(mut w.scene, move cmds)
-                pump = driver.after_on(mut w.scene)
-            }
-        }
-    }
-}
-
 priv fn take_said<P, Msg>(mut w: TestWindow<P, Msg>) -> str {
     let said = joined(w.said, "; ")
     w.said = []
@@ -233,14 +117,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     w.button = if rest == "middle" { .Middle } else { .Left }
     w.is_repeating = false
     match word {
-        "key" => {
-            let names = rest.split("+")
-            let mods = w.held
-            for name in names { let _ = hold_key(mut mods, name, true) }
-            acts.push(.Input(.Key { key: key_named(names[names.len() - 1]), mods }))
-            acts.push(.Settle)
-            acts.push(.KeyUp { name: names[names.len() - 1].clone() })
-        }
+        "key" => { let _ = add_key(mut acts, w.held, rest) }
         "hold" => if !hold_key(mut w.held, rest, true) {
             w.is_repeating = w.kept_key == rest
             w.kept_key = rest.clone()
@@ -248,35 +125,22 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         }
         "release" => if !hold_key(mut w.held, rest, false) {
             w.kept_key = ""
-            acts.push(.KeyUp { name: rest.clone() })
+            acts.push(.KeyUp { key: key_named(rest) })
         }
-        "type" => for letter in letters_of(rest) {
-            acts.push(.Input(if letter == " " { .Key { key: .Space, mods: w.held } } else { .Commit { text: letter.clone() } }))
-            acts.push(.Settle)
-        }
-        "wait" => for _ in 0..number(rest).to_u64() / 16 { acts.push(.Pass { ms: 16 }) }
+        "type" => add_typing(mut acts, w.held, rest)
+        "wait" => add_wait(mut acts, number(rest).to_u64())
         "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
         "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
         "move" | "press" | "double" => {
             let (x, y) = point_of(w, rest)
-            let hops: u64 = if word == "move" { 4 } else { 1 }
-            for hop in 1..=hops {
-                let part = hop.to_f32() / hops.to_f32()
-                acts.push(.Input(.Move { x: whole(from_x + (x - from_x) * part).to_f32(), y: whole(from_y + (y - from_y) * part).to_f32() }))
-                acts.push(.Settle)
-            }
+            add_move(mut acts, (from_x, from_y), (x, y), if word == "move" { 4 } else { 1 })
             let presses: u64 = match word {
                 "move" => 0
                 "press" => 1
                 _ => 2
             }
-            for _ in 0..presses {
-                acts.push(.Input(.Down { x, y }))
-                acts.push(.Settle)
-                acts.push(.Input(.Up { x, y }))
-                acts.push(.Settle)
-            }
+            for _ in 0..presses { add_press(mut acts, x, y) }
         }
         "flick" => {
             let (x, y) = point_of(w, rest)
@@ -321,42 +185,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     .Some(acts)
 }
 
-priv fn hold_key(mut mods: ui.Mods, name: str, is_held: bool) -> bool {
-    match name {
-        "Shift" => mods.shift = is_held
-        "Alt" => mods.opt = is_held
-        "Control" => mods.cmd = is_held
-        "Meta" => mods.ctrl = is_held
-        _ => return false
-    }
-    true
-}
-
-priv fn key_named(name: str) -> ui.KeyIn {
-    match name {
-        "Tab" => .Tab
-        "Enter" => .Enter
-        "Space" => .Space
-        "Escape" => .Escape
-        "Backspace" => .Backspace
-        "Delete" => .Delete
-        "ArrowDown" => .Down
-        "ArrowUp" => .Up
-        "ArrowLeft" => .Left
-        "ArrowRight" => .Right
-        "Home" => .Home
-        "End" => .End
-        "PageDown" => .PageDown
-        "PageUp" => .PageUp
-        "F2" => .F { n: 2 }
-        "F6" => .F { n: 6 }
-        _ => .Char { ch: std.text.decode_char(name, 0).c }
-    }
-}
-
-priv fn focused_part<Msg>(scene: ui.Scene<Msg>) -> ui.Id needs { Places } {
-    if Places.kept_focus() is .Some(kept) { kept.id } else { scene.focused() }
-}
+priv fn key_named(name: str) -> ui.KeyIn { key_called(name) ?? .Escape }
 
 priv fn part_says<Msg>(scene: ui.Scene<Msg>, id: ui.Id, flag: u8) -> bool {
     scene.a11y.node(id) is .Some(part) && (part.flags & flag) != 0
@@ -367,26 +196,8 @@ priv fn first_word(text: str) -> (str, str) {
     (words[0].clone(), after(text, "${words[0]} "))
 }
 
-priv fn letters_of(text: str) -> Vec<str> {
-    let letters: Vec<str> = []
-    for letter in text.chars() {
-        let one = ""
-        std.text.push_char(mut one, letter)
-        letters.push(one)
-    }
-    letters
-}
-
-priv fn after(text: str, start: str) -> str {
-    if text.starts_with(start) { text[start.len()..text.len()].clone() } else { "" }
-}
-
 priv fn number(text: str) -> f32 {
     std.num.parse_f32(text) ?? 0.0
-}
-
-priv fn whole(value: f32) -> i64 {
-    std.f32.floor(value + 0.5).to_i64()
 }
 
 priv fn joined(words: [str], between: str) -> str {

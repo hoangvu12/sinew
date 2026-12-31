@@ -68,6 +68,7 @@ pub fn Input.apply<Msg>(mut i: Input, move change: Input.Change, mut cmds: ui.Cm
     if change.takes_focus { focus_field(i.name, mut cmds) }
     if change.is_settling { cmds.after(std.time.millis(0), wrap(.Settled)) }
     if change.value is .None && change.next.value != i.field.value { return }
+    if change.value is .Some(_) { report(change.reason, change.source) }
     i.field = change.next
     if change.value is .Some(value) && value != i.field.value { i.field.set(value) }
 }

@@ -36,12 +36,13 @@ pub fn Toggle.propose(t: Toggle, event: Toggle.Event) -> Toggle.Change {
 }
 
 /// Carries out what [[Toggle.propose]] returned.
-pub fn Toggle.apply(mut t: Toggle, change: Toggle.Change) {
+pub fn Toggle.apply(mut t: Toggle, change: Toggle.Change) needs { Places } {
+    report(change.reason, change.source)
     t.pressed = change.pressed ?? t.pressed
 }
 
 /// [[Toggle.propose]] and [[Toggle.apply]] in one, for an app that refuses nothing.
-pub fn Toggle.on(mut t: Toggle, event: Toggle.Event) -> Toggle.Change {
+pub fn Toggle.on(mut t: Toggle, event: Toggle.Event) -> Toggle.Change needs { Places } {
     let change = t.propose(event)
     t.apply(change)
     change

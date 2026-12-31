@@ -65,7 +65,7 @@ priv fn draw_fold(panel: Panel, mut v: ui.View<FoldMsg>, name: str) needs { Plac
     panel.content(mut v, "$name:panel", inner, inner, v.scope_id().child(name)) { mut v => v.space() }
 }
 
-priv fn FoldPage.on(mut p: FoldPage, move msg: FoldMsg, mut cmds: ui.Cmds<FoldMsg>) {
+priv fn FoldPage.on(mut p: FoldPage, move msg: FoldMsg, mut cmds: ui.Cmds<FoldMsg>) needs { Places } {
     match move msg {
         .Accordion(event) => {
             let change = p.accordion.on(event, mut cmds) { move event => .Accordion(event) }

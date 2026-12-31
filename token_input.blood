@@ -201,6 +201,7 @@ pub fn TokenInput.apply(mut t: TokenInput, move change: TokenInput.Change) needs
         t.rev += 1
         return
     }
+    if change.value is .Some(_) { report(change.reason, change.source) }
     if !change.news.is_empty() { Places.announce(std.text.join(change.news, ". "), .Polite) }
     t = change.next
 }

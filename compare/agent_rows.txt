@@ -1,0 +1,52 @@
+case a button on a row
+set animated true
+do 354 act {"steps":[{"ref":"Remove","action":"press","args":[]}]}
+is step 0 failed: "Remove" names 3 components: c1 Remove (Jane Doe), c2 Edit (Bo Li Remove), c3 Remove (Bo Li Edit). Use a ref. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.
+do 405 wait 300
+is step 0 failed: "Remove" names 3 components: c1 Remove (Jane Doe), c2 Edit (Bo Li Remove), c3 Remove (Bo Li Edit). Use a ref. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.
+do 740 act {"steps":[{"ref":"Jane Doe","action":"press","args":[]}]}
+is step 0 failed: "Jane Doe" is text on the row of c1 Remove (Jane Doe), not its name. To press it, use its ref, c1.
+do 788 wait 300
+is step 0 failed: "Jane Doe" is text on the row of c1 Remove (Jane Doe), not its name. To press it, use its ref, c1.
+do 1122 act {"steps":[{"ref":"Jane Doe","action":"press","args":["Delete"]}]}
+is 
+do 1172 wait 300
+is step 0 failed: No button "Delete" in c1. Buttons: Remove.
+do 1505 act {"steps":[{"ref":"Bo Li","action":"press","args":["Remove"]},{"ref":"Remove","action":"press","args":[]}]}
+is 
+do 1555 wait 800
+is done
+case a button in a popup
+set animated true
+do 336 act {"steps":[{"ref":"More","action":"press","args":["Share"]}]}
+is shared
+do 387 wait 800
+is shared; done
+do 1221 act {"steps":[{"ref":"More","action":"press","args":["Print"]}]}
+is 
+do 1271 wait 800
+is step 0 failed: No button "Print" in c4. Buttons: Copy, Share.
+case a section and what is disabled
+set animated true
+do 419 act {"steps":[{"ref":"Details","action":"setOpen","args":[true]},{"ref":"Details","action":"setOpen","args":[false]},{"ref":"Locked","action":"setChecked","args":[true]}]}
+is 
+do 469 wait 800
+is step 2 failed: switch c6 takes no setChecked now. It takes: nothing. The steps before this one stay done.
+case several items of a list
+set animated true
+do 384 act {"steps":[{"ref":"Days","action":"setValue","args":[["Tuesday","Friday"]]},{"ref":"Days","action":"expect","args":[["Tuesday","Friday"]]}]}
+is 
+do 435 wait 800
+is done
+case a search
+set animated false
+do 449 query {"text":"remove"}
+is Remove (Jane Doe); Edit (Bo Li Remove); Remove (Bo Li Edit)
+do 499 query {"text":"bo li"}
+is Edit (Bo Li Remove); Remove (Bo Li Edit)
+do 550 query {"within":"Months"}
+is No component "Months" on the page. Its labels: Remove, Edit, More, Details, Locked, Days.
+do 599 press days
+is No component "Months" on the page. Its labels: Remove, Edit, More, Details, Locked, Days.
+do 666 query {"text":"tues","within":"Days"}
+is Days: Tuesday

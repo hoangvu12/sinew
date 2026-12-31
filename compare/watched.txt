@@ -1,0 +1,83 @@
+case a person uses every control
+do 354 press wifi
+is Wifi checked false>true press mouse
+do 422 key Space
+is Wifi checked true>false press keyboard
+do 470 press region
+is Region open false>true trigger-press mouse
+do 539 press Asia
+is Region value Europe>Asia item-press mouse; Region open true>false item-press mouse
+do 587 press region
+is Region open false>true trigger-press mouse
+do 637 key Escape
+is Region open true>false escape-key keyboard
+do 687 press Team
+is Plan value Free>Team item-press mouse
+do 737 key ArrowLeft
+is Plan value Team>Free list-navigation keyboard
+do 787 press name
+is -
+do 837 key End
+is -
+do 1039 type bo
+is Name value Ana>Anab input-change keyboard; Name value Anab>Anabo input-change keyboard
+case a drag is one change
+do 334 move thumb
+is -
+do 451 down
+is -
+do 501 move 180,72
+is -
+do 618 move 200,72
+is -
+do 735 up
+is Volume value 50>90 drag mouse
+do 785 move thumb
+is -
+do 901 down
+is -
+do 951 move 100,72
+is -
+do 1069 move 200,72
+is -
+do 1185 up
+is -
+do 1235 press wifi
+is Wifi checked false>true press mouse
+do 1284 press 40,72
+is Volume value 90>10 track-press mouse
+do 1335 key ArrowRight
+is Volume value 10>11 step-key keyboard
+case every step of a drag
+set live true
+do 350 move thumb
+is -
+do 467 down
+is -
+do 516 move 180,72
+is Volume value 50>58 drag mouse; Volume value 58>65 drag mouse; Volume value 65>73 drag mouse; Volume value 73>80 drag mouse
+do 634 move 200,72
+is Volume value 80>83 drag mouse; Volume value 83>85 drag mouse; Volume value 85>88 drag mouse; Volume value 88>90 drag mouse
+do 750 up
+is -
+case the app changes controls by itself
+do 294 press wifi
+is Wifi checked false>true press mouse
+do 361 press reset
+is Wifi checked true>false imperative programmatic
+do 410 press Large
+is Volume value 50>10 imperative programmatic; Plan value Free>Large item-press mouse
+case only one part of the window
+set within sound
+do 259 press wifi
+is Wifi checked false>true press mouse
+do 343 press Team
+is -
+case a secret
+set secret true
+do 306 press name
+is -
+do 374 key End
+is -
+do 425 type b
+is Name value [redacted]>[redacted] input-change keyboard
