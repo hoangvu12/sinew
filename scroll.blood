@@ -108,8 +108,8 @@ priv fn scroll_center_hidden(mut s: Scroll, drawn: DrawnList, row: ui.Id) needs 
     s.offset = clamped(drawn, (top + bottom - drawn.view) / 2.0)
 }
 
-priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 {
-    if is_precise {
+priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool) -> u64 needs { Places } {
+    if is_precise || Places.reduces_motion() {
         scroll_stop(mut s)
         s.offset = clamped(drawn, s.offset + dy)
         return 0
@@ -126,9 +126,13 @@ priv fn scroll_wheel(mut s: Scroll, drawn: DrawnList, dy: f32, is_precise: bool)
     glide_steps(glide.duration())
 }
 
-priv fn scroll_smooth(mut s: Scroll, to: f32) -> u64 {
+priv fn scroll_smooth(mut s: Scroll, to: f32) -> u64 needs { Places } {
     scroll_stop(mut s)
     if (to - s.offset).abs() < 1.0 { return 0 }
+    if Places.reduces_motion() {
+        s.offset = to
+        return 0
+    }
     let glide = motion.WheelEase.new(s.offset.to_f64(), to.to_f64(), 1.0, SMOOTH_CURVE)
     let seconds = smooth_seconds(to - s.offset)
     s.glide = .Some(glide)

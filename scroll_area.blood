@@ -34,6 +34,8 @@ pub enum ScrollArea.Event {
     To { axis: ScrollArea.Axis, offset: f32 }
     /// A step of a movement under way. Hand it back like the others.
     Tick(ScrollTick)
+    /// Something in it got focus, or a drag is held at its edge. Hand it back like the others.
+    Nudged { is_rtl: bool }
 }
 
 @derive(Copy, Eq)
@@ -157,6 +159,7 @@ pub fn ScrollArea.area<Msg>(s: ScrollArea, mut v: ui.View<Msg>, box: ui.Box, wra
     Places.name_part(ui.key(s.name), area)
     v.stack(s.name, box) { mut v =>
         body(mut v)
+        v.key(nudge_key(ui.key(s.name)), ui.Mods {}, wrap(.Nudged { is_rtl }))
         if Places.holds_focus(area) {
             for key in s.scroll_keys(is_rtl) { v.key(key, ui.Mods {}, wrap(.Key { key, is_rtl })) }
         }
@@ -190,6 +193,7 @@ pub fn ScrollArea.content<Msg>(s: ScrollArea, mut v: ui.View<Msg>, body: (mut ui
     let space = if s.scrolls_sideways { WIDEST_CONTENT } else { across.visible }
     let right = if is_rtl { across.visible + s.offset(.Horizontal) } else { space - s.offset(.Horizontal) }
     let bottom = if s.is_following() { down.visible } else { std.num.max(down.full, down.visible) - s.offset(.Vertical) }
+    Places.add_scroller(Scroller { name: ui.key(s.name), window: v.scope_id().child("window") })
     v.stack("window", ui.Box { w: .Fill, h: .Fill, style: clip }) { mut v =>
         v.col("reach", ui.Box { w: .Fixed { pt: right }, h: .Fixed { pt: bottom }, align: .End, justify: if s.overflows(.Vertical) { .End } else { .Start } }) { mut v =>
             v.col("space", ui.Box { w: .Fixed { pt: space }, h: .Hug, align: if is_rtl { .End } else { .Start } }) { mut v =>
@@ -224,6 +228,12 @@ pub fn ScrollArea.bar<Msg>(s: ScrollArea, mut v: ui.View<Msg>, axis: ScrollArea.
     }
 }
 
+/// Scrolls just so far that a part of the content can be seen, both ways. Call it when you handle a
+/// message: a part that the message adds counts too.
+pub fn ScrollArea.show(s: ScrollArea, part: ui.Id) needs { Places } {
+    if Places.part_named(ui.key(s.name)) is .Some(area) { Places.show(Showing { part, within: area }) }
+}
+
 /// Whether a button that scrolls to the end is of use: the end is out of view, and it isn't on its
 /// way there.
 pub fn ScrollArea.is_end_away(s: ScrollArea) -> bool needs { Places } {
@@ -254,6 +264,13 @@ pub fn ScrollArea.on<Msg>(mut s: ScrollArea, move event: ScrollArea.Event, mut c
         }
         .To { axis, offset } => s.jump_to(axis, offset, mut cmds, wrap)
         .Tick(tick) => s.on_tick(tick, mut cmds, wrap)
+        .Nudged { is_rtl } => {
+            if Places.take_nudge(ui.key(s.name)) is .Some(nudge) {
+                let (down, across) = if nudge.is_from_drawn { s.drawn_offsets(is_rtl) } else { (s.offset(.Vertical), s.offset(.Horizontal)) }
+                if nudge.dy != 0.0 { s.jump_to(.Vertical, down + nudge.dy, mut cmds, wrap) }
+                if nudge.dx != 0.0 { s.jump_to(.Horizontal, across + if is_rtl { -nudge.dx } else { nudge.dx }, mut cmds, wrap) }
+            }
+        }
     }
     if before.0 && !s.is_bar_needed(.Vertical) { s.hide_later(.Vertical, mut cmds, wrap) }
     if before.1 && !s.is_bar_needed(.Horizontal) { s.hide_later(.Horizontal, mut cmds, wrap) }
@@ -298,6 +315,12 @@ priv fn ScrollArea.room(s: ScrollArea, axis: ScrollArea.Axis) -> ScrollRoom need
     let corner = if has_corner { s.bar_size } else { 0.0 }
     if axis is .Vertical { return ScrollRoom { visible: area.h, full: content.h, track: area.h - corner } }
     ScrollRoom { visible: area.w, full: content.w, track: area.w - corner }
+}
+
+priv fn ScrollArea.drawn_offsets(s: ScrollArea, is_rtl: bool) -> (f32, f32) needs { Places } {
+    let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
+    let content = named_place(ui.key(s.name).child("content")) ?? ui.Rect.zero()
+    (area.y - content.y, if is_rtl { content.right() - area.right() } else { area.x - content.x })
 }
 
 priv fn ScrollArea.main_axis(s: ScrollArea) -> ScrollArea.Axis needs { Places } {
@@ -357,6 +380,10 @@ priv fn ScrollArea.jump_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset
 }
 
 priv fn ScrollArea.glide_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset: f32, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {
+    if Places.reduces_motion() {
+        s.jump_to(axis, offset, mut cmds, wrap)
+        return
+    }
     let track = s.track(axis)
     let from = s.offset(axis)
     let to = std.num.clamp(offset, 0.0, s.room(axis).most())
@@ -376,6 +403,10 @@ priv fn ScrollArea.ease_to_end<Msg>(mut s: ScrollArea, mut cmds: ui.Cmds<Msg>, w
     s.stop()
     s.vertical.offset = from
     s.has_let_go = false
+    if Places.reduces_motion() {
+        s.scroll_to(.Vertical, s.room(.Vertical).most(), mut cmds, wrap)
+        return
+    }
     s.turn += 1
     s.easing = .Some(s.turn)
     cmds.after(std.time.millis(EASE_EVERY_MS), wrap(.Tick(.Ease { turn: s.turn })))

@@ -43,6 +43,7 @@ pub struct CellRangeSelection.Change {
     pub source: Source
     priv active: Option<GridCell>
     priv focus: Option<GridFocus.Change> = .None
+    priv corner: Option<GridCell> = .None
     priv drag: Drag
 }
 
@@ -51,12 +52,15 @@ pub struct CellRangeSelection.Change {
 /// columns, Ctrl+A everything, and Escape goes back to the active cell. A drag paints it, and Shift
 /// with a press stretches it.
 ///
-/// Scroll to `range`'s `end` when it changes, as to `grid.active`.
+/// What is around the cells scrolls while a drag is held at its edge, and to the corner that keys
+/// move. A grid that draws only the cells in view scrolls to `range`'s `end` by itself, as to
+/// `grid.active`.
 @derive(Eq)
 pub struct CellRangeSelection {
     pub grid: GridFocus
     /// `.None` while only the active cell is selected.
     pub range: Option<CellRange> = .None
+    pub auto_scroll: AutoScroll = AutoScroll {}
     priv drag: Drag = Drag {}
 }
 
@@ -82,7 +86,7 @@ pub fn CellRangeSelection.bounds(s: CellRangeSelection) -> Option<CellBounds> {
     .Some(CellRange { anchor: active, end: active }.bounds())
 }
 
-/// Whether a drag is painting the range, for a grid that scrolls while it does.
+/// Whether a drag is painting the range.
 pub fn CellRangeSelection.is_dragging(s: CellRangeSelection) -> bool {
     s.drag.is_dragging()
 }
@@ -99,6 +103,7 @@ pub fn CellRangeSelection.edges(s: CellRangeSelection, cell: GridCell) -> Option
 pub fn CellRangeSelection.cell<Msg>(s: CellRangeSelection, mut v: ui.View<Msg>, cell: GridCell, wrap: (move CellRangeSelection.Event) -> Msg) needs { Places } {
     s.grid.join(mut v, cell)
     watch(last_part(v))
+    if s.is_dragging() { s.auto_scroll.run() }
     if s.edges(cell) is .Some(_) { v.describe(ui.SELECTED, "") }
     let is_right_to_left = v.rtl()
     v.on_input { move input =>
@@ -114,6 +119,7 @@ pub fn CellRangeSelection.propose(s: CellRangeSelection, event: CellRangeSelecti
     if input.kind is .Key { key, .. } {
         if s.key_range(key, input.mods, event.is_right_to_left) is .Some(to) {
             change.to = to
+            change.corner = s.key_corner(key, input.mods, event.is_right_to_left)
             return change
         }
         let moved = s.grid.propose(.Key { input: input.clone(), is_right_to_left: event.is_right_to_left }, is_disabled)
@@ -147,6 +153,10 @@ pub fn CellRangeSelection.apply<Msg>(mut s: CellRangeSelection, change: CellRang
     s.range = change.to
     s.drag = change.drag
     if change.focus is .Some(moved) { s.grid.apply(moved, mut cmds) }
+    let .Some(corner) = change.corner else { return }
+    for member in Places.members(ui.key(s.grid.name)) {
+        if member.key == cell_key(corner) { Places.show(Showing { part: member.id, within: ui.Id.none() }) }
+    }
 }
 
 /// [[CellRangeSelection.propose]] and [[CellRangeSelection.apply]] in one.
@@ -253,14 +263,19 @@ priv fn CellRangeSelection.wants(s: CellRangeSelection, input: ui.InputEvent) ->
 priv fn CellRangeSelection.key_range(s: CellRangeSelection, key: ui.KeyIn, mods: ui.Mods, is_right_to_left: bool) -> Option<Option<CellRange>> {
     if mods.opt { return .None }
     let (is_whole, reach) = (mods.ctrl || mods.cmd, s.reach())
-    let (bounds, end) = (reach.bounds(), reach.end)
-    let (last_row, last_col) = (s.grid.rows - 1, s.grid.cols - 1)
+    let bounds = reach.bounds()
     if key is .Escape && s.range is .Some(_) { return .Some(.None) }
-    if key == SELECT_ALL && is_whole && !mods.shift { return .Some(.Some(s.grid.rows_between(0, last_row))) }
+    if key == SELECT_ALL && is_whole && !mods.shift { return .Some(.Some(s.grid.rows_between(0, s.grid.rows - 1))) }
     if key is .Space && mods.shift && !is_whole { return .Some(.Some(s.grid.rows_between(bounds.top, bounds.bottom))) }
     if key is .Space && is_whole && !mods.shift { return .Some(.Some(s.grid.columns_between(bounds.left, bounds.right))) }
+    .Some(range_between(reach.anchor, s.key_corner(key, mods, is_right_to_left)?))
+}
+
+priv fn CellRangeSelection.key_corner(s: CellRangeSelection, key: ui.KeyIn, mods: ui.Mods, is_right_to_left: bool) -> Option<GridCell> {
     if !mods.shift { return .None }
-    let to = match key {
+    let (is_whole, end) = (mods.ctrl || mods.cmd, s.reach().end)
+    let (last_row, last_col) = (s.grid.rows - 1, s.grid.cols - 1)
+    .Some(match key {
         .Up => GridCell { row: if is_whole { 0 } else { std.num.max(end.row, 1) - 1 }, col: end.col }
         .Down => GridCell { row: if is_whole { last_row } else { std.num.min(end.row + 1, last_row) }, col: end.col }
         .Left | .Right => {
@@ -271,8 +286,7 @@ priv fn CellRangeSelection.key_range(s: CellRangeSelection, key: ui.KeyIn, mods:
         .Home => GridCell { row: if is_whole { 0 } else { end.row }, col: 0 }
         .End => GridCell { row: if is_whole { last_row } else { end.row }, col: last_col }
         _ => return .None
-    }
-    .Some(range_between(reach.anchor, to))
+    })
 }
 
 priv const SELECT_ALL: ui.KeyIn = .Char { ch: 97 }
@@ -291,7 +305,7 @@ priv fn GridFocus.columns_between(g: GridFocus, from: u64, to: u64) -> CellRange
 
 priv fn CellRangeSelection.cell_under(s: CellRangeSelection, x: f32, y: f32) -> Option<GridCell> needs { Places } {
     for member in Places.members(ui.key(s.grid.name)) {
-        if Places.of(member.id) is .Some(place) && place.contains(x, y) { return .Some(cell_named(member.key)) }
+        if Places.shows(member.id, x, y) { return .Some(cell_named(member.key)) }
     }
     .None
 }

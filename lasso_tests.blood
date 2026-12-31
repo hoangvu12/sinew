@@ -71,3 +71,54 @@ test "a rectangle drawn around items selects what UI SDK's does" {
         std.test.assert_msg(found.is_empty(), found)
     }
 }
+
+@derive(Eq)
+priv enum LongBoardMsg {
+    Lasso(Lasso.Event)
+    Area(ScrollArea.Event)
+}
+
+priv struct LongBoard {
+    lasso: Lasso = Lasso.new("board")
+    area: ScrollArea = ScrollArea.new("area")
+    items: Vec<Item>
+    selected: Vec<str> = []
+}
+
+priv fn LongBoard.draw(b: LongBoard, mut v: ui.View<LongBoardMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        b.area.area(mut v, ui.Box.fixed(200.0, 160.0), { move event => .Area(event) }) { mut v =>
+            b.area.content(mut v) { mut v =>
+                v.col("board", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                    for item in b.items {
+                        v.row(item.value, ui.Box.fixed(100.0, 40.0)) { mut v => v.space() }
+                        b.lasso.item(mut v, item.value)
+                    }
+                }
+                b.lasso.surface(mut v) { move event => .Lasso(event) }
+            }
+            b.area.bar(mut v, .Vertical, ui.StyleId.none(), { move event => .Area(event) }) { mut v => v.space() }
+        }
+    }
+}
+
+priv fn LongBoard.on(mut b: LongBoard, move msg: LongBoardMsg, mut cmds: ui.Cmds<LongBoardMsg>) needs { Places } {
+    match move msg {
+        .Area(event) => b.area.on(event, mut cmds) { move event => .Area(event) }
+        .Lasso(event) => if b.lasso.on(event, b.items, b.selected).selected is .Some(selected) { b.selected = selected }
+    }
+}
+
+test "a rectangle held at the edge of a scroll area scrolls it, and keeps what has gone out of view" {
+    provide { Places.Live } {
+        let window = test_window<LongBoard, LongBoardMsg>(LongBoard { items: [Item { value: "$row", label: "$row" } for row in 0..10u64] })
+        window.play([
+            .Input(.Move { x: 150.0, y: 50.0 }), .Input(.Down { x: 150.0, y: 50.0 }), .Input(.Move { x: 50.0, y: 152.0 }),
+            .Wait { time: std.time.millis(1000) },
+        ], { b, mut v => b.draw(mut v) }) { mut b, move msg, mut cmds => b.on(msg, mut cmds) }?
+        assert window.page.area.is_at_end()
+        assert window.page.lasso.draft is .Some(draft) && draft.rect == ui.Rect { x: 50.0, y: 50.0, w: 100.0, h: 342.0 }
+        window.play([.Input(.Up { x: 50.0, y: 152.0 })], { b, mut v => b.draw(mut v) }) { mut b, move msg, mut cmds => b.on(msg, mut cmds) }?
+        assert window.page.selected == ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    }
+}

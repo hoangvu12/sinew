@@ -63,7 +63,7 @@ priv enum PartRole {
     Link
 }
 
-/// What the window looked like at the last [[look]].
+/// What the window looked like at the last [[next]].
 @derive(Eq)
 pub struct Seen {
     priv focus: ui.Id = ui.Id.none()
@@ -254,9 +254,9 @@ priv fn tell(mut told: Vec<ui.Input>, site: ui.Id, notice: Notice) {
 }
 
 priv fn focus_part<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) {
-    let .Some(pick) = scene.control(id) else { return }
+    let .Some(right) = scene.authority.right(id.bits) else { return }
     let _ = ui.focus_button(mut scene.eph, id)
-    scene.eph.focus_owner = .Some(pick.target.owner)
+    scene.eph.focus_owner = .Some(right.target.owner)
     let _ = ui.engine.place_field_focus(mut scene, id)
 }
 
@@ -362,7 +362,7 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y, is_right }
         if part == ground_id() {
             let _ = scene.eph.focus_to(ui.Id.none())
-        } else if !press.path.is_empty() && stack.is_cover(press.path) {
+        } else if !press.path.is_empty() && (stack.is_cover(press.path) || (is_right && is_in_area(press.path) && Places.moving_to().is_none())) {
             focus_part(mut scene, seen.focus)
             scene.eph.pointer_focus = seen.is_from_pointer
         }
@@ -384,6 +384,11 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mu
         if beside.is_empty() || stack.around(path_under_pointer(scene)).contains(stack.ids[beside[0]]) { return }
         tell_beside(stack, beside, press, mut told)
     }
+}
+
+priv fn is_in_area(path: Vec<ui.Id>) -> bool needs { Places } {
+    for part in Places.popup_parts() { if part.role is .Area && path.contains(part.id) { return true } }
+    false
 }
 
 priv fn tell_beside(stack: Stack, beside: [u64], press: Press, mut told: Vec<ui.Input>) needs { Places } {
