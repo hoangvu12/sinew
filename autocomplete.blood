@@ -1,0 +1,422 @@
+namespace sinew
+
+/// What happened on an autocomplete's parts. Hand it to [[Autocomplete.on]] or
+/// [[Autocomplete.propose]].
+pub enum Autocomplete.Event {
+    Popup(Popup.Event)
+    Input(Input.Event)
+    Key { key: ui.KeyIn, mods: ui.Mods }
+    FieldPressed
+    Clear { source: Source }
+    Item { value: str, input: ui.InputEvent }
+    Chosen { value: str }
+    Glide { turn: u64 }
+    /// The list shows what was found.
+    Listed
+    /// Nobody typed for half a second.
+    Paused { turn: u64, has_said_loading: bool }
+}
+
+/// What an autocomplete wants to change. Set `text` or `open` to `.None` to refuse that part of it.
+pub struct Autocomplete.Change {
+    /// The text in the field.
+    pub text: Option<str> = .None
+    /// The value of the suggestion that `text` comes from, when one was chosen.
+    pub chosen: Option<str> = .None
+    pub open: Option<bool> = .None
+    /// The text to search for or send now: Enter was pressed, or a suggestion chosen with
+    /// `submits_choice`.
+    pub submits: Option<str> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    /// Whether the end of the list was reached, so a list that loads page by page loads the next
+    /// one. Said once for the same items, unless [[LoadMore.status]] says the last load failed.
+    pub loads_more: bool = false
+    priv next: Autocomplete
+    priv popup: Popup.Change
+    priv input: Option<Input.Change> = .None
+    priv edits: bool = false
+    priv start: Option<str> = .None
+    priv focus: Option<ui.Id> = .None
+    priv highlights: bool = false
+    priv waits_for_results: bool = false
+    priv says: str = ""
+    priv glide_steps: u64 = 0
+}
+
+/// A text field that suggests what to type. Any text can stay in it: a suggestion only fills it in.
+pub struct Autocomplete {
+    pub popup: Popup
+    /// Read the text from its `field`, and change it from code with [[Autocomplete.set_text]].
+    pub input: Input
+    pub list: Listbox = Listbox {}
+    pub scroll: Scroll = Scroll {}
+    pub more: LoadMore = LoadMore {}
+    /// Whether an arrow key goes around the ends of the list.
+    pub wrap: bool = true
+    pub disabled: bool = false
+    pub read_only: bool = false
+    /// Whether the best match is highlighted while typing, so Enter fills it in.
+    pub auto_highlight: bool = true
+    /// Whether typing completes the text with the first suggestion that starts with it. The rest is
+    /// selected: Right or End keeps it, Backspace or Escape takes it out, and arrow keys fill in the
+    /// suggestion they move to.
+    pub completes_text: bool = false
+    /// Whether the list opens when the field gets focus, such as for recent searches.
+    pub opens_on_focus: bool = false
+    /// Whether choosing a suggestion submits it, as in a search box.
+    pub submits_choice: bool = false
+    /// Whether a screen reader hears how many results there are, in English, once typing pauses.
+    /// Turn it off when a line beside the list says so already, or to say it in other words with
+    /// [[Places.announce]].
+    pub tells_results: bool = true
+    priv typed: Option<str> = .None
+    priv is_typed: bool = false
+    priv typing_turn: u64 = 0
+}
+
+/// A closed autocomplete with `text` in its field. `name` tells it from the window's other fields
+/// and popups.
+pub fn Autocomplete.new(name: str, text: str = "") -> Autocomplete {
+    let popup = Popup { name: name.clone(), kind: .Combobox, max_height: .Some(std.f32.INFINITY), handles_keys: true }
+    Autocomplete { popup, input: Input.new(name, text) }
+}
+
+pub fn Autocomplete.is_open(a: Autocomplete) -> bool { a.popup.is_open() }
+
+/// The text to filter the suggestions by: what was typed, without what a suggestion filled in.
+pub fn Autocomplete.query(a: Autocomplete) -> str { (a.typed ?? a.input.field.value).clone() }
+
+/// Whether there is text to clear: draw the part for [[Autocomplete.clear]] while there is.
+pub fn Autocomplete.can_clear(a: Autocomplete) -> bool { a.can_edit() && a.input.is_filled() }
+
+/// Where the highlighted suggestion is in `items`, the ones the list shows.
+pub fn Autocomplete.highlighted(a: Autocomplete, items: [Item]) -> Option<u64> {
+    if !a.is_open() { return .None }
+    let moved: Option<u64> = if a.list.highlighted is .Some(value) { index_of(items, value) } else { .None }
+    first_of(moved, a.best_match(items))
+}
+
+/// Puts `text` in the field from code.
+pub fn Autocomplete.set_text(mut a: Autocomplete, text: str) {
+    a.input.field.set(text)
+    a.typed = .None
+    a.is_typed = false
+    a.list.highlighted = .None
+}
+
+/// What `event` would change, without changing it. `items` are the ones the list shows.
+pub fn Autocomplete.propose(a: Autocomplete, move event: Autocomplete.Event, items: [Item]) -> Autocomplete.Change needs { Places } {
+    let change = Autocomplete.Change { next: a.clone(), popup: popup_unchanged(a.popup) }
+    let drawn = popup_drawn_list(a.popup, true)
+    let has_scrolled = if drawn is .Some(list) { settles_at_end(a.scroll, mut change.next.scroll, list) } else { false }
+    match move event {
+        .Popup(e) => change.on_popup(move e, items)
+        .Input(e) => change.on_text(move e, items)
+        .Key { key, mods } => change.on_key(key, mods, items)
+        .FieldPressed => if a.opens_on_focus && !a.is_open() && a.can_edit() { change.open_list(.TriggerPress, .Mouse) }
+        .Clear { source } => {
+            change.edit(a.input.propose(.Clear { source }), .None)
+            change.next.is_typed = false
+        }
+        .Item { value, input } => if input.kind is .Focus {
+            change.focus = Places.part_named(field_name(a.input.name))
+        } else {
+            change.highlights = a.list.highlighted != .Some(value.clone())
+            change.next.list.highlighted = .Some(value.clone())
+        }
+        .Chosen { value } => if index_of(items, value) is .Some(at) { change.choose(items[at], if Places.seen().is_held { .Mouse } else { .Virtual }) }
+        .Glide { turn } => if drawn is .Some(list) { change.glide_steps = scroll_glide(mut change.next.scroll, list, turn) }
+        .Listed => {
+            if a.list.highlighted is .Some(value) && index_of(items, value) is .None { change.next.list.highlighted = .None }
+            if a.highlighted(items) is .Some(at) && a.list.highlighted != .Some(items[at].value.clone()) { change.show_row(items, at) }
+        }
+        .Paused { turn, has_said_loading } => if turn == a.typing_turn && a.is_open() && !a.query().trim().is_empty() {
+            change.waits_for_results = a.more.status is .Loading
+            if !(change.waits_for_results && has_said_loading) { change.says = results_said(items, a.more.status) }
+        }
+    }
+    let highlighted = if change.start is .Some(value) { index_of(items, value) } else { change.next.highlighted(items) }
+    if drawn is .Some(list) && settles_at_end(a.scroll, mut change.next.scroll, list) { has_scrolled = true }
+    if has_scrolled || change.highlights && is_last_choice(items, highlighted) { change.loads_more = reached_end(mut change.next.more, result_count(items), a.query()) }
+    change
+}
+
+/// Carries out what [[Autocomplete.propose]] returned.
+pub fn Autocomplete.apply<Msg>(mut a: Autocomplete, move change: Autocomplete.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Autocomplete.Event) -> Msg) needs { Places } {
+    let (was_open, query, typed, is_typed) = (a.is_open(), a.query(), a.typed.clone(), a.is_typed)
+    let is_refused = change.edits && change.text is .None
+    let is_seen = change.text is .Some(_) || change.open is .Some(_) || change.submits is .Some(_)
+    a = change.next
+    if is_refused {
+        a.typed = typed
+        a.is_typed = is_typed
+        if change.reason is .InputChange { change.open = .None }
+    }
+    if change.input is .Some(held) {
+        let edit = held
+        edit.value = change.text.clone()
+        a.input.apply(move edit, mut cmds) { move e => wrap(.Input(e)) }
+    }
+    if a.query() != query {
+        if a.highlights_by_itself() { a.list.highlighted = .None }
+        start_over(mut a.more)
+        a.typing_turn += 1
+        cmds.after(std.time.millis(0), wrap(.Listed))
+        if a.tells_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: false })) }
+    }
+    if change.waits_for_results { cmds.after(std.time.millis(RESULTS_WAIT), wrap(.Paused { turn: a.typing_turn, has_said_loading: true })) }
+    change.popup.open = change.open
+    a.popup.apply(change.popup, mut cmds) { move e => wrap(.Popup(e)) }
+    if is_seen { report(change.reason, change.source) }
+    if a.is_open() && !was_open { a.list.highlighted = change.start }
+    if !a.is_open() { a.list.highlighted = .None }
+    if !change.says.is_empty() { Places.announce(change.says, .Polite) }
+    if change.focus is .Some(part) { popup_focus(mut cmds, part) }
+    for step in 1..=change.glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { turn: a.scroll.turn })) }
+}
+
+/// [[Autocomplete.propose]] and [[Autocomplete.apply]] in one, for an app that refuses nothing.
+pub fn Autocomplete.on<Msg>(mut a: Autocomplete, move event: Autocomplete.Event, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Autocomplete.Event) -> Msg) -> Autocomplete.Change needs { Places } {
+    let change = a.propose(move event, items)
+    a.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Draws the field. `label` names it for a screen reader, and shows while it is empty.
+pub fn Autocomplete.text_field<Msg>(a: Autocomplete, mut v: ui.View<Msg>, key: str, label: str, spec: ui.FieldSpec, wrap: (move Autocomplete.Event) -> Msg) needs { Places } {
+    let input = a.input.clone()
+    input.disabled = a.disabled
+    input.field.read_only = a.read_only
+    bare_field(input, mut v, key, label, spec) { move e => wrap(.Input(e)) }
+    popup_field(a.popup, mut v, wrap(.FieldPressed))
+    v.on_input { move input =>
+        match input.kind {
+            .Focus => .Send(wrap(.Input(.Focused)))
+            .Key { key: pressed, .. } => if a.takes_key(pressed, input.mods) { .Send(wrap(.Key { key: pressed, mods: input.mods })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Attaches to the part drawn last, which opens and closes the list. Tab goes past it to the field.
+pub fn Autocomplete.trigger<Msg>(a: Autocomplete, mut v: ui.View<Msg>, wrap: (move Autocomplete.Event) -> Msg) needs { Places } {
+    Places.pass_over(last_part(v), .Always)
+    button_beside_field(a.popup, mut v, a.disabled) { move e => wrap(.Popup(e)) }
+}
+
+/// Attaches to the part drawn last, which empties the field.
+pub fn Autocomplete.clear<Msg>(a: Autocomplete, mut v: ui.View<Msg>, wrap: (move Autocomplete.Event) -> Msg) needs { Places } {
+    Places.pass_over(part_beside_field(a.popup, v), .Always)
+    v.on_click(wrap(.Clear { source: .Mouse }))
+}
+
+/// Draws the popup while it is open. Call it as a direct child of [[layers]], and draw
+/// [[Autocomplete.rows]] directly in `body`, with anything else that belongs there, such as a line
+/// that says nothing was found. The rows scroll, and the rest stays.
+@inline
+pub fn Autocomplete.panel<Msg: std.Storable>(a: Autocomplete, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move Autocomplete.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    popup_panel(a.popup, mut v, surface, { move e => wrap(.Popup(e)) }) { mut v => body(mut v) }
+}
+
+/// Draws the scrolling part of an [[Autocomplete.panel]]. Draw every suggestion with
+/// [[Autocomplete.item]] directly in `body`, and between them whatever else scrolls along, such as a
+/// group's heading.
+pub fn Autocomplete.rows<Msg>(a: Autocomplete, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    popup_rows(a.popup, a.scroll, mut v, items.len, frame) { mut v => body(mut v) }
+}
+
+/// Draws one of the suggestions the app hands to [[Autocomplete.on]].
+pub fn Autocomplete.item<Msg>(a: Autocomplete, mut v: ui.View<Msg>, items: [Item], item: Item, row: ui.Box, wrap: (move Autocomplete.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_highlighted = a.highlighted(items) is .Some(at) && items[at].value == item.value
+    popup_row(a.popup, mut v, item, row, is_highlighted, wrap(.Chosen { value: item.value.clone() }), { move input => wrap(.Item { value: item.value.clone(), input }) }) { mut v => body(mut v) }
+}
+
+priv fn Autocomplete.can_edit(a: Autocomplete) -> bool { !a.disabled && !a.read_only }
+
+priv fn Autocomplete.highlights_by_itself(a: Autocomplete) -> bool { a.auto_highlight || a.completes_text }
+
+priv fn Autocomplete.best_match(a: Autocomplete, items: [Item]) -> Option<u64> {
+    let query = a.query()
+    if !a.highlights_by_itself() || !a.is_typed || query.is_empty() { return .None }
+    first_of(if a.completes_text { starting_with(items, query) } else { labelled(items, query) }, first_choice(items))
+}
+
+priv fn starting_with(items: [Item], text: str) -> Option<u64> {
+    let start = fold(text)
+    items.find_index { item => can_choose(item) && fold(item.label).starts_with(start) }
+}
+
+priv fn rest_after(label: str, typed: str) -> str {
+    let rest = ""
+    let left = typed.char_count()
+    for letter in label.chars() { if left > 0 { left -= 1 } else { std.text.push_char(mut rest, letter) } }
+    rest
+}
+
+priv fn Autocomplete.takes_key(a: Autocomplete, key: ui.KeyIn, mods: ui.Mods) -> bool {
+    if !a.can_edit() { return false }
+    match key {
+        .Up | .Down | .Enter => true
+        .PageUp | .PageDown => a.is_open()
+        .Right | .End => a.typed is .Some(_) && !mods.shift
+        _ => false
+    }
+}
+
+priv fn Autocomplete.Change.edit(mut c: Autocomplete.Change, move edit: Input.Change, move typed: Option<str>) {
+    if edit.value is .Some(text) {
+        c.edits = true
+        c.text = .Some(text.clone())
+        c.reason = edit.reason
+        c.source = edit.source
+        c.next.typed = typed
+    }
+    c.input = .Some(move edit)
+}
+
+priv fn Autocomplete.Change.write(mut c: Autocomplete.Change, text: str, from: u64, move typed: Option<str>, reason: Reason, source: Source) {
+    let field = c.next.input.field.clone()
+    let is_new = text != field.value
+    if is_new {
+        field.select_all()
+        let _ = field.paste(text)
+    }
+    field.select(from, field.value.len())
+    c.next.typed = typed.clone()
+    c.edit(Input.Change { value: if is_new { .Some(text.clone()) } else { .None }, reason, source, next: field }, typed)
+}
+
+priv fn Autocomplete.Change.on_popup(mut c: Autocomplete.Change, move event: Popup.Event, items: [Item]) needs { Places } {
+    match move event {
+        .Trigger { input, .. } => match input.kind {
+            .Key { key: .Up | .Down, .. } if c.next.is_open() => ()
+            .Key { key, .. } => {
+                c.press_trigger(.Keyboard)
+                if key is .Up | .Down { c.start_at(items, key is .Up) }
+            }
+            _ => c.press_trigger(.Mouse)
+        }
+        .Activated { .. } => c.press_trigger(.Virtual)
+        .Content { input } => match input.kind {
+            .Focus => c.focus = Places.part_named(field_name(c.next.input.name))
+            .Wheel { dy, precise, .. } => if popup_drawn_list(c.next.popup, true) is .Some(drawn) { c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise) }
+            _ => c.follow_popup(.Content { input })
+        }
+        other => c.follow_popup(move other)
+    }
+}
+
+priv fn Autocomplete.Change.follow_popup(mut c: Autocomplete.Change, move event: Popup.Event) needs { Places } {
+    c.popup = c.next.popup.propose(move event)
+    c.take_popup()
+    if c.reason is .EscapeKey && c.next.typed.clone() is .Some(typed) { c.write(typed, typed.len(), .None, .EscapeKey, .Keyboard) }
+}
+
+priv fn Autocomplete.Change.take_popup(mut c: Autocomplete.Change) {
+    c.open = c.popup.open
+    c.reason = c.popup.reason
+    c.source = c.popup.source
+}
+
+priv fn Autocomplete.Change.press_trigger(mut c: Autocomplete.Change, source: Source) needs { Places } {
+    c.focus = Places.part_named(field_name(c.next.input.name))
+    if !c.next.can_edit() { return }
+    if c.next.is_open() { c.close(.TriggerPress, source) } else { c.open_list(.TriggerPress, source) }
+}
+
+priv fn Autocomplete.Change.open_list(mut c: Autocomplete.Change, reason: Reason, source: Source) needs { Places } {
+    c.popup = popup_opening(c.next.popup, Places.part_named(field_name(c.next.input.name)) ?? ui.Id.none(), reason, source)
+    c.take_popup()
+}
+
+priv fn Autocomplete.Change.close(mut c: Autocomplete.Change, reason: Reason, source: Source) {
+    c.popup = popup_closing(c.next.popup, reason, source)
+    c.take_popup()
+}
+
+priv fn Autocomplete.Change.start_at(mut c: Autocomplete.Change, items: [Item], is_last: bool) {
+    if !is_last && !c.next.query().is_empty() { return }
+    let .Some(at) = step_from(items, .None, .By(if is_last { -1 } else { 1 }), false) else { return }
+    c.start = .Some(items[at].value.clone())
+    c.show_row(items, at)
+}
+
+priv fn Autocomplete.Change.show_row(mut c: Autocomplete.Change, items: [Item], index: u64) {
+    c.highlights = true
+    scroll_reveal(mut c.next.scroll, popup_list_id(c.next.popup, true).child(items[index].value))
+}
+
+priv fn Autocomplete.Change.on_text(mut c: Autocomplete.Change, move event: Input.Event, items: [Item]) needs { Places } {
+    let is_focus = event is .Focused
+    let is_undone = event is .Field(change) && change.operation is .Undo | .Redo
+    let before = c.next.input.field.clone()
+    let edit = c.next.input.propose(move event)
+    if edit.value.clone() is .Some(text) {
+        let is_added = text.len() > before.value.len() - before.selected().len() && edit.next.selection.caret == text.len() && !is_undone
+        let match_at: Option<u64> = if c.next.completes_text && is_added { starting_with(items, text) } else { .None }
+        let typed: Option<str> = .None
+        if match_at is .Some(at) {
+            let rest = rest_after(items[at].label, text)
+            if !rest.is_empty() {
+                let _ = edit.next.paste(rest)
+                edit.next.select(text.len(), edit.next.value.len())
+                edit.value = .Some(edit.next.value.clone())
+                typed = .Some(text)
+            }
+        }
+        if !c.next.is_open() { c.open_list(.InputChange, .Keyboard) }
+        c.next.is_typed = true
+        c.edit(move edit, typed)
+        return
+    }
+    c.input = .Some(move edit)
+    if is_focus && c.next.opens_on_focus && !c.next.is_open() && c.next.can_edit() && !is_given_back(c.next.input) { c.open_list(.TriggerFocus, .Keyboard) }
+}
+
+priv fn Autocomplete.Change.on_key(mut c: Autocomplete.Change, key: ui.KeyIn, mods: ui.Mods, items: [Item]) needs { Places } {
+    let is_open = c.next.is_open()
+    match key {
+        .Up if mods.opt => if is_open { c.close(.EscapeKey, .Keyboard) }
+        .Up | .Down if !is_open => {
+            c.open_list(.TriggerPress, .Keyboard)
+            if !mods.opt { c.start_at(items, key is .Up) }
+        }
+        .Enter => if c.next.highlighted(items) is .Some(at) {
+            c.choose(items[at], .Keyboard)
+        } else {
+            if is_open { c.close(.InputCommit, .Keyboard) }
+            c.submits = .Some(c.next.input.field.value.clone())
+            c.reason = .InputCommit
+            c.source = .Keyboard
+        }
+        .Right | .End => {
+            let end = c.next.input.field.value.len()
+            c.next.input.field.select(end, end)
+            c.next.typed = .None
+        }
+        _ => if list_step(key) is .Some(step) {
+            c.next.list.highlighted = if c.next.highlighted(items) is .Some(at) { .Some(items[at].value.clone()) } else { .None }
+            c.next.list.move_by(items, step, c.next.wrap)
+            if c.next.list.index(items) is .Some(at) {
+                c.show_row(items, at)
+                if c.next.completes_text { c.fill_in(items[at].label) }
+            }
+        }
+    }
+}
+
+priv fn Autocomplete.Change.fill_in(mut c: Autocomplete.Change, label: str) {
+    let query = c.next.query()
+    let from = if fold(label).starts_with(fold(query)) { label.len() - rest_after(label, query).len() } else { label.len() }
+    c.write(label, from, .Some(query), .ListNavigation, .Keyboard)
+}
+
+priv fn Autocomplete.Change.choose(mut c: Autocomplete.Change, item: Item, source: Source) {
+    if item.disabled || !c.next.can_edit() { return }
+    c.close(.ItemPress, source)
+    c.write(item.label, item.label.len(), .None, .ItemPress, source)
+    c.next.is_typed = false
+    if c.text is .Some(_) { c.chosen = .Some(item.value.clone()) }
+    if c.next.submits_choice { c.submits = .Some(item.label.clone()) }
+}

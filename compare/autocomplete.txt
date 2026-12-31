@@ -1,0 +1,342 @@
+case typing suggests and Enter fills in
+do 549 key Tab
+is closed | before | - | - | - | - | - | 0 | - | - | -
+do 617 key Tab
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 670 type blue
+is open | input | blue | blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | value b input-change; open input-change; value bl input-change; value blu input-change; value blue input-change
+do 767 key ArrowDown
+is open | input | blueberry | blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | -
+do 814 key Enter
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | value Blueberry item-press blueberry; close item-press
+do 863 key Backspace
+is open | input | blueberry | Blueberr | 8,8 | blueberry | 40,136,160,36 | 0 | clear | - | value Blueberr input-change; open input-change
+do 913 key Escape
+is closed | input | - | Blueberr | 8,8 | - | - | 0 | clear | - | close escape-key
+do 964 key Enter
+is closed | input | - | Blueberr | 8,8 | - | - | 0 | clear | - | submit Blueberr
+do 1014 type q
+is open | input | - | Blueberrq | 9,9 | - | 40,136,160,8 | 0 | clear | - | value Blueberrq input-change; open input-change
+do 1063 key Enter
+is closed | input | - | Blueberrq | 9,9 | - | - | 0 | clear | - | close input-commit; submit Blueberrq
+do 1113 key Enter
+is closed | input | - | Blueberrq | 9,9 | - | - | 0 | clear | - | submit Blueberrq
+case arrows open the list and go through it
+do 581 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 678 key ArrowDown
+is open | input | apple | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | open trigger-press
+do 764 key ArrowDown
+is open | input | pineapple | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 811 key PageDown
+is open | input | blue | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 860 key ArrowDown
+is open | input | apple | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 910 key PageUp
+is open | input | apple | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 960 key Escape
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | close escape-key
+do 1010 key ArrowUp
+is open | input | blue | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | open trigger-press
+do 1060 key Alt+ArrowUp
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | close escape-key
+do 1109 key Alt+ArrowDown
+is open | input | - | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | open trigger-press
+do 1161 key Alt+ArrowDown
+is open | input | apple | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 1209 key ArrowUp
+is open | input | blue | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -
+do 1260 key Tab
+is closed | after | - | - | - | - | - | 0 | - | - | close focus-out
+case opened with text in the field
+set text Blue
+do 544 press 190,116
+is closed | input | - | Blue | 4,4 | - | - | 0 | clear | - | -
+do 607 key ArrowDown
+is open | input | - | Blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | open trigger-press
+do 678 key ArrowDown
+is open | input | blueberry | Blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | -
+do 726 key Escape
+is closed | input | - | Blue | 4,4 | - | - | 0 | clear | - | close escape-key
+do 779 type b
+is open | input | blueberry | Blueb | 5,5 | blueberry | 40,136,160,36 | 0 | clear | - | value Blueb input-change; open input-change
+do 826 key ArrowUp
+is open | input | blueberry | Blueb | 5,5 | blueberry | 40,136,160,36 | 0 | clear | - | -
+do 876 key Escape
+is closed | input | - | Blueb | 5,5 | - | - | 0 | clear | - | close escape-key
+do 926 key ArrowDown
+is open | input | blueberry | Blueb | 5,5 | blueberry | 40,136,160,36 | 0 | clear | - | open trigger-press
+case completing the text
+set inlineComplete true
+do 558 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 664 type b
+is open | input | banana | banana | 1,6 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | value banana input-change; open input-change
+do 742 type l
+is open | input | blueberry | blueberry | 2,9 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value blueberry input-change
+do 791 key Backspace
+is open | input | blueberry | bl | 2,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value bl input-change
+do 843 type u
+is open | input | blueberry | blueberry | 3,9 | blueberry,blue | 40,136,160,64 | 0 | clear | - | value blueberry input-change
+do 891 key ArrowRight
+is open | input | blueberry | blueberry | 9,9 | blueberry | 40,136,160,36 | 0 | clear | - | -
+do 942 type b
+is open | input | - | blueberryb | 10,10 | - | 40,136,160,8 | 0 | clear | - | value blueberryb input-change
+do 990 key Escape
+is closed | input | - | blueberryb | 10,10 | - | - | 0 | clear | - | close escape-key
+do 1041 type e
+is open | input | - | blueberrybe | 11,11 | - | 40,136,160,8 | 0 | clear | - | value blueberrybe input-change; open input-change
+do 1090 key End
+is open | input | - | blueberrybe | 11,11 | - | 40,136,160,8 | 0 | clear | - | -
+do 1140 key Enter
+is closed | input | - | blueberrybe | 11,11 | - | - | 0 | clear | - | close input-commit; submit blueberrybe
+case arrows fill in the text
+set inlineComplete true
+do 537 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 640 type bl
+is open | input | blueberry | blueberry | 2,9 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value banana input-change; open input-change; value blueberry input-change
+do 735 key ArrowDown
+is open | input | blackberry | Blackberry | 2,10 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value Blackberry list-navigation
+do 784 key ArrowDown
+is open | input | blue | Blue | 2,4 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value Blue list-navigation
+do 834 key Escape
+is closed | input | - | bl | 2,2 | - | - | 0 | clear | - | value bl escape-key; close escape-key
+do 889 type p
+is open | input | - | blp | 3,3 | - | 40,136,160,8 | 0 | clear | - | value blp input-change; open input-change
+do 935 key ArrowDown
+is open | input | - | blp | 3,3 | - | 40,136,160,8 | 0 | clear | - | -
+do 982 key Backspace
+is open | input | blueberry | bl | 2,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value bl input-change
+do 1032 key Control+a
+is open | input | blueberry | bl | 0,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | -
+do 1083 type a
+is open | input | apple | a | 1,1 | apple,pineapple,banana,blackberry | 40,136,160,120 | 0 | clear | - | value a input-change
+do 1133 key Control+z
+is open | input | blueberry | bl | 0,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value bl input-change
+do 1181 key ArrowDown
+is open | input | blackberry | Blackberry | 2,10 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value Blackberry list-navigation
+do 1233 key Shift+ArrowRight
+is open | input | blackberry | Blackberry | 2,10 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | -
+do 1282 key ArrowLeft
+is open | input | blackberry | Blackberry | 2,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | -
+do 1333 type i
+is open | input | - | Bliackberry | 3,3 | - | 40,136,160,8 | 0 | clear | - | value Bliackberry input-change
+do 1382 press 5,300
+is closed | - | - | Bliackberry | - | - | - | 0 | clear | - | close outside-press
+case a completion that is chosen
+set inlineComplete true
+set autoHighlight false
+do 550 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 637 type BLA
+is open | input | blackberry | BLAckberry | 3,10 | blackberry | 40,136,160,36 | 0 | clear | - | value Banana input-change; open input-change; value BLueberry input-change; value BLAckberry input-change
+do 732 key Tab
+is closed | after | - | BLAckberry | - | - | - | 0 | clear | - | close focus-out
+do 781 key Shift+Tab
+is closed | input | - | BLAckberry | 0,10 | - | - | 0 | clear | - | -
+do 835 type bl
+is open | input | blueberry | blueberry | 2,9 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value blackberry input-change; open input-change; value blueberry input-change
+do 883 key Enter
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | value Blueberry item-press blueberry; close item-press
+do 933 key Backspace
+is open | input | blueberry | Blueberr | 8,8 | blueberry | 40,136,160,36 | 0 | clear | - | value Blueberr input-change; open input-change
+case a search that runs
+set autoHighlight false
+set submitOnSelect true
+do 444 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 560 type b
+is open | input | - | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | value b input-change; open input-change
+do 651 key Enter
+is closed | input | - | b | 1,1 | - | - | 0 | clear | - | close input-commit; submit b
+do 724 type l
+is open | input | - | bl | 2,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | value bl input-change; open input-change
+do 780 key ArrowDown
+is open | input | blueberry | bl | 2,2 | blueberry,blackberry,blue | 40,136,160,92 | 0 | clear | - | -
+do 830 key Enter
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | value Blueberry item-press blueberry; close item-press; submit Blueberry
+do 882 wait 600
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | -
+do 1513 key Backspace
+is open | input | - | Blueberr | 8,8 | blueberry | 40,136,160,36 | 0 | clear | - | value Blueberr input-change; open input-change
+do 1563 press item:blueberry
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | value Blueberry item-press blueberry; close item-press; submit Blueberry
+do 1613 key Enter
+is closed | input | - | Blueberry | 9,9 | - | - | 0 | clear | - | submit Blueberry
+case open on focus, with recent ones
+set openOnFocus true
+set recent blue,leek
+do 511 key Tab
+is closed | before | - | - | - | - | - | 0 | - | - | -
+do 584 key Tab
+is open | input | - | - | 0,0 | blue,leek | 40,136,160,64 | 0 | - | - | open trigger-focus
+do 649 key Escape
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | close escape-key
+do 713 press input
+is open | input | - | - | 0,0 | blue,leek | 40,136,160,64 | 0 | - | - | open trigger-press
+do 796 type b
+is open | input | banana | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | value b input-change
+do 844 key Control+a
+is open | input | banana | b | 0,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | -
+do 894 key Backspace
+is open | input | - | - | 0,0 | blue,leek | 40,136,160,64 | 0 | - | - | value - input-change
+do 943 press item:leek
+is closed | input | - | Leek | 4,4 | - | - | 0 | clear | - | value Leek item-press leek; close item-press
+do 993 press 190,116
+is open | input | - | Leek | 4,4 | - | 40,136,160,8 | 0 | clear | - | open trigger-press
+do 1043 press trigger
+is closed | input | - | Leek | 4,4 | - | - | 0 | clear | - | close trigger-press
+do 1093 press 5,300
+is closed | - | - | Leek | - | - | - | 0 | clear | - | -
+do 1143 press trigger
+is open | input | - | Leek | 4,4 | - | 40,136,160,8 | 0 | clear | - | open trigger-press
+do 1193 press 5,300
+is closed | - | - | Leek | - | - | - | 0 | clear | - | close outside-press
+do 1242 press 190,116
+is open | input | - | Leek | 4,4 | - | 40,136,160,8 | 0 | clear | - | open trigger-focus
+case the buttons
+set text Blue
+do 508 press trigger
+is open | input | - | Blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | open trigger-press
+do 626 press trigger
+is closed | input | - | Blue | 4,4 | - | - | 0 | clear | - | close trigger-press
+do 710 press clear
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | value - clear-press
+do 774 press trigger
+is open | input | - | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | open trigger-press
+do 827 type b
+is open | input | banana | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | value b input-change
+do 875 press clear
+is open | input | - | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | value - clear-press
+case pointing
+do 487 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 608 type b
+is open | input | banana | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | value b input-change; open input-change
+do 686 move item:blueberry
+is open | input | blueberry | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | -
+do 802 move item:bilberry
+is open | input | blackberry | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | -
+do 919 press item:bilberry
+is open | input | blackberry | b | 1,1 | banana,blueberry,blackberry,bilberryx,blue | 40,136,160,148 | 0 | clear | - | -
+do 968 press item:blackberry
+is closed | input | - | Blackberry | 10,10 | - | - | 0 | clear | - | value Blackberry item-press blackberry; close item-press
+do 1018 activate trigger
+is open | input | - | Blackberry | 10,10 | blackberry | 40,136,160,36 | 0 | clear | - | open trigger-press
+do 1068 activate item:blackberry
+is closed | input | - | Blackberry | 10,10 | - | - | 0 | clear | - | close item-press
+case a refused text
+set refuse banana
+set inlineComplete true
+do 565 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 645 type b
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | value banana input-change
+do 706 type l
+is open | input | apple | l | 1,1 | apple,pineapple,blueberry,blackberry,bilberryx,blue | 40,136,160,176 | 0 | clear | - | value l input-change; open input-change
+do 766 key ArrowUp
+is open | input | blue | Blue | 4,4 | apple,pineapple,blueberry,blackberry,bilberryx,blue | 40,136,160,176 | 0 | clear | - | value Blue list-navigation
+do 817 key ArrowDown
+is open | input | apple | Apple | 5,5 | apple,pineapple,blueberry,blackberry,bilberryx,blue | 40,136,160,176 | 0 | clear | - | value Apple list-navigation
+do 866 press trigger
+is closed | input | - | Apple | 5,5 | - | - | 0 | clear | - | close trigger-press
+do 932 type blackb
+is open | input | - | Appleblackb | 11,11 | - | 40,136,160,8 | 0 | clear | - | value Appleb input-change; open input-change; value Applebl input-change; value Applebla input-change; value Appleblac input-change; value Appleblack input-change; value Appleblackb input-change
+do 981 key Escape
+is closed | input | - | Appleblackb | 11,11 | - | - | 0 | clear | - | close escape-key
+case read only
+set text Blue
+set readOnly true
+set openOnFocus true
+do 646 key Tab
+is closed | before | - | Blue | - | - | - | 0 | - | - | -
+do 698 key Tab
+is closed | input | - | Blue | - | - | - | 0 | - | - | -
+do 745 key ArrowDown
+is closed | input | - | Blue | - | - | - | 0 | - | - | -
+do 795 press trigger
+is closed | input | - | Blue | - | - | - | 0 | - | - | -
+do 863 press 190,116
+is closed | input | - | Blue | - | - | - | 0 | - | - | -
+case disabled
+set text Blue
+set disabled true
+do 514 key Tab
+is closed | before | - | Blue | - | - | - | 0 | - | - | -
+do 579 key Tab
+is closed | after | - | Blue | - | - | - | 0 | - | - | -
+case groups
+set items groups
+set filter startsWith
+do 573 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 648 type b
+is open | input | banana | b | 1,1 | heading:Fruit,banana,heading:Vegetables,broccoli | 40,136,160,112 | 0 | clear | - | value b input-change; open input-change
+do 724 key ArrowDown
+is open | input | broccoli | b | 1,1 | heading:Fruit,banana,heading:Vegetables,broccoli | 40,136,160,112 | 0 | clear | - | -
+do 774 key ArrowDown
+is open | input | banana | b | 1,1 | heading:Fruit,banana,heading:Vegetables,broccoli | 40,136,160,112 | 0 | clear | - | -
+case results that come later
+set filter none
+do 524 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 611 type p
+is open | input | apple | p | 1,1 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | clear | - | value p input-change; open input-change
+do 691 status loading
+is open | input | apple | p | 1,1 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | clear | - | -
+do 738 wait 600
+is open | input | apple | p | 1,1 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | clear | Loading | -
+do 1372 results plum,p
+is open | input | p | p | 1,1 | plum,p | 40,136,160,64 | 0 | clear | - | -
+do 1420 status idle
+is open | input | p | p | 1,1 | plum,p | 40,136,160,64 | 0 | clear | - | -
+do 1470 wait 600
+is open | input | p | p | 1,1 | plum,p | 40,136,160,64 | 0 | clear | 2 results | -
+do 2105 key ArrowDown
+is open | input | plum | p | 1,1 | plum,p | 40,136,160,64 | 0 | clear | - | -
+do 2155 results fig
+is open | input | fig | p | 1,1 | fig | 40,136,160,36 | 0 | clear | - | -
+do 2207 type x
+is open | input | fig | px | 2,2 | fig | 40,136,160,36 | 0 | clear | - | value px input-change
+do 2256 results
+is open | input | - | px | 2,2 | - | 40,136,160,8 | 0 | clear | - | -
+case the next page
+set items towns
+set loads true
+set loop false
+do 584 press input
+is closed | input | - | - | 0,0 | - | - | 0 | - | - | -
+do 652 key ArrowUp
+is open | input | town39 | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | open trigger-press; load
+do 718 key ArrowDown
+is open | input | town39 | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | -
+do 767 status idle
+is open | input | town39 | - | 0,0 | 40 | 40,136,160,336 | 792 | - | - | -
+do 822 type t
+is open | input | town0 | t | 1,1 | 40 | 40,136,160,336 | 0 | clear | - | value t input-change
+do 869 type own1
+is open | input | town1 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | - | value to input-change; value tow input-change; value town input-change; value town1 input-change
+do 934 wait 600
+is open | input | town1 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | 11 results | -
+do 1566 key PageDown
+is open | input | town19 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | - | load
+do 1616 key PageDown
+is open | input | town19 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | - | -
+do 1666 move 80,250
+is open | input | town12 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | - | -
+do 1784 wheel -300
+is open | input | town12 | town1 | 5,5 | town1,town10,town11,town12,town13,town14,town15,town16,town17,town18,town19 | 40,136,160,316 | 0 | clear | - | -
+case your code changes it
+do 564 set Blue
+is closed | - | - | Blue | - | - | - | 0 | clear | - | -
+do 621 press 190,116
+is closed | input | - | Blue | 4,4 | - | - | 0 | clear | - | -
+do 684 key ArrowDown
+is open | input | - | Blue | 4,4 | blueberry,blue | 40,136,160,64 | 0 | clear | - | open trigger-press
+do 752 type b
+is open | input | blueberry | Blueb | 5,5 | blueberry | 40,136,160,36 | 0 | clear | - | value Blueb input-change
+do 800 set Apple
+is open | input | - | Apple | 5,5 | apple,pineapple | 40,136,160,64 | 0 | clear | - | -
+do 850 set 
+is open | input | - | - | 0,0 | apple,pineapple,banana,blueberry,blackberry,bilberryx,blue | 40,136,160,204 | 0 | - | - | -

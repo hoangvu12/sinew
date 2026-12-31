@@ -1,0 +1,153 @@
+namespace sinew
+
+priv enum AutocompleteMsg {
+    Food(Autocomplete.Event)
+    Results { names: Vec<str> }
+    Status { status: LoadStatus }
+    Set { text: str }
+    Nothing
+}
+
+priv struct AutocompletePage {
+    food: Autocomplete
+    items: Vec<Item>
+    settings: Settings
+    log: Vec<str> = []
+}
+
+priv fn AutocompletePage.open(settings: Settings) -> AutocompletePage {
+    let items = match settings.text("items") {
+        "towns" => plain_towns(0, 40)
+        "groups" => [Item { group: if at < 2 { "Fruit" } else { "Vegetables" }, ..food(["apple", "banana", "broccoli", "leek"][at]) } for at in 0..4u64]
+        _ => [Item { disabled: name == "bilberry", keywords: if name == "blue" { ["sky"] } else { [] }, ..food(name) } for name in ["apple", "pineapple", "banana", "blueberry", "blackberry", "bilberry", "blue"]]
+    }
+    let autocomplete = Autocomplete.new("food", settings.text("text"))
+    autocomplete.read_only = settings.is_on("readOnly")
+    autocomplete.disabled = settings.is_on("disabled")
+    autocomplete.wrap = settings.text("loop") != "false"
+    autocomplete.scroll.padding = 4.0
+    autocomplete.auto_highlight = settings.text("autoHighlight") != "false"
+    autocomplete.completes_text = settings.is_on("inlineComplete")
+    autocomplete.opens_on_focus = settings.is_on("openOnFocus")
+    autocomplete.submits_choice = settings.is_on("submitOnSelect")
+    AutocompletePage { food: autocomplete, items, settings: settings.clone() }
+}
+
+priv fn AutocompletePage.shown(p: AutocompletePage) -> Vec<Item> {
+    let recent = p.settings.words("recent")
+    if !recent.is_empty() && p.food.query().is_empty() { return [food(name) for name in recent] }
+    matching(p.items, p.food.query(), match p.settings.text("filter") {
+        "startsWith" => .StartsWith
+        "none" => .Everything
+        _ => .Contains
+    })
+}
+
+impl TestPage<AutocompleteMsg> for AutocompletePage {
+    fn part(p: AutocompletePage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "before" => page.child("before")
+            "after" => page.child("corner").child("after")
+            "input" | "trigger" | "clear" => page.child("line").child("parts").child(name)
+            "list" => popup_content_id(p.food.popup)
+            _ => popup_list_id(p.food.popup, true).child(if name.starts_with("item:") { after(name, "item:") } else { name.clone() })
+        }
+    }
+
+    fn step(_p: AutocompletePage, word: str, rest: str) -> Option<AutocompleteMsg> {
+        match word {
+            "results" => .Some(.Results { names: if rest.is_empty() { [] } else { rest.split(",") } })
+            "status" => .Some(.Status { status: if rest == "loading" { .Loading } else { .Idle } })
+            "set" => .Some(.Set { text: rest.clone() })
+            _ => .None
+        }
+    }
+}
+
+priv fn AutocompletePage.draw(p: AutocompletePage, mut v: ui.View<AutocompleteMsg>) needs { Places } {
+    let items = p.shown()
+    layers(mut v) { mut v =>
+        test_page(mut v, .Nothing) { mut v =>
+            v.row("parts", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+                p.food.text_field(mut v, "input", "Food", ui.FieldSpec { w: .Fixed { pt: 160.0 }, h: .Fixed { pt: 32.0 } }) { move e => .Food(e) }
+                v.row("trigger", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                p.food.trigger(mut v) { move e => .Food(e) }
+                if p.food.can_clear() {
+                    v.row("clear", ui.Box.fixed(32.0, 32.0)) { mut v => v.space() }
+                    p.food.clear(mut v) { move e => .Food(e) }
+                }
+            }
+        }
+        p.food.panel(mut v, ui.Box { w: .Fixed { pt: p.food.popup.anchor_width() } }, { move e => .Food(e) }) { mut v =>
+            p.food.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }) { mut v =>
+                for i in 0..items.len() {
+                    if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
+                    p.food.item(mut v, items, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Food(e) }) { mut v => v.space() }
+                }
+            }
+        }
+    }
+}
+
+priv fn AutocompletePage.on(mut p: AutocompletePage, move msg: AutocompleteMsg, mut cmds: ui.Cmds<AutocompleteMsg>) needs { Places } {
+    match move msg {
+        .Food(event) => {
+            let change = p.food.propose(move event, p.shown())
+            let why = reason_word(change.reason)
+            if change.text is .Some(text) {
+                p.log.push("value ${if text.is_empty() { "-" } else { text }} $why${if change.chosen is .Some(value) { " $value" } else { "" }}")
+                if p.settings.is_given("refuse") && std.text.lower(text).contains(p.settings.text("refuse")) { change.text = .None }
+            }
+            if change.open is .Some(open) && !(change.text is .None && why == "input-change") { p.log.push("${if open { "open" } else { "close" }} $why") }
+            if change.submits is .Some(text) { p.log.push("submit ${if text.is_empty() { "-" } else { text }}") }
+            if change.loads_more && p.settings.is_on("loads") {
+                p.log.push("load")
+                change.next.more.status = .Loading
+            }
+            p.food.apply(move change, mut cmds) { move e => .Food(e) }
+        }
+        .Results { names } => p.items = [food(name) for name in names]
+        .Status { status } => p.food.more.status = status
+        .Set { text } => p.food.set_text(text)
+        .Nothing => ()
+    }
+}
+
+priv fn AutocompletePage.snapshot(mut p: AutocompletePage, said: str, scene: ui.Scene<AutocompleteMsg>) -> str needs { Places } {
+    let items = p.shown()
+    let is_open = p.food.is_open()
+    let focus = focused_name(p, scene, ["before", "input", "trigger", "clear", "after"])
+    let (highlighted, rows): (str, Vec<str>) = ("-", [])
+    for i in 0..items.len() {
+        if !is_open { break }
+        let id = p.part(items[i].value)
+        if part_says(scene, id, ui.SELECTED) { highlighted = items[i].value.clone() }
+        if starts_group(items, i) { rows.push("heading:${items[i].group}") }
+        rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}")
+    }
+    let (popup, scroll) = ("-", 0i64)
+    if is_open && scene.rect_of(p.part("list")) is .Some(rect) { popup = rect_text(rect) }
+    if is_open && scene.rect_of(popup_list_id(p.food.popup, true)) is .Some(rect) && scene.rect_of(p.part(LIST_TOP)) is .Some(top) { scroll = whole(rect.y + 4.0 - top.y) }
+    let field = p.food.input.field.clone()
+    field.read_only = p.food.read_only
+    let clear = if scene.rect_of(p.part("clear")) is .Some(_) { "clear" } else { "-" }
+    let line = "${if is_open { "open" } else { "closed" }} | $focus | $highlighted | ${if field.value.is_empty() { "-" } else { field.value.clone() }} | ${if focus == "input" { caret_text(field) } else { "-" }} | ${if rows.len() > 12 { "${rows.len()}" } else { joined(rows, ",") }} | $popup | $scroll | $clear | $said | ${joined(p.log, "; ")}"
+    p.log.clear()
+    line
+}
+
+test "an autocomplete does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("autocomplete")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, AutocompletePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w =>
+                    let said = take_said(mut w)
+                    w.page.snapshot(said, w.scene)
+                })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
