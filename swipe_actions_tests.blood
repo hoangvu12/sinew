@@ -16,7 +16,7 @@ priv struct SwipePage {
 priv fn SwipePage.open(settings: Settings) -> SwipePage {
     let swipe = SwipeActions.new("rows")
     if settings.is_on("full") { swipe.full_swipe = .Some(0.6) }
-    if settings.is_on("animated") { swipe.token = .Some(motion.SWIFT) }
+    if settings.is_on("animated") || settings.is_on("reduces") { swipe.token = .Some(motion.SWIFT) }
     SwipePage { swipe, direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight } }
 }
 
@@ -121,6 +121,7 @@ test "rows are swiped aside to their actions like UI SDK's" {
         let found = ""
         for one in recorded_cases("swipe_actions")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, SwipePage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }

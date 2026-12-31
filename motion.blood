@@ -91,6 +91,12 @@ pub fn sector_of(dx: f32, dy: f32, count: u64, dead_zone: f32 = 18.0, start: f32
     .Some(std.f32.floor(turn * count.to_f32() + 0.5).to_u64() % count)
 }
 
+/// `token`, or no movement at all when the person asked for less motion. For the app's own springs;
+/// what Sinew moves follows it already.
+pub fn calm(token: motion.Token) -> motion.Token needs { Places } {
+    if Places.reduces_motion() { AT_ONCE } else { token }
+}
+
 /// Something that animates in when it shows and out when it hides, and stays drawn until it is out.
 @derive(Eq)
 pub struct Presence {
@@ -143,5 +149,5 @@ pub fn Presence.progress<Msg>(p: Presence, mut v: ui.View<Msg>, key: str) -> f32
     let is_drawn = Places.of(v.scope_id().child(key)) is .Some(_)
     let target = if p.is_open() && (is_drawn || p.turn == 0) { 1.0f32 } else { 0.0 }
     let .Some(token) = p.token else { return if p.is_open() { 1.0 } else { 0.0 } }
-    v.spring(key, target, token)
+    v.spring(key, target, calm(token))
 }

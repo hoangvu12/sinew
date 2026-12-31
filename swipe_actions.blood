@@ -218,6 +218,7 @@ priv fn SwipeActions.rest_of(s: SwipeActions, key: str, is_rtl: bool) -> f32 nee
 priv fn SwipeActions.drawn_offset<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str) -> f32 needs { Places } {
     let swiped: Option<f32> = if s.swipe is .Some(swipe) && swipe.key == key { swipe.offset } else { .None }
     let target = swiped ?? s.rest_of(key, v.rtl())
+    if Places.reduces_motion() { return target }
     let .Some(token) = s.token else { return target }
     v.spring("offset", target, if swiped is .Some(_) { AT_ONCE } else { token })
 }

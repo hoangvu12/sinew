@@ -279,7 +279,7 @@ pub fn Popup.origin<Msg>(p: Popup, mut v: ui.View<Msg>) -> (f32, f32) needs { Pl
 /// Blood takes focus from a fully transparent part.
 pub fn Popup.progress<Msg>(p: Popup, mut v: ui.View<Msg>, token: motion.Token) -> f32 needs { Places } {
     if p.is_open() && p.instant { return 1.0 }
-    let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, token)
+    let shown = v.spring(p.name, if p.is_open() && popup_is_placed(p) { 1.0 } else { 0.0 }, calm(token))
     std.num.max(shown, FAINTEST_FOCUSABLE)
 }
 
