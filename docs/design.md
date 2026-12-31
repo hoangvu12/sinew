@@ -210,7 +210,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A selected tab or the current step is removed | Noticed by itself | You call `Tabs.check` or `Stepper.check` | Nothing watches your list |
 | The focused tab is removed, then Tab | Goes on from that place | Starts at the top of the window | Blood forgets the place |
 | A press on a radio button of a disabled group | Focus stays where it was | Nothing has focus | That is how Blood does it |
-| The size of a cell range or a lasso | Read out by itself | You call `Places.announce` with `Change.message()` or `lasso_message` | You pick the words |
 | Another copy of your app saves a preference | Heard at once | Heard when you call `Preference.read` | Nothing watches the file |
 | A press on a button inside an item, then a drag | Drags the item | Doesn't | The button takes the press |
 | The dragged item is deleted | Its copy stays under the mouse until you let go | Its copy goes at once | There is nothing left to draw it from |
@@ -223,7 +222,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press on empty canvas | Focus stays where it was | The canvas gets focus | That is how Blood does it |
 | `+`, `-`, `0` or Space with an item of the canvas focused | Zooms or pans | Only when the item hands the key on with `Viewport.wants` | Blood gives keys only to the focused part |
 | The middle button on an item that takes presses itself | Pans | Only when the item hands it on with `Viewport.wants` | Blood gives a press to one part |
-| An item is picked up, moved or dropped | Read out by itself | You call `Places.announce` with `Change.message()` | You pick the words |
+| An item is picked up, moved or dropped, or a cell range or a lasso changes size | Read out by itself | You call `Places.announce` with `Change.message()`, or `lasso_message` for a lasso | You pick the words |
 | A calendar's month turns under a mouse that rests, while a range is being picked | The day now under the mouse is previewed | It is previewed when the mouse next moves | Blood sends no mouse move when only the page changes |
 | Dates that can't be picked | Can be given as a function | You list them with `.On`, or use `.Between`, `.Weekdays`, `.Before` or `.After` | A calendar in your state has to be comparable, and Blood can't compare functions |
 | Today in a calendar | Taken from the clock | You pass it to `Calendar.new` | Your app decides when a new day starts |
@@ -342,7 +341,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving, resizing by a corner and the selection of the cropper show no cursor of their own: Blood has none for them.
-- A field for several lines: Blood can't edit them on the desktop.
 - Tab leaves a group when the next frame is drawn, so two Tabs sent within one frame count as one. No person types that fast, but a script can.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
@@ -370,7 +368,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A drag that starts on a button moves nothing around it: the innermost part takes the press. For a link in a slide there is `Carousel.link`.
 - Next and Previous keep focus at the end of a carousel, but a screen reader doesn't hear that they are disabled there.
 - On Linux, a wheel turned sideways does nothing, because Blood drops it there. Shift with the wheel works.
-- A menu as a sheet isn't tried.
 - Links in a panel that is leaving can't be pressed, but other controls in it still can.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel doesn't follow Windows' setting for scrolling a screen at a time. Blood's own `v.scroll` still glides with fewer animations.
