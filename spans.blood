@@ -207,10 +207,6 @@ pub fn Spans.edge<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, edge: SpanEdge
 /// What `event` would change, without changing it. `spans` are all the spans there are.
 pub fn Spans.propose(s: Spans, move event: Spans.Event, spans: [Span]) -> Spans.Change needs { Places } {
     let change = Spans.Change { draft: s.draft.clone(), drag: s.drag, grab: s.grab.clone() }
-    if s.draft is .Some(draft) && !s.can_drop(spans, draft) {
-        change.draft = .None
-        change.drag.stop()
-    }
     match move event {
         .Track { track, new_id, input, is_rtl } => change.on_mouse(s, spans, input, is_rtl) { (x: f32, y: f32) -> Option<SpanGrab> =>
             let at = s.snapped(s.value_under(track, x, y, is_rtl), round_down)
@@ -220,10 +216,10 @@ pub fn Spans.propose(s: Spans, move event: Spans.Event, spans: [Span]) -> Spans.
             let .Some(span) = span_of(spans, id) else { return change }
             if input.kind is .Key { key, .. } && !(key is .Escape) {
                 change.on_key(s, spans, span, key, input.mods.shift, is_rtl)
-                return change
-            }
-            change.on_mouse(s, spans, input, is_rtl) { (x: f32, y: f32) -> Option<SpanGrab> =>
-                .Some(SpanGrab { offset: s.value_under(span.track, x, y, is_rtl) - span.start, action: if edge is .Some(_) { .Resize } else { .Move }, edge, span: span.clone(), focus: ui.Id.none() })
+            } else {
+                change.on_mouse(s, spans, input, is_rtl) { (x: f32, y: f32) -> Option<SpanGrab> =>
+                    .Some(SpanGrab { offset: s.value_under(span.track, x, y, is_rtl) - span.start, action: if edge is .Some(_) { .Resize } else { .Move }, edge, span: span.clone(), focus: ui.Id.none() })
+                }
             }
         }
         .Set { span } => {
@@ -233,6 +229,10 @@ pub fn Spans.propose(s: Spans, move event: Spans.Event, spans: [Span]) -> Spans.
             change.commit(s, spans, next, if next.end - next.start == old.end - old.start { .Move } else { .Resize })
         }
         .Remove { id } => if span_of(spans, id) is .Some(span) { change.remove(spans, span) }
+    }
+    if change.draft is .Some(draft) && !s.can_drop(change.spans.clone() ?? spans.to_vec(), draft) {
+        change.draft = .None
+        change.drag.stop()
     }
     change
 }

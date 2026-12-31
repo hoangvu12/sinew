@@ -32,6 +32,7 @@ const cases = [
   ["a click makes none, and nothing is drawn over another", { spans: [...spans, "e wed 3 6"], draws: true, overlap: false }, ["press 190,217", "move 90,104", "down", "move 90,136", "move 90,152", "up", "move 90,72", "down", "move 90,84", "move 90,152", "up", "move 310,84", "down", "move 310,60", "up", "set b,4,8"]],
   ["held near the edge of what it is in, a drag scrolls it", { spans, scrolls: true }, ["move 90,80", "down", "move 90,140", "frames 3", "up"]],
   ["one that goes away while it is dragged stays away", { spans }, ["move 90,80", "down", "move 90,100", "remove a", "move 90,120", "up"]],
+  ["a drag ends when another one takes its place", { spans: [...spans, "e mon 18 20"], overlap: false }, ["move 90,160", "down", "move 90,192", "set e,15,17", "move 90,160", "up"]],
   ["keys", { spans }, ["key Tab", "key Tab", "key ArrowDown", "key ArrowUp", "key Shift+ArrowDown", "key Shift+ArrowRight", "key ArrowRight", "key ArrowLeft", "key ArrowLeft", "key ArrowUp", "key ArrowUp", "key ArrowUp", "key Control+ArrowDown", "key Delete", "press before", "key Tab", "key Tab", "key Backspace"]],
   ["days from the right", { spans: ["a mon 2 3", "b mon 2 5"], minSize: 0, rtl: true }, ["key Tab", "key Tab", "key Shift+ArrowUp", "key ArrowLeft"]],
   ["across, from the right", { spans, across: true, rtl: true }, ["move 200,60", "down", "move 168,60", "up", "key ArrowLeft", "key ArrowDown", "key ArrowRight", "move 142,100", "down", "move 118,100", "up"]],
