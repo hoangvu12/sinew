@@ -17,7 +17,7 @@ const product = definePrimitive({
       key: "editing",
       value: (id) => store.get().product[id],
       commit: (id, text, details) => {
-        report(`save ${id} ${text || "-"} ${details.reason}`)
+        report(`save ${id} ${text.replaceAll("\n", "/") || "-"} ${details.reason}`)
         return !text.includes("x") && change("product", { ...store.get().product, [id]: text }, details)
       },
       disabled: (id) => id === "sku",
@@ -58,7 +58,7 @@ const product = definePrimitive({
 const { Root, Field, Input, Rename } = createParts(product, { root: "div", field: "div", input: "input", rename: "button" })
 const values = {}
 
-function Page() {
+function Page({ lines }) {
   window.steps = { stop: () => flushSync(() => api.cancel()), save: () => flushSync(() => api.end()) }
   return (
     <Root>
@@ -67,7 +67,7 @@ function Page() {
         <Field key={id} value={id} data-part={id}>
           {({ text, editing }) => {
             values[id] = text
-            return editing ? <Input data-part="input" /> : null
+            return editing ? <Input data-part="input" render={lines ? <textarea /> : undefined} /> : null
           }}
         </Field>
       ))}
@@ -81,9 +81,9 @@ window.snapshot = () => {
   return {
     focus: partOf(document.activeElement),
     editing: input ? partOf(input.parentElement) : "-",
-    text: input ? input.value || "empty" : "-",
+    text: input ? input.value.replaceAll("\n", "/") || "empty" : "-",
     caret: input ? `${input.selectionStart} to ${input.selectionEnd}` : "-",
-    values: order.map((id) => values[id] || "empty").join(", "),
+    values: order.map((id) => values[id].replaceAll("\n", "/") || "empty").join(", "),
     events: takeReports(),
   }
 }

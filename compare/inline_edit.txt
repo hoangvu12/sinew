@@ -90,6 +90,32 @@ do 600 key Escape
 is rename | - | - | - | C, 49, LMP-204 | -
 do 650 double sku
 is sku | - | - | - | C, 49, LMP-204 | -
+case several lines
+set lines true
+do 203 press name
+is name | - | - | - | Desk lamp, 49, LMP-204 | -
+do 272 key Enter
+is input | name | Desk lamp | 0 to 9 | Desk lamp, 49, LMP-204 | -
+do 322 key End
+is input | name | Desk lamp | 9 to 9 | Desk lamp, 49, LMP-204 | -
+do 371 key Shift+Enter
+is input | name | Desk lamp/ | 10 to 10 | Desk lamp, 49, LMP-204 | -
+do 425 type B
+is input | name | Desk lamp/B | 11 to 11 | Desk lamp, 49, LMP-204 | -
+do 472 key Enter
+is name | - | - | - | Desk lamp/B, 49, LMP-204 | save name Desk lamp/B enter-key
+do 522 key F2
+is input | name | Desk lamp/B | 0 to 11 | Desk lamp/B, 49, LMP-204 | -
+do 577 type C
+is input | name | C | 1 to 1 | Desk lamp/B, 49, LMP-204 | -
+do 621 key Escape
+is name | - | - | - | Desk lamp/B, 49, LMP-204 | -
+do 673 type D
+is input | name | D | 1 to 1 | Desk lamp/B, 49, LMP-204 | -
+do 721 key Shift+Enter
+is input | name | D/ | 2 to 2 | Desk lamp/B, 49, LMP-204 | -
+do 770 key Tab
+is price | - | - | - | D/, 49, LMP-204 | save name D/ tab-key
 case from code
 do 181 press name
 is name | - | - | - | Desk lamp, 49, LMP-204 | -

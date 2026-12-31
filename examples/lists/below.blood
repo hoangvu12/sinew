@@ -174,7 +174,7 @@ fn Below.on(mut b: Below, move msg: BelowMsg, mut cmds: ui.Cmds<Msg>) needs { si
                 change.is_refused = name.trim().is_empty()
                 if !change.is_refused { b.names[std.text.parse_u64(id) ?? 0] = name }
             }
-            b.edit.apply(move change, mut cmds)
+            b.edit.apply(move change, mut cmds) { move event => .Below(.Name(move event)) }
         }
         .Log(event) => { let _ = b.log.on(event, b.log_keys(), mut cmds) { move event => .Below(.Log(event)) } }
         .AddLine => b.lines += 1

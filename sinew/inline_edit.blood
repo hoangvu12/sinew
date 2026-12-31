@@ -22,6 +22,7 @@ pub enum InlineEditReason {
 pub enum InlineEdit.Event {
     Started { id: str, text: str, typed: Option<str>, reason: InlineEditReason }
     Field(ui.FieldChange)
+    Area(Textarea.Event)
     Ended(InlineEditReason)
 }
 
@@ -34,6 +35,7 @@ pub struct InlineEdit.Change {
     pub is_refused: bool = false
     pub reason: InlineEditReason
     priv next: InlineEdit
+    priv area: Option<Textarea.Change> = .None
     priv takes_focus: bool = false
 }
 
@@ -44,12 +46,18 @@ pub struct InlineEdit {
     pub name: str
     priv id: Option<str> = .None
     priv field: ui.TextField = ui.TextField {}
+    priv area: Option<Textarea> = .None
     priv before: str = ""
     priv origin: ui.Id = ui.Id.none()
 }
 
 pub fn InlineEdit.new(name: str) -> InlineEdit {
     InlineEdit { name: name.clone() }
+}
+
+/// For a value of several lines, where Shift+Enter starts one. Draw it with [[InlineEdit.text_area]].
+pub fn InlineEdit.with_textarea(name: str) -> InlineEdit {
+    InlineEdit { name: name.clone(), area: .Some(Textarea.new(name)) }
 }
 
 /// What is being edited. Draw [[InlineEdit.text_field]] there, inside the part that shows the value.
@@ -75,15 +83,35 @@ pub fn InlineEdit.starts(e: InlineEdit, input: ui.InputEvent, id: str, text: str
 
 /// Draws the field that edits the value. `label` names it for a screen reader.
 pub fn InlineEdit.text_field<Msg>(e: InlineEdit, mut v: ui.View<Msg>, label: str, spec: ui.FieldSpec, wrap: (move InlineEdit.Event) -> Msg) needs { Places } {
+    let to = e.ways_back(v)
+    v.text_field(e.name, label, e.field, spec) { move edit => wrap(.Field(edit)) }
+    e.listen(mut v, move to, wrap)
+}
+
+/// Draws the field of an edit made with [[InlineEdit.with_textarea]].
+pub fn InlineEdit.text_area<Msg: std.Storable>(e: InlineEdit, mut v: ui.View<Msg>, label: str, spec: TextareaSpec, wrap: (move InlineEdit.Event) -> Msg) needs { Places } {
+    let .Some(area) = e.area else { return }
+    let to = e.ways_back(v)
+    let opened = area.open_box(mut v, e.name, spec)
+    area.editor(mut v, label, spec) { move event => wrap(.Area(move event)) }
+    e.listen(mut v, move to, wrap)
+    area.close_box(mut v, move opened, spec) { move event => wrap(.Area(move event)) }
+}
+
+priv fn InlineEdit.ways_back<Msg>(e: InlineEdit, v: ui.View<Msg>) -> Vec<ui.Id> {
     let to: Vec<ui.Id> = [e.origin]
     for at in 0..v.open.len() { to.push(v.decl.id[v.open[v.open.len() - 1 - at].to_u64()]) }
-    v.text_field(e.name, label, e.field, spec) { move edit => wrap(.Field(edit)) }
+    to
+}
+
+priv fn InlineEdit.listen<Msg>(e: InlineEdit, mut v: ui.View<Msg>, move to: Vec<ui.Id>, wrap: (move InlineEdit.Event) -> Msg) needs { Places } {
+    let has_lines = e.area is .Some(_)
     Places.join(Member { id: last_part(v), group: ui.key(e.name), key: e.name.clone(), disabled: false, focusable: true, preferred: false, remember: false })
     recover_focus(v, to)
     v.on_input { move input =>
         match input.kind {
             .Blur => .Send(wrap(.Ended(.FocusOut)))
-            .Key { key: .Enter, .. } => .Send(wrap(.Ended(.EnterKey)))
+            .Key { key: .Enter, .. } if !(has_lines && input.mods.shift) => .Send(wrap(.Ended(.EnterKey)))
             .Key { key: .Escape, .. } => .Send(wrap(.Ended(.EscapeKey)))
             .Key { key: .Tab, .. } => .Send(wrap(.Ended(.TabKey)))
             _ => .Pass
@@ -102,10 +130,14 @@ pub fn InlineEdit.propose(e: InlineEdit, move event: InlineEdit.Event) -> Inline
             change.next.begin(id, text, typed)
         }
         .Field(edit) => { let _ = change.next.field.apply_change(edit) }
+        .Area(edit) => if e.area is .Some(area) {
+            let proposed = area.propose(move edit)
+            change.area = .Some(move proposed)
+        }
         .Ended(reason) => if e.id is .Some(_) {
             change.reason = reason
             change.next.id = .None
-            if !(reason is .EscapeKey) && e.field.value != e.before { change.save = .Some(e.field.value.clone()) }
+            if !(reason is .EscapeKey) && e.text() != e.before { change.save = .Some(e.text()) }
         }
     }
     change
@@ -113,16 +145,21 @@ pub fn InlineEdit.propose(e: InlineEdit, move event: InlineEdit.Event) -> Inline
 
 /// Carries out what [[InlineEdit.propose]] returned. A refused edit goes on, with focus in its field
 /// unless the person left it.
-pub fn InlineEdit.apply<Msg>(mut e: InlineEdit, move change: InlineEdit.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+pub fn InlineEdit.apply<Msg>(mut e: InlineEdit, move change: InlineEdit.Change, mut cmds: ui.Cmds<Msg>, wrap: (move InlineEdit.Event) -> Msg) needs { Places } {
     if change.is_refused { return }
     e = change.next
+    if change.area is .Some(edit) && e.area.clone() is .Some(held) {
+        let area = held.clone()
+        area.apply(edit, mut cmds) { move event => wrap(.Area(move event)) }
+        e.area = .Some(area)
+    }
     if change.takes_focus { focus_member(ui.key(e.name), e.name, mut cmds) }
 }
 
 /// [[InlineEdit.propose]] and [[InlineEdit.apply]] in one, for an app that refuses nothing.
-pub fn InlineEdit.on<Msg>(mut e: InlineEdit, move event: InlineEdit.Event, mut cmds: ui.Cmds<Msg>) -> InlineEdit.Change needs { Places } {
+pub fn InlineEdit.on<Msg>(mut e: InlineEdit, move event: InlineEdit.Event, mut cmds: ui.Cmds<Msg>, wrap: (move InlineEdit.Event) -> Msg) -> InlineEdit.Change needs { Places } {
     let change = e.propose(move event)
-    e.apply(change.clone(), mut cmds)
+    e.apply(change.clone(), mut cmds, wrap)
     change
 }
 
@@ -130,8 +167,18 @@ priv fn InlineEdit.begin(mut e: InlineEdit, id: str, text: str, typed: Option<st
     e.origin = Places.followed_focus()
     e.id = .Some(id.clone())
     e.before = text.clone()
+    let shown = typed ?? text
+    let end = shown.len()
+    let start = if typed is .Some(_) { end } else { 0 }
+    if e.area is .Some(_) {
+        let area = Textarea.new(e.name, shown)
+        let _ = area.body.edit(.Select, ui.doc.Selection { anchor: start, caret: end }, "")
+        e.area = .Some(area)
+        return
+    }
     e.field = ui.TextField {}
-    e.field.set(typed ?? text)
-    let end = e.field.value.len()
-    e.field.select(if typed is .Some(_) { end } else { 0 }, end)
+    e.field.set(shown)
+    e.field.select(start, end)
 }
+
+fn InlineEdit.text(e: InlineEdit) -> str { if e.area is .Some(area) { area.text() } else { e.field.value.clone() } }

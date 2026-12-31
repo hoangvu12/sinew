@@ -39,7 +39,8 @@ priv fn EditPage.draw(p: EditPage, mut v: ui.View<EditMsg>) needs { Places } {
                 let id = EDITED[i]
                 v.row(id, line) { mut v =>
                     if p.edit.editing() == .Some(id.clone()) {
-                        p.edit.text_field(mut v, "Value", ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 30.0 } }) { move event => .Edit(event) }
+                        p.edit.text_area(mut v, "Value", TextareaSpec { w: .Fixed { pt: 200.0 }, min_h: 30.0, max_h: 30.0 }) { move event => .Edit(move event) }
+                        if p.edit.area is .None { p.edit.text_field(mut v, "Value", ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 30.0 } }) { move event => .Edit(event) } }
                     } else { v.space() }
                 }
                 if id == "sku" { v.on_click(.Pressed) } else { p.edit.value(mut v, id, p.product[i]) { move event => .Edit(event) } }
@@ -56,15 +57,15 @@ priv fn EditPage.on(mut p: EditPage, move msg: EditMsg, mut cmds: ui.Cmds<EditMs
             let change = p.edit.propose(move event)
             let at = EDITED.find_index { id => change.id == .Some(id.clone()) } ?? 0
             if change.save is .Some(text) {
-                p.log.push("save ${EDITED[at]} ${if text.is_empty() { "-" } else { text.clone() }} ${edit_word(change.reason)}")
+                p.log.push("save ${EDITED[at]} ${if text.is_empty() { "-" } else { text.replace("\n", "/") }} ${edit_word(change.reason)}")
                 change.is_refused = text.contains("x")
                 if !change.is_refused { p.product[at] = text.clone() }
             }
             let goes_on = change.reason is .TabKey && !change.is_refused
-            p.edit.apply(move change, mut cmds)
+            p.edit.apply(move change, mut cmds) { move event => .Edit(move event) }
             if goes_on { cmds.focus(p.part(EDITED[at + 1])) }
         }
-        .Rename => { let _ = p.edit.on(.Started { id: "name", text: p.product[0].clone(), typed: .None, reason: .Imperative }, mut cmds) }
+        .Rename => { let _ = p.edit.on(.Started { id: "name", text: p.product[0].clone(), typed: .None, reason: .Imperative }, mut cmds) { move event => .Edit(move event) } }
         .Pressed => ()
     }
 }
@@ -80,13 +81,16 @@ priv fn edit_word(reason: InlineEditReason) -> str {
 }
 
 priv fn EditPage.snapshot(mut w: TestWindow<EditPage, EditMsg>) -> str needs { Places } {
-    let focus = name_of_focused(w, ["input", "name", "price", "sku", "rename", "after"])
+    let has_lines = w.page.edit.area is .Some(_)
+    let is_in_lines = has_lines && Places.part_named(field_name("edit")) == .Some(w.scene.focused())
+    let focus = if is_in_lines { "input" } else { name_of_focused(w, ["input", "name", "price", "sku", "rename", "after"]) }
     let field = w.page.edit.field.clone()
-    let (from, to) = if w.scene.focused() == w.page.part("input") { drawn_caret(w.scene) } else { (field.selection.anchor, field.selection.caret) }
+    let text = w.page.edit.text().replace("\n", "/")
+    let (from, to) = if focus == "input" { drawn_caret(w.scene) } else { (field.selection.anchor, field.selection.caret) }
     let editing = if w.page.edit.editing() is .Some(id) {
-        "$id | ${if field.value.is_empty() { "empty" } else { field.value.clone() }} | ${std.num.min(from, to)} to ${std.num.max(from, to)}"
+        "$id | ${if text.is_empty() { "empty" } else { text }} | ${std.num.min(from, to)} to ${std.num.max(from, to)}"
     } else { "- | - | -" }
-    let values = std.text.join([if text.is_empty() { "empty" } else { text.clone() } for text in w.page.product], ", ")
+    let values = std.text.join([if text.is_empty() { "empty" } else { text.replace("\n", "/") } for text in w.page.product], ", ")
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
     "$focus | $editing | $values | $events"
@@ -103,7 +107,7 @@ test "a value edited in place does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("inline_edit")? {
             provide { Places.Live } {
-                found.push(first_difference(one, EditPage { edit: InlineEdit.new("edit") }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => EditPage.snapshot(mut w) })
+                found.push(first_difference(one, EditPage { edit: if one.settings.is_on("lines") { InlineEdit.with_textarea("edit") } else { InlineEdit.new("edit") } }, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => EditPage.snapshot(mut w) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)
