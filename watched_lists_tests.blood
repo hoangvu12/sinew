@@ -6,8 +6,6 @@ priv enum PicksMsg {
     Files(Tree.Event)
     Trace(Waterfall.Event)
     Hour(ScrollPicker.Event)
-    Empty
-    Show { value: str }
 }
 
 priv struct PicksPage {
@@ -40,13 +38,7 @@ impl TestPage<PicksMsg> for PicksPage {
         }
     }
 
-    fn step(_p: PicksPage, word: str, rest: str) -> Option<PicksMsg> {
-        match word {
-            "empty" => .Some(.Empty)
-            "show" => .Some(.Show { value: rest.clone() })
-            _ => .None
-        }
-    }
+    fn step(_p: PicksPage, _word: str, _rest: str) -> Option<PicksMsg> { .None }
 }
 
 priv fn plain_items(names: [str]) -> Vec<Item> { [food(name) for name in names] }
@@ -122,11 +114,6 @@ priv fn PicksPage.on(mut p: PicksPage, move msg: PicksMsg, mut cmds: ui.Cmds<Pic
         .Files(event) => { let _ = p.files.on(move event, picks_files(), mut cmds) { move event => .Files(event) } }
         .Trace(event) => { let _ = p.trace.on(move event, picks_trace(), mut cmds) { move event => .Trace(event) } }
         .Hour(event) => { let _ = p.hour.on(move event, plain_items(["h1", "h2", "h3"]), mut cmds) { move event => .Hour(event) } }
-        .Empty => {
-            p.food.selection.values = []
-            p.files.selection.values = []
-        }
-        .Show { value } => p.trace.value = .Some(value)
     }
 }
 

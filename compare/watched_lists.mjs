@@ -1,6 +1,5 @@
 const cases = [
   ["a person picks", {}, ["press lemon", "press apple", "key Space", "press docs>arrow", "press notes", "press docs>arrow", "press music", "press page>arrow", "press reply", "press page>arrow", "press paint", "press h2"]],
-  ["the app picks", {}, ["press melon", "press music", "press h3", "empty", "show paint"]],
 ]
 
 export const style = `

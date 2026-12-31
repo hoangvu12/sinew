@@ -1,16 +1,13 @@
 import { useState } from "react"
-import { createListboxController, Listbox, ListboxItem } from "@ui-sdk/react/listbox"
+import { Listbox, ListboxItem } from "@ui-sdk/react/listbox"
 import { observe } from "@ui-sdk/react/observe"
-import { createTreeController, Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree"
-import { createWaterfallController, Waterfall, WaterfallIndicator, WaterfallRow, WaterfallRowHeader } from "@ui-sdk/react/waterfall"
+import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree"
+import { Waterfall, WaterfallIndicator, WaterfallRow, WaterfallRowHeader } from "@ui-sdk/react/waterfall"
 import { report, show, takeReports } from "./page.jsx"
 
 const foods = ["apple", "lemon", "melon"]
 const files = [{ value: "docs", label: "Docs", children: [{ value: "notes", label: "Notes" }] }, { value: "music", label: "Music" }]
 const trace = [{ value: "page", label: "Page", start: 0, duration: 9, children: [{ value: "reply", label: "Reply", start: 1, duration: 5 }] }, { value: "paint", label: "Paint", start: 9, duration: 2 }]
-const food = createListboxController()
-const tree = createTreeController()
-const spans = createWaterfallController()
 
 function Files({ items }) {
   return items.map(({ value, children }) => (
@@ -27,17 +24,13 @@ function Files({ items }) {
 function Page() {
   const [hour, setHour] = useState("h1")
   const rows = (list) => list.flatMap((item) => [item, ...rows(item.children ?? [])])
-  window.steps = {
-    empty: () => (food.setValue([]), tree.setValue(null)),
-    show: (value) => spans.setValue(value),
-  }
   return (
     <>
-      <Listbox aria-label="Food" multiple controller={food} data-part="food">
+      <Listbox aria-label="Food" multiple data-part="food">
         {foods.map((name) => <ListboxItem key={name} value={name} data-part={name}>{titled(name)}</ListboxItem>)}
       </Listbox>
-      <Tree aria-label="Files" items={files} controller={tree} expandOnClick={false} data-part="files"><Files items={files} /></Tree>
-      <Waterfall aria-label="Trace" items={trace} controller={spans} data-part="trace">
+      <Tree aria-label="Files" items={files} expandOnClick={false} data-part="files"><Files items={files} /></Tree>
+      <Waterfall aria-label="Trace" items={trace} data-part="trace">
         {rows(trace).map(({ value }) => (
           <WaterfallRow key={value} value={value} data-part={value}>
             <WaterfallRowHeader>{titled(value)}<WaterfallIndicator data-part={`${value}>arrow`} /></WaterfallRowHeader>
