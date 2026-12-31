@@ -7,8 +7,9 @@ pub struct AgentStep {
     /// it is in first when two are alike: "Email > Deploy failures".
     pub ref: str
     /// `press`, `setValue`, `setChecked`, `setOpen`, or `expect`, which checks and changes nothing.
+    /// A tree also takes `setExpanded`, `expand`, `collapse`, `expandAll` and `collapseAll`.
     pub action: str
-    /// The value, `true` or `false`, an item's label, or the text of a button in it.
+    /// The value, `true` or `false`, labels of items, or the text of a button in it.
     pub args: Vec<str> = []
 }
 
@@ -100,6 +101,8 @@ priv enum AgentGoal {
     Choose(Vec<str>)
     Write(str)
     Slide(f32)
+    Unfold(Vec<str>)
+    Mark(Vec<str>)
     Nothing(str)
 }
 
@@ -121,6 +124,7 @@ priv struct AgentWork {
     is_leaving: bool = false
     has_chosen: bool = false
     is_page: bool = false
+    marked: Vec<ui.Id> = []
     small: f32 = 0.0
     page: f32 = 0.0
     refusal: str = ""
@@ -297,6 +301,7 @@ priv fn Watched.work<Msg>(mut w: Watched, mut call: AgentCall, move work: AgentW
                     work.is_begun = true
                     work.since_ns = now_ns
                     work.is_page = inputs.any { input => input is .Key { key: .PageUp | .PageDown, .. } }
+                    if work.plan.goal is .Mark(_) && inputs[1] is .Key { key: .Space, .. } && inputs[0] is .Focus { id } { work.marked.push(id) }
                     w.agent.inputs = inputs
                 } else if work.plan.goal is .Slide(_) {
                     work.leave(mut scene)
@@ -326,7 +331,7 @@ priv fn AgentWork.give_back_focus<Msg>(k: AgentWork, mut scene: ui.Scene<Msg>) {
 }
 
 priv fn AgentWork.learn(mut k: AgentWork, control: Control) {
-    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, chosen_labels(control, labels)) { k.has_chosen = true }
+    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, chosen_labels(control.items, labels)) { k.has_chosen = true }
     let (Option.Some(now), Option.Some(before)) = (control.number, k.last.number) else { return }
     if k.is_page { k.page = (now - before).abs() } else { k.small = (now - before).abs() }
 }
@@ -337,12 +342,14 @@ priv fn AgentWork.is_met(k: AgentWork, control: Control) -> bool {
         .Check(is_checked) => control.checked == .Some(if is_checked { .Checked } else { .Unchecked })
         .Open(is_open) => control.open == .Some(is_open)
         .Choose(labels) => if is_range(control) { is_same_text(control.value ?? "", std.text.join(labels, ", ")) } else { match control.open {
-            .None => has_same_items(control.chosen, chosen_labels(control, labels))
+            .None => has_same_items(control.chosen, chosen_labels(control.items, labels))
             .Some(true) => false
             .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels, ", "))
         } }
         .Write(text) => (if control.secret.is_empty() { control.value ?? "" } else { control.secret }) == text || (control.amount is .Some(amount) && amount.now is .Some(now) && now == parsed(text))
         .Slide(number) => control.number is .Some(now) && is_same_number(now, number)
+        .Unfold(keys) => control.tree is .Some(tree) && next_fold(tree, keys) is .None
+        .Mark(keys) => control.tree is .Some(tree) && next_mark(tree, keys) is .None && next_fold(tree, k.open_before()) is .None
         .Nothing(_) => true
     }
 }
@@ -362,9 +369,9 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
         .Choose(asked) => {
             if control.open == .Some(false) { return if k.is_begun { [] } else { [.Activate { id: control.id }] } }
             if control.items.is_empty() { return [] }
-            let labels = chosen_labels(control, asked)
+            let labels = chosen_labels(control.items, asked)
             let ends: Vec<ui.Input> = []
-            for label in labels { ends.push(.Activate { id: control.parts[item_named(control, label)?] }) }
+            for label in labels { ends.push(.Activate { id: control.parts[item_named(control, control.items, label)?] }) }
             if is_range(control) { return if k.is_begun { [] } else { ends } }
             for at in 0..control.items.len() {
                 let is_wanted = labels.any { label => is_same_text(label, control.items[at]) }
@@ -396,8 +403,19 @@ priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control
             } else if is_up { .Up } else { .Down }
             if k.is_begun { [.Key { key }] } else { [.Focus { id: control.id }, .Key { key }] }
         }
+        .Unfold(keys) => if control.tree is .Some(tree) { fold_inputs(tree, keys) } else { [] }
+        .Mark(keys) => {
+            let .Some(tree) = control.tree else { return [] }
+            let .Some(row) = next_mark(tree, keys) else { return fold_inputs(tree, k.open_before()) }
+            let .Some(id) = row.part else { return way_to(tree, row) }
+            if k.marked.contains(id) { [] } else { [.Focus { id }, .Key { key: .Space }] }
+        }
         .Nothing(_) => []
     }
+}
+
+priv fn AgentWork.open_before(k: AgentWork) -> Vec<str> {
+    if k.first.tree is .Some(tree) { open_keys(tree) } else { [] }
 }
 
 priv fn AgentWork.shortfall(k: AgentWork, control: Control) -> str {
@@ -406,7 +424,15 @@ priv fn AgentWork.shortfall(k: AgentWork, control: Control) -> str {
         let now = control.number ?? number
         return "$action on ${called(control)} took ${plain_number(now)}, not ${plain_number(number)}: it moves in steps of ${plain_number(k.small)}. It is ${plain_number(now)} now."
     }
-    "$action on ${called(control)} didn't take: it is still ${held_now(control)}."
+    "$action on ${called(control)} didn't take: it is still ${k.held_now(control)}."
+}
+
+priv fn AgentWork.held_now(k: AgentWork, control: Control) -> str {
+    match k.plan.goal {
+        .Unfold(_) => "expanded \"${held_word(control, "expanded")}\""
+        .Mark(_) => "checked \"${held_word(control, "checked")}\""
+        _ => held_now(control)
+    }
 }
 
 priv fn Watched.end_step(mut w: Watched, mut call: AgentCall, result: str) {
@@ -467,7 +493,7 @@ priv fn Watched.end_call(mut w: Watched, move call: AgentCall) {
         let name = "${control.ref} ${control.label}"
         if control.open == .Some(true) { result.open.push(name.clone()) }
         if !call.known.contains(control.ref) { result.appeared.push(name.clone()) }
-        let held = if control.checked is .Some(_) { held_word(control, "checked") } else { control.value.clone() ?? "" }
+        let held = if control.checked is .Some(_) || control.value is .None { held_word(control, "checked") } else { control.value.clone() ?? "" }
         if !(control.kind is .Button) && !held.is_empty() { result.values.insert(name, held) }
     }
     w.events.push(.Acted { call: call.number, result })
@@ -482,8 +508,9 @@ priv fn plan_step(controls: [Control], step: AgentStep) -> AgentPlan fails { Age
         let taken = if actions_taken(control).is_empty() { "nothing" } else { std.text.join(actions_taken(control), ", ") }
         fail AgentRefusal { message: "${kind_word(control.kind)} ${control.ref} takes no ${step.action} now. It takes: $taken." }
     }
-    if step.action != "press" && args.is_empty() { fail AgentRefusal { message: "${step.action} on \"${step.ref}\" needs its value, as \"args\": [value]." } }
-    let goal: AgentGoal = match step.action {
+    let takes_none = control.tree is .Some(_) && !(step.action == "setValue" || step.action == "expand" || step.action == "collapse")
+    if step.action != "press" && !takes_none && args.is_empty() { fail AgentRefusal { message: "${step.action} on \"${step.ref}\" needs its value, as \"args\": [value]." } }
+    let goal: AgentGoal = if control.tree is .Some(tree) && step.action != "setValue" { goal_of_tree(control, tree, step.action, args)? } else { match step.action {
         "press" => if args.is_empty() || (control.content.is_none() && has_words(control.label, args[0])) { .Press(control.id) } else if control.content.is_none() {
             fail AgentRefusal { message: "No button \"${args[0]}\" in ${control.ref}. Buttons: ${control.label}." }
         } else { .PressIn(args[0].clone()) }
@@ -492,12 +519,34 @@ priv fn plan_step(controls: [Control], step: AgentStep) -> AgentPlan fails { Age
             if args[0] != "true" && args[0] != "false" { fail AgentRefusal { message: "${step.action} on ${called(control)} takes true or false, not ${args[0]}." } }
             if step.action == "setOpen" { .Open(args[0] == "true") } else { .Check(args[0] == "true") }
         }
-    }
+    } }
     let work = work_on(controls, AgentPlan { action, goal }, ui.Id.none(), 0)
     if !(work.plan.goal is .Press(_) | .PressIn(_)) && !control.is_secret && work.is_met(control) {
-        return AgentPlan { action: work.plan.action.clone(), goal: .Nothing("${called(control)} is already ${held_now(control)}, so nothing changed.") }
+        return AgentPlan { action: work.plan.action.clone(), goal: .Nothing("${called(control)} is already ${work.held_now(control)}, so nothing changed.") }
     }
     work.plan.clone()
+}
+
+priv fn goal_of_tree(control: Control, tree: TreeNote, action: str, args: [str]) -> AgentGoal fails { AgentRefusal } {
+    if action == "expandAll" { return .Unfold([row.key.clone() for row in tree.rows if row.is_branch]) }
+    if action == "collapseAll" { return .Unfold([]) }
+    let labels = [row.label.clone() for row in tree.rows]
+    let keys: Vec<str> = []
+    for label in chosen_labels(labels, args) {
+        if label.is_empty() { continue }
+        let fitting = [one.key.clone() for one in tree.rows if one.key == label || is_same_text(one.label, label)]
+        if fitting.len() > 1 { fail AgentRefusal { message: "\"$label\" names ${fitting.len()} items in ${called(control)}. Use one of these: ${std.text.join(fitting, ", ")}." } }
+        let exact = tree.rows.find_index { one => one.key == label }
+        let row = tree.rows[exact ?? item_named(control, labels, label)?].clone()
+        if action != "setChecked" && !row.is_branch { fail AgentRefusal { message: "$action on ${called(control)} takes items with children, and \"${row.label}\" has none." } }
+        keys.push(row.key.clone())
+    }
+    match action {
+        "setChecked" => .Mark(keys)
+        "expand" => .Unfold(with_all(open_keys(tree), keys))
+        "collapse" => .Unfold([key.clone() for key in open_keys(tree) if !keys.contains(key)])
+        _ => .Unfold(keys)
+    }
 }
 
 priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentRefusal } {
@@ -514,7 +563,7 @@ priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentR
             .Write(args[0].clone())
         }
         _ => {
-            if !control.items.is_empty() { for label in chosen_labels(control, args) { let _ = item_named(control, label)? } }
+            if !control.items.is_empty() { for label in chosen_labels(control.items, args) { let _ = item_named(control, control.items, label)? } }
             .Choose(args.to_vec())
         }
     }
@@ -617,23 +666,23 @@ priv fn several_named(found: [Control], ref: str) -> str {
     "\"$ref\" names ${found.len()} components: ${std.text.join(names, ", ")}. Use a ref$hint. A page tells them apart with a word in one label the other lacks, like a verb or the row's name."
 }
 
-priv fn chosen_labels(control: Control, labels: [str]) -> Vec<str> {
-    if labels.len() != 1 || control.items.any({ item => is_same_text(item, labels[0]) }) { return labels.to_vec() }
+priv fn chosen_labels(known: [str], labels: [str]) -> Vec<str> {
+    if labels.len() != 1 || known.any({ item => is_same_text(item, labels[0]) }) { return labels.to_vec() }
     let items: Vec<str> = []
     let rest = labels[0].clone()
     while !rest.is_empty() {
-        let next = control.items.find_index { item => rest == item || rest.starts_with("$item, ") }
+        let next = known.find_index { item => rest == item || rest.starts_with("$item, ") }
         let .Some(at) = next else { return labels.to_vec() }
-        items.push(control.items[at].clone())
-        rest = after(rest, control.items[at])
+        items.push(known[at].clone())
+        rest = after(rest, known[at])
         rest = after(rest, ", ")
     }
     items
 }
 
-priv fn item_named(control: Control, label: str) -> u64 fails { AgentRefusal } {
-    for at in 0..control.items.len() { if is_same_text(control.items[at], label) { return at } }
-    fail AgentRefusal { message: "No item \"$label\" in ${called(control)}. Its items: ${std.text.join(control.items, ", ")}." }
+priv fn item_named(control: Control, known: [str], label: str) -> u64 fails { AgentRefusal } {
+    for at in 0..known.len() { if is_same_text(known[at], label) { return at } }
+    fail AgentRefusal { message: "No item \"$label\" in ${called(control)}. Its items: ${std.text.join(known.to_vec(), ", ")}." }
 }
 
 priv fn is_range(control: Control) -> bool {
@@ -646,7 +695,15 @@ priv fn actions_taken(control: Control) -> Vec<str> {
         .Button => ["press"]
         .Opener => if control.value is .Some(_) { ["setValue", "setOpen", "press"] } else { ["setOpen", "press"] }
         .Switch => ["setChecked", "press"]
-        .Choice | .Slider | .Input => ["setValue"]
+        .Slider | .Input => ["setValue"]
+        .Choice => {
+            let actions: Vec<str> = if control.tree is .None || control.value is .Some(_) { ["setValue"] } else { [] }
+            if control.tree is .Some(tree) {
+                for action in ["setExpanded", "expand", "collapse", "expandAll", "collapseAll"] { actions.push(action.clone()) }
+                if tree.checked is .Some(_) { actions.push("setChecked") }
+            }
+            actions
+        }
     }
 }
 
@@ -737,6 +794,8 @@ priv fn key_code(key: ui.KeyIn) -> i32 {
         .Down => ui.engine.HOST_KEY_DOWN
         .Home => ui.engine.HOST_KEY_HOME
         .End => ui.engine.HOST_KEY_END
+        .Left => ui.engine.HOST_KEY_LEFT
+        .Right => ui.engine.HOST_KEY_RIGHT
         .PageUp => ui.engine.HOST_KEY_PAGE_UP
         .PageDown => ui.engine.HOST_KEY_PAGE_DOWN
         _ => ui.engine.HOST_KEY_ESCAPE

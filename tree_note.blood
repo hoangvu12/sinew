@@ -1,0 +1,96 @@
+namespace sinew
+
+@derive(Eq)
+priv struct TreeNote {
+    rows: Vec<TreeNoteRow>
+    expanded: Vec<str>
+    checked: Option<Vec<str>>
+    checks_alone: bool
+    is_right_to_left: bool
+    is_disabled: bool
+}
+
+@derive(Eq)
+priv struct TreeNoteRow {
+    key: str
+    label: str
+    around: Vec<str>
+    part: Option<ui.Id>
+    is_branch: bool
+    is_open: bool
+    is_checked: bool
+    is_listed: bool
+}
+
+priv fn note_tree(
+    list: ui.Id,
+    group: str,
+    tree: TreeCollection,
+    expanded: [str],
+    checks: Option<(Vec<str>, TreeCheckStrategy)>,
+    is_right_to_left: bool,
+    is_disabled: bool,
+    label: |str| -> str,
+) needs { Places } {
+    note_part(list) { mut note =>
+        let checked: Vec<str> = if checks is .Some((held, _)) { held.clone() } else { [] }
+        let strategy: TreeCheckStrategy = if checks is .Some((_, way)) { way } else { .Leaf }
+        let states = tree_checked_states(tree, checked, strategy)
+        let parts: Map<str, ui.Id> = Map.new()
+        for member in Places.members(ui.key(group)) { parts.insert(member.key.clone(), member.id) }
+        let (open, listed) = (set_of(expanded), set_of(checked))
+        note.tree = .Some(TreeNote {
+            rows: [
+                TreeNoteRow {
+                    key: key.clone(), label: label(key), around: tree.ancestors(key), part: parts.lookup(key)
+                    is_branch: tree.is_branch(key), is_open: open.contains(key), is_checked: states.of(key) is .Checked, is_listed: listed.contains(key)
+                }
+                for key in tree.keys()
+            ]
+            expanded: [label(key) for key in expanded]
+            checked: if checks is .Some(_) { .Some([label(key) for key in checked]) } else { .None }
+            checks_alone: strategy is .Independent, is_right_to_left, is_disabled
+        })
+    }
+}
+
+priv fn open_keys(t: TreeNote) -> Vec<str> { [row.key.clone() for row in t.rows if row.is_open] }
+
+priv fn next_fold(t: TreeNote, open: Vec<str>) -> Option<TreeNoteRow> {
+    let extra: Option<TreeNoteRow> = .None
+    for row in t.rows {
+        let is_wanted = open.contains(row.key)
+        if is_wanted && !row.is_open { return .Some(row.clone()) }
+        if !is_wanted && row.is_open { extra = .Some(row.clone()) }
+    }
+    extra
+}
+
+priv fn next_mark(t: TreeNote, keys: Vec<str>) -> Option<TreeNoteRow> {
+    for row in t.rows { if row.is_listed && !t.covers(keys, row) { return .Some(row.clone()) } }
+    for row in t.rows { if keys.contains(row.key) && !row.is_checked { return .Some(row.clone()) } }
+    .None
+}
+
+priv fn TreeNote.covers(t: TreeNote, keys: Vec<str>, row: TreeNoteRow) -> bool {
+    if keys.contains(row.key) { return true }
+    if t.checks_alone { return false }
+    if row.around.any({ key => keys.contains(key) }) { return true }
+    let inside = [one.clone() for one in t.rows if one.around.contains(row.key)]
+    let leaves = [one.clone() for one in inside if !inside.any { other => other.around.contains(one.key) }]
+    !leaves.is_empty() && leaves.all { leaf => keys.contains(leaf.key) || leaf.around.any { key => keys.contains(key) } }
+}
+
+priv fn fold_inputs(t: TreeNote, open: Vec<str>) -> Vec<ui.Input> {
+    let .Some(row) = next_fold(t, open) else { return [] }
+    if row.part is .Some(id) { t.turn(id, !row.is_open) } else { way_to(t, row) }
+}
+
+priv fn way_to(t: TreeNote, row: TreeNoteRow) -> Vec<ui.Input> {
+    for one in t.rows { if !one.is_open && row.around.contains(one.key) && one.part is .Some(id) { return t.turn(id, true) } }
+    []
+}
+
+priv fn TreeNote.turn(t: TreeNote, id: ui.Id, opens: bool) -> Vec<ui.Input> {
+    [.Focus { id }, .Key { key: if opens != t.is_right_to_left { .Right } else { .Left } }]
+}

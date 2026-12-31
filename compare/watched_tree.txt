@@ -1,0 +1,131 @@
+case a person opens and checks
+do 572 press docs>arrow
+is Files expanded >Docs trigger-press mouse
+do 656 press notes>box
+is Files checked >Notes item-press mouse
+do 704 press guide
+is Files value >Guide item-press mouse; Files expanded Docs>Docs, Guide item-press mouse
+do 755 key Space
+is Files checked Notes>Intro, Setup, Notes item-press keyboard
+do 805 key ArrowLeft
+is Files expanded Docs, Guide>Docs list-navigation keyboard
+do 856 key ArrowLeft
+is -
+do 906 press page>arrow
+is Trace expanded >Page trigger-press mouse
+do 974 press reply>arrow
+is Trace expanded Page>Page, Reply trigger-press mouse
+do 1023 press page>arrow
+is Trace expanded Page, Reply>Reply trigger-press mouse
+case a tree without picking
+set mode none
+set checkStrategy trunk
+set open docs
+do 568 press guide
+is Files expanded Docs>Docs, Guide item-press mouse
+do 636 press docs>box
+is Files checked >Docs item-press mouse
+do 685 press notes>box
+is Files checked Docs>Guide item-press mouse
+do 735 act Files|collapse|Guide
+is -
+do 786 wait 500
+is Files expanded Docs, Guide>Docs imperative agent; done
+case an agent opens and closes
+set open docs,guide
+do 601 act Files|expand|Music
+is -
+do 667 wait 800
+is Files expanded Docs, Guide>Docs, Guide, Music imperative agent; done
+do 1500 act Files|collapse|Guide; Files|collapse|Docs
+is -
+do 1550 wait 800
+is Files expanded Docs, Guide, Music>Docs, Music imperative agent; Files expanded Docs, Music>Music imperative agent; done
+do 2383 act Files|setExpanded|Docs|Guide
+is -
+do 2433 wait 800
+is Files expanded Music>Docs, Guide imperative agent; done
+do 3268 act Files|expandAll
+is -
+do 3317 wait 800
+is Files expanded Docs, Guide>Docs, Guide, Music imperative agent; done
+do 4152 act Files|collapseAll
+is -
+do 4202 wait 800
+is Files expanded Docs, Guide, Music> imperative agent; done
+do 5035 act Trace|expand|Page; Trace|expand|Reply
+is -
+do 5084 wait 800
+is Trace expanded >Page imperative agent; Trace expanded Page>Page, Reply imperative agent; done
+do 5919 act Trace|collapse|Page
+is -
+do 5968 wait 800
+is Trace expanded Page, Reply>Reply imperative agent; done
+case an agent opens and closes what is out of sight
+set open guide
+do 562 act Files|collapse|Guide
+is -
+do 613 wait 800
+is Files expanded Guide> imperative agent; done
+do 1447 act Trace|expand|Reply
+is -
+do 1496 wait 800
+is Trace expanded >Reply imperative agent; done
+case an agent checks
+set open docs,guide
+set checks intro
+do 462 act Files|setChecked|Notes
+is -
+do 529 wait 800
+is Files checked Intro>Notes imperative agent; done
+do 1362 act Files|setChecked|Intro|Song
+is -
+do 1411 wait 800
+is Files checked Notes>Intro, Song imperative agent; done
+do 2245 act Files|setChecked
+is -
+do 2295 wait 800
+is Files checked Intro, Song> imperative agent; done
+case an agent checks folders
+set checkStrategy trunk
+set checks docs
+do 476 act Files|setChecked|Notes
+is -
+do 544 wait 800
+is Files checked Docs>Notes imperative agent; done
+do 1376 act Files|setChecked|Docs
+is -
+do 1427 wait 800
+is Files checked Notes>Docs imperative agent; done
+case an agent checks one by one
+set checkStrategy independent
+set open docs,guide
+set checks guide
+do 524 act Files|setChecked|Intro
+is -
+do 575 wait 800
+is Files checked Guide>Intro imperative agent; done
+case from right to left
+set rtl true
+do 572 act Files|expand|Docs; Files|collapse|Docs; Trace|expand|Page
+is -
+do 623 wait 900
+is Files expanded >Docs imperative agent; Files expanded Docs> imperative agent; Trace expanded >Page imperative agent; done
+case what an agent can't do
+set open docs
+do 487 act Files|setExpanded|License
+is -
+do 537 wait 500
+is step 0 failed: setExpanded on Files (c1) takes items with children, and "License" has none.
+do 1071 act Files|expand|Mars
+is -
+do 1121 wait 500
+is step 0 failed: No item "Mars" in Files (c1). Its items: Docs, Guide, Intro, Setup, Notes, Music, Song, License.
+do 1657 act Files|setExpanded|Docs
+is -
+do 1704 wait 500
+is done [Files (c1) is already expanded "Docs", so nothing changed.]
+do 2237 act Trace|setChecked|Page
+is -
+do 2286 wait 500
+is step 0 failed: choice c2 takes no setChecked now. It takes: setValue, setExpanded, expand, collapse, expandAll, collapseAll.

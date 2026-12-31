@@ -1,0 +1,143 @@
+namespace sinew
+
+@derive(Eq)
+priv enum ForkMsg {
+    Files(Tree.Event)
+    Trace(Waterfall.Event)
+    Act { steps: Vec<AgentStep> }
+}
+
+priv struct ForkPage {
+    files: Tree
+    trace: Waterfall
+    is_right_to_left: bool
+    told: Vec<str> = []
+    has_asked: bool = false
+}
+
+priv fn ForkPage.open(settings: Settings) -> ForkPage {
+    let files = Tree.new("files")
+    files.selects = settings.text("mode") != "none"
+    files.checkable = true
+    files.check_strategy = match settings.text("checkStrategy") {
+        "trunk" => .Trunk
+        "independent" => .Independent
+        _ => .Leaf
+    }
+    files.expanded = settings.words("open")
+    files.checked = settings.words("checks")
+    ForkPage { files, trace: Waterfall.new("trace"), is_right_to_left: settings.is_on("rtl") }
+}
+
+impl TestPage<ForkMsg> for ForkPage {
+    fn part(_p: ForkPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        let (files, words) = (page.child("files"), name.split(">"))
+        let docs = files.child("docs:group").child(PANEL_BODY)
+        let row = match words[0] {
+            "guide" | "notes" => docs.child(words[0])
+            "page" | "reply" => page.child("trace").child(words[0])
+            _ => files.child(words[0])
+        }
+        if words.len() == 1 { row } else { row.child(words[1]) }
+    }
+
+    fn step(_p: ForkPage, word: str, rest: str) -> Option<ForkMsg> {
+        if word != "act" { return .None }
+        let steps: Vec<AgentStep> = []
+        for line in rest.split("; ") {
+            let words = line.split("|")
+            steps.push(AgentStep { ref: words[0].clone(), action: words[1].clone(), args: words[2..words.len()].to_vec() })
+        }
+        .Some(.Act { steps })
+    }
+}
+
+priv fn fork_item(name: str, children: Option<Vec<TreeItem>> = .None) -> TreeItem {
+    TreeItem { value: name.clone(), label: food(name).label, children: children.clone() }
+}
+
+priv fn fork_files() -> Vec<TreeItem> {
+    let guide = fork_item("guide", .Some([fork_item("intro"), fork_item("setup")]))
+    [fork_item("docs", .Some([guide, fork_item("notes")])), fork_item("music", .Some([fork_item("song")])), fork_item("license")]
+}
+
+priv fn fork_trace() -> Vec<WaterfallItem> {
+    [picks_span("page", 0.0, 9.0, [picks_span("reply", 1.0, 5.0, [picks_span("body", 2.0, 3.0)])]), picks_span("paint", 9.0, 2.0)]
+}
+
+priv fn ForkPage.draw(p: ForkPage, mut v: ui.View<ForkMsg>) needs { Places } {
+    let list = ui.Box { w: .Fixed { pt: 200.0 } }
+    layers(mut v, if p.is_right_to_left { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            p.files.rows(mut v, fork_files(), list, { move event => .Files(event) }) { mut v => p.draw_files(mut v, fork_files()) }
+            v.describe_label("Files")
+            p.trace.rows(mut v, fork_trace(), list, { move event => .Trace(event) }) { mut v =>
+                for one in visible_waterfall_rows(fork_trace(), p.trace.expanded) {
+                    let value = one.item.value
+                    p.trace.row(mut v, value, ui.Box { h: .Fixed { pt: 24.0 } }, { move event => .Trace(event) }) { mut v =>
+                        v.text("label", one.item.label, v.style(ui.Style {}))
+                        v.rect("arrow", ui.Box.fixed(20.0, 24.0))
+                        p.trace.indicator(v, value)
+                    }
+                }
+            }
+            v.describe_label("Trace")
+        }
+    }
+}
+
+priv fn ForkPage.draw_files(p: ForkPage, mut v: ui.View<ForkMsg>, items: [TreeItem]) needs { Places } {
+    for item in items {
+        p.files.item(mut v, item, ui.Box { h: .Fixed { pt: 24.0 } }, { move event => .Files(event) }) { mut v =>
+            v.text("label", item.label, v.style(ui.Style {}))
+            if item.children is .Some(_) {
+                v.rect("arrow", ui.Box.fixed(20.0, 24.0))
+                p.files.indicator(v, item.value)
+            }
+            v.rect("box", ui.Box.fixed(20.0, 24.0))
+            p.files.checkbox(v, item.value)
+        }
+        if item.children is .Some(children) {
+            let trigger = v.scope_id().child(item.value)
+            let (panel, key) = (p.files.group(item.value), "${item.value}:group")
+            let outer = ui.Box { h: panel.height(mut v, key) }
+            panel.content(mut v, key, outer, ui.Box {}, trigger) { mut v => p.draw_files(mut v, children) }
+        }
+    }
+}
+
+priv fn ForkPage.on(mut p: ForkPage, move msg: ForkMsg, mut cmds: ui.Cmds<ForkMsg>) needs { Places } {
+    match move msg {
+        .Files(event) => { let _ = p.files.on(move event, fork_files(), mut cmds) { move event => .Files(event) } }
+        .Trace(event) => { let _ = p.trace.on(move event, fork_trace(), mut cmds) { move event => .Trace(event) } }
+        .Act { steps } => {
+            p.has_asked = true
+            let _ = agent_act(steps)
+        }
+    }
+}
+
+priv fn ForkPage.snapshot(mut w: TestWindow<ForkPage, ForkMsg>) -> str needs { Places } {
+    for event in take_events() { w.page.told.push(agent_told(event)) }
+    if w.page.has_asked {
+        w.page.has_asked = false
+        return "-"
+    }
+    let told = joined(w.page.told, "; ")
+    w.page.told.clear()
+    told
+}
+
+test "trees and waterfalls tell what they open and check, and an agent can do it too" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("watched_tree")? {
+            provide { Places.Live } {
+                observe()
+                found.push(first_difference(one, ForkPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => ForkPage.snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

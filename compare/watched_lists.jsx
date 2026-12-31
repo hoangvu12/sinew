@@ -53,6 +53,6 @@ show(Page)
 
 const start = window.start
 window.start = (settings) => {
-  observe(({ label, key, previous, value, reason, source }) => key === "value" && report(`${label} ${word(previous)}>${word(value)} ${reason} ${source}`))
+  observe(({ label, key, previous, value, reason, source }) => report(`${label} ${key} ${word(previous)}>${word(value)} ${reason} ${source}`))
   start(settings)
 }
