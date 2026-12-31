@@ -542,7 +542,7 @@ priv fn goal_of_tree(control: Control, tree: TreeNote, action: str, args: [str])
         keys.push(row.key.clone())
     }
     match action {
-        "setChecked" => .Mark(keys)
+        "setChecked" => .Mark(all_checked(tree, keys))
         "expand" => .Unfold(with_all(open_keys(tree), keys))
         "collapse" => .Unfold([key.clone() for key in open_keys(tree) if !keys.contains(key)])
         _ => .Unfold(keys)

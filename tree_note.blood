@@ -5,7 +5,7 @@ priv struct TreeNote {
     rows: Vec<TreeNoteRow>
     expanded: Vec<str>
     checked: Option<Vec<str>>
-    checks_alone: bool
+    strategy: TreeCheckStrategy
     is_right_to_left: bool
     is_disabled: bool
 }
@@ -15,11 +15,11 @@ priv struct TreeNoteRow {
     key: str
     label: str
     around: Vec<str>
+    parent: Option<str>
     part: Option<ui.Id>
     is_branch: bool
     is_open: bool
     is_checked: bool
-    is_listed: bool
 }
 
 priv fn note_tree(
@@ -38,18 +38,18 @@ priv fn note_tree(
         let states = tree_checked_states(tree, checked, strategy)
         let parts: Map<str, ui.Id> = Map.new()
         for member in Places.members(ui.key(group)) { parts.insert(member.key.clone(), member.id) }
-        let (open, listed) = (set_of(expanded), set_of(checked))
+        let open = set_of(expanded)
         note.tree = .Some(TreeNote {
             rows: [
                 TreeNoteRow {
-                    key: key.clone(), label: label(key), around: tree.ancestors(key), part: parts.lookup(key)
-                    is_branch: tree.is_branch(key), is_open: open.contains(key), is_checked: states.of(key) is .Checked, is_listed: listed.contains(key)
+                    key: key.clone(), label: label(key), around: tree.ancestors(key), parent: tree.parent(key)
+                    part: parts.lookup(key), is_branch: tree.is_branch(key), is_open: open.contains(key), is_checked: states.of(key) is .Checked
                 }
                 for key in tree.keys()
             ]
             expanded: [label(key) for key in expanded]
             checked: if checks is .Some(_) { .Some([label(key) for key in checked]) } else { .None }
-            checks_alone: strategy is .Independent, is_right_to_left, is_disabled
+            strategy, is_right_to_left, is_disabled
         })
     }
 }
@@ -67,18 +67,18 @@ priv fn next_fold(t: TreeNote, open: Vec<str>) -> Option<TreeNoteRow> {
 }
 
 priv fn next_mark(t: TreeNote, keys: Vec<str>) -> Option<TreeNoteRow> {
-    for row in t.rows { if row.is_listed && !t.covers(keys, row) { return .Some(row.clone()) } }
-    for row in t.rows { if keys.contains(row.key) && !row.is_checked { return .Some(row.clone()) } }
+    for row in t.rows { if row.is_checked && !keys.contains(row.key) { return .Some(row.clone()) } }
+    for row in t.rows { if !row.is_checked && keys.contains(row.key) { return .Some(row.clone()) } }
     .None
 }
 
-priv fn TreeNote.covers(t: TreeNote, keys: Vec<str>, row: TreeNoteRow) -> bool {
-    if keys.contains(row.key) { return true }
-    if t.checks_alone { return false }
-    if row.around.any({ key => keys.contains(key) }) { return true }
-    let inside = [one.clone() for one in t.rows if one.around.contains(row.key)]
-    let leaves = [one.clone() for one in inside if !inside.any { other => other.around.contains(one.key) }]
-    !leaves.is_empty() && leaves.all { leaf => keys.contains(leaf.key) || leaf.around.any { key => keys.contains(key) } }
+priv fn all_checked(t: TreeNote, keys: Vec<str>) -> Vec<str> {
+    let nodes: Vec<TreeNode> = [
+        TreeNode { key: row.key.clone(), parent: row.parent.clone(), branch: row.is_branch }
+        for row in t.rows
+    ]
+    let states = tree_checked_states(TreeCollection.new(nodes), keys, t.strategy)
+    [row.key.clone() for row in t.rows if states.of(row.key) is .Checked]
 }
 
 priv fn fold_inputs(t: TreeNote, open: Vec<str>) -> Vec<ui.Input> {
