@@ -483,7 +483,7 @@ priv fn TriggerMenu.live_level(m: TriggerMenu) -> Option<TriggerLevel> needs { P
 priv fn TriggerMenu.mark(m: TriggerMenu, field: ui.Id) needs { Places } {
     let .Some(level) = m.level else { return }
     let text = trigger_text(m.field)
-    let at = if level.item is .Some(_) || level.is_continued { level.query_start } else { level.start }
+    let at = if level.item is .Some(_) { level.query_start } else { level.start }
     let to = if level.item is .Some(_) || level.is_continued { text.len() } else { m.reach(text, level) }
     Places.mark_text(TextMark { id: m.mark_id(), field, at: m.field.shown_place(at), from: m.field.shown_place(level.query_start), to: m.field.shown_place(to), has_popup: m.is_open() })
 }

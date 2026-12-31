@@ -18,7 +18,6 @@ priv struct AutocompletePage {
 priv fn AutocompletePage.open(settings: Settings) -> AutocompletePage {
     let items = match settings.text("items") {
         "towns" => plain_towns(0, 40)
-        "groups" => [Item { group: if at < 2 { "Fruit" } else { "Vegetables" }, ..food(["apple", "banana", "broccoli", "leek"][at]) } for at in 0..4u64]
         _ => [Item { disabled: name == "bilberry", keywords: if name == "blue" { ["sky"] } else { [] }, ..food(name) } for name in ["apple", "pineapple", "banana", "blueberry", "blackberry", "bilberry", "blue"]]
     }
     let autocomplete = Autocomplete.new("food", settings.text("text"))
@@ -36,11 +35,7 @@ priv fn AutocompletePage.open(settings: Settings) -> AutocompletePage {
 priv fn AutocompletePage.shown(p: AutocompletePage) -> Vec<Item> {
     let recent = p.settings.words("recent")
     if !recent.is_empty() && p.food.query().is_empty() { return [food(name) for name in recent] }
-    matching(p.items, p.food.query(), match p.settings.text("filter") {
-        "startsWith" => .StartsWith
-        "none" => .Everything
-        _ => .Contains
-    })
+    matching(p.items, p.food.query(), if p.settings.text("filter") == "none" { .Everything } else { .Contains })
 }
 
 impl TestPage<AutocompleteMsg> for AutocompletePage {
@@ -86,7 +81,6 @@ priv fn AutocompletePage.draw(p: AutocompletePage, mut v: ui.View<AutocompleteMs
         p.food.panel(mut v, ui.Box { w: .Fixed { pt: p.food.popup.anchor_width() } }, { move e => .Food(e) }) { mut v =>
             p.food.rows(mut v, items, ui.Box { pad: ui.Insets.all(4.0) }) { mut v =>
                 for i in 0..items.len() {
-                    if starts_group(items, i) { v.row("heading:${items[i].group}", ui.Box { h: .Fixed { pt: 24.0 } }) { mut v => v.space() } }
                     p.food.item(mut v, items, items[i], ui.Box { h: .Fixed { pt: 28.0 } }, { move e => .Food(e) }) { mut v => v.space() }
                 }
             }
@@ -127,7 +121,6 @@ priv fn AutocompletePage.snapshot(mut p: AutocompletePage, said: str, scene: ui.
         if !is_open { break }
         let id = p.part(items[i].value)
         if part_says(scene, id, ui.SELECTED) { highlighted = items[i].value.clone() }
-        if starts_group(items, i) { rows.push("heading:${items[i].group}") }
         rows.push("${items[i].value}${if items[i].disabled { "x" } else { "" }}")
     }
     let (popup, scroll) = ("-", 0i64)

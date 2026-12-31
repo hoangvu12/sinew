@@ -1,15 +1,12 @@
 import { useState } from "react"
 import {
-  Autocomplete, AutocompleteClear, AutocompleteContent, AutocompleteGroup, AutocompleteGroupLabel, AutocompleteInput, AutocompleteItem,
-  AutocompleteList, AutocompleteTrigger,
+  Autocomplete, AutocompleteClear, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteList, AutocompleteTrigger,
 } from "@ui-sdk/react/autocomplete"
 import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx"
 
 const item = (value, more) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...more })
-const group = (label, items) => ({ type: "group", label, items })
 const lists = {
   fruits: [item("apple"), item("pineapple"), item("banana"), item("blueberry"), item("blackberry"), item("bilberry", { disabled: true }), item("blue", { keywords: ["sky"] })],
-  groups: [group("Fruit", [item("apple"), item("banana")]), group("Vegetables", [item("broccoli"), item("leek")])],
   towns: Array.from({ length: 40 }, (_, at) => item(`town${at}`)),
 }
 
@@ -22,16 +19,11 @@ function Page({ items: list = "fruits", text = "", recent, filter, loads, refuse
     status: setStatus,
     set: setValue,
   }
-  const row = (one) => (
-    <AutocompleteItem key={one.value} value={one.value} label={one.label} keywords={one.keywords} disabled={one.disabled} data-part={`item:${one.value}`}>
-      {one.label}
-    </AutocompleteItem>
-  )
   return (
     <>
       <button data-part="before" />
       <Autocomplete
-        {...options} items={items} emptyItems={recent && recent.map((name) => item(name))} filter={filter === "none" ? false : filter} status={status} value={value}
+        {...options} items={items} emptyItems={recent && recent.map((name) => item(name))} filter={filter === "none" ? false : undefined} status={status} value={value}
         onValueChange={(next, details) => {
           report(`value ${next || "-"} ${details.reason}${details.item ? ` ${details.item.value}` : ""}`)
           if (refuse && next.toLowerCase().includes(refuse)) details.cancel()
@@ -48,12 +40,11 @@ function Page({ items: list = "fruits", text = "", recent, filter, loads, refuse
         </div>
         <AutocompleteContent data-part="list">
           <AutocompleteList data-part="rows">
-            {(state) => state.items.map((one) => one.type === "group" ? (
-              <AutocompleteGroup key={one.label}>
-                <AutocompleteGroupLabel data-part={`heading:${one.label}`}>{one.label}</AutocompleteGroupLabel>
-                {one.items.map(row)}
-              </AutocompleteGroup>
-            ) : row(one))}
+            {(state) => state.items.map((one) => (
+              <AutocompleteItem key={one.value} value={one.value} label={one.label} keywords={one.keywords} disabled={one.disabled} data-part={`item:${one.value}`}>
+                {one.label}
+              </AutocompleteItem>
+            ))}
           </AutocompleteList>
         </AutocompleteContent>
       </Autocomplete>
