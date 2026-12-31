@@ -79,6 +79,8 @@ It works with `sinew.run`, `sinew.run_watched` and `sinew.next`. [The pictures p
 
 `layers` is the window's root: the page first, then every popup as a direct child, so a popup covers the page and nothing clips it. Give it `.RightToLeft` for an app in a language read that way.
 
+A popover or a dialog can also stay inside the page, like a feedback panel in a corner or a dialog in the preview of an app. Set `inline`, and call `backdrop` and `content` where it belongs, inside a stack: your layout places it, and the backdrop covers only that stack. Set `modal` to `.TrapFocus` as well, and the page around it stays usable.
+
 A popup moves focus into itself, and back to its trigger when it closes. What closes it depends on its kind, and each way has its own reason: a dropdown closes on Escape, on Tab, on a press outside and when another window comes to the front, a dialog keeps Tab inside, and an alert dialog waits for an answer. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
 
 Tab closes a list and goes on from the trigger: Sinew presses Tab once more when focus is back there.
@@ -290,6 +292,8 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Tab in a carousel that goes round | In the order of the slides | In the order on the screen | Blood goes by the order things are drawn in |
 | A carousel plays from the start, and the person wants fewer animations | It doesn't start | You decide, with `Places.reduces_motion()` | Your app sets `playing` |
 | A drawer goes to another stop, or a carousel starts or stops playing | Told to who watches | Not told, and a carousel's page only when it has dots | Sinew reads the screen, and no control there shows it |
+| A popup opened from an inline dialog closes by a press on that dialog's backdrop | Focus goes to the dialog itself | Focus goes back to the button that opened the popup | That is where the person was |
+| A press beside an alert dialog that keeps only Tab inside (`TrapFocus`) | Told to the app as an attempt to close it | Not told | Sinew tells it only when the page is blocked |
 | Tab past the last toast | Leaves the page | Starts at the top of the window | That is how Blood does it |
 | The month turns because a date picker opens | Reason `imperative` | The reason it opened | It says what the person did |
 | Your code turns the month while a date picker is open | Focus is lost | Focus stays in the popup | Losing your place helps nobody |
@@ -319,7 +323,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 ## Not solved yet
 
 - Several windows: `Places` and `layers` know one window, and Blood doesn't tell an app which window a message came from.
-- A popover or a dialog inside a frame of the page: they always cover the window.
+- An inline popup with `Full` or `Pointer` that is itself inside another popup blocks the page, but not the rest of that other popup. `TrapFocus`, which is what `inline` is meant for, isn't affected.
 - The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
