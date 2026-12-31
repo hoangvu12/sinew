@@ -1,0 +1,139 @@
+namespace sinew
+
+@derive(Eq)
+priv enum PicksMsg {
+    Food(ListboxRoot.Event)
+    Files(Tree.Event)
+    Trace(Waterfall.Event)
+    Hour(ScrollPicker.Event)
+}
+
+priv struct PicksPage {
+    food: ListboxRoot
+    files: Tree
+    trace: Waterfall
+    hour: ScrollPicker
+}
+
+priv fn PicksPage.open() -> PicksPage {
+    let food = ListboxRoot.new("food")
+    food.selection.multiple = true
+    let files = Tree.new("files")
+    files.expands_on_press = false
+    PicksPage { food, files, trace: Waterfall.new("trace"), hour: ScrollPicker.new("hours", "h1") }
+}
+
+impl TestPage<PicksMsg> for PicksPage {
+    fn part(_p: PicksPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        let (files, trace) = (page.child("files"), page.child("trace"))
+        match name {
+            "apple" | "lemon" | "melon" => page.child("food").child(name)
+            "docs" | "music" => files.child(name)
+            "docs>arrow" => files.child("docs").child("arrow")
+            "notes" => files.child("docs:group").child(PANEL_BODY).child(name)
+            "page" | "reply" | "paint" => trace.child(name)
+            "page>arrow" => trace.child("page").child("arrow")
+            _ => page.child("hours").child(name)
+        }
+    }
+
+    fn step(_p: PicksPage, _word: str, _rest: str) -> Option<PicksMsg> { .None }
+}
+
+priv fn plain_items(names: [str]) -> Vec<Item> { [food(name) for name in names] }
+
+priv fn picks_span(name: str, start: f64, duration: f64, children: [WaterfallItem] = []) -> WaterfallItem {
+    WaterfallItem { label: food(name).label, ..span(name, start, duration, children) }
+}
+
+priv fn picks_files() -> Vec<TreeItem> {
+    [
+        TreeItem { value: "docs", label: "Docs", children: .Some([TreeItem { value: "notes", label: "Notes" }]) }
+        TreeItem { value: "music", label: "Music" }
+    ]
+}
+
+priv fn picks_trace() -> Vec<WaterfallItem> {
+    [picks_span("page", 0.0, 9.0, [picks_span("reply", 1.0, 5.0)]), picks_span("paint", 9.0, 2.0)]
+}
+
+priv fn PicksPage.draw(p: PicksPage, mut v: ui.View<PicksMsg>) needs { Places } {
+    let words = v.style(ui.Style {})
+    let (row, list) = (ui.Box { h: .Fixed { pt: 24.0 } }, ui.Box { w: .Fixed { pt: 200.0 } })
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            let foods = plain_items(["apple", "lemon", "melon"])
+            p.food.rows(mut v, foods, list, { move event => .Food(event) }) { mut v =>
+                for item in foods { p.food.item(mut v, item, row, { move event => .Food(event) }) { mut v => v.text("label", item.label, words) } }
+            }
+            v.describe_label("Food")
+            p.files.rows(mut v, picks_files(), list, { move event => .Files(event) }) { mut v => p.draw_files(mut v, picks_files()) }
+            v.describe_label("Files")
+            p.trace.rows(mut v, picks_trace(), list, { move event => .Trace(event) }) { mut v =>
+                for one in visible_waterfall_rows(picks_trace(), p.trace.expanded) {
+                    p.trace.row(mut v, one.item.value, row, { move event => .Trace(event) }) { mut v =>
+                        v.text("label", one.item.label, words)
+                        v.rect("arrow", ui.Box.fixed(20.0, 24.0))
+                        p.trace.indicator(v, one.item.value)
+                    }
+                }
+            }
+            v.describe_label("Trace")
+            let hours = plain_items(["h1", "h2", "h3"])
+            p.hour.rows(mut v, hours, ui.Box.fixed(200.0, 72.0), { move event => .Hour(event) }) { mut v =>
+                for item in hours { p.hour.option(mut v, item, row, { move event => .Hour(event) }) { mut v => v.text("label", item.label, words) } }
+            }
+            v.describe_label("Hour")
+        }
+    }
+}
+
+priv fn PicksPage.draw_files(p: PicksPage, mut v: ui.View<PicksMsg>, items: [TreeItem]) needs { Places } {
+    let words = v.style(ui.Style {})
+    for item in items {
+        p.files.item(mut v, item, ui.Box { h: .Fixed { pt: 24.0 } }, { move event => .Files(event) }) { mut v =>
+            if item.children is .Some(_) {
+                v.rect("arrow", ui.Box.fixed(20.0, 24.0))
+                p.files.indicator(v, item.value)
+            }
+            v.text("label", item.label, words)
+        }
+        if item.children is .Some(children) {
+            let trigger = v.scope_id().child(item.value)
+            let (panel, key) = (p.files.group(item.value), "${item.value}:group")
+            let outer = ui.Box { h: panel.height(mut v, key) }
+            panel.content(mut v, key, outer, ui.Box {}, trigger) { mut v => p.draw_files(mut v, children) }
+        }
+    }
+}
+
+priv fn PicksPage.on(mut p: PicksPage, move msg: PicksMsg, mut cmds: ui.Cmds<PicksMsg>) needs { Places } {
+    match move msg {
+        .Food(event) => { let _ = p.food.on(move event, plain_items(["apple", "lemon", "melon"]), mut cmds) { move event => .Food(event) } }
+        .Files(event) => { let _ = p.files.on(move event, picks_files(), mut cmds) { move event => .Files(event) } }
+        .Trace(event) => { let _ = p.trace.on(move event, picks_trace(), mut cmds) { move event => .Trace(event) } }
+        .Hour(event) => { let _ = p.hour.on(move event, plain_items(["h1", "h2", "h3"]), mut cmds) { move event => .Hour(event) } }
+    }
+}
+
+priv fn picks_told() -> str needs { Places } {
+    let changes: Vec<str> = []
+    for event in take_events() {
+        if event is .Changed(change) { changes.push("${change.label} ${change.previous}>${change.value} ${reason_word(change.reason)} ${source_word(change.source)}") }
+    }
+    joined(changes, "; ")
+}
+
+test "watching lists, trees and waterfalls tells what UI SDK's observe tells" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("watched_lists")? {
+            provide { Places.Live } {
+                observe()
+                found.push(first_difference(one, PicksPage.open(), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut _w => picks_told() })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

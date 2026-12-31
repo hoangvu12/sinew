@@ -1,0 +1,326 @@
+namespace sinew
+
+/// What happened on a list box's parts. Hand it to [[ListboxRoot.on]] or [[ListboxRoot.propose]].
+@derive(Eq)
+pub enum ListboxRoot.Event {
+    Item { list: ui.Id, value: str, input: ui.InputEvent, is_right_to_left: bool }
+    /// A screen reader pressed an item.
+    Activated { list: ui.Id, value: str }
+    List { list: ui.Id, input: ui.InputEvent }
+    Glide { list: ui.Id, turn: u64 }
+}
+
+/// What a list box wants to change. Set `values` to `.None` to refuse it.
+@derive(Eq)
+pub struct ListboxRoot.Change {
+    pub values: Option<Vec<str>> = .None
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    priv next: ListboxRoot
+    priv list: ui.Id
+    priv focus: Option<str> = .None
+    priv focuses_stop: bool = false
+    priv leaves: Option<TabWay> = .None
+    priv glide_steps: u64 = 0
+}
+
+/// A list that is always visible, to choose one item from, or several with `selection.multiple`:
+/// a [[RovingFocus]], a [[Listbox]] and a [[Selection]] that share one set of keys. With several,
+/// Shift selects a range, and Ctrl+A everything.
+@derive(Eq)
+pub struct ListboxRoot {
+    pub roving: RovingFocus
+    /// Its `highlighted` is the item that has focus.
+    pub list: Listbox = Listbox {}
+    pub selection: Selection = Selection {}
+    pub scroll: Scroll = Scroll {}
+    /// Whether arrow keys and typing select what they move to. With `.None`, they do in a list that
+    /// selects one item, and only move focus in one that selects several.
+    pub activation: Option<Activation> = .None
+    /// Whether pressing the selected item of a list that selects one unselects it.
+    pub deselectable: bool = false
+    /// Whether the list scrolls to the item a key moves to, and to the selected one at first.
+    pub keep_in_view: bool = true
+    pub disabled: bool = false
+    /// Its items can have focus, but its value stays.
+    pub read_only: bool = false
+    priv is_revealed: bool = false
+}
+
+/// A list box with nothing selected. `name` tells it from the window's other groups.
+pub fn ListboxRoot.new(name: str) -> ListboxRoot {
+    ListboxRoot { roving: RovingFocus { name: name.clone(), wrap: true } }
+}
+
+/// What `event` would change, without changing it.
+pub fn ListboxRoot.propose(s: ListboxRoot, move event: ListboxRoot.Event, items: [Item]) -> ListboxRoot.Change needs { Places } {
+    let list = match event {
+        .Item { list, .. } | .Activated { list, .. } | .List { list, .. } | .Glide { list, .. } => list
+    }
+    let change = ListboxRoot.Change { next: s.clone(), list }
+    let drawn = listbox_drawn(list)
+    if drawn is .Some(rows) {
+        change.next.scroll = s.scroll_to_selected(list, items)
+        change.next.is_revealed = true
+        scroll_settle(mut change.next.scroll, rows)
+    }
+    match move event {
+        .Item { value, input, is_right_to_left } => {
+            if input.kind is .Focus && drawn is .Some(rows) && s.list.highlighted != .Some(value.clone()) { scroll_center_hidden(mut change.next.scroll, rows, list.child(value)) }
+            change.on_item(value, input, is_right_to_left, items)
+        }
+        .Activated { value } => {
+            change.focus = .Some(value.clone())
+            change.press(value, ui.Mods {}, .Virtual, items)
+        }
+        .List { input } => match input.kind {
+            .Wheel { dy, precise, .. } => if drawn is .Some(rows) { change.glide_steps = scroll_wheel(mut change.next.scroll, rows, dy, precise) }
+            _ => change.focuses_stop = true
+        }
+        .Glide { turn } => if drawn is .Some(rows) { change.glide_steps = scroll_glide(mut change.next.scroll, rows, turn) }
+    }
+    change
+}
+
+/// Carries out what [[ListboxRoot.propose]] returned.
+pub fn ListboxRoot.apply<Msg>(mut s: ListboxRoot, move change: ListboxRoot.Change, mut cmds: ui.Cmds<Msg>, wrap: (move ListboxRoot.Event) -> Msg) needs { Places } {
+    let (list, focus, focuses_stop, leaves, glide_steps) = (change.list, change.focus.clone(), change.focuses_stop, change.leaves, change.glide_steps)
+    let before = s.selection.clone()
+    if change.values is .Some(_) { report(change.reason, change.source) }
+    s = change.next
+    if change.values is .Some(values) { s.selection.values = values } else if s.selection.values != before.values { s.selection = before }
+    if focus is .Some(key) { s.roving.focus(key, mut cmds) }
+    if focuses_stop { s.roving.focus_stop(mut cmds) }
+    if leaves is .Some(way) {
+        cmds.focus(list)
+        Places.pass_tab(way)
+    }
+    for step in 1..=glide_steps { cmds.after(scroll_glide_time(step), wrap(.Glide { list, turn: s.scroll.turn })) }
+}
+
+/// [[ListboxRoot.propose]] and [[ListboxRoot.apply]] in one, for an app that refuses nothing.
+pub fn ListboxRoot.on<Msg>(mut s: ListboxRoot, move event: ListboxRoot.Event, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move ListboxRoot.Event) -> Msg) -> ListboxRoot.Change needs { Places } {
+    let change = s.propose(move event, items)
+    s.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Draws the list. Draw every item with [[ListboxRoot.item]] directly in `body`, and between them
+/// whatever else belongs there, such as a group's heading. It scrolls when `frame` is lower than
+/// what is in it. A list whose `roving.orientation` is `.Horizontal` is a row that doesn't scroll.
+pub fn ListboxRoot.rows<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, items: [Item], frame: ui.Box, wrap: (move ListboxRoot.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(s.roving.name)
+    if s.roving.orientation is .Horizontal {
+        v.row(s.roving.name, frame) { mut v => body(mut v) }
+    } else {
+        scrolling_rows(mut v, s.roving.name, frame, s.scroll_to_selected(list, items), items.len, body)
+    }
+    note_chosen(list, s.selection.values) { value => label_in(items, value) }
+    if s.disabled { return }
+    if s.list.highlighted is .Some(value) { Places.recover(Recovery { id: list.child(value), to: s.stops_without(list, value, items) }) }
+    s.roving.join(mut v, RovingItem { key: "", focusable: false })
+    v.on_input_masked(ui.InputMask.of(.Down).with(.Wheel).with(.Key)) { move input =>
+        match input.kind {
+            .Key { key: .Tab, .. } => leave_group(input)
+            .Down { button: .Left, .. } => .Send(wrap(.List { list, input }))
+            .Wheel { .. } => if listbox_can_scroll(list) { .Send(wrap(.List { list, input })) } else { .Pass }
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws one item of the list the app hands to [[ListboxRoot.on]].
+pub fn ListboxRoot.item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, row: ui.Box, wrap: (move ListboxRoot.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id()
+    listbox_item(s, mut v, item, row, wrap, body)
+    let is_right_to_left = v.rtl()
+    v.on_input { move input =>
+        if input.kind is .Down { button: .Left, .. } { return .Take }
+        if listbox_hears(s, list, item.value, input, is_right_to_left) is .Some(event) { .Send(wrap(event)) } else { .Pass }
+    }
+}
+
+priv fn listbox_item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, row: ui.Box, activated: (move ListboxRoot.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id()
+    v.row(item.value, row) { mut v => body(mut v) }
+    watch(last_part(v))
+    let is_selected = s.selection.contains(item.value)
+    let is_disabled = s.disabled || item.disabled
+    v.describe(ui.SELECTABLE | (if is_selected { ui.SELECTED } else { 0u8 }) | (if is_disabled { ui.DISABLED } else { 0u8 }), "")
+    let group = RovingFocus { remember: selection_is_own(s.selection), ..s.roving.clone() }
+    group.join(mut v, RovingItem { key: item.value.clone(), focusable: !is_disabled, preferred: is_selected })
+    v.on_click(activated(.Activated { list, value: item.value.clone() }))
+}
+
+priv fn listbox_hears(s: ListboxRoot, list: ui.Id, value: str, input: ui.InputEvent, is_right_to_left: bool) -> Option<ListboxRoot.Event> needs { Places } {
+    let is_ours = match input.kind {
+        .Key { key: .Tab, .. } => {
+            if !is_hidden(list, list.child(value)) {
+                Places.leave_group(if input.mods.shift { .Back } else { .Forward })
+                return .None
+            }
+            true
+        }
+        .Up { .. } | .Focus | .Blur | .Text { .. } => true
+        .Key { key, .. } => !input.mods.opt && (key is .Enter | .Space || listbox_step(key, s.roving.orientation, is_right_to_left) is .Some(_) || (s.selection.multiple && is_select_all(input)))
+        _ => false
+    }
+    if is_ours { .Some(.Item { list, value: value.clone(), input: input.clone(), is_right_to_left }) } else { .None }
+}
+
+priv fn ListboxRoot.scroll_to_selected(s: ListboxRoot, list: ui.Id, items: [Item]) -> Scroll {
+    let scroll = s.scroll.clone()
+    if s.is_revealed || !s.keep_in_view { return scroll }
+    for item in items {
+        if can_choose(item) && s.selection.contains(item.value) {
+            scroll_reveal(mut scroll, list.child(item.value))
+            break
+        }
+    }
+    scroll
+}
+
+priv fn ListboxRoot.stops_without(s: ListboxRoot, list: ui.Id, value: str, items: [Item]) -> Vec<ui.Id> {
+    let (selected, enabled): (Vec<ui.Id>, Vec<ui.Id>) = ([], [])
+    for item in items {
+        if item.disabled || item.value == value { continue }
+        if s.selection.contains(item.value) { selected.push(list.child(item.value)) } else { enabled.push(list.child(item.value)) }
+    }
+    selected.append_move(move enabled)
+    selected
+}
+
+priv fn ListboxRoot.is_manual(s: ListboxRoot) -> bool {
+    (s.activation ?? (if s.selection.multiple { Activation.Manual } else { Activation.Automatic })) is .Manual
+}
+
+priv fn scrolling_rows<Msg>(mut v: ui.View<Msg>, name: str, frame: ui.Box, scroll: Scroll, count: u64, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let list = v.scope_id().child(name)
+    let pad = if frame.pad.specified { frame.pad } else { v.lookup_style(frame.style).pad }
+    Places.set_content(list, Content { full_size: ui.Size { w: 0.0, h: 0.0 }, pad, visible_height: 0.0 })
+    let offset = if listbox_drawn(list) is .Some(drawn) { scroll_offset(scroll, drawn) } else { 0.0 }
+    scrolled_list(mut v, name, frame, offset, count) { mut v => body(mut v) }
+}
+
+priv fn listbox_drawn(list: ui.Id) -> Option<DrawnList> needs { Places } {
+    let .Some(content) = Places.content_of(list) else { return .None }
+    let .Some(rect) = Places.of(list) else { return .None }
+    drawn_list(list, list, list, content.pad, rect.h)
+}
+
+priv fn listbox_can_scroll(list: ui.Id) -> bool needs { Places } {
+    listbox_drawn(list) is .Some(drawn) && drawn.height > drawn.view
+}
+
+priv fn is_hidden(list: ui.Id, id: ui.Id) -> bool needs { Places } {
+    let .Some(shown) = Places.of(list) else { return false }
+    let .Some(row) = Places.of(id) else { return false }
+    row.y + row.h <= shown.y || row.y >= shown.y + shown.h
+}
+
+priv fn listbox_step(key: ui.KeyIn, orientation: Orientation, is_right_to_left: bool) -> Option<Step> {
+    match key {
+        .PageUp | .PageDown => list_step(key)
+        _ => roving_step(key, ui.Mods {}, orientation, is_right_to_left)
+    }
+}
+
+priv fn is_select_all(input: ui.InputEvent) -> bool {
+    input.kind is .Key { key: .Char { ch }, .. } && (ch == 'a' || ch == 'A') && has_modifier(input.mods) && !input.mods.shift && !input.mods.opt
+}
+
+priv fn has_modifier(mods: ui.Mods) -> bool {
+    mods.ctrl || mods.cmd
+}
+
+priv fn ListboxRoot.Change.on_item(mut c: ListboxRoot.Change, value: str, input: ui.InputEvent, is_right_to_left: bool, items: [Item]) {
+    match input.kind {
+        .Focus => c.next.list.highlighted = .Some(value.clone())
+        .Blur => if c.next.list.highlighted == .Some(value.clone()) { c.next.list.highlighted = .None }
+        .Up { .. } => if input.x >= 0.0 && input.y >= 0.0 && input.x < input.rect.w && input.y < input.rect.h { c.press(value, input.mods, .Mouse, items) }
+        .Text { text } => { let _ = c.type_text(text, input.time_ns, items) }
+        .Key { key: .Tab, .. } => c.leaves = .Some(if input.mods.shift { .Back } else { .Forward })
+        .Key { key, .. } => {
+            if is_select_all(input) {
+                let selection = c.next.selection.clone()
+                selection.toggle_all(items)
+                c.select(selection, .ListNavigation, .Keyboard)
+            } else if listbox_step(key, c.next.roving.orientation, is_right_to_left) is .Some(step) {
+                c.navigate(step, value, input.mods, items)
+            } else if !(key is .Space && c.next.list.typeahead.is_typing(input.time_ns) && c.type_text(" ", input.time_ns, items)) {
+                c.next.list.typeahead.reset()
+                c.press(value, input.mods, .Keyboard, items)
+            }
+        }
+        _ => ()
+    }
+}
+
+priv fn ListboxRoot.Change.navigate(mut c: ListboxRoot.Change, step: Step, from: str, mods: ui.Mods, items: [Item]) {
+    let is_extending = mods.shift && c.next.selection.multiple
+    let .Some(at) = step_from(items, index_of(items, from), step, c.next.roving.wrap && !is_extending) else { return }
+    let to = items[at].value.clone()
+    if to != from { c.move_to(to) }
+    if is_extending {
+        c.extend(to, .Some(from.clone()), mods, .ListNavigation, .Keyboard, items)
+    } else if !has_modifier(mods) {
+        c.follow(to)
+    }
+}
+
+priv fn ListboxRoot.Change.type_text(mut c: ListboxRoot.Change, typed: str, now_ns: u64, items: [Item]) -> bool {
+    if !c.next.list.type_text(items, typed, now_ns) { return false }
+    if c.next.list.highlighted.clone() is .Some(to) {
+        c.move_to(to)
+        c.follow(to)
+    }
+    true
+}
+
+priv fn ListboxRoot.Change.move_to(mut c: ListboxRoot.Change, to: str) {
+    c.next.list.highlighted = .Some(to.clone())
+    c.focus = .Some(to.clone())
+    if c.next.keep_in_view { scroll_reveal(mut c.next.scroll, c.list.child(to)) }
+}
+
+priv fn ListboxRoot.Change.follow(mut c: ListboxRoot.Change, to: str) {
+    if c.next.is_manual() { return }
+    let selection = c.next.selection.clone()
+    selection.choose(to)
+    c.select(selection, .ListNavigation, .Keyboard)
+}
+
+priv fn ListboxRoot.Change.press(mut c: ListboxRoot.Change, value: str, mods: ui.Mods, source: Source, items: [Item]) {
+    if c.next.selection.multiple && mods.shift {
+        c.extend(value, .None, mods, .ItemPress, source, items)
+    } else {
+        c.choose(value, has_modifier(mods) || source is .Virtual, source)
+    }
+}
+
+priv fn ListboxRoot.Change.choose(mut c: ListboxRoot.Change, value: str, adds: bool, source: Source) {
+    let selection = c.next.selection.clone()
+    let is_toggled = if selection.multiple { adds || c.next.is_manual() } else { c.next.deselectable && selection.contains(value) }
+    if is_toggled { selection.toggle(value) } else { selection.choose(value) }
+    c.select(selection, .ItemPress, source)
+}
+
+priv fn ListboxRoot.Change.extend(mut c: ListboxRoot.Change, to: str, from: Option<str>, mods: ui.Mods, reason: Reason, source: Source, items: [Item]) {
+    let selection = c.next.selection.clone()
+    selection.extend(items, to, from, c.next.is_manual() || has_modifier(mods))
+    c.select(selection, reason, source)
+}
+
+priv fn ListboxRoot.Change.select(mut c: ListboxRoot.Change, move selection: Selection, reason: Reason, source: Source) {
+    if c.next.read_only { return }
+    if selection.values != c.next.selection.values {
+        c.values = .Some(selection.values.clone())
+        c.reason = reason
+        c.source = source
+    }
+    c.next.selection = selection
+}
+
+priv fn label_in(items: [Item], value: str) -> str {
+    if index_of(items, value) is .Some(at) { items[at].label.clone() } else { value.clone() }
+}

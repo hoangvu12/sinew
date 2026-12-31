@@ -110,7 +110,7 @@ fn list(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     let surface = v.style(ui.Style { bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 10.0 })
     s.area.content(mut v, regions(), ui.Box { w: .Fixed { pt: s.area.popup.anchor_width() }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Region(event) }) { mut v =>
         for item in regions() {
-            let row = v.style(ui.Style { bg: if s.area.list.is_highlighted(item.value) { color(0x2b2b30) } else { .None }, radius: 6.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 } })
+            let row = v.style(ui.Style { bg: if s.area.list.is_highlighted(regions(), item.value) { color(0x2b2b30) } else { .None }, radius: 6.0, pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 } })
             s.area.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 32.0 }, align: .Center, style: row }, { move event => .Region(event) }) { mut v =>
                 v.text("label", item.label, words(mut v, TEXT, 14.0))
             }

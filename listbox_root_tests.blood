@@ -1,0 +1,117 @@
+namespace sinew
+
+priv enum ListboxMsg {
+    List(ListboxRoot.Event)
+    Take { name: str }
+    Set { values: Vec<str> }
+    Nothing
+}
+
+priv struct ListboxPage {
+    list: ListboxRoot
+    items: Vec<Item>
+    settings: Settings
+    log: Vec<str> = []
+}
+
+priv fn ListboxPage.open(settings: Settings) -> ListboxPage {
+    let list = ListboxRoot.new("food")
+    list.selection = Selection { values: settings.words("values"), multiple: settings.is_on("multiple") }
+    list.keep_in_view = settings.text("keepInView") != "false"
+    list.deselectable = settings.is_on("deselectable")
+    list.disabled = settings.is_on("disabled")
+    list.read_only = settings.is_on("readOnly")
+    list.roving.wrap = settings.text("loop") != "false"
+    list.activation = match settings.text("activation") {
+        "manual" => .Some(.Manual)
+        "automatic" => .Some(.Automatic)
+        _ => .None
+    }
+    if settings.text("orientation") == "horizontal" { list.roving.orientation = .Horizontal }
+    let names: Vec<str> = if settings.text("items") == "towns" { ["town$at" for at in 0..30] } else { ["apple", "banana", "blueberry", "grape", "lemon", "melon", "orange", "orange fig"] }
+    ListboxPage { list, items: [Item { value: name.clone(), label: name.clone(), disabled: name == "grape" } for name in names], settings: settings.clone() }
+}
+
+impl TestPage<ListboxMsg> for ListboxPage {
+    fn part(_p: ListboxPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        let list = page.child("line").child("food")
+        match name {
+            "before" | "after" => page.child(name)
+            "list" => list
+            _ => list.child(name)
+        }
+    }
+
+    fn step(_p: ListboxPage, word: str, rest: str) -> Option<ListboxMsg> {
+        match word {
+            "take" => .Some(.Take { name: rest.clone() })
+            "set" => .Some(.Set { values: if rest.is_empty() { [] } else { rest.split(",") } })
+            _ => .None
+        }
+    }
+}
+
+priv fn ListboxPage.draw(p: ListboxPage, mut v: ui.View<ListboxMsg>) needs { Places } {
+    let is_row = p.list.roving.orientation is .Horizontal
+    layers(mut v, if p.settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.col("page", ui.Box.fill()) { mut v =>
+            v.row("before", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            v.spacer("above", .Fill, .Fixed { pt: 70.0 })
+            v.row("line", ui.Box { w: .Fill, h: .Fixed { pt: 300.0 } }) { mut v =>
+                v.spacer("beside", .Fixed { pt: 40.0 }, .Fixed { pt: 0.0 })
+                let frame = ui.Box { w: .Fixed { pt: if is_row { 560.0 } else { 160.0 } }, h: .Fixed { pt: if is_row { 38.0 } else { 200.0 } }, pad: ui.Insets.all(4.0) }
+                p.list.rows(mut v, p.items, frame, { move event => .List(event) }) { mut v =>
+                    for item in p.items {
+                        let row = if is_row { ui.Box.fixed(60.0, 30.0) } else { ui.Box { h: .Fixed { pt: 28.0 } } }
+                        p.list.item(mut v, item, row, { move event => .List(event) }) { mut v => v.space() }
+                    }
+                }
+            }
+            v.row("after", ui.Box.fixed(60.0, 30.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn ListboxPage.on(mut p: ListboxPage, move msg: ListboxMsg, mut cmds: ui.Cmds<ListboxMsg>) needs { Places } {
+    match move msg {
+        .List(event) => {
+            let change = p.list.propose(move event, p.items)
+            if change.values is .Some(values) { p.log.push("${if values.is_empty() { "none" } else { std.text.join(values, "+") }} ${reason_word(change.reason)} ${source_word(change.source)}") }
+            if p.settings.is_on("refuses") { change.values = .None }
+            p.list.apply(move change, mut cmds) { move event => .List(event) }
+        }
+        .Take { name } => p.items = p.items.filter { item => item.value != name }
+        .Set { values } => p.list.selection.values = values
+        .Nothing => ()
+    }
+}
+
+priv fn ListboxPage.snapshot(mut p: ListboxPage, scene: ui.Scene<ListboxMsg>) -> str needs { Places } {
+    let focus = "-"
+    for name in ["before", "after"] { if focused_part(scene) == p.part(name) { focus = name.clone() } }
+    let selected: Vec<str> = []
+    for item in p.items {
+        if focused_part(scene) == p.part(item.value) { focus = item.value.clone() }
+        if p.list.selection.contains(item.value) { selected.push(item.value.clone()) }
+    }
+    let list = p.part("list")
+    let scroll = if scene.rect_of(list) is .Some(rect) && scene.rect_of(list.child(LIST_TOP)) is .Some(top) { whole(rect.y + 4.0 - top.y) } else { 0i64 }
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "$focus | ${p.list.list.highlighted ?? "-"} | ${joined(selected, "+")} | $scroll | $events"
+}
+
+test "a list box does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("listbox_root")? {
+            provide { Places.Live } {
+                found.push(first_difference(one, ListboxPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

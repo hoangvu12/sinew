@@ -1,0 +1,513 @@
+case keys move, open and close
+do 1062 key Tab
+is before | - | - | - | - | 0 | - | -
+do 1144 key Tab
+is docs | - | - | - | - | 0 | - | -
+do 1200 key ArrowUp
+is docs | - | - | - | - | 0 | - | -
+do 1246 key ArrowRight
+is docs | docs | - | - | - | 0 | open docs list-navigation keyboard | -
+do 1314 key ArrowRight
+is guide | docs | - | - | - | 0 | - | -
+do 1363 key ArrowRight
+is guide | docs+guide | - | - | - | 0 | open docs+guide list-navigation keyboard | -
+do 1412 key ArrowDown
+is intro | docs+guide | - | - | - | 0 | - | -
+do 1462 key ArrowLeft
+is guide | docs+guide | - | - | - | 0 | - | -
+do 1512 key ArrowLeft
+is guide | docs | - | - | - | 0 | open docs list-navigation keyboard | -
+do 1561 key ArrowDown
+is api | docs | - | - | - | 0 | - | -
+do 1611 key ArrowRight
+is api | docs | - | - | - | 0 | - | -
+do 1662 key ArrowLeft
+is docs | docs | - | - | - | 0 | - | -
+do 1711 key ArrowLeft
+is docs | - | - | - | - | 0 | open - list-navigation keyboard | -
+do 1761 key ArrowLeft
+is docs | - | - | - | - | 0 | - | -
+do 1811 key End
+is read me | - | - | - | - | 0 | - | -
+do 1861 key ArrowRight
+is read me | - | - | - | - | 0 | - | -
+do 1911 key ArrowDown
+is read me | - | - | - | - | 0 | - | -
+do 1961 key Control+ArrowUp
+is src | - | - | - | - | 0 | - | -
+do 2011 key Alt+ArrowUp
+is src | - | - | - | - | 0 | - | -
+do 2061 key Control+ArrowRight
+is src | - | - | - | - | 0 | - | -
+do 2111 key Home
+is docs | - | - | - | - | 0 | - | -
+do 2161 key Tab
+is after | - | - | - | - | 0 | - | -
+do 2211 key Shift+Tab
+is docs | - | - | - | - | 0 | - | -
+case one is selected
+do 809 press docs
+is docs | docs | docs | - | - | 0 | open docs item-press mouse; runs docs; values docs item-press mouse | -
+do 945 key ArrowDown
+is guide | docs | docs | - | - | 0 | - | -
+do 1034 key Space
+is guide | docs | guide | - | - | 0 | values guide item-press keyboard | -
+do 1075 key Space
+is guide | docs | - | - | - | 0 | values - item-press keyboard | -
+do 1124 key Enter
+is guide | docs+guide | guide | - | - | 0 | open docs+guide item-press keyboard; runs guide; values guide item-press keyboard | -
+do 1177 key Enter
+is guide | docs | guide | - | - | 0 | open docs item-press keyboard; runs guide | -
+do 1225 key Shift+ArrowDown
+is api | docs | guide | - | - | 0 | - | -
+do 1275 hold Control
+is api | docs | guide | - | - | 0 | - | -
+do 1325 press docs
+is docs | - | docs | - | - | 0 | open - item-press mouse; runs docs; values docs item-press mouse | -
+do 1375 press docs
+is docs | docs | - | - | - | 0 | open docs item-press mouse; runs docs; values - item-press mouse | -
+do 1424 release Control
+is docs | docs | - | - | - | 0 | - | -
+do 1474 press music
+is music | docs | music | - | - | 0 | runs music; values music item-press mouse | -
+do 1524 move docs
+is music | docs | music | - | - | 0 | - | -
+do 1641 down
+is docs | docs | music | - | - | 0 | - | -
+do 1691 move src
+is docs | docs | music | - | - | 0 | - | -
+do 1807 up
+is docs | docs | music | - | - | 0 | - | -
+do 1857 activate media
+is media | docs+media | media | - | - | 0 | open docs+media item-press virtual; runs media; values media item-press virtual | -
+case one is selected by keys
+set activation automatic
+set open docs
+set values music
+do 771 key Tab
+is before | docs | music | - | - | 0 | - | -
+do 853 key Tab
+is music | docs | music | - | - | 0 | - | -
+do 907 key Home
+is docs | docs | docs | - | - | 0 | values docs list-navigation keyboard | -
+do 958 key ArrowDown
+is guide | docs | guide | - | - | 0 | values guide list-navigation keyboard | -
+do 1056 key ArrowDown
+is api | docs | guide | - | - | 0 | - | -
+do 1105 key ArrowLeft
+is docs | docs | docs | - | - | 0 | values docs list-navigation keyboard | -
+do 1155 key ArrowRight
+is guide | docs | guide | - | - | 0 | values guide list-navigation keyboard | -
+do 1206 key Shift+ArrowDown
+is api | docs | guide | - | - | 0 | - | -
+do 1255 type m
+is media | docs | media | - | - | 0 | values media list-navigation keyboard | -
+do 1304 key Home
+is docs | docs | docs | - | - | 0 | values docs list-navigation keyboard | -
+case several
+set mode multiple
+set open docs
+set expandOnPress false
+do 791 press guide
+is guide | docs | guide | - | - | 0 | runs guide; values guide item-press mouse | -
+do 907 hold Shift
+is guide | docs | guide | - | - | 0 | - | -
+do 954 press music
+is music | docs | guide+notes+media+music | - | - | 0 | runs music; values guide+notes+media+music item-press mouse | -
+do 1070 release Shift
+is music | docs | guide+notes+media+music | - | - | 0 | - | -
+do 1133 key Shift+ArrowUp
+is media | docs | guide+notes+media | - | - | 0 | values guide+notes+media list-navigation keyboard | -
+do 1187 key Shift+ArrowUp
+is notes | docs | guide+notes | - | - | 0 | values guide+notes list-navigation keyboard | -
+do 1239 key Space
+is notes | docs | guide | - | - | 0 | values guide item-press keyboard | -
+do 1286 key Shift+Home
+is docs | docs | guide | - | - | 0 | - | -
+do 1335 key Control+Shift+End
+is read me | docs | guide+notes+media+music+src+read me | - | - | 0 | values guide+notes+media+music+src+read me list-navigation keyboard | -
+do 1386 key Shift+Space
+is read me | docs | guide+notes+media+music+src+read me | - | - | 0 | - | -
+do 1435 key Control+a
+is read me | docs | docs+guide+notes+media+music+src+read me | - | - | 0 | values guide+notes+media+music+src+read me+docs list-navigation keyboard | -
+do 1485 key Control+a
+is read me | docs | - | - | - | 0 | values - list-navigation keyboard | -
+do 1535 press docs>arrow
+is docs | - | - | - | - | 0 | open - trigger-press mouse | -
+do 1585 key ArrowDown
+is media | - | - | - | - | 0 | - | -
+do 1635 key Shift+Enter
+is media | - | media | - | - | 0 | runs media; values media item-press keyboard | -
+do 1685 press music
+is music | - | media+music | - | - | 0 | runs music; values media+music item-press mouse | -
+do 1735 key ArrowUp
+is media | - | media+music | - | - | 0 | - | -
+do 1785 set notes
+is media | - | - | - | - | 0 | - | -
+do 1835 key Shift+ArrowUp
+is docs | - | docs+media | - | - | 0 | values notes+docs+media list-navigation keyboard | -
+case typing
+set mode multiple
+set activation automatic
+set open docs
+do 787 press docs
+is docs | - | docs | - | - | 0 | open - item-press mouse; runs docs; values docs item-press mouse | -
+do 895 type m
+is media | - | docs | - | - | 0 | - | -
+do 1001 wait 600
+is media | - | docs | - | - | 0 | - | -
+do 1636 type m
+is music | - | docs | - | - | 0 | - | -
+do 1684 wait 600
+is music | - | docs | - | - | 0 | - | -
+do 2318 type a
+is music | - | docs | - | - | 0 | - | -
+do 2367 wait 600
+is music | - | docs | - | - | 0 | - | -
+do 3001 type read m
+is read me | - | docs | - | - | 0 | - | -
+do 3051 key Space
+is read me | - | docs | - | - | 0 | - | -
+do 3101 wait 600
+is read me | - | docs | - | - | 0 | - | -
+do 3734 type x
+is read me | - | docs | - | - | 0 | - | -
+case every branch at once
+do 757 press docs>arrow
+is docs | docs | - | - | - | 0 | open docs trigger-press mouse | -
+do 879 key Tab
+is after | docs | - | - | - | 0 | - | -
+do 925 key Shift+Tab
+is docs | docs | - | - | - | 0 | - | -
+do 993 key Alt+ArrowRight
+is docs | docs+guide+more | - | - | - | 0 | open docs+guide+more list-navigation keyboard | -
+do 1059 key ArrowRight
+is guide | docs+guide+more | - | - | - | 0 | - | -
+do 1122 key ArrowRight
+is intro | docs+guide+more | - | - | - | 0 | - | -
+do 1174 key ArrowRight
+is intro | docs+guide+more | - | - | - | 0 | - | -
+do 1224 key End
+is read me | docs+guide+more | - | - | - | 12 | - | -
+do 1275 press docs>arrow
+is docs | - | - | - | - | 0 | open guide+more trigger-press mouse | -
+do 1324 press docs>arrow
+is docs | docs+guide+more | - | - | - | 0 | open guide+more+docs trigger-press mouse | -
+do 1376 hold Alt
+is docs | docs+guide+more | - | - | - | 0 | - | -
+do 1424 press docs>arrow
+is docs | - | - | - | - | 0 | open - trigger-press mouse | -
+do 1476 press docs>arrow
+is docs | docs+guide+more | - | - | - | 0 | open docs+guide+more trigger-press mouse | -
+do 1523 release Alt
+is docs | docs+guide+more | - | - | - | 0 | - | -
+do 1573 press guide>arrow
+is guide | docs | - | - | - | 0 | open docs+more trigger-press mouse | -
+do 1624 press guide>arrow
+is guide | docs+guide+more | - | - | - | 0 | open docs+more+guide trigger-press mouse | -
+do 1674 key Alt+ArrowLeft
+is guide | docs | - | - | - | 0 | open docs list-navigation keyboard | -
+do 1724 type *
+is guide | docs+guide+more | - | - | - | 0 | open docs+guide+more list-navigation keyboard | -
+do 1773 press docs
+is docs | - | docs | - | - | 0 | open guide+more item-press mouse; runs docs; values docs item-press mouse | -
+do 1824 type *
+is docs | docs+guide+more+media+src | docs | - | - | 0 | open guide+more+docs+media+src list-navigation keyboard | -
+case a branch opened with everything in it opens so again
+do 756 hold Alt
+is - | - | - | - | - | 0 | - | -
+do 823 press docs>arrow
+is docs | docs+guide+more | - | - | - | 0 | open docs+guide+more trigger-press mouse | -
+do 907 release Alt
+is docs | docs+guide+more | - | - | - | 0 | - | -
+do 989 press more>arrow
+is more | docs+guide | - | - | - | 0 | open docs+guide trigger-press mouse | -
+do 1058 press guide>arrow
+is guide | docs | - | - | - | 0 | open docs trigger-press mouse | -
+do 1120 press guide>arrow
+is guide | docs+guide+more | - | - | - | 0 | open docs+guide+more trigger-press mouse | -
+do 1191 press more>arrow
+is more | docs+guide | - | - | - | 0 | open docs+guide trigger-press mouse | -
+do 1239 press docs>arrow
+is docs | - | - | - | - | 0 | open guide trigger-press mouse | -
+do 1289 press docs>arrow
+is docs | docs+guide | - | - | - | 0 | open guide+docs trigger-press mouse | -
+case the arrow opens and does nothing else
+set expandOnPress false
+set open docs
+do 754 press docs
+is docs | docs | docs | - | - | 0 | runs docs; values docs item-press mouse | -
+do 875 press docs>arrow
+is docs | - | docs | - | - | 0 | open - trigger-press mouse | -
+do 940 press src>arrow
+is src | src | docs | - | - | 0 | open src trigger-press mouse | -
+do 1055 press old>arrow
+is old | src | docs | - | - | 0 | - | -
+do 1118 press old
+is old | src | docs | - | - | 0 | - | -
+do 1171 key ArrowRight
+is old | src | docs | - | - | 0 | - | -
+do 1221 key Enter
+is old | src | docs | - | - | 0 | - | -
+do 1273 key Space
+is old | src | docs | - | - | 0 | - | -
+do 1321 key ArrowLeft
+is old | src | docs | - | - | 0 | - | -
+case checkboxes
+set mode none
+set checkable true
+set open docs,guide
+set checks setup
+do 736 press docs>box
+is docs | docs+guide | - | docs~+guide+intro+setup+more+notes | - | 0 | checks intro+setup+deep+notes item-press mouse | -
+do 852 press docs>box
+is docs | docs+guide | - | - | - | 0 | checks - item-press mouse | -
+do 903 press intro>box
+is intro | docs+guide | - | docs~+guide~+intro | - | 0 | checks intro item-press mouse | -
+do 994 key Space
+is intro | docs+guide | - | - | - | 0 | checks - item-press keyboard | -
+do 1054 press api>box
+is api | docs+guide | - | - | - | 0 | - | -
+do 1116 press intro
+is intro | docs+guide | - | - | - | 0 | runs intro | -
+do 1170 press old>box
+is old | docs+guide | - | - | - | 0 | - | -
+case checkboxes by outermost item
+set mode none
+set checkable true
+set checkStrategy trunk
+set open docs
+do 734 press guide>box
+is guide | docs | - | docs~+guide | - | 0 | checks guide item-press mouse | -
+do 872 press notes>box
+is notes | docs | - | docs~+guide+notes | - | 0 | checks guide+notes item-press mouse | -
+case children load
+set loads true
+set activation automatic
+do 732 press media
+is media | - | media | - | media | 0 | loads media; runs media; values media item-press mouse | Loading
+do 870 press media
+is media | - | media | - | - | 0 | runs media; stops media | -
+do 933 press media
+is media | - | media | - | media | 0 | loads media; runs media | Loading
+do 1032 failed
+is media | - | media | - | media failed | 0 | - | Couldn't load media.
+do 1082 key ArrowRight
+is media | - | media | - | media | 0 | loads media | Loading
+do 1132 key ArrowRight
+is media | - | media | - | media | 0 | - | -
+do 1181 loaded
+is photos | media | photos | - | - | 0 | open media list-navigation keyboard; values photos list-navigation keyboard | -
+do 1231 key ArrowLeft
+is media | media | media | - | - | 0 | values media list-navigation keyboard | -
+do 1281 key ArrowLeft
+is media | - | media | - | - | 0 | open - list-navigation keyboard | -
+do 1333 key ArrowRight
+is media | media | media | - | - | 0 | open media list-navigation keyboard | -
+case children load for someone who went on
+set loads true
+set activation automatic
+do 746 press media
+is media | - | media | - | media | 0 | loads media; runs media; values media item-press mouse | Loading
+do 867 key ArrowRight
+is media | - | media | - | media | 0 | - | -
+do 914 press music
+is music | - | music | - | media | 0 | runs music; values music item-press mouse | -
+do 980 loaded
+is photos | media | music | - | - | 0 | open media item-press mouse | -
+do 1030 press media
+is media | - | media | - | - | 0 | open - item-press mouse; runs media; values media item-press mouse | -
+do 1108 press media>arrow
+is media | media | media | - | - | 0 | open media trigger-press mouse | -
+case children load and open too
+set loads true
+do 743 press docs
+is docs | docs | docs | - | - | 0 | open docs item-press mouse; runs docs; values docs item-press mouse | -
+do 870 type m
+is media | docs | docs | - | - | 0 | - | -
+do 977 key Alt+ArrowRight
+is media | docs | docs | - | media | 0 | loads media | Loading
+do 1028 loaded
+is media | docs+media | docs | - | - | 0 | open docs+media list-navigation keyboard | -
+case nothing was in it
+set loads true
+do 764 press media
+is media | - | media | - | media | 0 | loads media; runs media; values media item-press mouse | Loading
+do 879 loaded empty
+is media | media | media | - | - | 0 | open media item-press mouse | -
+do 927 press media
+is media | - | media | - | - | 0 | open - item-press mouse; runs media | -
+do 1026 press media
+is media | media | media | - | - | 0 | open media item-press mouse; runs media | -
+case an action takes a while
+set slow true
+set mode none
+do 754 press music
+is music | - | - | - | music | 0 | runs music | -
+do 853 wait 400
+is music | - | - | - | music | 0 | - | -
+do 1281 finish
+is music | - | - | - | - | 0 | - | -
+do 1331 wait 900
+is music | - | - | - | - | 0 | - | -
+do 2265 press music
+is music | - | - | - | music | 0 | runs music | -
+do 2314 press music
+is music | - | - | - | music | 0 | - | -
+do 2365 wait 1100
+is music | - | - | - | music | 0 | - | Loading
+do 3498 press src
+is src | src | - | - | music+src | 0 | open src item-press mouse; runs src | -
+do 3548 finish
+is src | src | - | - | music | 0 | - | -
+do 3598 press music
+is music | src | - | - | music | 0 | - | -
+case disabled items are skipped
+set focusableWhenDisabled false
+set open docs
+do 697 press guide
+is guide | docs+guide | guide | - | - | 0 | open docs+guide item-press mouse; runs guide; values guide item-press mouse | -
+do 866 key ArrowDown
+is intro | docs+guide | guide | - | - | 0 | - | -
+do 915 key ArrowDown
+is setup | docs+guide | guide | - | - | 0 | - | -
+do 981 key ArrowDown
+is more | docs+guide | guide | - | - | 0 | - | -
+do 1030 key ArrowDown
+is notes | docs+guide | guide | - | - | 0 | - | -
+case disabled
+set disabled true
+set open docs
+set values notes
+do 749 key Tab
+is before | docs | notes | - | - | 0 | - | -
+do 815 key Tab
+is docs | docs | notes | - | - | 0 | - | -
+do 863 key ArrowDown
+is guide | docs | notes | - | - | 0 | - | -
+do 913 key ArrowRight
+is guide | docs | notes | - | - | 0 | - | -
+do 994 key ArrowLeft
+is docs | docs | notes | - | - | 0 | - | -
+do 1044 key Enter
+is docs | docs | notes | - | - | 0 | - | -
+do 1096 press src
+is src | docs | notes | - | - | 0 | - | -
+case refused
+set refuses true
+set checkable true
+set open docs
+do 726 press guide
+is guide | docs | - | - | - | 0 | open docs+guide item-press mouse; runs guide; values guide item-press mouse | -
+do 848 press docs>box
+is docs | docs | - | - | - | 0 | checks intro+setup+deep+notes item-press mouse | -
+do 912 key ArrowLeft
+is docs | docs | - | - | - | 0 | open - list-navigation keyboard | -
+case from code
+set current setup
+do 708 key Tab
+is before | - | - | - | - | 0 | - | -
+do 811 key Tab
+is docs | - | - | - | - | 0 | - | -
+do 860 all open
+is docs | docs+guide+more+media+old+src | - | - | - | 0 | open docs+guide+more+media+old+src imperative programmatic | -
+do 911 collapse more
+is docs | docs+guide+media+old+src | - | - | - | 0 | open docs+guide+media+old+src imperative programmatic | -
+do 990 collapse guide
+is docs | docs+media+old+src | - | - | - | 0 | open docs+media+old+src imperative programmatic | -
+do 1040 expand guide
+is docs | docs+guide+more+media+old+src | - | - | - | 0 | open docs+media+old+src+guide+more imperative programmatic | -
+do 1094 all close
+is docs | - | - | - | - | 0 | open - imperative programmatic | -
+do 1141 current deep
+is docs | docs+guide+more | - | - | - | 0 | open docs+guide+more imperative programmatic | -
+do 1191 all close
+is docs | - | - | - | - | 0 | open - imperative programmatic | -
+do 1241 show intro
+is intro | docs+guide | - | - | - | 0 | open docs+guide imperative programmatic | -
+do 1291 collapse guide
+is guide | docs | - | - | - | 0 | open docs imperative programmatic | -
+do 1342 expand guide
+is guide | docs+guide | - | - | - | 0 | open docs+guide imperative programmatic | -
+do 1391 collapse docs
+is docs | - | - | - | - | 0 | open guide imperative programmatic | -
+case everything closes around the focused item
+set animated true
+set open docs,guide
+do 742 press intro
+is intro | docs+guide | intro | - | - | 0 | runs intro; values intro item-press mouse | -
+do 844 all close
+is docs | - | - | - | - | 0 | open - imperative programmatic | -
+do 889 wait 600
+is docs | - | - | - | - | 0 | - | -
+case the focused item goes away
+set parts true
+set open docs,guide
+do 693 press setup
+is setup | docs+guide | setup | - | - | 0 | runs setup; values setup item-press mouse | -
+do 793 take setup
+is guide | docs+guide | - | - | - | 0 | - | -
+do 838 press intro
+is intro | docs+guide | intro | - | - | 0 | runs intro; values intro item-press mouse | -
+do 905 take guide
+is docs | docs | - | - | - | 0 | - | -
+do 955 take docs
+is media | - | - | - | - | 0 | - | -
+case a long tree
+set long true
+set open top
+do 652 key Tab
+is before | top | - | - | - | 0 | - | -
+do 735 key Tab
+is top | top | - | - | - | 0 | - | -
+do 789 key End
+is town39 | top | - | - | - | 684 | - | -
+do 835 key ArrowUp
+is town38 | top | - | - | - | 684 | - | -
+do 903 move 60,200
+is town38 | top | - | - | - | 684 | - | -
+do 1002 wheel -900
+is town38 | top | - | - | - | 0 | - | -
+do 1551 press 60,279
+is town6 | top | town6 | - | - | 0 | runs town6; values town6 item-press mouse | -
+do 1601 key ArrowDown
+is town7 | top | town6 | - | - | 0 | - | -
+do 1651 key ArrowDown
+is town8 | top | town6 | - | - | 0 | - | -
+do 1701 key ArrowDown
+is town9 | top | town6 | - | - | 0 | - | -
+do 1751 wheel 200
+is town9 | top | town6 | - | - | 200 | - | -
+do 2302 key ArrowUp
+is town8 | top | town6 | - | - | 200 | - | -
+do 2351 wheel 400
+is town8 | top | town6 | - | - | 600 | - | -
+do 2901 key ArrowUp
+is town7 | top | town6 | - | - | 54 | - | -
+do 2951 wheel 400
+is town7 | top | town6 | - | - | 454 | - | -
+do 3501 key Tab
+is after | top | town6 | - | - | 454 | - | -
+do 3552 key Shift+Tab
+is town7 | top | town6 | - | - | 54 | - | -
+do 3602 wheel 400
+is town7 | top | town6 | - | - | 454 | - | -
+do 4151 key Shift+Tab
+is before | top | town6 | - | - | 454 | - | -
+do 4202 show town30
+is town30 | top | town6 | - | - | 468 | - | -
+case right to left
+set rtl true
+set current src
+do 650 key Tab
+is before | - | - | - | - | 0 | - | -
+do 754 key Tab
+is src | - | - | - | - | 0 | - | -
+do 802 key ArrowLeft
+is src | src | - | - | - | 0 | open src list-navigation keyboard | -
+do 900 key ArrowLeft
+is main | src | - | - | - | 0 | - | -
+do 952 key ArrowRight
+is src | src | - | - | - | 0 | - | -
+do 1003 key ArrowRight
+is src | - | - | - | - | 0 | open - list-navigation keyboard | -
