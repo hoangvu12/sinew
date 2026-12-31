@@ -2,7 +2,9 @@
 
 ## 1. Find the components
 
-`popups` in the last column means `examples/popups/popups.blood` in a clone of Sinew. Read the one example of each component you pick before you write it: it is the shortest correct use, with its drawing.
+`popups` in the last column means `examples/popups/popups.blood` in a clone of Sinew. Read the one example of each component you pick before you write it: it is a correct use with its drawing. All examples share their colors, buttons and fields in `examples/look/look.blood`, so copying from one means taking what it uses from there.
+
+To see and try a component, run the gallery in the clone: `cd examples && blood build gallery.main -o gallery`, then `./gallery --page Select`.
 
 | The person needs to | Use | Example |
 |---|---|---|
@@ -10,7 +12,8 @@
 | Turn a setting on or off | `Switch` | ground |
 | Keep a button pressed, or a group of them | `Toggle`, `ToggleGroup` | ground |
 | Choose independent options | `Checkbox`, `CheckboxGroup` with a "select all" | ground |
-| Choose one of a few, all visible | `RadioGroup` | focus |
+| Choose one of a few, all visible, also as one compact bar | `RadioGroup` | focus |
+| See why a result was found | `match_ranges`, to mark the letters they typed | values |
 | Choose from a popup list | `Select`, also for several and with a search | dropdown, lists |
 | Choose from a list that stays visible | `ListboxRoot` | lists |
 | Search a list and choose one or several | `Combobox` | search |
@@ -101,8 +104,9 @@ The parts of a control and their order: `trigger` goes on a part of the page, `c
 - **Removed rows.** `sinew.recover_focus` after drawing a row says where focus goes when that row is removed, as in the starter's list.
 - **Empty states.** Say what is missing and how to add the first one.
 - **Long text wraps**; Blood never cuts it with "…". Give the text that can be long `.Fill` as width, everything else in its row `.Hug`, and the row itself `.Hug` as height, so the row grows.
-- `sinew.Places.reduces_motion()` says whether the person asked for less movement. Sinew's own progress follows it; your animations have to ask.
-- A light page: `sinew.Places.set_light(true)`, so the title bar and the outline fit.
+- **Less movement.** What Sinew moves follows the person's wish. For a spring of your own, `v.spring(key, target, sinew.calm(token))` does.
+- **A light page** calls `sinew.Places.set_light(true)` while it draws. Until then the title bar, the focus outline, and words without a color of their own are made for a dark page.
+- **Fields**: leave `color` out of a field's style, and Blood draws the typed text and the paler hint itself.
 
 ## 6. What Windows knows
 

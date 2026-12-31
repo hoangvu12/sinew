@@ -9,6 +9,8 @@ Find the symptom, take the cure.
 | A default of a struct field is refused | It must be a fixed value. Make parts (`sinew.Input.new(...)`) in `start()` |
 | `v` is borrowed twice | A call that takes `mut v` can't have `v.style(...)` or another call on `v` among its arguments. Put that in a `let` before |
 | `aliased_call_arguments`, or a `wrap` that can't be passed to `content` or `item` | Give those a block written in place, `{ move event => .Shelf(event) }`, not a `wrap` your helper received. Write the helper for your `Msg` |
+| `view_escapes` on every arm of `match move msg` | One arm has a pattern inside its pattern, like `.Dates { which: .Stay, event }`. Name the field (`.Dates { which, event }`) and choose inside the arm |
+| `call_aliases` when a popup's `content` is drawn from a struct that holds it | Hand the control to the helper as its own argument, as the starter's `shelf_list(mut v, s.shelf, …)` does |
 | `if … { color(…) } else { .None }` has no type | `let lit: Option<ui.Color> = if …` |
 | `sinew.Places` is missing | Every function between `main` and the part says `needs { sinew.Places }` |
 | `run` refuses `draw` or `on` | Give them as closures: `{ s, mut v => draw(s, mut v) }` |

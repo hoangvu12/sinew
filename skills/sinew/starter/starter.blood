@@ -72,7 +72,7 @@ fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
 
 fn form(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     v.row("form", ui.Box { w: .Fill, h: .Hug, gap: 12.0, align: .Center }) { mut v =>
-        let spec = field_spec(mut v, s.title.is_filled(), .Fill)
+        let spec = field_spec(mut v, .Fill)
         s.title.text_field(mut v, "title", "Title of a book", spec) { move event => .Title(event) }
         v.on_key(.Enter, ui.Mods {}, .Add)
         s.problem.control(mut v)

@@ -28,8 +28,8 @@ fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, fill: u32 = RAISED, in
     v.row(key, ui.Box { w, h: .Fixed { pt: ROW }, align: .Center, justify: .Center, style: face }) { mut v => words(mut v, "label", label, ink) }
 }
 
-fn field_spec<Msg>(mut v: ui.View<Msg>, is_filled: bool, w: ui.Sizing) -> ui.FieldSpec {
-    let face = v.style(ui.Style { bg: color(SURFACE), border: color(EDGE), border_w: 1.0, color: color(if is_filled { TEXT } else { MUTED }), font: ui.Font { size_pt: 14.0 }, radius: 8.0, pad: sides(11.0) })
+fn field_spec<Msg>(mut v: ui.View<Msg>, w: ui.Sizing) -> ui.FieldSpec {
+    let face = v.style(ui.Style { bg: color(SURFACE), border: color(EDGE), border_w: 1.0, font: ui.Font { size_pt: 14.0 }, radius: 8.0, pad: sides(11.0) })
     ui.FieldSpec { w, h: .Fixed { pt: ROW }, style: face }
 }
 

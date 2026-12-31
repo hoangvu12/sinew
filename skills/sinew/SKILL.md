@@ -13,7 +13,7 @@ Writing Blood itself is the `blood` skill's job (`skills/blood` in Blood's repos
 
 1. **[starter/](starter/)**, a whole app in three files with tests: a form, a dropdown, a list, an alert dialog, messages with Undo, and a component of its own. Start your app as a copy of it. Every pattern this skill names is in there and compiles.
 2. **The signatures and their docs**, from your app's folder: `blood map --sig 'sinew.Select*'` lists them, `blood show --docs sinew.Select.content` explains one.
-3. **The example of each component you use.** The table in [build-window.md](references/build-window.md) names it. The fetched package leaves the examples out, so read them in a clone: `git clone --depth 1 https://github.com/hoangvu12/sinew <temp folder>`, with `--branch <tag>` for the version in your `package.lock`.
+3. **The example of each component you use.** The table in [build-window.md](references/build-window.md) names it, and `examples/gallery/pages.blood` says in one line what each component is for. The fetched package leaves the examples out, so read them in a clone: `git clone --depth 1 https://github.com/hoangvu12/sinew <temp folder>`, with `--branch <tag>` for the version in your `package.lock`.
 
 `docs/design.md` in the package tells how Sinew works and lists what isn't solved yet. `blood pkg info sinew` prints where the package lies. Sinew's own source and tests are the last resort: say in your report what sent you there.
 
