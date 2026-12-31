@@ -1,0 +1,120 @@
+case a person opens and checks
+do 521 press docs>arrow
+is Files expanded >Docs trigger-press mouse
+do 601 press notes>box
+is Files checked >Notes item-press mouse
+do 651 press guide
+is Files value >Guide item-press mouse; Files expanded Docs>Docs, Guide item-press mouse
+do 702 key Space
+is Files checked Notes>Intro, Setup, Notes item-press keyboard
+do 752 key ArrowLeft
+is Files expanded Docs, Guide>Docs list-navigation keyboard
+do 803 key ArrowLeft
+is -
+do 853 press page>arrow
+is Trace expanded >Page trigger-press mouse
+do 903 press reply>arrow
+is Trace expanded Page>Page, Reply trigger-press mouse
+do 954 press page>arrow
+is Trace expanded Page, Reply>Reply trigger-press mouse
+case a tree without picking
+set mode none
+set checkStrategy trunk
+set open docs
+do 515 press guide
+is Files expanded Docs>Docs, Guide item-press mouse
+do 599 press docs>box
+is Files checked >Docs item-press mouse
+do 648 press notes>box
+is Files checked Docs>Guide item-press mouse
+do 699 act Files|collapse|Guide
+is -
+do 750 wait 500
+is Files expanded Docs, Guide>Docs imperative agent; done
+case an agent opens and closes
+set open docs,guide
+do 517 act Files|expand|Music
+is -
+do 581 wait 800
+is Files expanded Docs, Guide>Docs, Guide, Music imperative agent; done
+do 1415 act Files|collapse|Guide; Files|collapse|Docs
+is -
+do 1464 wait 800
+is Files expanded Docs, Guide, Music>Docs, Music imperative agent; Files expanded Docs, Music>Music imperative agent; done
+do 2299 act Files|setExpanded|Docs|Guide
+is -
+do 2347 wait 800
+is Files expanded Music>Docs, Guide imperative agent; done
+do 3182 act Files|expandAll
+is -
+do 3233 wait 800
+is Files expanded Docs, Guide>Docs, Guide, Music imperative agent; done
+do 4066 act Files|collapseAll
+is -
+do 4115 wait 800
+is Files expanded Docs, Guide, Music> imperative agent; done
+do 4948 act Files|expandAll
+is -
+do 4998 wait 800
+is Files expanded >Docs, Guide, Music imperative agent; done
+do 5833 act Trace|expand|Page; Trace|expand|Reply
+is -
+do 5881 wait 800
+is Trace expanded >Page imperative agent; Trace expanded Page>Page, Reply imperative agent; done
+do 6715 act Trace|collapse|Page
+is -
+do 6765 wait 800
+is Trace expanded Page, Reply>Reply imperative agent; done
+case an agent opens and closes what is out of sight
+set open guide
+do 437 act Files|collapse|Guide
+is -
+do 505 wait 800
+is Files expanded Guide> imperative agent; done
+do 1338 act Trace|expand|Reply
+is -
+do 1388 wait 800
+is Trace expanded >Reply imperative agent; done
+case an agent checks folders
+set checkStrategy trunk
+set checks docs
+do 469 act Files|setChecked|Notes
+is -
+do 519 wait 800
+is Files checked Docs>Notes imperative agent; done
+do 1353 act Files|setChecked|Docs
+is -
+do 1404 wait 800
+is Files checked Notes>Docs imperative agent; done
+case an agent checks one by one
+set checkStrategy independent
+set open docs,guide
+set checks guide
+do 517 act Files|setChecked|Intro|Setup
+is -
+do 570 wait 800
+is Files checked Guide>Intro, Setup imperative agent; done
+case from right to left
+set rtl true
+do 415 act Files|expand|Docs; Files|collapse|Docs; Trace|expand|Page
+is -
+do 485 wait 900
+is Files expanded >Docs imperative agent; Files expanded Docs> imperative agent; Trace expanded >Page imperative agent; done
+case what an agent can't do
+set open docs
+do 496 act Files|setExpanded|License
+is -
+do 547 wait 500
+is step 0 failed: setExpanded on Files (c1) takes items with children, and "License" has none.
+do 1082 act Files|expand|Mars
+is -
+do 1132 wait 500
+is step 0 failed: No item "Mars" in Files (c1). Its items: Docs, Guide, Intro, Setup, Notes, Music, Song, License.
+do 1665 act Files|setExpanded|Docs
+is -
+do 1716 wait 500
+is done [Files (c1) is already expanded "Docs", so nothing changed.]
+do 2247 act Trace|setChecked|Page
+is -
+do 2299 wait 500
+is step 0 failed: choice c2 takes no setChecked now. It takes: setValue, setExpanded, expand, collapse, expandAll, collapseAll.

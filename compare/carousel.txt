@@ -1,33 +1,17 @@
 case buttons
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
-do 16 frames 3
-is 2 of 5 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 6 | - | 2 of 5 | 200 | 5 2 | next | -
-do 64 frames 5
-is 2 of 5 previous+next | 1- -212,0 -68 / 2* 98,0 32 | 17 | - | 2 of 5 | 200 | 5 2 | next | -
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
+do 16 frames 4
+is 2 of 5 previous+next | 1 -103,0 -33 / 2*- 207,0 67 | 8 | - | 2 of 5 | 200 | 5 2 | next | -
+do 80 press previous
+is 1 of 5 next | 1* -103,0 -33 / 2- 207,0 67 | 8 | - | 1 of 5 | 200 | 5 1 | previous | page 1 previous-press mouse
+do 80 frames 4
+is 1 of 5 next | 1* -111,0 -36 / 2- 199,0 64 | 9 | - | 1 of 5 | 200 | 5 1 | previous | -
 do 144 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
-do 784 press next
-is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
-do 784 frames 4
-is 3 of 5 previous+next | 2 -103,0 -33 / 3*- 207,0 67 | 33 | - | 3 of 5 | 200 | 5 3 | next | -
-do 848 press next
-is 4 of 5 previous+next | 2 -103,0 -33 / 3- 207,0 67 | 33 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
-do 848 frames 4
-is 4 of 5 previous+next | 3 -20,0 -6 / 4*- 290,0 94 | 52 | - | 4 of 5 | 200 | 5 4 | next | -
-do 912 press previous
-is 3 of 5 previous+next | 3* -20,0 -6 / 4- 290,0 94 | 52 | - | 3 of 5 | 200 | 5 3 | previous | page 3 previous-press
-do 912 frames 40
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | previous | rest 3
-do 1552 press previous
-is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | previous | page 2 previous-press
-do 1552 press previous
-is 1 of 5 next | 3 0,0 0 | 50 | - | 1 of 5 | 200 | 5 1 | previous | page 1 previous-press
-do 1552 press previous
-is 1 of 5 next | 3 0,0 0 | 50 | - | 1 of 5 | 200 | 5 1 | previous | -
-do 1552 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | previous | rest 1
+do 784 press previous
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | previous | -
 case dragged
 set within 3
 do 16 move 400,200
@@ -40,44 +24,38 @@ do 16 move 360,205
 is 1 of 5 next | 1* -36,0 -12 / 2- 274,0 88 | 3 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
 do 16 frames 2
 is 1 of 5 next | 1* -36,0 -12 / 2- 274,0 88 | 3 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 move 340,205
-is 1 of 5 next | 1* -56,0 -18 / 2- 254,0 82 | 5 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 frames 2
-is 1 of 5 next | 1* -56,0 -18 / 2- 254,0 82 | 5 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 80 up
-is 2 of 5 previous+next | 1 -56,0 -18 / 2*- 254,0 82 | 5 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
-do 80 frames 4
-is 2 of 5 previous+next | 1- -176,0 -57 / 2* 134,0 43 | 14 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 144 frames 40
+do 48 up
+is 1 of 5 next | 1* -36,0 -12 / 2- 274,0 88 | 3 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 48 frames 4
+is 1 of 5 next | 1* -24,0 -8 / 2- 286,0 92 | 2 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 112 frames 40
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | rest 1
+do 752 move 400,200
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 752 down
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 752 move 200,200
+is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 752 frames 2
+is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
+do 784 up
+is 2 of 5 previous+next | 1- -196,0 -63 / 2* 114,0 37 | 16 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe mouse
+do 784 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
-do 784 move 400,200
+do 1424 move 400,200
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 784 down
+do 1424 down
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 784 move 200,200
-is 2 of 5 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 41 | dragging | 2 of 5 | 200 | 5 2 | viewport | -
-do 784 frames 2
-is 2 of 5 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 41 | dragging | 2 of 5 | 200 | 5 2 | viewport | -
-do 816 up
-is 3 of 5 previous+next | 2- -196,0 -63 / 3* 114,0 37 | 41 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
-do 816 frames 40
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
-do 1456 move 200,200
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
-do 1456 down
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
-do 1456 move 400,200
-is 3 of 5 previous+next | 2 -114,0 -37 / 3*- 196,0 63 | 34 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
-do 1456 frames 2
-is 3 of 5 previous+next | 2 -114,0 -37 / 3*- 196,0 63 | 34 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
-do 1488 move 430,200
-is 3 of 5 previous+next | 2 -84,0 -27 / 3*- 226,0 73 | 32 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
-do 1488 frames 2
-is 3 of 5 previous+next | 2 -84,0 -27 / 3*- 226,0 73 | 32 | dragging | 3 of 5 | 200 | 5 3 | viewport | -
-do 1520 up
-is 2 of 5 previous+next | 2* -84,0 -27 / 3- 226,0 73 | 32 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
-do 1520 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 1424 move 395,220
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1424 move 300,230
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1424 frames 2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1456 up
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1456 frames 10
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
 case dragged past the start
 set slides 2
 set within 3
@@ -99,48 +77,6 @@ do 80 frames 4
 is 1 of 2 next | 1* 76,0 0 | 0 | - | 1 of 2 | 200 | 2 1 | viewport | -
 do 144 frames 40
 is 1 of 2 next | 1* 0,0 0 | 0 | - | 1 of 2 | 200 | 2 1 | viewport | rest 1
-case dragged up and down
-set within 3
-do 16 move 400,200
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
-do 16 down
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 move 395,220
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 move 300,230
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 frames 2
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 up
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 frames 10
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-case thrown
-set within 3
-do 16 move 400,200
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
-do 16 down
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 flick 370,200
-is 2 of 5 previous+next | 1 -26,0 -8 / 2*- 284,0 92 | 2 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
-do 48 frames 4
-is 2 of 5 previous+next | 1 -137,0 -44 / 2*- 173,0 56 | 11 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 112 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
-do 752 move 400,200
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 752 down
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
-do 752 flick 200,200
-is 3 of 5 previous+next | 2- -196,0 -63 / 3* 114,0 37 | 41 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
-do 784 frames 40
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
-do 1424 down
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
-do 1424 flick 230,200
-is 2 of 5 previous+next | 2*- -284,0 -92 / 3 26,0 8 | 48 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
-do 1456 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
 case thrown past pages
 set skipSnaps true
 set within 3
@@ -149,7 +85,7 @@ is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
 do 16 down
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 16 flick 200,200
-is 3 of 5 previous+next | 1- -196,0 -63 / 2 114,0 37 | 16 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
+is 3 of 5 previous+next | 1- -196,0 -63 / 2 114,0 37 | 16 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe mouse
 do 48 frames 4
 is 3 of 5 previous+next | 2 -109,0 -35 / 3*- 201,0 65 | 34 | - | 3 of 5 | 200 | 5 3 | viewport | -
 do 112 frames 40
@@ -167,24 +103,40 @@ do 48 frames 4
 is 1 of 5 next | 1* -38,0 -12 / 2- 272,0 88 | 3 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 112 frames 40
 is 1 of 5 next | 1* -92,0 -30 / 2- 218,0 70 | 7 | - | 1 of 5 | 200 | 5 1 | viewport | rest 1
-do 752 move 400,200
-is 1 of 5 next | 1* -92,0 -30 / 2- 218,0 70 | 7 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 752 down
 is 1 of 5 next | 1* -92,0 -30 / 2- 218,0 70 | 7 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 752 flick 350,200
-is 3 of 5 previous+next | 1 -138,0 -45 / 2- 172,0 55 | 11 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 swipe
-do 784 frames 4
-is 3 of 5 previous+next | 2 -16,0 -5 / 3*- 294,0 95 | 26 | - | 3 of 5 | 200 | 5 3 | viewport | -
-do 848 frames 40
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
-do 1488 press next
-is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+do 752 up
+is 2 of 5 previous+next | 1 -92,0 -30 / 2*- 218,0 70 | 7 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 item-press mouse
+do 752 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 1392 move 400,200
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1392 down
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
+do 1392 flick 350,200
+is 4 of 5 previous+next | 2 -46,0 -15 / 3- 264,0 85 | 29 | - | 4 of 5 | 200 | 5 4 | viewport | page 4 swipe mouse
+do 1424 frames 4
+is 4 of 5 previous+next | 2- -267,0 -86 / 3 43,0 14 | 47 | - | 4 of 5 | 200 | 5 4 | viewport | -
 do 1488 frames 40
-is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | next | rest 4
+is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | viewport | rest 4
+do 2128 move 200,200
+is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | viewport | -
+do 2128 down
+is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | viewport | -
+do 2128 flick 400,200
+is 1 of 5 next | 3 -114,0 -37 / 4- 196,0 63 | 59 | - | 1 of 5 | 200 | 5 1 | viewport | page 1 swipe mouse
+do 2160 frames 4
+is 1 of 5 next | 2 -92,0 -30 / 3- 218,0 70 | 32 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 2224 frames 40
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | rest 1
+do 2864 press next
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
+do 2864 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
 case caught
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
 do 16 frames 5
 is 2 of 5 previous+next | 1 -135,0 -44 / 2*- 175,0 56 | 11 | - | 2 of 5 | 200 | 5 2 | next | -
 do 96 move 300,200
@@ -200,7 +152,7 @@ is 2 of 5 previous+next | 1- -156,0 -50 / 2*- 154,0 50 | 13 | - | 2 of 5 | 200 |
 do 176 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
 do 816 press next
-is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press mouse
 do 816 frames 5
 is 3 of 5 previous+next | 2 -135,0 -44 / 3*- 175,0 56 | 36 | - | 3 of 5 | 200 | 5 3 | next | -
 do 896 move 300,200
@@ -219,108 +171,140 @@ case loop
 set loop true
 set within 3
 do 16 press previous
-is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press
+is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press mouse
 do 16 frames 5
 is 5 of 5 previous+next | 1 135,0 44 / 5*- -175,0 -56 | 91 | - | 5 of 5 | 200 | 5 5 | previous | -
 do 96 frames 40
 is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | rest 5
-do 736 press next
-is 1 of 5 previous+next | 5 0,0 0 | 80 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press
-do 736 frames 5
-is 1 of 5 previous+next | 1*- 175,0 56 / 5 -135,0 -44 | 89 | - | 1 of 5 | 200 | 5 1 | next | -
-do 816 frames 40
-is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
-do 1456 press next
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
-do 1456 frames 3
-is 2 of 5 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 4 | - | 2 of 5 | 200 | 5 2 | next | -
-do 1504 press next
-is 3 of 5 previous+next | 1 -69,0 -22 / 2- 241,0 78 | 4 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
-do 1504 frames 3
-is 3 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 3 of 5 | 200 | 5 3 | next | -
-do 1552 press next
-is 4 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
-do 1552 press next
-is 5 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 5 of 5 | 200 | 5 5 | next | page 5 next-press
-do 1552 press next
-is 1 of 5 previous+next | 1*- -243,0 -78 / 2 67,0 22 | 16 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press
-do 1552 press next
-is 2 of 5 previous+next | 1- -243,0 -78 / 2* 67,0 22 | 16 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
-do 1552 frames 3
-is 2 of 5 previous+next | 2* -38,0 -12 / 3- 272,0 88 | 22 | - | 2 of 5 | 200 | 5 2 | next | -
-do 1600 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | next | rest 2
-do 2240 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | next | -
-case loop dragged
+do 736 press dot2
+is 2 of 5 previous+next | 5 0,0 0 | 80 | - | 2 of 5 | 200 | 5 2 | dot2 | page 2 item-press mouse
+do 736 frames 4
+is 2 of 5 previous+next | 1 105,0 34 / 5- -205,0 -66 | 93 | - | 2 of 5 | 200 | 5 2 | dot2 | -
+do 800 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | dot2 | rest 2
+do 1440 press dot5
+is 5 of 5 previous+next | 2 0,0 0 | 20 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 item-press mouse
+do 1440 frames 4
+is 5 of 5 previous+next | 1 -105,0 -34 / 2- 205,0 66 | 7 | - | 5 of 5 | 200 | 5 5 | dot5 | -
+do 1504 frames 40
+is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | dot5 | rest 5
+case loop, in a hurry
 set loop true
 set within 3
-do 16 move 200,200
-is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
-do 16 down
-is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 move 300,200
-is 1 of 5 previous+next | 1* 96,0 31 / 5- -214,0 -69 | 94 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 16 frames 2
-is 1 of 5 previous+next | 1* 96,0 31 / 5- -214,0 -69 | 94 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 move 440,200
-is 1 of 5 previous+next | 1*- 236,0 76 / 5 -74,0 -24 | 85 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 48 frames 2
-is 1 of 5 previous+next | 1*- 236,0 76 / 5 -74,0 -24 | 85 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
-do 80 up
-is 5 of 5 previous+next | 1- 236,0 76 / 5* -74,0 -24 | 85 | - | 5 of 5 | 200 | 5 5 | viewport | page 5 swipe
-do 80 frames 4
-is 5 of 5 previous+next | 4- -267,0 -86 / 5* 43,0 14 | 77 | - | 5 of 5 | 200 | 5 5 | viewport | -
-do 144 frames 40
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | rest 5
-do 784 move 430,200
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | -
-do 784 down
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | -
-do 784 move 330,200
-is 5 of 5 previous+next | 1- 214,0 69 / 5* -96,0 -31 | 86 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 784 frames 2
-is 5 of 5 previous+next | 1- 214,0 69 / 5* -96,0 -31 | 86 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 816 move 230,200
-is 5 of 5 previous+next | 1 114,0 37 / 5*- -196,0 -63 | 93 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 816 frames 2
-is 5 of 5 previous+next | 1 114,0 37 / 5*- -196,0 -63 | 93 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 848 move 130,200
-is 5 of 5 previous+next | 1 14,0 5 | 99 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 848 frames 2
-is 5 of 5 previous+next | 1 14,0 5 | 99 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 880 move 30,200
-is 5 of 5 previous+next | 1 -86,0 -28 / 2- 224,0 72 | 6 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 880 frames 2
-is 5 of 5 previous+next | 1 -86,0 -28 / 2- 224,0 72 | 6 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 912 move -70,200
-is 5 of 5 previous+next | 1- -186,0 -60 / 2 124,0 40 | 12 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 912 frames 2
-is 5 of 5 previous+next | 1- -186,0 -60 / 2 124,0 40 | 12 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 944 move -170,200
-is 5 of 5 previous+next | 1- -286,0 -92 / 2 24,0 8 | 18 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 944 frames 2
-is 5 of 5 previous+next | 1- -286,0 -92 / 2 24,0 8 | 18 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 976 up
-is 2 of 5 previous+next | 1- -286,0 -92 / 2* 24,0 8 | 18 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 swipe
-do 976 frames 40
-is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 16 press next
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
+do 16 frames 3
+is 2 of 5 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 4 | - | 2 of 5 | 200 | 5 2 | next | -
+do 64 press next
+is 3 of 5 previous+next | 1 -69,0 -22 / 2- 241,0 78 | 4 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press mouse
+do 64 frames 3
+is 3 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 3 of 5 | 200 | 5 3 | next | -
+do 112 press next
+is 4 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press mouse
+do 112 press next
+is 5 of 5 previous+next | 1- -243,0 -78 / 2 67,0 22 | 16 | - | 5 of 5 | 200 | 5 5 | next | page 5 next-press mouse
+do 112 press next
+is 1 of 5 previous+next | 1*- -243,0 -78 / 2 67,0 22 | 16 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press mouse
+do 112 frames 3
+is 1 of 5 previous+next | 2- -294,0 -95 / 3 16,0 5 | 39 | - | 1 of 5 | 200 | 5 1 | next | -
+do 160 frames 40
+is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
+do 800 press previous
+is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press mouse
+do 800 frames 3
+is 5 of 5 previous+next | 1 69,0 22 / 5*- -241,0 -78 | 96 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 848 press previous
+is 4 of 5 previous+next | 1 69,0 22 / 5- -241,0 -78 | 96 | - | 4 of 5 | 200 | 5 4 | previous | page 4 previous-press mouse
+do 848 press previous
+is 3 of 5 previous+next | 1 69,0 22 / 5- -241,0 -78 | 96 | - | 3 of 5 | 200 | 5 3 | previous | page 3 previous-press mouse
+do 848 press previous
+is 2 of 5 previous+next | 1 69,0 22 / 5- -241,0 -78 | 96 | - | 2 of 5 | 200 | 5 2 | previous | page 2 previous-press mouse
+do 848 frames 4
+is 2 of 5 previous+next | 4 -93,0 -30 / 5- 217,0 70 | 66 | - | 2 of 5 | 200 | 5 2 | previous | -
+do 912 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | previous | rest 2
+case loop of three
+set loop true
+set slides 3
+set within 3
+do 16 press next
+is 2 of 3 previous+next | 1 0,0 0 | 0 | - | 2 of 3 | 200 | 3 2 | next | page 2 next-press mouse
+do 16 frames 3
+is 2 of 3 previous+next | 1 -69,0 -22 / 2*- 241,0 78 | 7 | - | 2 of 3 | 200 | 3 2 | next | -
+do 64 press next
+is 3 of 3 previous+next | 1 -69,0 -22 / 2- 241,0 78 | 7 | - | 3 of 3 | 200 | 3 3 | next | page 3 next-press mouse
+do 64 frames 3
+is 3 of 3 previous+next | 1- -243,0 -78 / 2 67,0 22 | 26 | - | 3 of 3 | 200 | 3 3 | next | -
+do 112 press next
+is 1 of 3 previous+next | 1*- -243,0 -78 / 2 67,0 22 | 26 | - | 1 of 3 | 200 | 3 1 | next | page 1 next-press mouse
+do 112 frames 3
+is 1 of 3 previous+next | 2 -122,0 -39 / 3- 188,0 61 | 46 | - | 1 of 3 | 200 | 3 1 | next | -
+do 160 press next
+is 2 of 3 previous+next | 2* -122,0 -39 / 3- 188,0 61 | 46 | - | 2 of 3 | 200 | 3 2 | next | page 2 next-press mouse
+do 160 frames 40
+is 2 of 3 previous+next | 2* 0,0 0 | 33 | - | 2 of 3 | 200 | 3 2 | next | rest 2
+do 800 frames 40
+is 2 of 3 previous+next | 2* 0,0 0 | 33 | - | 2 of 3 | 200 | 3 2 | next | -
+do 1440 move 430,200
+is 2 of 3 previous+next | 2* 0,0 0 | 33 | - | 2 of 3 | 200 | 3 2 | next | -
+do 1440 down
+is 2 of 3 previous+next | 2* 0,0 0 | 33 | - | 2 of 3 | 200 | 3 2 | viewport | -
+do 1440 move 330,200
+is 2 of 3 previous+next | 2* -96,0 -31 / 3- 214,0 69 | 44 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1440 frames 2
+is 2 of 3 previous+next | 2* -96,0 -31 / 3- 214,0 69 | 44 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1472 move 230,200
+is 2 of 3 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 54 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1472 frames 2
+is 2 of 3 previous+next | 2*- -196,0 -63 / 3 114,0 37 | 54 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1504 move 130,200
+is 2 of 3 previous+next | 3 14,0 5 | 65 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1504 frames 2
+is 2 of 3 previous+next | 3 14,0 5 | 65 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1536 move 30,200
+is 2 of 3 previous+next | 1- 224,0 72 / 3 -86,0 -28 | 76 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1536 frames 2
+is 2 of 3 previous+next | 1- 224,0 72 / 3 -86,0 -28 | 76 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1568 move -70,200
+is 2 of 3 previous+next | 1 124,0 40 / 3- -186,0 -60 | 87 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1568 frames 2
+is 2 of 3 previous+next | 1 124,0 40 / 3- -186,0 -60 | 87 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1600 move -170,200
+is 2 of 3 previous+next | 1 24,0 8 / 3- -286,0 -92 | 97 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1600 frames 2
+is 2 of 3 previous+next | 1 24,0 8 / 3- -286,0 -92 | 97 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 1632 up
+is 1 of 3 previous+next | 1* 24,0 8 / 3- -286,0 -92 | 97 | - | 1 of 3 | 200 | 3 1 | viewport | page 1 swipe mouse
+do 1632 frames 40
+is 1 of 3 previous+next | 1* 0,0 0 | 0 | - | 1 of 3 | 200 | 3 1 | viewport | rest 1
+do 2272 press next
+is 2 of 3 previous+next | 1 0,0 0 | 0 | - | 2 of 3 | 200 | 3 2 | next | page 2 next-press mouse
+do 2272 frames 5
+is 2 of 3 previous+next | 1 -135,0 -44 / 2*- 175,0 56 | 15 | - | 2 of 3 | 200 | 3 2 | next | -
+do 2352 move 300,200
+is 2 of 3 previous+next | 1 -135,0 -44 / 2*- 175,0 56 | 15 | - | 2 of 3 | 200 | 3 2 | next | -
+do 2352 down
+is 2 of 3 previous+next | 1 -135,0 -44 / 2*- 175,0 56 | 15 | dragging | 2 of 3 | 200 | 3 2 | viewport | -
+do 2352 up
+is 2 of 3 previous+next | 1 -135,0 -44 / 2*- 175,0 56 | 15 | - | 2 of 3 | 200 | 3 2 | viewport | -
+do 2352 frames 40
+is 2 of 3 previous+next | 2* 0,0 0 | 33 | - | 2 of 3 | 200 | 3 2 | viewport | rest 2
 case loop of two
 set loop true
 set slides 2
 set within 3
 do 16 press next
-is 2 of 2 previous+next | 1 0,0 0 | 0 | - | 2 of 2 | 200 | 2 2 | next | page 2 next-press
+is 2 of 2 previous+next | 1 0,0 0 | 0 | - | 2 of 2 | 200 | 2 2 | next | page 2 next-press mouse
 do 16 frames 40
 is 2 of 2 previous+next | 2* 0,0 0 | 100 | - | 2 of 2 | 200 | 2 2 | next | rest 2
 do 656 press next
-is 1 of 2 previous+next | 2 0,0 0 | 100 | - | 1 of 2 | 200 | 2 1 | next | page 1 next-press
+is 1 of 2 previous+next | 2 0,0 0 | 100 | - | 1 of 2 | 200 | 2 1 | next | page 1 next-press mouse
 do 656 frames 4
 is 1 of 2 previous+next | 1*- -207,0 -67 / 2 103,0 33 | 67 | - | 1 of 2 | 200 | 2 1 | next | -
 do 720 frames 40
 is 1 of 2 previous+next | 1* 0,0 0 | 0 | - | 1 of 2 | 200 | 2 1 | next | rest 1
 do 1360 press previous
-is 2 of 2 previous+next | 1 0,0 0 | 0 | - | 2 of 2 | 200 | 2 2 | previous | page 2 previous-press
+is 2 of 2 previous+next | 1 0,0 0 | 0 | - | 2 of 2 | 200 | 2 2 | previous | page 2 previous-press mouse
 do 1360 frames 4
 is 2 of 2 previous+next | 1 -103,0 -33 / 2*- 207,0 67 | 33 | - | 2 of 2 | 200 | 2 2 | previous | -
 do 1424 frames 40
@@ -331,48 +315,78 @@ set view 3
 set slides 6
 set within 3
 do 16 press previous
-is 6 of 6 previous+next | 1 0,0 0 / 2 104,0 100 / 3 207,0 100 | 0 | - | 6 of 6 | 200 | 6 6 | previous | page 6 previous-press
+is 6 of 6 previous+next | 1 0,0 0 / 2 104,0 100 / 3 207,0 100 | 0 | - | 6 of 6 | 200 | 6 6 | previous | page 6 previous-press mouse
 do 16 frames 4
 is 6 of 6 previous+next | 1 34,0 33 / 2 138,0 100 / 3 241,0 100 / 6*- -69,0 -67 | 94 | - | 6 of 6 | 200 | 6 6 | previous | -
 do 80 frames 40
 is 6 of 6 previous+next | 1 103,0 100 / 2 206,0 100 / 6* 0,0 0 | 83 | - | 6 of 6 | 200 | 6 6 | previous | rest 6
 do 720 press next
-is 1 of 6 previous+next | 1* 103,0 100 / 2 206,0 100 / 6 0,0 0 | 83 | - | 1 of 6 | 200 | 6 1 | next | page 1 next-press
+is 1 of 6 previous+next | 1* 103,0 100 / 2 206,0 100 / 6 0,0 0 | 83 | - | 1 of 6 | 200 | 6 1 | next | page 1 next-press mouse
 do 720 press next
-is 2 of 6 previous+next | 1 103,0 99 / 2* 206,0 100 / 6 -1,0 -1 | 83 | - | 2 of 6 | 200 | 6 2 | next | page 2 next-press
+is 2 of 6 previous+next | 1 103,0 99 / 2* 206,0 100 / 6 -1,0 -1 | 83 | - | 2 of 6 | 200 | 6 2 | next | page 2 next-press mouse
 do 720 frames 4
 is 2 of 6 previous+next | 1 35,0 34 / 2* 138,0 100 / 3 241,0 100 / 6- -69,0 -66 | 94 | - | 2 of 6 | 200 | 6 2 | next | -
 do 784 frames 40
 is 2 of 6 previous+next | 2* 0,0 0 / 3 104,0 100 / 4 207,0 100 | 17 | - | 2 of 6 | 200 | 6 2 | next | rest 2
+do 1424 room 100
+is 2 of 6 previous+next | 2* 0,0 -1 / 3 36,0 99 / 4 73,0 100 | 17 | - | 2 of 6 | 200 | 6 2 | next | -
+do 1424 frames 2
+is 2 of 6 previous+next | 2* 0,0 -1 / 3 36,0 99 / 4 73,0 100 | 17 | - | 2 of 6 | 200 | 6 2 | next | -
+do 1456 press next
+is 3 of 6 previous+next | 2 0,0 -1 / 3* 36,0 99 / 4 73,0 100 | 17 | - | 3 of 6 | 200 | 6 3 | next | page 3 next-press mouse
+do 1456 frames 4
+is 3 of 6 previous+next | 2 -12,0 -34 / 3* 24,0 66 / 4 61,0 100 | 22 | - | 3 of 6 | 200 | 6 3 | next | -
+do 1520 frames 40
+is 3 of 6 previous+next | 3* 0,0 1 / 4 37,0 100 / 5 74,0 100 | 33 | - | 3 of 6 | 200 | 6 3 | next | rest 3
 case loop, centered
 set loop true
 set view 1.5
 set align center
+set slides 8
 set within 3
 do 16 press 160,200
-is 5 of 5 previous+next | 1 51,0 0 / 2- 258,0 100 / 5*- -155,0 -100 | 0 | - | 5 of 5 | 200 | 5 5 | viewport | page 5 item-press
+is 8 of 8 previous+next | 1 52,0 0 / 2- 259,0 100 / 8*- -155,0 -100 | 0 | - | 8 of 8 | 200 | 8 8 | viewport | page 8 item-press mouse
 do 16 frames 4
-is 5 of 5 previous+next | 1 120,0 33 / 5* -86,0 -67 | 93 | - | 5 of 5 | 200 | 5 5 | viewport | -
+is 8 of 8 previous+next | 1 120,0 33 / 8* -87,0 -67 | 96 | - | 8 of 8 | 200 | 8 8 | viewport | -
 do 80 frames 40
-is 5 of 5 previous+next | 1- 258,0 100 / 4- -155,0 -100 / 5* 51,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | rest 5
+is 8 of 8 previous+next | 1- 259,0 100 / 7- -155,0 -100 / 8* 52,0 0 | 88 | - | 8 of 8 | 200 | 8 8 | viewport | rest 8
 do 720 press 440,200
-is 1 of 5 previous+next | 1*- 258,0 100 / 4- -155,0 -100 / 5 51,0 0 | 80 | - | 1 of 5 | 200 | 5 1 | viewport | page 1 item-press
+is 1 of 8 previous+next | 1*- 259,0 100 / 7- -155,0 -100 / 8 52,0 0 | 88 | - | 1 of 8 | 200 | 8 1 | viewport | page 1 item-press mouse
 do 720 frames 4
-is 1 of 5 previous+next | 1* 190,0 67 / 5 -17,0 -33 | 87 | - | 1 of 5 | 200 | 5 1 | viewport | -
+is 1 of 8 previous+next | 1* 190,0 67 / 8 -17,0 -33 | 92 | - | 1 of 8 | 200 | 8 1 | viewport | -
 do 784 frames 40
-is 1 of 5 previous+next | 1* 51,0 0 / 2- 258,0 100 / 5- -155,0 -100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | rest 1
+is 1 of 8 previous+next | 1* 52,0 0 / 2- 258,0 100 / 8- -155,0 -100 | 0 | - | 1 of 8 | 200 | 8 1 | viewport | rest 1
+case loop with the wheel
+set loop true
+set within 3
+do 16 move 300,200
+is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
+do 16 roll -250,0
+is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | - | page 5 scroll mouse; rest 5
+do 1616 roll -250,0
+is 4 of 5 previous+next | 4* 0,0 0 | 60 | - | 4 of 5 | 200 | 5 4 | - | page 4 scroll mouse; rest 4
+do 3216 roll 250,0
+is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | - | page 5 scroll mouse; rest 5
+do 4816 roll 250,0
+is 1 of 5 previous+next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | page 1 scroll mouse; rest 1
+do 6416 roll 250,0
+is 2 of 5 previous+next | 2* 0,0 0 | 20 | - | 2 of 5 | 200 | 5 2 | - | page 2 scroll mouse; rest 2
+do 8016 roll 250,0
+is 3 of 5 previous+next | 3* 0,0 0 | 40 | - | 3 of 5 | 200 | 5 3 | - | page 3 scroll mouse; rest 3
+do 9616 roll 250,0
+is 4 of 5 previous+next | 4* 0,0 0 | 60 | - | 4 of 5 | 200 | 5 4 | - | page 4 scroll mouse; rest 4
 case centered
 set view 2.5
 set align center
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 / 2* 124,0 100 / 3- 248,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+is 2 of 5 previous+next | 1 0,0 0 / 2* 124,0 100 / 3- 248,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
 do 16 frames 4
 is 2 of 5 previous+next | 1 -10,0 -32 / 2* 114,0 68 / 3 238,0 100 | 3 | - | 2 of 5 | 200 | 5 2 | next | -
 do 80 frames 40
 is 2 of 5 previous+next | 1 -31,0 -100 / 2* 93,0 0 / 3 217,0 100 | 10 | - | 2 of 5 | 200 | 5 2 | next | rest 2
 do 720 press next
-is 3 of 5 previous+next | 1 -31,0 -100 / 2 93,0 0 / 3* 217,0 100 | 10 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press
+is 3 of 5 previous+next | 1 -31,0 -100 / 2 93,0 0 / 3* 217,0 100 | 10 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press mouse
 do 720 frames 40
 is 3 of 5 previous+next | 2 -31,0 -100 / 3* 93,0 0 / 4 217,0 100 | 50 | - | 3 of 5 | 200 | 5 3 | next | rest 3
 do 1360 press 440,200
@@ -380,7 +394,7 @@ is 3 of 5 previous+next | 2 -31,0 -100 / 3* 93,0 0 / 4 217,0 100 | 50 | - | 3 of
 do 1360 frames 40
 is 3 of 5 previous+next | 2 -31,0 -100 / 3* 93,0 0 / 4 217,0 100 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | -
 do 2000 press next
-is 4 of 5 previous+next | 2 -31,0 -100 / 3 93,0 0 / 4* 217,0 100 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+is 4 of 5 previous+next | 2 -31,0 -100 / 3 93,0 0 / 4* 217,0 100 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press mouse
 do 2000 frames 40
 is 4 of 5 previous+next | 3 -31,0 -100 / 4* 93,0 0 / 5 217,0 100 | 90 | - | 4 of 5 | 200 | 5 4 | next | rest 4
 case at the end
@@ -388,32 +402,15 @@ set view 1.5
 set align end
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 / 2*- 207,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+is 2 of 5 previous+next | 1 0,0 0 / 2*- 207,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
 do 16 frames 4
 is 2 of 5 previous+next | 1 -34,0 -33 / 2* 173,0 67 | 5 | - | 2 of 5 | 200 | 5 2 | next | -
 do 80 frames 40
 is 2 of 5 previous+next | 1- -103,0 -100 / 2* 104,0 0 | 14 | - | 2 of 5 | 200 | 5 2 | next | rest 2
 do 720 press previous
-is 1 of 5 next | 1*- -103,0 -100 / 2 104,0 0 | 14 | - | 1 of 5 | 200 | 5 1 | previous | page 1 previous-press
+is 1 of 5 next | 1*- -103,0 -100 / 2 104,0 0 | 14 | - | 1 of 5 | 200 | 5 1 | previous | page 1 previous-press mouse
 do 720 frames 40
 is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | previous | rest 1
-case three in view
-set view 3
-set within 3
-do 16 press next
-is 2 of 3 previous+next | 1 0,0 0 / 2* 103,0 100 / 3 207,0 100 | 0 | - | 2 of 5 | 200 | 3 2 | next | page 2 next-press
-do 16 frames 4
-is 2 of 3 previous+next | 1 -34,0 -33 / 2* 69,0 67 / 3 173,0 100 / 4- 276,0 100 | 16 | - | 2 of 5 | 200 | 3 2 | next | -
-do 80 frames 40
-is 2 of 3 previous+next | 2* 0,0 0 / 3 104,0 100 / 4 207,0 100 | 50 | - | 2 of 5 | 200 | 3 2 | next | rest 2
-do 720 press next
-is 3 of 3 previous | 2 0,0 0 / 3* 104,0 100 / 4* 207,0 100 | 50 | - | 3 of 5 | 200 | 3 3 | next | page 3 next-press
-do 720 frames 40
-is 3 of 3 previous | 3* 0,0 0 / 4* 103,0 0 / 5* 206,0 0 | 100 | - | 3 of 5 | 200 | 3 3 | next | rest 3
-do 1360 press dot1
-is 1 of 3 next | 3 0,0 0 / 4 103,0 0 / 5 206,0 0 | 100 | - | 1 of 5 | 200 | 3 1 | dot1 | page 1 item-press
-do 1360 frames 40
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | dot1 | rest 1
 case three to a page
 set view 3
 set slidesPerPage 3
@@ -421,23 +418,23 @@ set slides 7
 set align center
 set within 3
 do 16 press next
-is 2 of 3 previous+next | 1 0,0 0 / 2 103,0 0 / 3 207,0 0 | 0 | - | 4 of 7 | 200 | 3 2 | next | page 2 next-press
+is 2 of 3 previous+next | 1 0,0 0 / 2 103,0 0 / 3 207,0 0 | 0 | - | 4 of 7 | 200 | 3 2 | next | page 2 next-press mouse
 do 16 frames 40
 is 2 of 3 previous+next | 4* 0,0 0 / 5* 103,0 0 / 6* 207,0 0 | 75 | - | 4 of 7 | 200 | 3 2 | next | rest 2
 do 656 press next
-is 3 of 3 previous | 4 0,0 0 / 5 103,0 0 / 6 207,0 0 | 75 | - | 7 of 7 | 200 | 3 3 | next | page 3 next-press
+is 3 of 3 previous | 4 0,0 0 / 5 103,0 0 / 6 207,0 0 | 75 | - | 7 of 7 | 200 | 3 3 | next | page 3 next-press mouse
 do 656 frames 40
 is 3 of 3 previous | 5 0,0 -100 / 6 104,0 -100 / 7* 207,0 0 | 100 | - | 7 of 7 | 200 | 3 3 | next | rest 3
 case as many as fit
 set slidesPerPage auto
-set widths 100,80,120,200,90,60
+set widths 100,80,120,200,90,160,120
 set within 3
 do 16 press next
-is 2 of 3 previous+next | 1 0,0 0 / 2 110,0 0 / 3* 200,0 100 | 0 | - | 3 of 5 | 200 | 3 2 | next | page 2 next-press
+is 2 of 3 previous+next | 1 0,0 0 / 2 110,0 0 / 3* 200,0 100 | 0 | - | 3 of 5 | 200 | 3 2 | next | page 2 next-press mouse
 do 16 frames 40
 is 2 of 3 previous+next | 3* 0,0 0 / 4 130,0 100 | 61 | - | 3 of 5 | 200 | 3 2 | next | rest 2
 do 656 press next
-is 3 of 3 previous | 3 0,0 0 / 4* 130,0 100 | 61 | - | 4 of 5 | 200 | 3 3 | next | page 3 next-press
+is 3 of 3 previous | 3 0,0 0 / 4* 130,0 100 | 61 | - | 4 of 5 | 200 | 3 3 | next | page 3 next-press mouse
 do 656 frames 40
 is 3 of 3 previous | 4* 0,0 0 / 5* 210,0 0 | 100 | - | 4 of 5 | 200 | 3 3 | next | rest 3
 do 1296 press next
@@ -449,7 +446,7 @@ set vertical true
 set view 2
 set within 3
 do 16 press next
-is 2 of 4 previous+next | 1 0,0 0 / 2* 0,105 100 | 0 | - | 2 of 5 | 95 | 4 2 | next | page 2 next-press
+is 2 of 4 previous+next | 1 0,0 0 / 2* 0,105 100 | 0 | - | 2 of 5 | 95 | 4 2 | next | page 2 next-press mouse
 do 16 frames 4
 is 2 of 4 previous+next | 1 0,-35 -33 / 2* 0,70 67 / 3- 0,175 100 | 11 | - | 2 of 5 | 95 | 4 2 | next | -
 do 80 frames 40
@@ -459,11 +456,11 @@ is 2 of 4 previous+next | 2* 0,0 0 / 3 0,105 100 | 33 | - | 2 of 5 | 95 | 4 2 | 
 do 720 press 300,150
 is 2 of 4 previous+next | 2* 0,0 0 / 3 0,105 100 | 33 | - | 2 of 5 | 95 | 4 2 | viewport | -
 do 720 key ArrowDown
-is 3 of 4 previous+next | 2 0,0 0 / 3* 0,105 100 | 33 | - | 3 of 5 | 95 | 4 3 | viewport | page 3 list-navigation
+is 3 of 4 previous+next | 2 0,0 0 / 3* 0,105 100 | 33 | - | 3 of 5 | 95 | 4 3 | viewport | page 3 list-navigation keyboard
 do 720 frames 40
 is 3 of 4 previous+next | 3* 0,0 0 / 4 0,105 100 | 67 | - | 3 of 5 | 95 | 4 3 | viewport | rest 3
 do 1360 key ArrowUp
-is 2 of 4 previous+next | 3 0,0 0 / 4 0,105 100 | 67 | - | 2 of 5 | 95 | 4 2 | viewport | page 2 list-navigation
+is 2 of 4 previous+next | 3 0,0 0 / 4 0,105 100 | 67 | - | 2 of 5 | 95 | 4 2 | viewport | page 2 list-navigation keyboard
 do 1360 key ArrowRight
 is 2 of 4 previous+next | 3 0,0 0 / 4 0,105 100 | 67 | - | 2 of 5 | 95 | 4 2 | viewport | -
 do 1360 frames 40
@@ -477,11 +474,11 @@ is 2 of 4 previous+next | 2*- 0,-76 -72 / 3 0,29 28 / 4 0,134 100 | 57 | draggin
 do 2000 frames 2
 is 2 of 4 previous+next | 2*- 0,-76 -72 / 3 0,29 28 / 4 0,134 100 | 57 | dragging | 2 of 5 | 95 | 4 2 | viewport | -
 do 2032 up
-is 3 of 4 previous+next | 2- 0,-76 -72 / 3* 0,29 28 / 4 0,134 100 | 57 | - | 3 of 5 | 95 | 4 3 | viewport | page 3 swipe
+is 3 of 4 previous+next | 2- 0,-76 -72 / 3* 0,29 28 / 4 0,134 100 | 57 | - | 3 of 5 | 95 | 4 3 | viewport | page 3 swipe mouse
 do 2032 frames 40
 is 3 of 4 previous+next | 3* 0,0 0 / 4 0,105 100 | 67 | - | 3 of 5 | 95 | 4 3 | viewport | rest 3
 do 2672 roll 0,80
-is 4 of 4 previous | 4* 0,0 0 / 5* 0,105 0 | 100 | - | 4 of 5 | 95 | 4 4 | viewport | page 4 scroll; rest 4
+is 4 of 4 previous | 4* 0,0 0 / 5* 0,105 0 | 100 | - | 4 of 5 | 95 | 4 4 | viewport | page 4 scroll mouse; rest 4
 do 4272 key End
 is 4 of 4 previous | 4* 0,0 0 / 5* 0,105 0 | 100 | - | 4 of 5 | 95 | 4 4 | viewport | -
 do 4272 frames 40
@@ -490,7 +487,7 @@ case right to left
 set rtl true
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse
 do 16 frames 4
 is 2 of 5 previous+next | 1 103,0 -33 / 2*- -207,0 67 | 8 | - | 2 of 5 | 200 | 5 2 | next | -
 do 80 frames 40
@@ -498,11 +495,11 @@ is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
 do 720 press 300,200
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | -
 do 720 key ArrowLeft
-is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation keyboard
 do 720 frames 40
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
 do 1360 key ArrowRight
-is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation
+is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation keyboard
 do 1360 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
 do 2000 move 300,200
@@ -520,35 +517,13 @@ is 2 of 5 previous+next | 2* 64,0 -21 / 3- -246,0 79 | 30 | - | 2 of 5 | 200 | 5
 do 2096 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
 do 2736 press dot1
-is 1 of 5 next | 2 0,0 0 | 25 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 item-press
+is 1 of 5 next | 2 0,0 0 | 25 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 item-press mouse
 do 2736 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | rest 1
 do 3376 key ArrowLeft
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot2 | page 2 list-navigation
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot2 | page 2 list-navigation keyboard
 do 3376 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot2 | rest 2
-case right to left loop
-set rtl true
-set loop true
-set within 3
-do 16 press previous
-is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press
-do 16 frames 4
-is 5 of 5 previous+next | 1 -103,0 33 / 5*- 207,0 -67 | 93 | - | 5 of 5 | 200 | 5 5 | previous | -
-do 80 frames 40
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | rest 5
-do 720 move 400,200
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | -
-do 720 down
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | -
-do 720 move 300,200
-is 5 of 5 previous+next | 4- 214,0 -69 / 5* -96,0 31 | 74 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 720 frames 2
-is 5 of 5 previous+next | 4- 214,0 -69 / 5* -96,0 31 | 74 | dragging | 5 of 5 | 200 | 5 5 | viewport | -
-do 752 up
-is 5 of 5 previous+next | 4- 214,0 -69 / 5* -96,0 31 | 74 | - | 5 of 5 | 200 | 5 5 | viewport | -
-do 752 frames 40
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | viewport | rest 5
 case wheel
 set within 3
 do 16 move 300,200
@@ -556,11 +531,11 @@ is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
 do 16 roll 100,0
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | rest 1
 do 1616 roll 200,0
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | - | page 2 scroll; rest 2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | - | page 2 scroll mouse; rest 2
 do 3216 roll 0,200
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | - | -
 do 4816 roll -400,0
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | page 1 scroll; rest 1
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | page 1 scroll mouse; rest 1
 do 6416 roll -100,0
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | - | -
 case keys
@@ -568,17 +543,17 @@ set within 3
 do 16 press 300,200
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 16 key ArrowRight
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation keyboard
 do 16 key ArrowRight
-is 3 of 5 previous+next | 1 0,0 0 | 0 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation
+is 3 of 5 previous+next | 1 0,0 0 | 0 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation keyboard
 do 16 frames 40
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
 do 656 key ArrowLeft
-is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation
+is 2 of 5 previous+next | 3 0,0 0 | 50 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 list-navigation keyboard
 do 656 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
 do 1296 key End
-is 5 of 5 previous | 2 0,0 0 | 25 | - | 5 of 5 | 200 | 5 5 | viewport | page 5 list-navigation
+is 5 of 5 previous | 2 0,0 0 | 25 | - | 5 of 5 | 200 | 5 5 | viewport | page 5 list-navigation keyboard
 do 1296 frames 40
 is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | viewport | rest 5
 do 1936 key ArrowRight
@@ -586,7 +561,7 @@ is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | viewport | -
 do 1936 frames 5
 is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | viewport | -
 do 2016 key Home
-is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | viewport | page 1 list-navigation
+is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | viewport | page 1 list-navigation keyboard
 do 2016 frames 5
 is 1 of 5 next | 3 -81,0 -26 / 4- 229,0 74 | 57 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 2096 frames 40
@@ -600,46 +575,72 @@ is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
 case dots
 set within 3
 do 16 press dot3
-is 3 of 5 previous+next | 1 0,0 0 | 0 | - | 3 of 5 | 200 | 5 3 | dot3 | page 3 item-press
+is 3 of 5 previous+next | 1 0,0 0 | 0 | - | 3 of 5 | 200 | 5 3 | dot3 | page 3 item-press mouse
 do 16 frames 5
 is 3 of 5 previous+next | 1- -270,0 -87 / 2 40,0 13 | 22 | - | 3 of 5 | 200 | 5 3 | dot3 | -
 do 96 frames 40
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | dot3 | rest 3
 do 736 key ArrowRight
-is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | dot4 | page 4 list-navigation
+is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | dot4 | page 4 list-navigation keyboard
 do 736 frames 40
 is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | dot4 | rest 4
 do 1376 key ArrowDown
-is 5 of 5 previous | 4 0,0 0 | 75 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 list-navigation
+is 5 of 5 previous | 4 0,0 0 | 75 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 list-navigation keyboard
 do 1376 frames 40
 is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | dot5 | rest 5
 do 2016 key ArrowRight
-is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 list-navigation
+is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 list-navigation keyboard
 do 2016 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | rest 1
 do 2656 key ArrowUp
-is 5 of 5 previous | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 list-navigation
+is 5 of 5 previous | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 list-navigation keyboard
 do 2656 frames 40
 is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | dot5 | rest 5
 do 3296 key Home
-is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 list-navigation
+is 1 of 5 next | 5 0,0 0 | 100 | - | 1 of 5 | 200 | 5 1 | dot1 | page 1 list-navigation keyboard
 do 3296 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | rest 1
-do 3936 key Shift+Tab
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | -
-do 3936 key Tab
+do 3936 hold Shift
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | -
+do 3936 key ArrowRight
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | -
+do 3936 release Shift
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | -
 do 3936 press dot2
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot2 | page 2 item-press
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot2 | page 2 item-press mouse
 do 3936 press dot2
 is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot2 | -
 do 3936 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot2 | rest 2
+do 4576 press next
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press mouse
+do 4576 key Tab
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | dot3 | -
+do 4576 key Shift+Tab
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | -
+do 4576 page 1
+is 1 of 5 next | 2 0,0 0 | 25 | - | 1 of 5 | 200 | 5 1 | next | page 1 imperative programmatic
+do 4576 frames 40
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
+do 5216 key Tab
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | dot1 | -
+do 5216 press dot5
+is 5 of 5 previous | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | dot5 | page 5 item-press mouse
+do 5216 page 2
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | dot5 | page 2 imperative programmatic
+do 5216 frames 40
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot5 | rest 2
+do 5856 key Shift+Tab
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | -
+do 5856 key Enter
+is 3 of 5 previous+next | 2 0,0 0 | 25 | - | 3 of 5 | 200 | 5 3 | next | page 3 next-press keyboard
+do 5856 frames 40
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | next | rest 3
 case links
 set links true
 set within 3
 do 16 press link1
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | link1 | link 1
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | link1 | link 1 mouse
 do 16 key Tab
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | previous | -
 do 16 frames 2
@@ -647,7 +648,7 @@ is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | previous | -
 do 48 key Shift+Tab
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | link1 | -
 do 48 key ArrowRight
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | slide2 | page 2 list-navigation
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | slide2 | page 2 list-navigation keyboard
 do 48 frames 5
 is 2 of 5 previous+next | 1 -135,0 -44 / 2* 175,0 56 | 11 | - | 2 of 5 | 200 | 5 2 | slide2 | -
 do 128 frames 40
@@ -655,7 +656,7 @@ is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | slide2 | rest
 do 768 key Tab
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | -
 do 768 key Enter
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | link 2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | link 2 keyboard
 do 768 move link2
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | -
 do 768 down
@@ -668,34 +669,34 @@ do 800 up
 is 2 of 5 previous+next | 2* -86,0 -28 / 3- 224,0 72 | 32 | - | 2 of 5 | 200 | 5 2 | link2 | -
 do 800 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | rest 2
-do 1440 press link3
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | - | -
-do 1440 frames 2
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | - | -
-case Tab with three in view
+do 1440 press link2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | link 2 mouse
+do 1440 activate link2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | link2 | link 2 mouse
+case Tab with slides half out
 set links true
-set view 3
+set view 2.5
 set within 3
 do 16 press before
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | before | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | before | -
 do 16 key Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | toggle | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | toggle | -
 do 16 key Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | link1 | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | link1 | -
 do 16 key Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | link2 | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | link2 | -
 do 16 key Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | link3 | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | previous | -
 do 16 key Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | previous | -
+is 1 of 4 next | 1* 0,0 0 / 2 124,0 100 / 3- 248,0 100 | 0 | - | 1 of 5 | 200 | 4 1 | next | -
 do 16 key Enter
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | previous | -
+is 2 of 4 previous+next | 1 0,0 0 / 2* 124,0 100 / 3- 248,0 100 | 0 | - | 2 of 5 | 200 | 4 2 | next | page 2 next-press keyboard
 do 16 frames 40
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | previous | -
+is 2 of 4 previous+next | 2* 0,0 0 / 3 124,0 100 / 4- 248,0 100 | 40 | - | 2 of 5 | 200 | 4 2 | next | rest 2
 do 656 key Shift+Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | link3 | -
+is 2 of 4 previous+next | 2* 0,0 0 / 3 124,0 100 / 4- 248,0 100 | 40 | - | 2 of 5 | 200 | 4 2 | previous | -
 do 656 key Shift+Tab
-is 1 of 3 next | 1* 0,0 0 / 2 103,0 100 / 3 207,0 100 | 0 | - | 1 of 5 | 200 | 3 1 | link2 | -
+is 2 of 4 previous+next | 2* 0,0 0 / 3 124,0 100 / 4- 248,0 100 | 40 | - | 2 of 5 | 200 | 4 2 | link3 | -
 case not draggable
 set drag false
 set view 1.5
@@ -712,13 +713,23 @@ do 48 up
 is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 48 roll 200,0
 is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
-do 1648 press 440,200
-is 2 of 5 previous+next | 1 0,0 0 / 2*- 207,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 item-press
-do 1648 frames 40
+do 1648 move 440,200
+is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 1648 down
+is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 1648 move 440,350
+is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 1648 up
+is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 1648 frames 10
+is 1 of 5 next | 1* 0,0 0 / 2- 207,0 100 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | -
+do 1808 press 440,200
+is 2 of 5 previous+next | 1 0,0 0 / 2*- 207,0 100 | 0 | - | 2 of 5 | 200 | 5 2 | viewport | page 2 item-press mouse
+do 1808 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 / 3- 206,0 100 | 29 | - | 2 of 5 | 200 | 5 2 | viewport | rest 2
-do 2288 key ArrowRight
-is 3 of 5 previous+next | 2 0,0 0 / 3*- 206,0 100 | 29 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation
-do 2288 frames 40
+do 2448 key ArrowRight
+is 3 of 5 previous+next | 2 0,0 0 / 3*- 206,0 100 | 29 | - | 3 of 5 | 200 | 5 3 | viewport | page 3 list-navigation keyboard
+do 2448 frames 40
 is 3 of 5 previous+next | 3* 0,0 0 / 4- 207,0 100 | 57 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
 case playing
 set playing true
@@ -728,7 +739,7 @@ is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | - | -
 do 16 frames 100
 is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | - | -
 do 1616 frames 60
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | page 2 timeout; rest 2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | page 2 timeout programmatic; rest 2
 do 2576 move 300,200
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | - | -
 do 2576 frames 100
@@ -738,31 +749,39 @@ is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | -
 do 4176 frames 60
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | -
 do 5136 frames 60
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing | 3 of 5 | 200 | 5 3 | - | page 3 timeout; rest 3
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing | 3 of 5 | 200 | 5 3 | - | page 3 timeout programmatic; rest 3
 do 6096 press toggle
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | toggle | stop toggle-press
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | toggle | stop toggle-press mouse
 do 6096 frames 150
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | toggle | -
 do 8496 press toggle
-is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing paused | 3 of 5 | 200 | 5 3 | toggle | play toggle-press
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing paused | 3 of 5 | 200 | 5 3 | toggle | play toggle-press mouse
 do 8496 move 20,300
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing | 3 of 5 | 200 | 5 3 | toggle | -
 do 8496 frames 100
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | playing | 3 of 5 | 200 | 5 3 | toggle | -
 do 10096 frames 60
-is 4 of 5 previous+next | 4* 0,0 0 | 75 | playing | 4 of 5 | 200 | 5 4 | toggle | page 4 timeout; rest 4
+is 4 of 5 previous+next | 4* 0,0 0 | 75 | playing | 4 of 5 | 200 | 5 4 | toggle | page 4 timeout programmatic; rest 4
+do 11056 page 5
+is 5 of 5 previous | 4 0,0 0 | 75 | playing | 5 of 5 | 200 | 5 5 | toggle | page 5 imperative programmatic
+do 11056 frames 100
+is 5 of 5 previous | 5* 0,0 0 | 100 | playing | 5 of 5 | 200 | 5 5 | toggle | rest 5
+do 12656 frames 60
+is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | toggle | page 1 timeout programmatic; rest 1
 case playing, then the keyboard comes
 set playing true
 set page 5
 set within 3
+do 16 press next
+is 5 of 5 previous | 5* 0,0 0 | 100 | playing paused | 5 of 5 | 200 | 5 5 | next | -
 do 16 press before
 is 5 of 5 previous | 5* 0,0 0 | 100 | playing | 5 of 5 | 200 | 5 5 | before | -
 do 16 frames 100
 is 5 of 5 previous | 5* 0,0 0 | 100 | playing | 5 of 5 | 200 | 5 5 | before | -
 do 1616 frames 60
-is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | before | page 1 timeout; rest 1
+is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | before | page 1 timeout programmatic; rest 1
 do 2576 key Tab
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | toggle | stop focus-in
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | toggle | stop focus-in keyboard
 do 2576 frames 100
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | toggle | -
 do 4176 frames 60
@@ -771,15 +790,15 @@ case playing, then a page is chosen
 set playing true
 set within 3
 do 16 press next
-is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | stop next-press; page 2 next-press
+is 2 of 5 previous+next | 1 0,0 0 | 0 | - | 2 of 5 | 200 | 5 2 | next | stop next-press mouse; page 2 next-press mouse
 do 16 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | rest 2
 do 656 play it
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | next | play imperative
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | next | play imperative programmatic
 do 656 press dot2
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot2 | stop item-press
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | dot2 | stop item-press mouse
 do 656 play it
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | dot2 | play imperative
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | dot2 | play imperative programmatic
 do 656 move 300,200
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | dot2 | -
 do 656 down
@@ -792,6 +811,34 @@ do 688 up
 is 2 of 5 previous+next | 2* -96,0 -31 / 3- 214,0 69 | 33 | playing paused | 2 of 5 | 200 | 5 2 | viewport | -
 do 688 frames 40
 is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | viewport | rest 2
+do 1328 play it
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | viewport | -
+do 1328 move 300,200
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | viewport | -
+do 1328 down
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing paused | 2 of 5 | 200 | 5 2 | viewport | -
+do 1328 move 290,200
+is 2 of 5 previous+next | 2* -6,0 -2 | 25 | playing paused dragging | 2 of 5 | 200 | 5 2 | viewport | -
+do 1328 move 20,300
+is 2 of 5 previous+next | 2*- -276,0 -89 / 3 34,0 11 | 47 | playing paused dragging | 2 of 5 | 200 | 5 2 | viewport | -
+do 1328 frames 150
+is 2 of 5 previous+next | 2*- -276,0 -89 / 3 34,0 11 | 47 | playing paused dragging | 2 of 5 | 200 | 5 2 | viewport | -
+do 3728 up
+is 3 of 5 previous+next | 2- -276,0 -89 / 3* 34,0 11 | 47 | - | 3 of 5 | 200 | 5 3 | viewport | stop swipe mouse; page 3 swipe mouse
+do 3728 frames 40
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | viewport | rest 3
+case playing, then slides go
+set playing true
+set page 5
+set within 3
+do 16 move 20,300
+is 5 of 5 previous | 5* 0,0 0 | 100 | playing | 5 of 5 | 200 | 5 5 | - | -
+do 16 frames 80
+is 5 of 5 previous | 5* 0,0 0 | 100 | playing | 5 of 5 | 200 | 5 5 | - | -
+do 1296 names 1,2,3,4
+is 4 of 4 previous | 4* 0,0 0 | 100 | playing | 4 of 4 | 200 | 4 4 | - | page 4 content-resize programmatic
+do 1296 frames 100
+is 4 of 4 previous | 4* 0,0 0 | 100 | playing | 4 of 4 | 200 | 4 4 | - | -
 case playing out of sight
 set playing true
 set within 3
@@ -806,22 +853,22 @@ is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | - | -
 do 3216 frames 10
 is 1 of 5 next | 1* 0,0 0 | 0 | playing | 1 of 5 | 200 | 5 1 | - | -
 do 3376 frames 60
-is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | page 2 timeout; rest 2
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | playing | 2 of 5 | 200 | 5 2 | - | page 2 timeout programmatic; rest 2
 case it starts at a page
 set page 3
 set within 3
 do 16 press next
-is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press mouse
 do 16 frames 40
 is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | next | rest 4
 do 656 page 1
-is 1 of 5 next | 4 0,0 0 | 75 | - | 1 of 5 | 200 | 5 1 | next | page 1 imperative
+is 1 of 5 next | 4 0,0 0 | 75 | - | 1 of 5 | 200 | 5 1 | next | page 1 imperative programmatic
 do 656 frames 4
 is 1 of 5 next | 3 -2,0 -1 | 50 | - | 1 of 5 | 200 | 5 1 | next | -
 do 720 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
 do 1360 page 9
-is 5 of 5 previous | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | next | page 5 imperative
+is 5 of 5 previous | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | next | page 5 imperative programmatic
 do 1360 frames 40
 is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | next | rest 5
 do 2000 next it
@@ -830,48 +877,40 @@ case starts past the last
 set page 9
 set within 3
 do 16 press previous
-is 4 of 5 previous+next | 5 0,0 0 | 100 | - | 4 of 5 | 200 | 5 4 | previous | page 4 previous-press
+is 4 of 5 previous+next | 5 0,0 0 | 100 | - | 4 of 5 | 200 | 5 4 | previous | page 4 previous-press mouse
 do 16 frames 40
 is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | previous | rest 4
-case slides go
+case slides go under a press
 set page 5
 set within 3
+do 16 move 300,200
+is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | - | -
+do 16 down
+is 5 of 5 previous | 5* 0,0 0 | 100 | - | 5 of 5 | 200 | 5 5 | viewport | -
 do 16 names 1,2,3
-is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | - | page 3 content-resize
-do 16 frames 4
-is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | - | -
-do 80 frames 40
-is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | - | -
-case slides come
-set page 2
-set slides 3
-set within 3
-do 16 press next
-is 3 of 3 previous | 2 0,0 0 | 50 | - | 3 of 3 | 200 | 3 3 | next | page 3 next-press
-do 16 frames 40
-is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | next | rest 3
-do 656 names 1,2,3,4
-is 3 of 4 previous+next | 3* 0,0 0 | 67 | - | 3 of 4 | 200 | 4 3 | next | -
-do 656 frames 40
-is 3 of 4 previous+next | 3* 0,0 0 | 67 | - | 3 of 4 | 200 | 4 3 | next | -
-do 1296 press next
-is 4 of 4 previous | 3 0,0 0 | 67 | - | 4 of 4 | 200 | 4 4 | next | page 4 next-press
-do 1296 frames 40
-is 4 of 4 previous | 4* 0,0 0 | 100 | - | 4 of 4 | 200 | 4 4 | next | rest 4
+is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | viewport | page 3 content-resize programmatic
+do 16 frames 2
+is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | viewport | -
+do 48 up
+is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | viewport | -
+do 48 frames 40
+is 3 of 3 previous | 3* 0,0 0 | 100 | - | 3 of 3 | 200 | 3 3 | viewport | -
 case slides change in a loop
 set loop true
 set within 3
 do 16 press previous
-is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press
-do 16 frames 40
-is 5 of 5 previous+next | 5* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | rest 5
-do 656 names 2,3,4,5,6
-is 5 of 5 previous+next | 6* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | -
-do 656 frames 4
-is 5 of 5 previous+next | 6* 0,0 0 | 80 | - | 5 of 5 | 200 | 5 5 | previous | -
-do 720 press next
-is 1 of 5 previous+next | 6 0,0 0 | 80 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press
-do 720 frames 40
+is 5 of 5 previous+next | 1 0,0 0 | 0 | - | 5 of 5 | 200 | 5 5 | previous | page 5 previous-press mouse
+do 16 frames 4
+is 5 of 5 previous+next | 1 103,0 33 / 5*- -207,0 -67 | 93 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 80 names 2,3,4,5,6
+is 5 of 5 previous+next | 5- -207,0 -67 / 6* 103,0 33 | 73 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 80 frames 4
+is 5 of 5 previous+next | 5 -98,0 -32 / 6*- 212,0 68 | 66 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 144 frames 40
+is 5 of 5 previous+next | 6* 10,0 3 | 79 | - | 5 of 5 | 200 | 5 5 | previous | -
+do 784 press next
+is 1 of 5 previous+next | 6 10,0 3 | 79 | - | 1 of 5 | 200 | 5 1 | next | page 1 next-press mouse
+do 784 frames 40
 is 1 of 5 previous+next | 2* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | rest 1
 case it changes size
 set page 3
@@ -881,7 +920,7 @@ is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | - | -
 do 16 frames 2
 is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | - | -
 do 48 press next
-is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press
+is 4 of 5 previous+next | 3 0,0 0 | 50 | - | 4 of 5 | 200 | 5 4 | next | page 4 next-press mouse
 do 48 frames 4
 is 4 of 5 previous+next | 3 -70,0 -33 / 4*- 140,0 67 | 58 | - | 4 of 5 | 200 | 5 4 | next | -
 do 112 room 250
@@ -903,22 +942,22 @@ is 4 of 5 previous+next | 3- -155,0 -50 / 4*- 155,0 50 | 63 | - | 4 of 5 | 200 |
 do 848 frames 40
 is 4 of 5 previous+next | 4* 0,0 0 | 75 | - | 4 of 5 | 200 | 5 4 | viewport | rest 4
 case heights
-set heights 100,180,60,90,120
+set heights 100,180,60,120,90
 set view 2
 set within 3
 do 16 press next
-is 2 of 4 previous+next | 1 0,0 0 / 2* 155,0 100 | 0 | - | 2 of 5 | 180 | 4 2 | next | page 2 next-press
+is 2 of 4 previous+next | 1 0,0 0 / 2* 155,0 100 | 0 | - | 2 of 5 | 180 | 4 2 | next | page 2 next-press mouse
 do 16 frames 40
 is 2 of 4 previous+next | 2* 0,0 0 / 3 155,0 100 | 33 | - | 2 of 5 | 180 | 4 2 | next | rest 2
-do 656 press next
-is 3 of 4 previous+next | 2 0,0 0 / 3* 155,0 100 | 33 | - | 3 of 5 | 60 | 4 3 | next | page 3 next-press
+do 656 press dot4
+is 4 of 4 previous | 2 0,0 0 / 3 155,0 100 | 33 | - | 4 of 5 | 120 | 4 4 | dot4 | page 4 item-press mouse
 do 656 frames 40
-is 3 of 4 previous+next | 3* 0,0 0 / 4 155,0 100 | 67 | - | 3 of 5 | 60 | 4 3 | next | rest 3
+is 4 of 4 previous | 4* 0,0 0 / 5* 155,0 0 | 100 | - | 4 of 5 | 120 | 4 4 | dot4 | rest 4
 case the app says no
 set refuses next-press,swipe
 set within 3
 do 16 press next
-is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | page 2 next-press
+is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | page 2 next-press mouse
 do 16 frames 10
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | next | -
 do 176 move 400,200
@@ -930,8 +969,19 @@ is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | dragging | 1 of 5 | 200 | 5 
 do 176 frames 2
 is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | dragging | 1 of 5 | 200 | 5 1 | viewport | -
 do 208 up
-is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | - | 1 of 5 | 200 | 5 1 | viewport | page 2 swipe
+is 1 of 5 next | 1*- -196,0 -63 / 2 114,0 37 | 16 | - | 1 of 5 | 200 | 5 1 | viewport | page 2 swipe mouse
 do 208 frames 4
 is 1 of 5 next | 1* -131,0 -42 / 2- 179,0 58 | 11 | - | 1 of 5 | 200 | 5 1 | viewport | -
 do 272 frames 40
 is 1 of 5 next | 1* 0,0 0 | 0 | - | 1 of 5 | 200 | 5 1 | viewport | rest 1
+case with less motion
+set reduces true
+set within 3
+do 16 press next
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | page 2 next-press mouse; rest 2
+do 16 frames 1
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | -
+do 32 move 300,200
+is 2 of 5 previous+next | 2* 0,0 0 | 25 | - | 2 of 5 | 200 | 5 2 | next | -
+do 32 roll 200,0
+is 3 of 5 previous+next | 3* 0,0 0 | 50 | - | 3 of 5 | 200 | 5 3 | next | page 3 scroll mouse; rest 3

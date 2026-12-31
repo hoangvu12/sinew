@@ -1,0 +1,162 @@
+namespace sinew
+
+@derive(Eq)
+priv enum HistoryMsg {
+    Wifi(Switch.Event)
+    Plan(RadioGroup.Event)
+    Days(Select.Event)
+    Name { text: str }
+    Act { steps: Vec<AgentStep> }
+    Answer
+    Seek { to: u64 }
+    Undo
+    Stage { changes: Vec<ControlValue> }
+    Revert
+    Clear
+}
+
+priv struct HistoryPage {
+    wifi: Switch = Switch {}
+    plan: RadioGroup
+    days: Select
+    name: str = "Ana"
+    is_secret: bool
+    history: History = History.new()
+    staged: Option<Staged> = .None
+    is_reverting: bool = false
+    left: Vec<str> = []
+}
+
+priv fn HistoryPage.open(settings: Settings) -> HistoryPage {
+    let plan = RadioGroup.new("plan")
+    plan.value = .Some("Free")
+    let days = Select.new("days")
+    days.selection = Selection { multiple: true, values: ["Monday"] }
+    HistoryPage { plan, days, is_secret: settings.is_on("secret") }
+}
+
+impl TestPage<HistoryMsg> for HistoryPage {
+    fn part(p: HistoryPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page")
+        match name {
+            "Free" | "Team" | "Large" => page.child("plan").child(name)
+            "Tuesday" | "Friday" => popup_content_id(p.days.popup).child("items").child(name)
+            _ => page.child(name)
+        }
+    }
+
+    fn step(_p: HistoryPage, word: str, rest: str) -> Option<HistoryMsg> {
+        match word {
+            "act" => .Some(.Act { steps: agent_steps(rest) })
+            "answer" => .Some(.Answer)
+            "seek" => .Some(.Seek { to: number(rest).to_u64() })
+            "undo" => .Some(.Undo)
+            "stage" => {
+                let changes: Vec<ControlValue> = []
+                for line in rest.split("; ") {
+                    let words = line.split("|")
+                    changes.push(ControlValue { ref: words[0].clone(), key: words[1].clone(), value: words[2].clone() })
+                }
+                .Some(.Stage { changes })
+            }
+            "revert" => .Some(.Revert)
+            "clear" => .Some(.Clear)
+            _ => .None
+        }
+    }
+}
+
+priv fn history_draw(p: HistoryPage, mut v: ui.View<HistoryMsg>) needs { Places } {
+    let words = v.style(ui.Style {})
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 16.0 }) { mut v =>
+            v.row("wifi", ui.Box.fixed(60.0, 24.0)) { mut v => v.space() }
+            p.wifi.part(mut v) { move event => .Wifi(event) }
+            v.describe_label("Wifi")
+            v.row("plan", ui.Box { w: .Hug, h: .Hug }) { mut v =>
+                v.describe_label("Plan")
+                for plan in PLANS {
+                    v.row(plan, ui.Box.fixed(60.0, 24.0)) { mut v => v.text("label", plan, words) }
+                    p.plan.item(mut v, Item { value: plan.clone(), label: plan.clone() }) { move event => .Plan(event) }
+                }
+            }
+            v.row("days", ui.Box.fixed(200.0, 24.0)) { mut v => v.text("value", std.text.join(p.days.labels(day_items()), ", "), words) }
+            p.days.trigger(mut v) { move event => .Days(event) }
+            v.describe_label("Days")
+            v.field("name", "Name", p.name, ui.FieldSpec { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 24.0 } }) { move text => .Name { text } }
+            agent_mark(v, AgentMark { secret: p.is_secret })
+        }
+        p.days.content(mut v, day_items(), ui.Box {}, { move event => .Days(event) }) { mut v =>
+            for item in day_items() {
+                p.days.item(mut v, item, ui.Box.fixed(160.0, 28.0), { move event => .Days(event) }) { mut v => v.text("label", item.label, words) }
+            }
+        }
+    }
+}
+
+priv fn history_on(mut p: HistoryPage, move msg: HistoryMsg, mut cmds: ui.Cmds<HistoryMsg>) needs { Places } {
+    match move msg {
+        .Wifi(event) => { let _ = p.wifi.on(event) }
+        .Plan(event) => { let _ = p.plan.on(move event, mut cmds) }
+        .Days(event) => { let _ = p.days.on(move event, day_items(), mut cmds) { move event => .Days(event) } }
+        .Name { text } => p.name = text
+        .Act { steps } => { let _ = agent_act(steps) }
+        .Answer => answer_agent(true)
+        .Seek { to } => {
+            p.left = []
+            p.history.seek(to)
+        }
+        .Undo => {
+            p.left = []
+            p.history.undo_source(.Agent)
+        }
+        .Stage { changes } => p.staged = .Some(stage_changes(changes))
+        .Revert => {
+            p.left = []
+            p.is_reverting = true
+            if p.staged.clone() is .Some(staged) {
+                staged.revert()
+                p.staged = .Some(staged)
+            }
+        }
+        .Clear => p.history.clear()
+    }
+}
+
+priv fn HistoryPage.hear(mut p: HistoryPage, event: WindowEvent) needs { Places } {
+    if p.history.hear(event) is .Some(left) { p.left.push(left_text([[value.key.clone(), value.value.clone()] for value in left])) }
+    let .Some(staged) = p.staged.clone() else { return }
+    if staged.hear(event) is .Some(left) {
+        p.left.push(if p.is_reverting { left_text([[value.key.clone(), value.before.clone()] for value in left]) } else {
+            "staged ${std.text.join(["${value.before}>${value.value}" for value in staged.applied()], "; ")}"
+        })
+    }
+    p.staged = .Some(staged)
+}
+
+priv fn history_snapshot(mut w: TestWindow<HistoryPage, HistoryMsg>) -> str needs { Places } {
+    for event in take_events() { w.page.hear(event) }
+    let p = w.page
+    let entries = ["${describe_entry(entry)}${if entry.reverted { " (reverted)" } else { "" }}" for entry in p.history.entries()]
+    let name = if p.is_secret { "[redacted]" } else { p.name.clone() }
+    let holds = "${p.wifi.checked}; ${p.plan.value ?? ""}; ${std.text.join(p.days.labels(day_items()), ", ")}; $name"
+    "${p.history.position()} of ${joined(entries, "; ")} | $holds | ${joined(p.left, "; ")}"
+}
+
+priv fn left_text(left: Vec<Vec<str>>) -> str {
+    "left ${if left.is_empty() { "nothing" } else { std.text.join(["${pair[0]} ${pair[1]}" for pair in left], ", ") }}"
+}
+
+test "going back in a window puts back what UI SDK's createHistory puts back" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("history")? {
+            provide { Places.Live } {
+                observe()
+                if one.settings.is_on("asks") { ask_before_agents() }
+                found.push(first_difference(one, HistoryPage.open(one.settings), { p, mut v => history_draw(p, mut v) }, { mut p, move msg, mut cmds => history_on(mut p, move msg, mut cmds) }) { mut w => history_snapshot(mut w) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

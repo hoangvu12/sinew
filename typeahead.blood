@@ -13,6 +13,10 @@ pub struct Typeahead {
     priv typed_ns: u64 = 0
 }
 
+pub fn Typeahead.new() -> Typeahead {
+    Typeahead {}
+}
+
 /// Whether a query is under way, so Space continues it instead of choosing.
 pub fn Typeahead.is_typing(t: Typeahead, now_ns: u64) -> bool {
     !t.query.is_empty() && now_ns < t.typed_ns + TYPEAHEAD_TIMEOUT_NS

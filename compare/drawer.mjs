@@ -40,6 +40,7 @@ const cases = [
   ["moved from code", { snaps: [0.25, 0.5, "content"], start: 0.5, size: 400 }, ["snap 0.25", "open it", "frames 40", "snap 0.5", "frames 5", "frames 40", "close it", "frames 4", "snap content", "frames 40", "press trigger", "frames 40", "close it", "frames 4", "press trigger", "frames 4", "frames 40", "close it", "frames 40", "open it", "frames 40"]],
   ["the app says no", { snaps: [120, "content"], refuses: ["close", "snap content"] }, ["press trigger", "frames 40", "press handle", "frames 40", "move 440,440", "down", "move 440,300", "up", "frames 4", "frames 40", "move 440,440", "down", "flick 440,475", "frames 4", "frames 40", "key Escape", "frames 40"]],
   ["open from the start", { open: true, snaps: [0.25, 0.5], start: 0.5, above: 0.5 }, ["press before", "key Escape", "press first", "key Escape", "frames 40"]],
+  ["with less motion", { reduces: true, snaps: [120, "content"] }, ["press trigger", "frames 4", "frames 40", "press handle", "frames 4", "frames 40", "press before", "frames 4", "frames 40"]],
   ["a popover as a sheet", { popover: true }, ["press trigger", "frames 4", "frames 40", "press 40,300", "frames 40", "press trigger", "frames 40", "move 440,460", "down", "flick 440,475", "frames 40"]],
 ]
 

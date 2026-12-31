@@ -20,7 +20,8 @@ function told(name, refuses) {
   }
 }
 
-function Page({ snaps, start, above, modal, dismissible, expandOnScroll, skip, side, size, refuses = [], popover, open }) {
+function Page({ snaps, start, above, modal, dismissible, expandOnScroll, skip, side, size, refuses = [], popover, open, reduces }) {
+  window.hasLessMotion = reduces
   const [length, setLength] = useState(size ?? 240)
   const [points, setPoints] = useState(snaps)
   const isAcross = side && side !== "top"
@@ -76,6 +77,7 @@ window.snapshot = () => {
     popup: shown("popup"),
     snap: popup?.dataset.snapPoint ?? "-",
     words: words.join(" ") || "-",
+    opacity: popup ? Math.round(Number(getComputedStyle(popup).opacity) * 100) : "-",
     shares: popup && shown("popup") !== "-" ? ["--drawer-progress", "--drawer-expand", "--drawer-stack"].map((name) => share(popup, name)).concat(backdrop ? share(backdrop, "opacity") : 0).join(",") : "-",
     inner: shown("inner"),
     focus: partOf(document.activeElement),

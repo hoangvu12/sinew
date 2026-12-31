@@ -1,0 +1,803 @@
+namespace sinew
+
+/// One step of an agent's call.
+@derive(Eq)
+pub struct AgentStep {
+    /// Which control: its ref, its label or other words of its row, or its kind. Put the section
+    /// it is in first when two are alike: "Email > Deploy failures".
+    pub ref: str
+    /// `press`, `setValue`, `setChecked`, `setOpen`, or `expect`, which checks and changes nothing.
+    /// A tree also takes `setExpanded`, `expand`, `collapse`, `expandAll` and `collapseAll`.
+    pub action: str
+    /// The value, `true` or `false`, labels of items, or the text of a button in it.
+    pub args: Vec<str> = []
+}
+
+/// A step that is about to run.
+@derive(Eq)
+pub struct AgentAction {
+    pub ref: str
+    pub kind: ControlKind
+    pub label: str
+    pub action: str
+    pub args: Vec<str>
+    /// What a person has to agree to, from [[AgentMark.confirm]].
+    pub confirm: str
+}
+
+@derive(Eq, std.Json)
+pub struct AgentError {
+    /// The step that failed, from 0.
+    pub step: u64
+    pub message: str
+}
+
+@derive(Eq, std.Json)
+pub struct AgentChange {
+    pub label: str
+    pub key: str
+    pub value: str
+}
+
+/// What one step did.
+@derive(Eq, std.Json)
+pub struct AgentDone {
+    pub step: u64
+    /// The control it acted on.
+    pub ref: str
+    pub result: str = ""
+    pub changes: Vec<AgentChange> = []
+}
+
+/// What a call did. The steps before one that failed stay done.
+@derive(Eq, std.Json)
+pub struct AgentResult {
+    pub ok: bool = true
+    pub error: Option<AgentError> = .None
+    pub steps: Vec<AgentDone> = []
+    /// The controls that are open now.
+    pub open: Vec<str> = []
+    /// The controls that came into the window meanwhile.
+    pub appeared: Vec<str> = []
+    /// What the controls hold now, by ref and label, like "c1 Project name".
+    pub values: Map<str, str> = Map.new()
+}
+
+priv struct Agent {
+    is_asking: bool = false
+    answer_ns: u64 = 300_000_000_000
+    count: u64 = 0
+    calls: Vec<AgentCall> = []
+    answer: Option<bool> = .None
+    inputs: Vec<ui.Input> = []
+}
+
+@derive(Eq)
+priv struct AgentCall {
+    number: u64
+    steps: Vec<AgentStep>
+    source: Source = .Agent
+    is_each_alone: bool = false
+    at: u64 = 0
+    phase: AgentPhase = .Look
+    known: Vec<str> = []
+    skipped: Vec<str> = []
+    result: AgentResult = AgentResult {}
+}
+
+@derive(Eq)
+priv enum AgentPhase {
+    Look
+    Ask { plan: AgentPlan, since_ns: u64 }
+    Work(AgentWork)
+}
+
+@derive(Eq)
+priv enum AgentGoal {
+    Press(ui.Id)
+    PressIn(str)
+    Check(bool)
+    Open(bool)
+    Choose(Vec<str>)
+    Write(str)
+    Slide(f32)
+    Unfold(Vec<str>)
+    Mark(Vec<str>)
+    Nothing(str)
+}
+
+@derive(Eq)
+priv struct AgentPlan {
+    action: AgentAction
+    goal: AgentGoal
+}
+
+@derive(Eq)
+priv struct AgentWork {
+    plan: AgentPlan
+    first: Control
+    last: Control
+    focused: ui.Id
+    since_ns: u64
+    looks: u64 = 0
+    is_begun: bool = false
+    is_leaving: bool = false
+    has_chosen: bool = false
+    is_page: bool = false
+    marked: Vec<ui.Id> = []
+    small: f32 = 0.0
+    page: f32 = 0.0
+    refusal: str = ""
+    popup: str = ""
+}
+
+/// Why something an agent asked for could not be done, in words for the agent.
+pub struct AgentRefusal { pub message: str }
+
+/// Lets the app decide every step of an agent: each comes as [[WindowEvent.Asked]] and waits for
+/// [[answer_agent]], which can take as long as a person needs, up to `patience`. Without it every
+/// step may run, except on a part that needs a person.
+pub fn ask_before_agents(patience: std.time.Duration = std.time.seconds(300)) needs { Places } {
+    let watched = Places.take_watched()
+    watched.agent.is_asking = true
+    watched.agent.answer_ns = patience.ns.to_u64()
+    Places.put_watched(move watched)
+}
+
+/// Allows or refuses the step that was asked about.
+pub fn answer_agent(is_allowed: bool) needs { Places } {
+    let watched = Places.take_watched()
+    watched.agent.answer = .Some(is_allowed)
+    Places.put_watched(move watched)
+}
+
+/// Runs an agent's steps in order, the way a person would, up to the first that fails. Calls run
+/// one after another. Returns the number that [[WindowEvent.Acted]] comes with.
+pub fn agent_act(steps: [AgentStep]) -> u64 needs { Places } {
+    start_call(AgentCall { number: 0, steps: steps.to_vec() })
+}
+
+priv fn start_call(move call: AgentCall) -> u64 needs { Places } {
+    let watched = Places.take_watched()
+    watched.is_on = true
+    watched.agent.count += 1
+    let number = watched.agent.count
+    call.number = number
+    watched.agent.calls.push(move call)
+    Places.put_watched(move watched)
+    number
+}
+
+priv fn skip_in_call(number: u64, ref: str) needs { Places } {
+    let watched = Places.take_watched()
+    for call in mut watched.agent.calls { if call.number == number { call.skipped.push(ref.clone()) } }
+    Places.put_watched(move watched)
+}
+
+priv fn is_agent_waiting() -> bool needs { Places } {
+    let watched = Places.take_watched()
+    let is_waiting = agent_waits(watched.agent)
+    Places.put_watched(move watched)
+    is_waiting
+}
+
+priv fn is_agent_working() -> bool needs { Places } {
+    let watched = Places.take_watched()
+    let is_working = agent_works(watched.agent)
+    Places.put_watched(move watched)
+    is_working
+}
+
+priv fn agent_waits(a: Agent) -> bool {
+    a.calls.len() > 0 && a.calls[0].phase is .Ask { .. } && a.answer is .None
+}
+
+priv fn agent_works(a: Agent) -> bool {
+    a.calls.len() > 0 && a.calls[0].phase is .Work(_)
+}
+
+priv fn agent_presses(a: Agent) -> bool {
+    a.calls[0].phase is .Work(work) && work.plan.goal is .Press(_) | .PressIn(_)
+}
+
+priv fn agent_turn<Msg>(mut w: Watched, mut scene: ui.Scene<Msg>, now_ns: u64) {
+    let call = w.agent.calls.remove(0) ?? return
+    match call.phase.clone() {
+        .Look => {
+            if call.at == call.steps.len() {
+                w.end_call(move call)
+                return
+            }
+            if call.known.is_empty() { call.known = [control.ref.clone() for control in w.controls] }
+            match try call.plan(w.controls) {
+                .Ok(plan) => w.ask(mut call, move plan, now_ns, scene.focused())
+                .Err(refusal) => call.fail(refusal.message)
+            }
+        }
+        .Ask { plan, since_ns } => match w.agent.answer {
+            .Some(true) => match try call.plan(w.controls) {
+                .Ok(plan) => call.phase = .Work(work_on(w.controls, move plan, scene.focused(), now_ns))
+                .Err(refusal) => call.fail(refusal.message)
+            }
+            .Some(false) => call.fail(if plan.action.confirm.is_empty() { "The app refused ${plan.action.action} on ${plan.action.ref}." } else { "The person said no to \"${plan.action.confirm}\"." })
+            .None => if now_ns >= since_ns + w.agent.answer_ns {
+                call.fail("No answer to ${plan.action.action} on ${plan.action.ref} in ${w.agent.answer_ns / 1_000_000_000} seconds, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.")
+            }
+        }
+        .Work(work) => w.work(mut call, move work, mut scene, now_ns)
+    }
+    let rest = std.mem.replace(mut w.agent.calls, [move call])
+    for later in move rest { w.agent.calls.push(later) }
+}
+
+priv fn AgentCall.plan(c: AgentCall, controls: [Control]) -> AgentPlan fails { AgentRefusal } {
+    let step = c.steps[c.at]
+    if c.skipped.contains(step.ref) { fail AgentRefusal { message: "The restoration of ${step.ref} was superseded by a newer change." } }
+    plan_step(controls, step)?
+}
+
+priv fn Watched.ask(mut w: Watched, mut call: AgentCall, move plan: AgentPlan, now_ns: u64, focused: ui.Id) {
+    if plan.goal is .Nothing(result) {
+        call.succeed(plan.action.ref, result, [])
+        return
+    }
+    if w.agent.is_asking {
+        w.agent.answer = .None
+        w.events.push(.Asked(plan.action.clone()))
+        call.phase = .Ask { plan, since_ns: now_ns }
+        return
+    }
+    if !plan.action.confirm.is_empty() {
+        let act = if plan.action.action == "press" { "press" } else { "change" }
+        call.fail("Needs a person: \"${plan.action.confirm}\". Ask them to $act \"${plan.action.label}\" themselves.")
+        return
+    }
+    call.phase = .Work(work_on(w.controls, move plan, focused, now_ns))
+}
+
+priv fn work_on(controls: [Control], move plan: AgentPlan, focused: ui.Id, now_ns: u64) -> AgentWork {
+    let control = control_named(controls, plan.action.ref) ?? controls[0].clone()
+    let popup = if plan.goal is .PressIn(_) { control.ref.clone() } else {
+        for one in controls { if !one.content.is_none() && control.path.contains(one.content) { break one.ref.clone() } } else { "" }
+    }
+    AgentWork { plan, first: control.clone(), last: control, focused, since_ns: now_ns, popup }
+}
+
+priv fn Watched.work<Msg>(mut w: Watched, mut call: AgentCall, move work: AgentWork, mut scene: ui.Scene<Msg>, now_ns: u64) {
+    let .Some(control) = control_named(w.controls, work.plan.action.ref) else {
+        w.end_step(mut call, "")
+        return
+    }
+    work.looks += 1
+    if work.is_leaving {
+        if work.looks < 3 {
+            work.give_back_focus(mut scene)
+            call.phase = .Work(work)
+        } else if !work.refusal.is_empty() {
+            w.stop_step(mut call, work.refusal)
+        } else if work.is_met(control) || control.is_secret {
+            w.end_step(mut call, "")
+        } else {
+            w.stop_step(mut call, work.shortfall(control))
+        }
+        return
+    }
+    if control != work.last {
+        work.since_ns = now_ns
+        work.looks = 0
+        work.learn(control)
+    }
+    let is_new = !work.is_begun || control != work.last
+    work.last = control.clone()
+    if work.is_begun && work.is_met(control) {
+        work.leave(mut scene)
+        call.phase = .Work(work)
+        return
+    }
+    if is_new {
+        match try work.next_inputs(control, w.controls) {
+            .Ok(inputs) => {
+                if !inputs.is_empty() {
+                    work.is_begun = true
+                    work.since_ns = now_ns
+                    work.is_page = inputs.any { input => input is .Key { key: .PageUp | .PageDown, .. } }
+                    if work.plan.goal is .Mark(_) && inputs[1] is .Key { key: .Space, .. } && inputs[0] is .Focus { id } { work.marked.push(id) }
+                    w.agent.inputs = inputs
+                } else if work.plan.goal is .Slide(_) {
+                    work.leave(mut scene)
+                }
+            }
+            .Err(refusal) => {
+                if control.open == .Some(true) { w.agent.inputs = [.Key { key: .Escape }] }
+                work.refusal = refusal.message
+                work.leave(mut scene)
+            }
+        }
+    } else if now_ns >= work.since_ns + 1_000_000_000 {
+        work.leave(mut scene)
+    }
+    call.phase = .Work(work)
+}
+
+priv fn AgentWork.leave<Msg>(mut k: AgentWork, mut scene: ui.Scene<Msg>) {
+    k.is_leaving = true
+    k.looks = 0
+    k.give_back_focus(mut scene)
+}
+
+priv fn AgentWork.give_back_focus<Msg>(k: AgentWork, mut scene: ui.Scene<Msg>) {
+    if k.plan.goal is .Press(_) | .PressIn(_) { return }
+    if scene.focused() != k.focused { let _ = scene.eph.focus_to(k.focused) }
+}
+
+priv fn AgentWork.learn(mut k: AgentWork, control: Control) {
+    if control.open == .Some(true) && k.plan.goal is .Choose(labels) && has_same_items(control.chosen, chosen_labels(control.items, labels)) { k.has_chosen = true }
+    let (Option.Some(now), Option.Some(before)) = (control.number, k.last.number) else { return }
+    if k.is_page { k.page = (now - before).abs() } else { k.small = (now - before).abs() }
+}
+
+priv fn AgentWork.is_met(k: AgentWork, control: Control) -> bool {
+    match k.plan.goal {
+        .Press(_) | .PressIn(_) => k.is_leaving || k.looks >= 2
+        .Check(is_checked) => control.checked == .Some(if is_checked { .Checked } else { .Unchecked })
+        .Open(is_open) => control.open == .Some(is_open)
+        .Choose(labels) => if is_range(control) { is_same_text(control.value ?? "", std.text.join(labels, ", ")) } else { match control.open {
+            .None => has_same_items(control.chosen, chosen_labels(control.items, labels))
+            .Some(true) => false
+            .Some(false) => k.has_chosen || control.value != k.first.value || is_same_text(control.value ?? "", std.text.join(labels, ", "))
+        } }
+        .Write(text) => (if control.secret.is_empty() { control.value ?? "" } else { control.secret }) == text || (control.amount is .Some(amount) && amount.now is .Some(now) && now == parsed(text))
+        .Slide(number) => control.number is .Some(now) && is_same_number(now, number)
+        .Unfold(keys) => control.tree is .Some(tree) && next_fold(tree, keys) is .None
+        .Mark(keys) => control.tree is .Some(tree) && next_mark(tree, keys) is .None && next_fold(tree, k.open_before()) is .None
+        .Nothing(_) => true
+    }
+}
+
+priv fn AgentWork.next_inputs(k: AgentWork, control: Control, controls: [Control]) -> Vec<ui.Input> fails { AgentRefusal } {
+    match k.plan.goal {
+        .Press(id) => if k.is_begun { [] } else { [.Activate { id }] }
+        .Check(_) => if k.is_begun { [] } else { [.Activate { id: control.id }] }
+        .Open(is_open) => if k.is_begun { [] } else if is_open || control.content.is_none() { [.Activate { id: control.id }] } else { [.Key { key: .Escape }] }
+        .PressIn(text) => {
+            if control.open != .Some(true) { return if k.is_begun { [] } else { [.Activate { id: control.id }] } }
+            let inside = [one.clone() for one in controls if one.path.contains(control.content) && one.kind is .Button]
+            if inside.is_empty() { return [] }
+            for one in inside { if has_words(one.label, text) { return [.Activate { id: one.id }] } }
+            fail AgentRefusal { message: "No button \"$text\" in ${control.ref}. Buttons: ${labels_of(inside)}." }
+        }
+        .Choose(asked) => {
+            if control.open == .Some(false) { return if k.is_begun { [] } else { [.Activate { id: control.id }] } }
+            if control.items.is_empty() { return [] }
+            let labels = chosen_labels(control.items, asked)
+            let ends: Vec<ui.Input> = []
+            for label in labels { ends.push(.Activate { id: control.parts[item_named(control, control.items, label)?] }) }
+            if is_range(control) { return if k.is_begun { [] } else { ends } }
+            for at in 0..control.items.len() {
+                let is_wanted = labels.any { label => is_same_text(label, control.items[at]) }
+                let is_chosen = control.chosen.contains(control.items[at])
+                if is_wanted != is_chosen && (is_wanted || labels.len() != 1 || control.chosen.len() > 1) { return [.Activate { id: control.parts[at] }] }
+            }
+            if control.open == .Some(true) { [.Key { key: .Escape }] } else { [] }
+        }
+        .Write(text) => {
+            if k.is_begun { return [] }
+            let inputs: Vec<ui.Input> = [.Focus { id: control.id }, .Key { key: .Char { ch: 97u32 }, mods: ui.Mods { cmd: true } }]
+            if text.is_empty() { inputs.push(.Key { key: .Backspace }) }
+            for letter in text.chars() {
+                inputs.push(.Key { key: match letter {
+                    10u32 => .Enter
+                    32u32 => .Space
+                    _ => .Char { ch: letter }
+                } })
+            }
+            inputs
+        }
+        .Slide(number) => {
+            let way = number - (control.number ?? number)
+            if k.small > 0.0 && way.abs() <= k.small / 2.0 { return [] }
+            let is_up = way > 0.0
+            let page = if k.page > 0.0 { k.page } else { k.small * 10.0 }
+            let key: ui.KeyIn = if number == control.max { .End } else if number == control.min { .Home } else if page > 0.0 && way.abs() >= page {
+                if is_up { .PageUp } else { .PageDown }
+            } else if is_up { .Up } else { .Down }
+            if k.is_begun { [.Key { key }] } else { [.Focus { id: control.id }, .Key { key }] }
+        }
+        .Unfold(keys) => if control.tree is .Some(tree) { fold_inputs(tree, keys) } else { [] }
+        .Mark(keys) => {
+            let .Some(tree) = control.tree else { return [] }
+            let .Some(row) = next_mark(tree, keys) else { return fold_inputs(tree, k.open_before()) }
+            let .Some(id) = row.part else { return way_to(tree, row) }
+            if k.marked.contains(id) { [] } else { [.Focus { id }, .Key { key: .Space }] }
+        }
+        .Nothing(_) => []
+    }
+}
+
+priv fn AgentWork.open_before(k: AgentWork) -> Vec<str> {
+    if k.first.tree is .Some(tree) { open_keys(tree) } else { [] }
+}
+
+priv fn AgentWork.shortfall(k: AgentWork, control: Control) -> str {
+    let action = k.plan.action.action
+    if k.plan.goal is .Slide(number) && control.number != k.first.number {
+        let now = control.number ?? number
+        return "$action on ${called(control)} took ${plain_number(now)}, not ${plain_number(number)}: it moves in steps of ${plain_number(k.small)}. It is ${plain_number(now)} now."
+    }
+    "$action on ${called(control)} didn't take: it is still ${k.held_now(control)}."
+}
+
+priv fn AgentWork.held_now(k: AgentWork, control: Control) -> str {
+    match k.plan.goal {
+        .Unfold(_) => "expanded \"${held_word(control, "expanded")}\""
+        .Mark(_) => "checked \"${held_word(control, "checked")}\""
+        _ => held_now(control)
+    }
+}
+
+priv fn Watched.end_step(mut w: Watched, mut call: AgentCall, result: str) {
+    let ref = if call.phase is .Work(work) { work.plan.action.ref.clone() } else { "" }
+    let said = if call.phase is .Work(work) && work.plan.goal is .Press(_) | .PressIn(_) { "Pressed \"${work.plan.pressed()}\".${closed_words(w.controls, work.popup)}" } else { result.clone() }
+    let changes = w.tell_step(call.source)
+    call.succeed(ref, said, changes)
+}
+
+priv fn closed_words(controls: [Control], popup: str) -> str {
+    if control_named(controls, popup) is .Some(opener) && opener.open == .Some(false) { " $popup is closed now." } else { "" }
+}
+
+priv fn AgentPlan.pressed(p: AgentPlan) -> str {
+    if p.goal is .PressIn(text) { text.clone() } else { p.action.label.clone() }
+}
+
+priv fn Watched.stop_step(mut w: Watched, mut call: AgentCall, message: str) {
+    let _ = w.tell_step(call.source)
+    call.fail(message)
+}
+
+priv fn Watched.tell_step(mut w: Watched, source: Source) -> Vec<AgentChange> {
+    let told: Vec<AgentChange> = []
+    for change in let_go(mut w, ChangeReport { reason: .Imperative, source, is_step: false }) {
+        told.push(AgentChange { label: change.label.clone(), key: change.key.clone(), value: change.value.clone() })
+        w.events.push(.Changed(change.clone()))
+    }
+    told
+}
+
+priv fn AgentCall.succeed(mut c: AgentCall, ref: str, result: str, changes: Vec<AgentChange>) {
+    c.result.steps.push(AgentDone { step: c.at, ref: ref.clone(), result: result.clone(), changes: changes.clone() })
+    c.at += 1
+    c.phase = .Look
+}
+
+priv fn AgentCall.fail(mut c: AgentCall, message: str) {
+    c.phase = .Look
+    if c.is_each_alone {
+        c.at += 1
+        return
+    }
+    let rest = c.steps.len() - c.at - 1
+    let done = if c.at > 0 { " The steps before this one stay done." } else { "" }
+    let again = if rest == 0 || message.starts_with("No answer") { "" } else {
+        " Send it again with the ${if rest == 1 { "step" } else { "$rest steps" }} after it, ${rest + 1} steps in one call."
+    }
+    c.result.ok = false
+    c.result.error = .Some(AgentError { step: c.at, message: "$message$done$again" })
+    c.at = c.steps.len()
+}
+
+priv fn Watched.end_call(mut w: Watched, move call: AgentCall) {
+    let result = call.result.clone()
+    for control in w.controls {
+        if control.is_hidden || control.is_popup_list { continue }
+        let name = "${control.ref} ${control.label}"
+        if control.open == .Some(true) { result.open.push(name.clone()) }
+        if !call.known.contains(control.ref) { result.appeared.push(name.clone()) }
+        let held = if control.checked is .Some(_) || control.value is .None { held_word(control, "checked") } else { control.value.clone() ?? "" }
+        if !(control.kind is .Button) && !held.is_empty() { result.values.insert(name, held) }
+    }
+    w.events.push(.Acted { call: call.number, result })
+}
+
+priv fn plan_step(controls: [Control], step: AgentStep) -> AgentPlan fails { AgentRefusal } {
+    let found = find_control(controls, step)?
+    let (control, args) = (found.control, found.args)
+    let action = AgentAction { ref: control.ref.clone(), kind: control.kind, label: control.label.clone(), action: step.action.clone(), args: step.args.clone(), confirm: control.confirm.clone() }
+    if step.action == "expect" { return AgentPlan { action, goal: check_control(control, step)? } }
+    if !actions_taken(control).contains(step.action) {
+        let taken = if actions_taken(control).is_empty() { "nothing" } else { std.text.join(actions_taken(control), ", ") }
+        fail AgentRefusal { message: "${kind_word(control.kind)} ${control.ref} takes no ${step.action} now. It takes: $taken." }
+    }
+    let takes_none = control.tree is .Some(_) && !(step.action == "setValue" || step.action == "expand" || step.action == "collapse")
+    if step.action != "press" && !takes_none && args.is_empty() { fail AgentRefusal { message: "${step.action} on \"${step.ref}\" needs its value, as \"args\": [value]." } }
+    let goal: AgentGoal = if control.tree is .Some(tree) && step.action != "setValue" { goal_of_tree(control, tree, step.action, args)? } else { match step.action {
+        "press" => if args.is_empty() || (control.content.is_none() && has_words(control.label, args[0])) { .Press(control.id) } else if control.content.is_none() {
+            fail AgentRefusal { message: "No button \"${args[0]}\" in ${control.ref}. Buttons: ${control.label}." }
+        } else { .PressIn(args[0].clone()) }
+        "setValue" => goal_of_value(control, args)?
+        _ => {
+            if args[0] != "true" && args[0] != "false" { fail AgentRefusal { message: "${step.action} on ${called(control)} takes true or false, not ${args[0]}." } }
+            if step.action == "setOpen" { .Open(args[0] == "true") } else { .Check(args[0] == "true") }
+        }
+    } }
+    let work = work_on(controls, AgentPlan { action, goal }, ui.Id.none(), 0)
+    if !(work.plan.goal is .Press(_) | .PressIn(_)) && !control.is_secret && work.is_met(control) {
+        return AgentPlan { action: work.plan.action.clone(), goal: .Nothing("${called(control)} is already ${work.held_now(control)}, so nothing changed.") }
+    }
+    work.plan.clone()
+}
+
+priv fn goal_of_tree(control: Control, tree: TreeNote, action: str, args: [str]) -> AgentGoal fails { AgentRefusal } {
+    if action == "expandAll" { return .Unfold([row.key.clone() for row in tree.rows if row.is_branch]) }
+    if action == "collapseAll" { return .Unfold([]) }
+    let labels = [row.label.clone() for row in tree.rows]
+    let keys: Vec<str> = []
+    for label in chosen_labels(labels, args) {
+        if label.is_empty() { continue }
+        let exact = tree.rows.find_index { one => one.key == label }
+        let fitting = [one.key.clone() for one in tree.rows if is_same_text(one.label, label)]
+        if exact is .None && fitting.len() > 1 { fail AgentRefusal { message: "\"$label\" names ${fitting.len()} items in ${called(control)}. Use one of these: ${std.text.join(fitting, ", ")}." } }
+        let row = tree.rows[exact ?? item_named(control, labels, label)?].clone()
+        if action != "setChecked" && !row.is_branch { fail AgentRefusal { message: "$action on ${called(control)} takes items with children, and \"${row.label}\" has none." } }
+        keys.push(row.key.clone())
+    }
+    match action {
+        "setChecked" => .Mark(all_checked(tree, keys))
+        "expand" => .Unfold(with_all(open_keys(tree), keys))
+        "collapse" => .Unfold([key.clone() for key in open_keys(tree) if !keys.contains(key)])
+        _ => .Unfold(keys)
+    }
+}
+
+priv fn goal_of_value(control: Control, args: [str]) -> AgentGoal fails { AgentRefusal } {
+    match control.kind {
+        .Slider => {
+            let .Some(number) = leading_number(args[0]) else { fail AgentRefusal { message: "slider ${control.ref} takes a number." } }
+            if number < control.min || number > control.max {
+                fail AgentRefusal { message: "setValue on ${called(control)} takes a number from ${plain_number(control.min)} to ${plain_number(control.max)}, not ${args[0]}." }
+            }
+            .Slide(number)
+        }
+        .Input => {
+            if control.amount is .Some(amount) && !args[0].is_empty() { check_amount(control, amount, args[0])? }
+            .Write(args[0].clone())
+        }
+        _ => {
+            if !control.items.is_empty() { for label in chosen_labels(control.items, args) { let _ = item_named(control, control.items, label)? } }
+            .Choose(args.to_vec())
+        }
+    }
+}
+
+priv fn check_amount(control: Control, amount: Amount, text: str) fails { AgentRefusal } {
+    let .Ok(number) = try std.num.parse_f64(text) else { fail AgentRefusal { message: "${kind_word(control.kind)} ${control.ref} takes a number." } }
+    if number >= amount.min && number <= amount.max { return }
+    let (has_min, has_max) = (std.f64.is_finite(amount.min), std.f64.is_finite(amount.max))
+    let limits = if has_min && has_max { "from ${plain_number(amount.min)} to ${plain_number(amount.max)}" } else if has_min { "of ${plain_number(amount.min)} or more" } else { "of ${plain_number(amount.max)} or less" }
+    fail AgentRefusal { message: "setValue on ${called(control)} takes a number $limits, not $text." }
+}
+
+priv fn check_control(control: Control, step: AgentStep) -> AgentGoal fails { AgentRefusal } {
+    if step.args.is_empty() { fail AgentRefusal { message: "expect on \"${step.ref}\" needs what to check, as \"args\": [value]." } }
+    if control.is_secret { fail AgentRefusal { message: "${called(control)} is private, so expect can't check it." } }
+    let wanted = std.text.join(step.args, ", ")
+    let is_so = is_same_text(held_word(control, "checked"), wanted) || is_same_text(control.value ?? "", wanted)
+        || (control.amount is .Some(amount) && amount.now == .Some(parsed(wanted)) && !wanted.is_empty()) || (control.number is .Some(now) && leading_number(wanted) is .Some(number) && is_same_number(now, number))
+        || (!control.row.is_empty() && has_words(control.row, wanted))
+    if !is_so { fail AgentRefusal { message: "${called(control)} is ${held_now(control)}, not \"$wanted\"." } }
+    .Nothing("")
+}
+
+priv struct FoundControl {
+    control: Control
+    args: Vec<str>
+}
+
+priv fn find_control(controls: [Control], step: AgentStep) -> FoundControl fails { AgentRefusal } {
+    let seen = [control.clone() for control in controls if !control.is_hidden && !control.is_popup_list]
+    if control_named(seen, step.ref) is .Some(control) {
+        if control.is_covered { fail AgentRefusal { message: behind(controls, called(control)) } }
+        return FoundControl { control, args: step.args.clone() }
+    }
+    let places = [place.trim().clone() for place in step.ref.split(">")]
+    let name = places.remove(places.len() - 1) ?? step.ref.clone()
+    let near = [control.clone() for control in seen if places.all({ place => has_words(control.section, place) })]
+    if step.action == "press" && step.args.len() == 1 {
+        let buttons = [control.clone() for control in near if !control.is_covered && control.kind is .Button && has_words(control.label, step.args[0]) && (has_words(control.row, name) || has_words(control.section, name))]
+        if buttons.len() == 1 { return FoundControl { control: buttons[0].clone(), args: [] } }
+    }
+    let found = [control.clone() for control in near if has_words(control.label, name) || has_words(control.row, name)]
+    if found.is_empty() { found = [control.clone() for control in near if is_same_text(kind_word(control.kind), name)] }
+    if found.is_empty() { fail AgentRefusal { message: "${nothing_named(controls, seen, places, name)}${cover_words(controls)}" } }
+    let reached = [control.clone() for control in found if !control.is_covered]
+    if reached.is_empty() { fail AgentRefusal { message: behind(controls, if found.len() == 1 { called(found[0]) } else { "\"${step.ref}\"" }) } }
+    found = reached
+    if found.len() > 1 {
+        let taking = [control.clone() for control in found if actions_taken(control).contains(step.action)]
+        if taking.len() == 1 { found = taking }
+    }
+    if found.len() > 1 { fail AgentRefusal { message: several_named(found, step.ref) } }
+    let control = found[0].clone()
+    if step.action == "press" && step.args.is_empty() && !has_words(control.label, name) && has_words(control.row, name) {
+        fail AgentRefusal { message: "\"${step.ref}\" is text on the row of ${control.ref} ${control.label} (${control.row}), not its name. To press it, use its ref, ${control.ref}." }
+    }
+    FoundControl { control, args: step.args.clone() }
+}
+
+priv fn nothing_named(controls: [Control], seen: [Control], places: [str], name: str) -> str {
+    if controls.any({ control => control.is_hidden && has_words(control.label, name) && places.all({ place => has_words(control.section, place) }) }) {
+        return "\"$name\" isn't available to agents here. Ask the person."
+    }
+    if !places.is_empty() && seen.any({ control => has_words(control.label, name) }) {
+        return "No \"$name\" in a section or tab named like \"${std.text.join(places.to_vec(), " > ")}\"."
+    }
+    "No component \"$name\" on the page. Its labels: ${labels_of(seen)}."
+}
+
+priv fn opener_above(controls: [Control]) -> Option<Control> {
+    let above: Option<Control> = .None
+    for control in controls { if control.open == .Some(true) && !control.is_covered && !control.is_hidden { above = .Some(control.clone()) } }
+    above
+}
+
+priv fn behind(controls: [Control], what: str) -> str {
+    let over = if opener_above(controls) is .Some(opener) { "${called(opener)}, which is open" } else { "what is open" }
+    "$what is behind $over. Finish that or close it first."
+}
+
+priv fn cover_words(controls: [Control]) -> str {
+    if !controls.any({ control => control.is_covered }) { return "" }
+    let .Some(over) = opener_above(controls) else { return "" }
+    let buttons = labels_of([control.clone() for control in controls if control.kind is .Button && !control.is_hidden && control.path.contains(over.content)])
+    " ${called(over)} is open over the rest of the page, with the buttons $buttons: finish it or close it before a step on what it covers."
+}
+
+priv fn several_named(found: [Control], ref: str) -> str {
+    let names: Vec<str> = []
+    let section = ""
+    for control in found {
+        let places = control.section.split(" > ")
+        let place = places[places.len() - 1].clone()
+        let around = if !control.row.is_empty() { " (${control.row})" } else if !place.is_empty() { " (in $place)" } else { "" }
+        names.push("${control.ref} ${control.label}$around")
+        if section.is_empty() { section = place }
+    }
+    let hint = if section.is_empty() { "" } else { ", or put its section first, like \"$section > $ref\"" }
+    "\"$ref\" names ${found.len()} components: ${std.text.join(names, ", ")}. Use a ref$hint. A page tells them apart with a word in one label the other lacks, like a verb or the row's name."
+}
+
+priv fn chosen_labels(known: [str], labels: [str]) -> Vec<str> {
+    if labels.len() != 1 || known.any({ item => is_same_text(item, labels[0]) }) { return labels.to_vec() }
+    let items: Vec<str> = []
+    let rest = labels[0].clone()
+    while !rest.is_empty() {
+        let next = known.find_index { item => rest == item || rest.starts_with("$item, ") }
+        let .Some(at) = next else { return labels.to_vec() }
+        items.push(known[at].clone())
+        rest = after(rest, known[at])
+        rest = after(rest, ", ")
+    }
+    items
+}
+
+priv fn item_named(control: Control, known: [str], label: str) -> u64 fails { AgentRefusal } {
+    for at in 0..known.len() { if is_same_text(known[at], label) { return at } }
+    fail AgentRefusal { message: "No item \"$label\" in ${called(control)}. Its items: ${std.text.join(known.to_vec(), ", ")}." }
+}
+
+priv fn is_range(control: Control) -> bool {
+    control.held is .Some(held) && held.is_range
+}
+
+priv fn actions_taken(control: Control) -> Vec<str> {
+    if control.disabled || control.read_only || control.is_covered { return [] }
+    match control.kind {
+        .Button => ["press"]
+        .Opener => if control.value is .Some(_) { ["setValue", "setOpen", "press"] } else { ["setOpen", "press"] }
+        .Switch => ["setChecked", "press"]
+        .Slider | .Input => ["setValue"]
+        .Choice => {
+            let actions: Vec<str> = if control.tree is .None || control.value is .Some(_) { ["setValue"] } else { [] }
+            if control.tree is .Some(tree) {
+                for action in ["setExpanded", "expand", "collapse", "expandAll", "collapseAll"] { actions.push(action.clone()) }
+                if tree.checked is .Some(_) { actions.push("setChecked") }
+            }
+            actions
+        }
+    }
+}
+
+priv fn kind_word(kind: ControlKind) -> str {
+    std.text.ascii_lower_str("$kind".split(".")[1])
+}
+
+priv fn called(control: Control) -> str {
+    "${if control.label.is_empty() { kind_word(control.kind) } else { control.label }} (${control.ref})"
+}
+
+priv fn held_now(control: Control) -> str {
+    if control.number is .Some(number) { return plain_number(number) }
+    if control.amount is .Some(amount) && amount.now is .Some(now) { return plain_number(now) }
+    if control.value is .Some(value) { return "\"$value\"" }
+    if control.checked is .Some(_) { return held_word(control, "checked") }
+    if control.open == .Some(true) { "open" } else { "closed" }
+}
+
+priv fn labels_of(controls: [Control]) -> str {
+    let labels: Vec<str> = []
+    for control in controls { if !control.label.is_empty() && !labels.contains(control.label) && labels.len() < 30 { labels.push(control.label.clone()) } }
+    if labels.is_empty() { "none" } else { std.text.join(labels, ", ") }
+}
+
+priv fn has_words(text: str, words: str) -> bool {
+    let wanted = spaced_words(words)
+    !wanted.trim().is_empty() && spaced_words(text).contains(wanted)
+}
+
+priv fn spaced_words(text: str) -> str {
+    let spaced = " "
+    for letter in fold_text(text, "en").chars() {
+        if std.text.is_alphanumeric(letter) { std.text.push_char(mut spaced, letter) } else if !spaced.ends_with(" ") { spaced.push(" ") }
+    }
+    if !spaced.ends_with(" ") { spaced.push(" ") }
+    spaced
+}
+
+priv fn is_same_text(a: str, b: str) -> bool {
+    fold_text(a, "en").trim() == fold_text(b, "en").trim()
+}
+
+priv fn has_same_items(chosen: [str], labels: [str]) -> bool {
+    chosen.len() == labels.len() && labels.all { label => chosen.any { one => is_same_text(one, label) } }
+}
+
+priv fn is_same_number(a: f32, b: f32) -> bool {
+    (a - b).abs() <= 0.00001 * std.num.max(1.0, b.abs())
+}
+
+priv fn leading_number(text: str) -> Option<f32> {
+    let word = text.trim().split(" ")[0].clone()
+    if (try std.num.parse_f32(word)) is .Ok(number) { .Some(number) } else { .None }
+}
+
+priv fn plain_number<Number: std.Show>(number: Number) -> str {
+    let text = "$number"
+    if text.ends_with(".0") { text[0..text.len() - 2].clone() } else { text }
+}
+
+priv fn after(text: str, start: str) -> str {
+    if text.starts_with(start) { text[start.len()..text.len()].clone() } else { "" }
+}
+
+priv fn post_input(window: ui.Window, input: ui.Input) needs { ui.WindowHost } {
+    let _ = match input {
+        .Activate { id } => post_part(window, ui.engine.A11Y_ACT_PRESS, id)
+        .Focus { id } => post_part(window, ui.engine.A11Y_ACT_FOCUS, id)
+        .Key { key: .Hotkey { id }, .. } => window.post_event(ui.engine.EV_HOTKEY, 0, id.to_i32(), 0)
+        .Key { key, mods } => window.post_event(ui.engine.EV_KEY, ui.engine.mac_mod_bits(mods), key_code(key), 0)
+        .Tick { .. } => window.post_event(ui.engine.EV_TICK, 0, 0, 0)
+        _ => false
+    }
+}
+
+priv fn post_part(window: ui.Window, action: u32, id: ui.Id) -> bool needs { ui.WindowHost } {
+    window.post_event(ui.engine.EV_A11Y_ACTION, action, id.bits.to_u32().to_i32(), (id.bits >> 32).to_u32().to_i32())
+}
+
+priv fn key_code(key: ui.KeyIn) -> i32 {
+    match key {
+        .Char { ch } => ch.to_i32()
+        .Enter => ui.engine.HOST_KEY_ENTER
+        .Space => ui.engine.HOST_KEY_SPACE
+        .Backspace => ui.engine.HOST_KEY_BACKSPACE
+        .Up => ui.engine.HOST_KEY_UP
+        .Down => ui.engine.HOST_KEY_DOWN
+        .Home => ui.engine.HOST_KEY_HOME
+        .End => ui.engine.HOST_KEY_END
+        .Left => ui.engine.HOST_KEY_LEFT
+        .Right => ui.engine.HOST_KEY_RIGHT
+        .PageUp => ui.engine.HOST_KEY_PAGE_UP
+        .PageDown => ui.engine.HOST_KEY_PAGE_DOWN
+        _ => ui.engine.HOST_KEY_ESCAPE
+    }
+}

@@ -1,0 +1,81 @@
+case a person fills in the fields
+do 468 press price
+is 
+do 536 key Control+a
+is 
+do 587 type 12
+is 
+do 635 key Tab
+is Price value $5.00>$12.00 input-change keyboard
+do 685 press up
+is Price value $12.00>$13.00 increment-press mouse
+do 736 press password
+is 
+do 787 type ab
+is Password value [redacted]>[redacted] input-change keyboard; Password value [redacted]>[redacted] input-change keyboard
+do 836 press code
+is 
+do 887 type 123
+is Code value [redacted]>[redacted] input-change keyboard; Code value [redacted]>[redacted] input-change keyboard; Code value [redacted]>[redacted] input-change keyboard
+do 937 type 4
+is Code value [redacted]>[redacted] input-change keyboard
+do 986 press email
+is 
+do 1036 type a
+is Email value >a input-change keyboard
+case a person picks a day
+do 499 press day:26-10-20
+is Day value Friday, October 16, 2026>Tuesday, October 20, 2026 item-press mouse
+do 566 press next
+is 
+do 616 press day:26-11-03
+is Day value Tuesday, October 20, 2026>Tuesday, November 3, 2026 item-press mouse
+case an agent fills in the fields
+set animated true
+do 470 act Price|setValue|20; Password|setValue|s3; Code|setValue|1234; Email|setValue|bo; Day|setValue|Tuesday, October 20, 2026
+is Price value $5.00>$20.00 imperative agent; Password value [redacted]>[redacted] imperative agent
+do 521 wait 1500
+is Price value $5.00>$20.00 imperative agent; Password value [redacted]>[redacted] imperative agent; Code value [redacted]>[redacted] imperative agent; Email value >bo imperative agent; Day value Friday, October 16, 2026>Tuesday, October 20, 2026 imperative agent; done
+do 2055 act Password|expect|s3
+is step 0 failed: Password (c2) is private, so expect can't check it.
+do 2105 wait 300
+is step 0 failed: Password (c2) is private, so expect can't check it.
+do 2438 act Price|setValue|20
+is done [Price (c1) is already 20, so nothing changed.]
+do 2488 wait 300
+is done [Price (c1) is already 20, so nothing changed.]
+do 2822 act Price|setValue|-7
+is step 0 failed: setValue on Price (c1) takes a number of 0 or more, not -7.
+do 2872 wait 300
+is step 0 failed: setValue on Price (c1) takes a number of 0 or more, not -7.
+do 3205 act Price|expect|20
+is done
+do 3255 wait 300
+is done
+case an agent picks a range of days
+set range true
+set animated true
+do 569 act Day|setValue|Tuesday, October 20, 2026|Friday, October 23, 2026
+is Day value >Tuesday, October 20, 2026, Friday, October 23, 2026 imperative agent; done
+do 620 wait 500
+is Day value >Tuesday, October 20, 2026, Friday, October 23, 2026 imperative agent; done
+case what an open dialog covers
+set animated true
+do 517 press edit
+is Edit open false>true trigger-press mouse
+do 587 act Save|press
+is step 0 failed: Save (c7) is behind Edit (c8), which is open. Finish that or close it first.
+do 635 wait 300
+is step 0 failed: Save (c7) is behind Edit (c8), which is open. Finish that or close it first.
+do 968 act Price|setValue|7
+is step 0 failed: Price (c1) is behind Edit (c8), which is open. Finish that or close it first.
+do 1018 wait 300
+is step 0 failed: Price (c1) is behind Edit (c8), which is open. Finish that or close it first.
+do 1352 act Nothing|press
+is step 0 failed: No component "Nothing" on the page. Edit (c8) is open over the rest of the page, with the buttons Cancel, Apply: finish it or close it before a step on what it covers.
+do 1402 wait 300
+is step 0 failed: No component "Nothing" on the page. Edit (c8) is open over the rest of the page, with the buttons Cancel, Apply: finish it or close it before a step on what it covers.
+do 1736 act Title|setValue|Plan; Apply|press
+is Title value Trip>Plan imperative agent; Edit open true>false close-press agent
+do 1785 wait 800
+is Title value Trip>Plan imperative agent; Edit open true>false close-press agent; done [Pressed "Apply". c8 is closed now.]

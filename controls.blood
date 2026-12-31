@@ -1,0 +1,401 @@
+namespace sinew
+
+/// What a control does, as a person can tell from the screen.
+@derive(Copy, Eq, Hash, Show)
+pub enum ControlKind {
+    Button
+    /// Shows and hides something: a select, a popup, a section of an accordion.
+    Opener
+    /// On or off: a checkbox, a switch, a toggle.
+    Switch
+    /// One or more of its items are chosen: tabs, radio buttons, a rating, a list.
+    Choice
+    Slider
+    /// A text field.
+    Input
+}
+
+@derive(Eq)
+priv struct Control {
+    ref: str
+    id: ui.Id
+    kind: ControlKind
+    label: str
+    section: str = ""
+    row: str = ""
+    value: Option<str> = .None
+    number: Option<f32> = .None
+    amount: Option<Amount> = .None
+    checked: Option<CheckedState> = .None
+    open: Option<bool> = .None
+    items: Vec<str> = []
+    min: f32 = 0.0
+    max: f32 = 0.0
+    disabled: bool = false
+    read_only: bool = false
+    confirm: str = ""
+    secret: str = ""
+    is_secret: bool = false
+    is_hidden: bool = false
+    is_popup_list: bool = false
+    is_covered: bool = false
+    held: Option<HeldNote> = .None
+    tree: Option<TreeNote> = .None
+    content: ui.Id = ui.Id.none()
+    path: Vec<ui.Id> = []
+    parts: Vec<ui.Id> = []
+    chosen: Vec<str> = []
+}
+
+/// What agents may see and do on a part and on everything inside it.
+@derive(Eq)
+pub struct AgentMark {
+    /// What a person has to agree to first, like "Charges $20 to your card".
+    pub confirm: str = ""
+    /// Agents don't see it.
+    pub hidden: bool = false
+    /// Agents, histories and logs see that it is filled in, and not with what.
+    pub secret: bool = false
+}
+
+@derive(Eq)
+priv struct PartNote {
+    opens: Option<ui.Id> = .None
+    label: str = ""
+    held: Option<HeldNote> = .None
+    amount: Option<Amount> = .None
+    tree: Option<TreeNote> = .None
+    is_secret: bool = false
+    mark: AgentMark = AgentMark {}
+}
+
+@derive(Eq)
+priv struct HeldNote {
+    words: str
+    is_range: bool
+}
+
+/// Sets what agents may see and do on the part drawn last, and on everything inside it.
+pub fn agent_mark<Msg>(v: ui.View<Msg>, mark: AgentMark) needs { Places } {
+    note_part(last_part(v)) { mut note => note.mark = mark.clone() }
+}
+
+priv fn describe_opener<Msg>(mut v: ui.View<Msg>, is_open: bool, content: ui.Id) needs { Places } {
+    v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
+    note_part(last_part(v)) { mut note => note.opens = .Some(content) }
+}
+
+priv fn note_chosen(list: ui.Id, values: [str], label: |str| -> str) needs { Places } {
+    note_part(list) { mut note => note.held = .Some(HeldNote { words: std.text.join([label(value) for value in values], ", "), is_range: false }) }
+}
+
+priv fn note_part(id: ui.Id, change: (mut PartNote) -> ()) needs { Places } {
+    let watched = Places.take_watched()
+    if watched.is_on {
+        let note = watched.notes.lookup(id) ?? PartNote {}
+        change(mut note)
+        watched.notes.insert(id, note)
+    }
+    Places.put_watched(move watched)
+}
+
+@derive(Copy, Eq)
+priv struct Amount {
+    now: Option<f64>
+    min: f64
+    max: f64
+}
+
+@derive(Copy)
+priv struct Said {
+    role: SaidRole = .Plain
+    label: TextPlace = TextPlace {}
+    value: TextPlace = TextPlace {}
+    flags: u8 = 0u8
+    range: Option<SaidRange> = .None
+    is_silent: bool = false
+}
+
+@derive(Copy)
+priv struct TextPlace {
+    at: u32 = 0u32
+    len: u32 = 0u32
+}
+
+@derive(Copy)
+priv struct SaidRange {
+    value: f32
+    min: f32
+    max: f32
+}
+
+@derive(Copy, Eq)
+priv enum SaidRole { Plain, Button, Switch, Radio, Field }
+
+priv fn read_said(decl: ui.engine.Decl) -> Vec<Said> {
+    let said: Vec<Said> = []
+    for at in 0..decl.len() {
+        let is_pressed = decl.kind[at] is .Button || decl.msg[at] is .Some(_)
+        let has_text = decl.kind[at] is .Text || decl.kind[at] is .Button
+        said.push(Said {
+            role: if is_pressed { .Button } else { .Plain }
+            label: if has_text { TextPlace { at: decl.text_at[at], len: decl.text_len[at] } } else { TextPlace {} }
+        })
+    }
+    for mark in decl.marks {
+        let at = mark.node.to_u64()
+        let part = said[at]
+        if mark.is_switch || mark.extra == ui.engine.MARK_RADIO {
+            part.role = if mark.is_switch { .Switch } else { .Radio }
+            part.flags &= 255u8 ^ ui.CHECKED
+        }
+        if mark.field_label is .Some(label) {
+            part.role = .Field
+            part.label = TextPlace { at: label.0, len: label.1 }
+        }
+        part.flags |= mark.flags
+        if mark.decorative { part.is_silent = true }
+        if mark.value_len > 0u32 {
+            if mark.extra == ui.engine.MARK_LABEL { part.label = TextPlace { at: mark.value_at, len: mark.value_len } }
+            if mark.extra == 0u8 { part.value = TextPlace { at: mark.value_at, len: mark.value_len } }
+        }
+        if mark.extra == ui.engine.MARK_SLIDER || mark.extra == ui.engine.MARK_RANGE_ADJ {
+            part.range = .Some(SaidRange { value: std.f32.from_bits(mark.aux0), min: std.f32.from_bits(mark.aux1), max: std.f32.from_bits(mark.aux2) })
+        }
+        said[at] = part
+    }
+    for at in 0..decl.len() {
+        if decl.parent[at] == ui.NO_NODE { continue }
+        let around = said[decl.parent[at].to_u64()]
+        let part = said[at]
+        part.is_silent = part.is_silent || around.is_silent
+        part.flags |= around.flags & ui.DISABLED
+        said[at] = part
+    }
+    said
+}
+
+priv fn read_controls(decl: ui.engine.Decl, shown: ui.engine.Shown, mut watched: Watched, members: [Member]) -> Vec<Control> {
+    let said = read_said(decl)
+    let controls: Vec<Control> = []
+    let groups: Vec<ui.Id> = []
+    for at in 0..decl.len() {
+        if !said[at].is_silent { read_control(decl, said, watched.notes, members, at, mut controls, mut groups) }
+    }
+    for control in mut controls {
+        control.ref = ref_of(mut watched.refs, control.id)
+        guard_control(mut control, watched.notes)
+    }
+    join_popup_lists(mut controls)
+    cover_controls(decl, shown, mut controls)
+    controls
+}
+
+priv fn cover_controls(decl: ui.engine.Decl, shown: ui.engine.Shown, mut controls: Vec<Control>) {
+    let top: Option<u64> = .None
+    for at in 0..decl.len() { if ui.engine.modal_backdrop_cover(decl, shown, at) is .Some(_) { top = .Some(at) } }
+    let .Some(cover) = top else { return }
+    for control in mut controls {
+        control.is_covered = is_drawn_before(decl, control.id, cover) && (control.content.is_none() || is_drawn_before(decl, control.content, cover))
+    }
+}
+
+priv fn is_drawn_before(decl: ui.engine.Decl, id: ui.Id, cover: u64) -> bool {
+    match decl.find(id) {
+        .Some(node) => node.to_u64() < cover
+        .None => true
+    }
+}
+
+priv fn read_control(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], at: u64, mut controls: Vec<Control>, mut groups: Vec<ui.Id>) {
+    let part = said[at]
+    let note = notes.lookup(decl.id[at]) ?? PartNote {}
+    if part.range is .None && is_choice_item(decl, said, members, at) {
+        add_choice_item(decl, said, notes, members, at, mut controls, mut groups)
+        return
+    }
+    if note.tree is .Some(tree) {
+        let choice = new_control(decl, said, at, .Choice)
+        choice.label = words_at(decl, part.label)
+        choice.disabled = tree.is_disabled
+        if note.held is .Some(held) { choice.value = .Some(held.words.clone()) } else { choice.items = [row.label.clone() for row in tree.rows] }
+        choice.held = note.held
+        choice.tree = .Some(tree)
+        controls.push(choice)
+        groups.push(group_of(members, decl.id[at]) ?? decl.id[at])
+        return
+    }
+    let kind: ControlKind = if part.range is .Some(_) { .Slider } else if note.opens is .Some(_) { .Opener } else {
+        match part.role {
+            .Field => .Input
+            .Switch => .Switch
+            .Button => .Button
+            _ => return
+        }
+    }
+    let value = words_at(decl, part.value)
+    let control = new_control(decl, said, at, kind)
+    control.label = if note.label.is_empty() { name_of(decl, said, at) } else { note.label.clone() }
+    control.disabled = (part.flags & ui.DISABLED) != 0
+    control.read_only = (part.flags & ui.READ_ONLY) != 0
+    match kind {
+        .Switch => control.checked = .Some(if value == "mixed" { .Indeterminate } else if (part.flags & ui.CHECKED) != 0 { .Checked } else { .Unchecked })
+        .Input => {
+            control.value = .Some(value)
+            control.amount = note.amount
+        }
+        .Slider => {
+            control.value = .Some(value)
+            if part.range is .Some(range) {
+                control.number = .Some(range.value)
+                control.min = range.min
+                control.max = range.max
+            }
+        }
+        .Opener => {
+            control.open = .Some((part.flags & ui.EXPANDED) != 0)
+            control.content = note.opens ?? ui.Id.none()
+            let shown = if value.is_empty() { text_between(decl, said, at + 1, decl.end[at].to_u64()) } else { value }
+            if !control.content.is_none() && shown != control.label { control.value = .Some(shown) }
+        }
+        _ => ()
+    }
+    controls.push(control)
+    groups.push(ui.Id.none())
+}
+
+priv fn new_control(decl: ui.engine.Decl, said: [Said], at: u64, kind: ControlKind) -> Control {
+    let (section, row) = surroundings(decl, said, at)
+    Control { ref: "", id: decl.id[at], kind, label: "", section, row, path: ids_around(decl, at) }
+}
+
+priv fn name_of(decl: ui.engine.Decl, said: [Said], at: u64) -> str {
+    let words = words_at(decl, said[at].label)
+    if words.is_empty() && !(said[at].role is .Field) { text_between(decl, said, at + 1, decl.end[at].to_u64()) } else { words }
+}
+
+priv fn is_choice_item(decl: ui.engine.Decl, said: [Said], members: [Member], at: u64) -> bool {
+    if said[at].role is .Radio || (said[at].flags & (ui.SELECTABLE | ui.SELECTED)) != 0 { return true }
+    if !(said[at].role is .Switch) { return false }
+    let .Some(group) = group_of(members, decl.id[at]) else { return false }
+    let count: u64 = 0
+    for member in members {
+        if member.group != group { continue }
+        let .Some(other) = decl.find(member.id) else { continue }
+        if !(said[other.to_u64()].role is .Switch) { return false }
+        count += 1
+    }
+    count > 1
+}
+
+priv fn group_of(members: [Member], id: ui.Id) -> Option<ui.Id> {
+    for member in members { if member.id == id { return .Some(member.group) } }
+    .None
+}
+
+priv fn add_choice_item(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], at: u64, mut controls: Vec<Control>, mut groups: Vec<ui.Id>) {
+    let group = group_of(members, decl.id[at]) ?? decl.id[decl.parent[at].to_u64()]
+    let known = groups.find_index { held => held == group }
+    let index = known ?? controls.len()
+    if known is .None {
+        let choice = new_choice(decl, said, notes, members, group, at)
+        controls.push(choice)
+        groups.push(group)
+    }
+    let words = name_of(decl, said, at)
+    let flags = said[at].flags
+    if (flags & (ui.CHECKED | ui.SELECTED)) != 0 { controls[index].chosen.push(words.clone()) }
+    if (flags & ui.DISABLED) == 0 { controls[index].disabled = false }
+    controls[index].items.push(words)
+    controls[index].parts.push(decl.id[at])
+    if controls[index].held is .None { controls[index].value = .Some(std.text.join(controls[index].chosen.clone(), ", ")) }
+}
+
+priv fn new_choice(decl: ui.engine.Decl, said: [Said], notes: Map<ui.Id, PartNote>, members: [Member], group: ui.Id, first: u64) -> Control {
+    let last = first
+    for at in first..decl.len() { if group_of(members, decl.id[at]) == .Some(group) && is_choice_item(decl, said, members, at) { last = at } }
+    let around = decl.parent[first].to_u64()
+    let held: Option<HeldNote> = .None
+    loop {
+        if notes.lookup(decl.id[around]) is .Some(note) && note.held is .Some(_) { held = note.held }
+        let is_item = members.any { member => member.id == decl.id[around] && member.group == group && !member.key.is_empty() }
+        if !is_item && decl.end[around].to_u64() > last { break }
+        around = decl.parent[around].to_u64()
+    }
+    let choice = new_control(decl, said, around, .Choice)
+    choice.label = words_at(decl, said[around].label)
+    choice.disabled = true
+    if held is .Some(now) { choice.value = .Some(now.words.clone()) }
+    choice.held = held
+    choice
+}
+
+priv fn guard_control(mut control: Control, notes: Map<ui.Id, PartNote>) {
+    for id in control.path {
+        let .Some(note) = notes.lookup(id) else { continue }
+        if note.mark.hidden { control.is_hidden = true }
+        if note.mark.secret || note.is_secret { control.is_secret = true }
+        if control.confirm.is_empty() { control.confirm = note.mark.confirm.clone() }
+    }
+    if control.is_secret && control.value is .Some(value) && !value.is_empty() {
+        control.secret = value.clone()
+        control.value = .Some(REDACTED)
+    }
+}
+
+priv const REDACTED: str = "[redacted]"
+
+priv fn join_popup_lists(mut controls: Vec<Control>) {
+    for opener in 0..controls.len() {
+        if controls[opener].content.is_none() || controls[opener].value is .None { continue }
+        for list in 0..controls.len() {
+            if !(controls[list].kind is .Choice) || !controls[list].path.contains(controls[opener].content) { continue }
+            controls[opener].items = controls[list].items.clone()
+            controls[opener].parts = controls[list].parts.clone()
+            controls[opener].chosen = controls[list].chosen.clone()
+            controls[list].is_popup_list = true
+        }
+    }
+}
+
+priv fn ids_around(decl: ui.engine.Decl, at: u64) -> Vec<ui.Id> {
+    let path: Vec<ui.Id> = []
+    let node = at.to_u32()
+    while node != ui.NO_NODE {
+        path.push(decl.id[node.to_u64()])
+        node = decl.parent[node.to_u64()]
+    }
+    path
+}
+
+priv fn surroundings(decl: ui.engine.Decl, said: [Said], at: u64) -> (str, str) {
+    let sections: Vec<str> = []
+    let row = ""
+    let node = decl.parent[at]
+    while node != ui.NO_NODE {
+        let around = node.to_u64()
+        if said[around].role is .Plain && said[around].label.len > 0u32 { sections.push(words_at(decl, said[around].label)) }
+        node = decl.parent[around]
+        if node != ui.NO_NODE && row.is_empty() && decl.kind[node.to_u64()] is .List {
+            let before = text_between(decl, said, around + 1, at)
+            let behind = text_between(decl, said, decl.end[at].to_u64(), decl.end[around].to_u64())
+            row = std.text.join([words.clone() for words in [before, behind] if !words.is_empty()], " ")
+        }
+    }
+    sections.reverse()
+    (std.text.join(sections, " > "), row)
+}
+
+priv fn text_between(decl: ui.engine.Decl, said: [Said], start: u64, end: u64) -> str {
+    let words: Vec<str> = []
+    for at in start..end {
+        if !(decl.kind[at] is .Text) || said[at].is_silent { continue }
+        let text = words_at(decl, said[at].label)
+        if !text.is_empty() { words.push(text) }
+    }
+    std.text.join(words, " ")
+}
+
+priv fn words_at(decl: ui.engine.Decl, place: TextPlace) -> str {
+    std.text.from_utf8_lossy(decl.bytes.view_of()[place.at.to_u64()..place.at.to_u64() + place.len.to_u64()])
+}

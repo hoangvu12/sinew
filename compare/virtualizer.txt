@@ -1,0 +1,203 @@
+case a list
+set animated true
+do 335 move 60,200
+is - | 0 at 0 to 6 | - | -
+do 453 wheel 100 100 100
+is - | 6 at -20 to 12 | - | -
+do 1037 wait 600
+is - | 6 at -20 to 12 | - | -
+do 1670 wheel -200
+is - | 2 at -20 to 7 | - | -
+do 2220 wait 600
+is - | 2 at -20 to 7 | - | -
+do 2854 wheel -900
+is - | 0 at 0 to 6 | - | -
+do 3404 wait 900
+is - | 0 at 0 to 6 | - | -
+do 4337 wheel 9000
+is - | 94 at -10 to 99 | - | more after 100
+do 4887 wait 900
+is - | 94 at -10 to 99 | - | -
+case scrolling to a row
+do 349 show 50 center
+is - | 47 at -35 to 53 | - | -
+do 400 show 51
+is - | 47 at -35 to 53 | - | -
+do 450 show 60
+is - | 54 at -40 to 60 | - | -
+do 500 show 40
+is - | 40 at 0 to 46 | - | -
+do 549 show 99 start
+is - | 94 at -10 to 99 | - | more after 100
+do 600 show 0 end
+is - | 0 at 0 to 6 | - | -
+do 650 show 20 end
+is - | 14 at -40 to 20 | - | -
+do 702 show 14
+is - | 14 at 0 to 19 | - | -
+case rows change
+do 258 move 60,200
+is - | 0 at 0 to 6 | - | -
+do 377 wheel 1000
+is - | 20 at 0 to 26 | - | -
+do 925 grow 24
+is - | 20 at 0 to 24 | - | -
+do 976 take 21
+is - | 20 at 0 to 26 | - | -
+do 1028 add 5
+is - | 20 at 0 to 26 | - | -
+do 1078 wheel -2000
+is - | 0 at 0 to 6 | - | -
+do 1625 before 3
+is - | -3 at 0 to 2 | - | -
+case more rows load
+set count 40
+do 240 move 60,200
+is - | 0 at 0 to 6 | - | -
+do 359 wheel 700
+is - | 14 at -10 to 19 | - | -
+do 909 wheel 300
+is - | 20 at 0 to 26 | - | -
+do 1460 wheel 200
+is - | 24 at -10 to 29 | - | more after 40
+do 2009 wheel 50
+is - | 25 at 0 to 31 | - | -
+do 2559 add 40
+is - | 25 at 0 to 31 | - | -
+do 2609 wheel 100
+is - | 27 at -20 to 32 | - | -
+do 3159 show 60 end
+is - | 54 at -40 to 60 | - | -
+case a page that doesn't fill the list
+set count 4
+do 239 wait 50
+is - | 0 at 0 to 3 | - | more after 4
+do 324 add 3
+is - | 0 at 0 to 6 | - | more after 7
+do 374 add 30
+is - | 0 at 0 to 6 | - | -
+do 423 take 0
+is - | 1 at 0 to 6 | - | -
+do 473 move 60,200
+is - | 1 at 0 to 6 | - | -
+do 589 wheel 9000
+is - | 31 at 0 to 36 | - | more after 36
+case a log follows its end
+set log true
+do 221 add 2
+is - | 96 at 0 to 101 | following+bottom | -
+do 272 move 60,200
+is - | 96 at 0 to 101 | following+bottom | -
+do 389 wheel 20
+is - | 96 at 0 to 101 | following+bottom | -
+do 937 grow 101
+is - | 97 at 0 to 101 | following+bottom | -
+do 988 wheel -20
+is - | 96 at -30 to 101 | following+bottom | -
+do 1539 wheel -100
+is - | 94 at -20 to 100 | - | -
+do 2089 add 1
+is - | 94 at -20 to 100 | unseen | -
+do 2139 wheel 60
+is - | 95 at -20 to 101 | unseen | -
+do 2688 wheel 100
+is - | 97 at -40 to 102 | unseen | -
+do 3238 add 1
+is - | 97 at -40 to 102 | unseen | -
+do 3289 wheel 55
+is - | 98 at -25 to 103 | following+bottom | -
+do 3839 wheel 400
+is - | 99 at 0 to 103 | following+bottom | -
+do 4390 add 1
+is - | 100 at 0 to 104 | following+bottom | -
+case a log that someone reads
+set log true
+do 236 move 60,200
+is - | 94 at -10 to 99 | following+bottom | -
+do 354 wheel -300
+is - | 88 at 0 to 94 | - | -
+do 905 before 4
+is - | 88 at 0 to 94 | - | -
+do 953 bottom
+is - | 94 at -10 to 99 | following+bottom | -
+do 1004 wheel -300
+is - | 88 at 0 to 94 | - | -
+do 1553 grow 60
+is - | 88 at 0 to 94 | - | -
+do 1603 add 1
+is - | 88 at 0 to 94 | unseen | -
+do 1653 take 80
+is - | 88 at 0 to 94 | unseen | -
+do 1703 bottom
+is - | 94 at -40 to 100 | following+bottom | -
+do 1753 add 1
+is - | 96 at 0 to 101 | following+bottom | -
+do 1803 let_go
+is - | 96 at 0 to 101 | bottom | -
+do 1854 add 1
+is - | 96 at 0 to 101 | unseen | -
+do 1903 take 98
+is - | 96 at 0 to 102 | unseen | -
+do 1954 bottom
+is - | 96 at -30 to 102 | following+bottom | -
+do 2004 show 40 start
+is - | 40 at 0 to 46 | - | -
+do 2053 wheel -9000
+is - | -4 at 0 to 1 | - | -
+do 2604 before 2
+is - | -4 at 0 to 1 | - | -
+case a log on its way to its end
+set log true
+set animated true
+set moves true
+do 234 move 60,200
+is - | - | following+bottom | -
+do 352 wheel -300
+is - | - | - | -
+do 901 wait 600
+is - | - | - | -
+do 1535 add 1
+is - | - | unseen | -
+do 1585 bottom smooth
+is - | - | following+unseen | -
+do 1635 wait 100
+is - | - | following+unseen | -
+do 1785 wait 900
+is - | - | following+bottom | -
+do 2719 add 1
+is - | - | following+bottom | -
+do 2768 wait 50
+is - | - | following+bottom | -
+case keys scroll a log
+set log true
+set animated true
+do 231 press 60,120
+is 94 | 94 at -10 to 99 | following+bottom | -
+do 281 key ArrowUp
+is 94 | 94 at -2 to 99 | following+bottom | -
+do 331 wait 400
+is 94 | 93 at -10 to 99 | - | -
+do 765 key PageUp
+is 94 | 92 at -27 to 98 | - | -
+do 815 wait 600
+is 94 | 87 at -68 to 94 | - | -
+do 1450 key End
+is 94 | 89 at -10 to 94 | - | -
+do 1499 wait 1500
+is 94 | 94 at -10 to 99 | following+bottom | -
+do 3032 key ArrowUp
+is 94 | 94 at -2 to 99 | following+bottom | -
+do 3082 wait 400
+is 94 | 93 at -10 to 99 | - | -
+do 3516 key Home
+is 94 | 76 at -17 to 82 | - | -
+do 3566 wait 2500
+is 94 | 0 at 0 to 6 | - | -
+do 6099 key PageDown
+is 94 | 1 at -17 to 7 | - | -
+do 6148 wait 600
+is 94 | 5 at -12 to 11 | - | -
+do 6783 key ArrowDown
+is 94 | 5 at -19 to 11 | - | -
+do 6832 wait 400
+is 94 | 6 at -22 to 12 | - | -

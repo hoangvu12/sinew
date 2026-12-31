@@ -3,24 +3,32 @@ namespace sinew
 priv enum SheetMsg {
     Cell(CellRangeSelection.Event)
     Select { what: str }
+    Around(ScrollArea.Event)
 }
 
 priv struct SheetPage {
     cells: CellRangeSelection
     direction: ui.Direction
+    around: ScrollArea
+    scrolls: bool
     log: Vec<str> = []
 }
 
 priv fn SheetPage.open(settings: Settings) -> SheetPage {
+    let scrolls = settings.is_on("scrolls")
+    let size: u64 = if scrolls { 12 } else { 4 }
     SheetPage {
-        cells: CellRangeSelection.new(GridFocus { name: "sheet", rows: 4, cols: 4 })
+        around: ScrollArea { scrolls_sideways: true, ..ScrollArea.new("around") }, scrolls
+        cells: CellRangeSelection.new(GridFocus { name: "sheet", rows: size, cols: size })
         direction: if settings.is_on("rtl") { .RightToLeft } else { .LeftToRight }
     }
 }
 
 impl TestPage<SheetMsg> for SheetPage {
-    fn part(_p: SheetPage, name: str) -> ui.Id {
-        ui.key("layers").child("sheet").child(name.split(":")[1]).child(after(name, "cell:"))
+    fn part(p: SheetPage, name: str) -> ui.Id {
+        let page = ui.key("layers").child("page").child("inside")
+        let around = if p.scrolls { page.child("around").child("window").child("reach").child("space").child("content") } else { page }
+        around.child("sheet").child(name.split(":")[1]).child(after(name, "cell:"))
     }
 
     fn step(_p: SheetPage, word: str, rest: str) -> Option<SheetMsg> {
@@ -30,14 +38,28 @@ impl TestPage<SheetMsg> for SheetPage {
 
 priv fn SheetPage.draw(p: SheetPage, mut v: ui.View<SheetMsg>) needs { Places } {
     layers(mut v) { mut v =>
-        v.col("sheet", ui.Box { w: .Hug, h: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
-            for row in 0..4u64 {
-                v.row("$row", ui.Box { w: .Hug, h: .Hug }) { mut v =>
-                    for col in 0..4u64 {
-                        let cell = GridCell { row, col }
-                        v.row(cell_key(cell), ui.Box.fixed(40.0, 32.0)) { mut v => v.space() }
-                        p.cells.cell(mut v, cell) { move event => .Cell(event) }
-                    }
+        v.col("page", ui.Box { pad: ui.Insets { left: 40.0, top: 100.0 } }) { mut v =>
+            v.col("inside", ui.Box { w: .Hug, style: v.style(ui.Style { direction: p.direction }) }) { mut v =>
+                if !p.scrolls {
+                    p.draw_cells(mut v)
+                    return
+                }
+                p.around.area(mut v, ui.Box.fixed(200.0, 160.0), { move event => .Around(event) }) { mut v =>
+                    p.around.content(mut v) { mut v => p.draw_cells(mut v) }
+                }
+            }
+        }
+    }
+}
+
+priv fn SheetPage.draw_cells(p: SheetPage, mut v: ui.View<SheetMsg>) needs { Places } {
+    v.col("sheet", ui.Box.hug()) { mut v =>
+        for row in 0..p.cells.grid.rows {
+            v.row("$row", ui.Box.hug()) { mut v =>
+                for col in 0..p.cells.grid.cols {
+                    let cell = GridCell { row, col }
+                    v.row(cell_key(cell), ui.Box.fixed(40.0, 32.0)) { mut v => v.space() }
+                    p.cells.cell(mut v, cell) { move event => .Cell(event) }
                 }
             }
         }
@@ -51,6 +73,7 @@ priv fn SheetPage.on(mut p: SheetPage, move msg: SheetMsg, mut cmds: ui.Cmds<She
             if change.from != change.to { p.log.push(reason_word(change.reason)) }
             if change.message() is .Some(bounds) { Places.announce(cell_range_message(bounds), .Polite) }
         }
+        .Around(event) => p.around.on(event, mut cmds) { move e => .Around(e) }
         .Select { what } => {
             match what {
                 "rows" => p.cells.select_rows(1, 2)
@@ -65,8 +88,8 @@ priv fn SheetPage.on(mut p: SheetPage, move msg: SheetMsg, mut cmds: ui.Cmds<She
 priv fn SheetPage.snapshot(mut w: TestWindow<SheetPage, SheetMsg>) -> str needs { Places } {
     let names: Vec<str> = []
     let selected: Vec<str> = []
-    for row in 0..4u64 {
-        for col in 0..4u64 {
+    for row in 0..w.page.cells.grid.rows {
+        for col in 0..w.page.cells.grid.cols {
             let cell = GridCell { row, col }
             names.push("cell:${cell_key(cell)}")
             if w.page.cells.edges(cell) is .Some(edges) { selected.push("${cell_key(cell)}${edge_letters(edges)}") }
@@ -74,7 +97,9 @@ priv fn SheetPage.snapshot(mut w: TestWindow<SheetPage, SheetMsg>) -> str needs 
     }
     let events = joined(w.page.log, "; ")
     w.page.log.clear()
-    "${name_of_focused(w, names)} | ${joined(selected, " ")} | $events | ${take_said(mut w)}"
+    let across = if w.page.direction is .RightToLeft { -1.0 } else { 1.0 }
+    let (x, y) = (across * w.page.around.offset(.Horizontal), w.page.around.offset())
+    "${whole(x)},${whole(y)} | ${name_of_focused(w, names)} | ${joined(selected, " ")} | $events | ${take_said(mut w)}"
 }
 
 priv fn edge_letters(edges: CellEdges) -> str {

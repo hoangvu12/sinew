@@ -52,7 +52,7 @@ A popup sits beside its trigger, and a list scrolls until a row is in view. Both
 
 - `sinew.run` starts a window like `ui.app.run` does, and notes after every frame where the parts are.
 - A part asks `Places.of(id)` while it is drawn or handles an event. When a place changed, the window is drawn once more.
-- An app with a loop of its own calls `sinew.look` after every `Runner.next`.
+- An app with a loop of its own calls `sinew.next` in place of `Runner.next`. So Tab reaches what is scrolled out of view, however fast it is pressed.
 - `main` provides `sinew.Places.Live`, and functions that draw parts or handle their events say `needs { sinew.Places }`.
 
 A part is known from the frame after the first time someone asked for it. So a popup's first frame is drawn almost invisible at its own size, and the next one in its place.
@@ -63,9 +63,9 @@ A part is known from the frame after the first time someone asked for it. So a p
 
 A popup moves focus into itself, and back to its trigger when it closes. What closes it depends on its kind, and each way has its own reason: a dropdown closes on Escape, on Tab, on a press outside and when another window comes to the front, a dialog keeps Tab inside, and an alert dialog waits for an answer. When the focused item is disabled or taken away, focus goes back into the popup, so its keys keep working. After closing it stays drawn for `exit`, so the app can animate it out. `progress` is a number from 0 to 1 for a fade, a slide or a scale, and `origin` is the point the popup grows from.
 
-Tab closes a list and goes on from the trigger: `look` presses Tab once more when focus is back there.
+Tab closes a list and goes on from the trigger: Sinew presses Tab once more when focus is back there.
 
-Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. `look` does the same.
+Blood leaves focus on a part when its window goes to the back. A browser takes it away and gives it back later, and UI SDK depends on that. Sinew does the same.
 
 ## Following the settings of Windows
 
@@ -75,6 +75,16 @@ Reading whether Windows is light or dark, and whether the computer has a mouse, 
 - `main` provides `sinew.windows.Api, sinew.windows.Live` inside `sinew.Places.Live`.
 
 `Places.set_light(true)` makes the title bar and the focus outline fit a light page. [The settings page](../examples/ground/ground.blood) does all of this.
+
+## Watching a window, and letting an agent use it
+
+`observe` tells every change of a control: which one, from what to what, why, and whether a person, an agent or your code did it. `History` steps back and forward through those changes, or takes back only what an agent did. `agent_tools` gives a model the controls that are on the screen; it uses them with the same input a person has, and `ask_before_agents` lets your app approve or refuse a step. [The example](../examples/watching/) does all of it.
+
+All of this reads what a control draws for a screen reader. A control of your own takes part when it tells its name, its value and its state there, and when the items of a choice have `ui.SELECTABLE`. Its changes count as your code's. `agent_mark` hides a part from an agent, keeps its value secret, or says what a person has to agree to.
+
+## Testing your own app
+
+`test_window(state)` opens a window that no screen shows, and `play` uses it: press, type, drag, wait. Then read the state, where focus is, where a part is drawn, and what a screen reader hears. Sinew's own tests run on it.
 
 ## Checking against UI SDK
 
@@ -94,6 +104,13 @@ blood test
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
 2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
 3. `<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `select_tests.blood` is the example.
+
+A component of Sinew also says why and by whom it changed, for [who watches](#watching-a-window-and-letting-an-agent-use-it):
+
+- In `apply`, it calls `report(change.reason, change.source)` when something visible changes, after the `apply` of a popup inside it.
+- A change that is final only later, like the end of a drag, goes through `report_until_commit`.
+- A part that opens something calls `describe_opener` in place of `describe`.
+- A field with a secret says so: `note_part(v.last_id()) { mut note => note.is_secret = true }`.
 
 `first_difference` in `compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
 
@@ -196,27 +213,61 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A row is swiped open, and another button on the page is pressed | The row closes | It stays open unless you send `.Close` | The button takes the press |
 | A span is dropped on another track | Focus can get lost | Focus stays on it | Losing your place helps nobody |
 | A screen reader presses a button that wants to be held | A press that starts and ends | One click | Blood sends it as one event |
+| What a watched change says | The value in the code, like `2026-10-16` | The words on the screen, like "Friday, October 16, 2026" | Sinew reads the screen, so every control takes part without code of its own |
+| An agent sets a date field | One control | Month, day and year are three controls | They are three fields on the screen |
+| An agent picks a day in another month | Sets it at once | Has to press "Next month" first | It can do what a person can do |
+| An agent looks for something in a closed tab, section or list | Finds it and says where it is | Finds only what is drawn | Blood doesn't draw what is closed |
+| Tooltips and hover cards open | Told to who watches | Not told | They hold no value |
+| Names of kinds for an agent | `select`, `checkbox`, `dialog` and so on | `button`, `opener`, `switch`, `choice`, `slider`, `input` | The screen doesn't say which component drew it |
+| Home in a tree whose first item is an open branch | Scrolls to the middle of the branch with all in it | Scrolls to the branch's own row | Only the row has a place |
+| A press on a disabled item of a tree | Focuses it | Doesn't | Blood gives a disabled part no input |
+| Your code closes a branch that is loading | It stays busy | It loads on and finishes | Theirs looks like a mistake |
+| Rows above the view change, in a long list | The view can jump | The view stays still | Losing your place helps nobody |
+| A long list glides, and rows turn out higher on the way | The glide stops short | It goes the whole way | The same |
+| `scroll_to` in a log that follows its end | Does nothing until you call `release` | Lets go of the end | One call for what you want |
+| A press on an option of a scroll picker | Focus comes when it settles | Focus comes at once | That is how Blood does it |
+| A branch opens with everything in it | Reported twice | Reported once | One key is one change |
+| An agent picks in a tree that has only checkboxes | It can | It can't | A person can't either |
+| An agent opens or checks one of two items with the same label | Not compared | Refused, with the values to choose from | It would be a guess |
+| Your app draws its own words when a search finds nothing | Those are read out | "No results" is read out too, unless `Select.tells_results` is off | Sinew doesn't know what you draw |
+| A right-click menu closes | Focus goes to the next part after the area, or nowhere | Focus goes back to where it was | Losing your place helps nobody |
+| Another menu of a menu bar opens | One closes and one opens | One change: the open menu is another | One menu moves along the bar |
+| A link of a navigation menu is pressed | The browser follows it | You read `Change.link` and go there | A native app has no addresses |
+| A link in a menu inside another is pressed | Both menus close | You close the outer one | Each menu knows only itself |
+| The outer menu switches while focus is in the inner one | The inner one closes with `parent-close` | It closes with `focus-out` | Focus leaves before the panel is gone |
+| The outer menu closes the inner one | Told as the mouse's | Told as `Programmatic` | The person didn't press the inner one |
+| Shift+Tab from the part after an open navigation menu | Goes into the open panel | Goes to the last trigger | The order of the page in the browser |
+| The pointer crosses another trigger and comes straight back | Opens at once | May wait up to 100 ms | The same rest that lets it cross |
+| A navigation menu opens again soon after its outer panel closed | Waits | Opens at once for 300 ms | Not built. It is rare |
+| A navigation menu that starts open | Set at the start | Call `open` after the first frame | Its trigger has to be drawn first |
+| Shift+Tab to Save in a dialog taller than the window | Focus goes there, but nothing scrolls | It scrolls to Save | You see what you are about to press |
+| A lasso is held at the edge | Doesn't scroll by itself | Scrolls | The same as for cells |
+| A drag is held over the scrollbar | Not compared | Scrolls like the edge beside it | Sinew's scrollbars lie over the content |
+| A log goes to its end with fewer animations | Not compared | Lands about 10 points off where a glide would | Rows that were never drawn have an estimated height |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
 
 - Several windows: `Places` and `layers` know one window, and Blood doesn't tell an app which window a message came from.
 - A popover or a dialog inside a frame of the page: they always cover the window.
-- Tab doesn't reach a part that is scrolled out of view, in a scroll area or in a dialog taller than the window, and nothing scrolls to the part that has focus. Blood counts only what is drawn.
-- A scroll area glides also when Windows is set to fewer animations.
+- The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
+- Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
 - Dates and numbers in languages other than English, and the person's language.
-- Dragging the mouse inside a text field selects nothing in a real window on Linux. Blood does the same without Sinew.
+- Selecting text with the mouse: dragging, a double click and Shift with a click only move the caret in Blood 0.0.28, on Windows and Linux, with or without Sinew. Blood added it [after that version](https://github.com/anomalyco/blood/pull/12777).
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
-- The arrow parts that scroll a dropdown's list while you point at them.
-- A click shorter than one frame on a popup's closing button can leave the outline on the button that opened it. A click of normal length doesn't.
+- Going from one item to another with the same label isn't told to who watches: it reads the words on the screen, and those stay the same.
+- A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
+- A long list doesn't notice that a row out of view got higher until the row is drawn.
+- A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.
+- A disabled menu item isn't told as disabled to a screen reader or an agent, because the arrow keys still have to reach it. Pressing it does nothing.
+- A screen reader hears menu items as buttons, switches and radio buttons, without the names of their groups, and the link of the current page as selected.
+- Links in a panel that is leaving can't be pressed, but other controls in it still can.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
-- The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
-- A tab outside the visible part of a row isn't scrolled into view.
-- Selecting cells doesn't scroll the grid when the mouse comes near its edge.
-- A list drawn with `v.list` doesn't scroll while an item is held near its edge. One drawn with `v.scroll` does.
+- The wheel doesn't follow Windows' setting for scrolling a screen at a time. Blood's own `v.scroll` still glides with fewer animations.
+- Tab doesn't reach the rows of a `v.list` that are out of view, and it doesn't scroll while an item is held near its edge. `v.scroll` and `Virtualizer` do.
 - An item that lies wholly outside the canvas can't be reached with Tab.
 - The items of a `Transfer` have to sit directly in their list, with their value as key.
 - A screen reader can't hear that a part is disabled when it can still take focus, such as a disabled tab.

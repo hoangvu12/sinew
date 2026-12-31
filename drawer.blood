@@ -261,21 +261,22 @@ pub fn Drawer.content<Msg: std.Storable>(d: Drawer, mut v: ui.View<Msg>, box: ui
     Places.draw_popup(p)
     let direction: ui.Direction = if v.rtl() { .RightToLeft } else { .LeftToRight }
     let side = physical_side(d.side, v.rtl())
-    let (extent, away) = (d.motion.pose(v.now_ns).x, std.num.max(0.0, -d.motion.pose(v.now_ns).x))
+    let extent = d.motion.place(v.now_ns)
+    let (seen, away) = (std.num.max(0.0, extent), std.num.max(0.0, -extent))
     let (x, y): (ui.Justify, ui.Align) = if p.anchor is .Window { x, y } { (x, y) } else { (.Center, .Center) }
     let window = v.open_col(p.name, ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { overlay: true, blocks_input: p.is_open() && p.modal is .Full, direction: .LeftToRight }) })
     p.bind_keys(mut v) { move event => wrap(.Popup(event)) }
     v.key(drawer_key(popup_content_id(p)), ui.Mods {}, wrap(.Noticed))
     if side is .Bottom { v.spacer("beside", .Fill, .Fixed { pt: v.height() - extent }) }
     let frame = match side {
-        .Top => v.open_col(FRAME, ui.Box { w: .Fill, h: .Fixed { pt: d.extent(v) }, justify: .End })
-        .Left => v.open_col(FRAME, ui.Box { w: .Fixed { pt: d.extent(v) }, h: .Fill, align: .End })
+        .Top => v.open_col(FRAME, ui.Box { w: .Fill, h: .Fixed { pt: seen }, justify: .End })
+        .Left => v.open_col(FRAME, ui.Box { w: .Fixed { pt: seen }, h: .Fill, align: .End })
         .Right => v.open_row(FRAME, ui.Box { w: .Fixed { pt: v.width() * 2.0 - extent }, h: .Fill })
         _ => v.open_col(FRAME, ui.Box { w: .Fill })
     }
     if side is .Right { v.spacer("beside", .Fixed { pt: v.width() - extent }, .Fill) }
     let line = v.open_row(LINE, if is_vertical(side) { ui.Box { w: .Fill, justify: x } } else { ui.Box { w: .Fixed { pt: v.width() }, h: .Fill, justify: if side is .Left { .End } else { .Start }, align: y } })
-    v.col(CONTENT, ui.Box { w: if box.w is .Fill { .Fill } else { .Hug }, h: if box.h is .Fill { .Fill } else { .Hug }, style: v.style(ui.Style { direction }) }) { mut v =>
+    v.col(CONTENT, ui.Box { w: if box.w is .Fill { .Fill } else { .Hug }, h: if box.h is .Fill { .Fill } else { .Hug }, style: v.style(ui.Style { direction, opacity: d.motion.opacity(v.now_ns) }) }) { mut v =>
         p.name_after_trigger(mut v)
         v.col("surface", box) { mut v => body(mut v) }
     }
@@ -389,11 +390,12 @@ priv fn Drawer.drawn(d: Drawer) -> Option<DrawerDrawn> needs { Places } {
 
 priv fn Drawer.now_ns(d: Drawer) -> u64 needs { Places } { if d.drawn() is .Some(drawn) { drawn.now_ns } else { 0 } }
 
-priv fn Drawer.room(d: Drawer) -> SnapRoom {
+priv fn Drawer.room(d: Drawer) -> SnapRoom needs { Places } {
     SnapRoom {
         extents: [place.extent for place in d.places], dimension: d.layout.room, physics: d.physics
         closed: .Some(if d.layout.side is .Bottom { CLOSED_BELOW } else { CLOSED_BESIDE })
         is_dismissible: d.popup.dismissible && !d.popup.pending, expands_on_scroll: d.expand_on_scroll
+        pace: if Places.reduces_motion() { .Brief } else { .Spring }
     }
 }
 

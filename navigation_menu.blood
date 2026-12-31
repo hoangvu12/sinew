@@ -1,0 +1,393 @@
+namespace sinew
+
+priv const PANELS: str = "panels"
+priv const PANEL_SURFACE: str = "panel"
+priv const WARM_MS: i64 = 300
+priv const ALONG: f32 = 3.0
+
+/// Which way a panel moves while another one takes over, in the order of the triggers. The end is
+/// on the left where the app's language is read from right to left.
+@derive(Copy, Eq, Hash, Show)
+pub enum NavigationMotion {
+    FromStart
+    FromEnd
+    ToStart
+    ToEnd
+}
+
+/// A panel to draw: the open one, or one that is on its way out for [[Popup.exit]].
+@derive(Eq)
+pub struct NavigationPanel {
+    pub value: str
+    /// `.None` when the menu opened from closed.
+    pub motion: Option<NavigationMotion> = .None
+    pub is_leaving: bool = false
+}
+
+/// What happened on a navigation menu's parts. Hand it to [[NavigationMenu.on]] or
+/// [[NavigationMenu.propose]].
+@derive(Eq)
+pub enum NavigationMenu.Event {
+    Popup(Popup.Event)
+    Trigger { value: str, input: ui.InputEvent, is_right_to_left: bool }
+    /// Assistive technology pressed the trigger.
+    Activated { value: str }
+    Link { value: str, closes: Option<bool>, opens_elsewhere: bool = false, source: Source = .Mouse }
+    Hovered { value: Option<str> }
+    Stepped { inside: ui.Id, step: Step }
+    Rested { turn: u64 }
+    Cooled { turn: u64 }
+    Left { turn: u64 }
+}
+
+/// What a navigation menu wants to change.
+@derive(Eq)
+pub struct NavigationMenu.Change {
+    /// What changes in its popup. `payload` is the value of the item that opens or takes over.
+    pub popup: Popup.Change
+    /// The link that was pressed: go there.
+    pub link: Option<str> = .None
+    /// The link was pressed with a modifier key, which asks for another window and leaves the menu
+    /// open.
+    pub opens_elsewhere: bool = false
+    priv next: NavigationMenu
+    priv enters: bool = false
+    priv rests: bool = false
+}
+
+/// An app's main links, grouped into panels that open from a row of triggers. One popup serves
+/// them all: it moves to the open trigger, and its payload is the value of the open item. Pressing
+/// a trigger or resting the pointer on it opens its panel.
+///
+/// Another navigation menu inside a panel opens beside its own triggers and closes with this one.
+/// When a link in it was pressed, close this one too, with [[NavigationMenu.shut]].
+@derive(Eq)
+pub struct NavigationMenu {
+    pub popup: Popup
+    /// Which arrow keys move between the items. [[NavigationMenu.new]] has a vertical one open
+    /// beside its triggers.
+    pub orientation: Orientation = .Horizontal
+    /// The link of the page the app shows.
+    pub current: Option<str> = .None
+    /// Whether pressing a link closes it. A link's own setting wins.
+    pub closes_on_link: bool = true
+    priv over: Option<str> = .None
+    priv at: Option<(f32, f32)> = .None
+    priv from: Option<(f32, f32)> = .None
+    priv aim: Option<Aim> = .None
+    priv aim_turn: u64 = 0
+    priv turn: u64 = 0
+    priv is_warm: bool = false
+    priv previous: Option<str> = .None
+    priv is_forward: bool = false
+    priv leaving: Vec<LeavingPanel> = []
+}
+
+@derive(Eq)
+priv struct LeavingPanel {
+    value: str
+    turn: u64
+}
+
+/// A closed navigation menu. `name` tells it from the window's other popups.
+pub fn NavigationMenu.new(name: str, orientation: Orientation = .Horizontal) -> NavigationMenu {
+    let popup = Popup {
+        name: name.clone(), kind: .NavigationMenu, opens_on_hover: true
+        delay: std.time.millis(50), close_delay: std.time.millis(50)
+    }
+    if orientation is .Vertical { popup.position.side = .End }
+    NavigationMenu { popup, orientation }
+}
+
+/// The value of the item whose panel is open.
+pub fn NavigationMenu.open_item(n: NavigationMenu) -> Option<str> {
+    if n.popup.is_open() { .Some(n.popup.payload.clone()) } else { .None }
+}
+
+/// The panels to draw in [[NavigationMenu.content]], each with [[NavigationMenu.panel]].
+pub fn NavigationMenu.panels(n: NavigationMenu) -> Vec<NavigationPanel> {
+    let motion: Option<NavigationMotion> = if n.previous is .None { .None } else if n.is_forward { .Some(.FromEnd) } else { .Some(.FromStart) }
+    let panels: Vec<NavigationPanel> = [NavigationPanel { value: n.popup.payload.clone(), motion }]
+    for left in n.leaving {
+        let away: Option<NavigationMotion> = if n.previous != .Some(left.value.clone()) { .None } else if n.is_forward { .Some(.ToStart) } else { .Some(.ToEnd) }
+        panels.push(NavigationPanel { value: left.value.clone(), motion: away, is_leaving: true })
+    }
+    panels
+}
+
+/// What `event` would change, without changing it.
+pub fn NavigationMenu.propose(n: NavigationMenu, move event: NavigationMenu.Event) -> NavigationMenu.Change needs { Places } {
+    let change = NavigationMenu.Change { popup: popup_unchanged(n.popup), next: n.clone() }
+    match move event {
+        .Popup(happened) => {
+            change.popup = n.popup.propose(move happened)
+            if change.popup.reason is .OutsidePress { change.popup.returns_focus = false }
+        }
+        .Trigger { value, input, is_right_to_left } => change.on_trigger(value, input, is_right_to_left)
+        .Activated { value } => change.press(value, .Virtual)
+        .Link { value, closes, opens_elsewhere, source } => {
+            if !opens_elsewhere && (closes ?? n.closes_on_link) {
+                change.popup = n.popup.propose(.Close { value: value.clone(), source })
+                change.popup.reason = .LinkPress
+            }
+            change.link = .Some(value)
+            change.opens_elsewhere = opens_elsewhere
+        }
+        .Hovered { value } => change.next.over = value
+        .Stepped { inside, step } => Places.step_inside(inside, step)
+        .Rested { turn } => if turn == n.aim_turn && n.aim is .Some(_) && n.over is .Some(value) { change.take_over(value, .Hover, .TriggerHover, .Mouse) }
+        .Cooled { turn } => if turn == n.turn { change.next.is_warm = false }
+        .Left { turn } => change.next.leaving.retain { held => held.turn != turn }
+    }
+    change
+}
+
+/// Carries out what [[NavigationMenu.propose]] returned.
+pub fn NavigationMenu.apply<Msg>(mut n: NavigationMenu, move change: NavigationMenu.Change, mut cmds: ui.Cmds<Msg>, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    let (before, trigger, had_focus) = (n.open_item(), n.popup.trigger, holds_focus(n.popup))
+    let (enters, rests) = (change.enters, change.rests)
+    let is_in_list = change.popup.returns_focus && n.parts(.List).any { part => Places.holds_focus(part.id) }
+    let popup = change.popup
+    n = change.next
+    n.popup.apply(popup, mut cmds) { move event => wrap(.Popup(move event)) }
+    if enters && n.popup.is_open() { Places.step_inside(popup_content_id(n.popup), .First) }
+    if rests { cmds.after(std.time.millis(AIM_REST_MS), wrap(.Rested { turn: n.aim_turn })) }
+    let now = n.open_item()
+    if now == before { return }
+    n.turn += 1
+    n.aim = .None
+    n.previous = if now is .Some(_) { before.clone() } else { .None }
+    n.is_warm = now is .None
+    if n.is_warm { cmds.after(std.time.millis(WARM_MS), wrap(.Cooled { turn: n.turn })) }
+    if now is .None && is_in_list && trigger is .Some(id) { popup_focus(mut cmds, id) }
+    if now is .Some(value) && before is .Some(left) {
+        let row = n.row()
+        n.is_forward = (row.find_index { one => one == value } ?? 0) > (row.find_index { one => one == left } ?? 0)
+        n.leaving.retain { held => held.value != value }
+        if n.popup.exit > std.time.millis(0) {
+            n.leaving.push(LeavingPanel { value: left.clone(), turn: n.turn })
+            cmds.after(n.popup.exit, wrap(.Left { turn: n.turn }))
+        }
+        if had_focus && trigger is .Some(id) { popup_focus(mut cmds, id) }
+    }
+}
+
+/// [[NavigationMenu.propose]] and [[NavigationMenu.apply]] in one, for an app that refuses nothing.
+pub fn NavigationMenu.on<Msg>(mut n: NavigationMenu, move event: NavigationMenu.Event, mut cmds: ui.Cmds<Msg>, wrap: (move NavigationMenu.Event) -> Msg) -> NavigationMenu.Change needs { Places } {
+    let change = n.propose(move event)
+    n.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Opens an item's panel from code. Nothing happens without a trigger drawn for `value`.
+pub fn NavigationMenu.open<Msg>(mut n: NavigationMenu, value: str, mut cmds: ui.Cmds<Msg>, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    let change = NavigationMenu.Change { popup: popup_unchanged(n.popup), next: n.clone() }
+    change.take_over(value, .Code, .Imperative, .Programmatic)
+    n.apply(change, mut cmds, wrap)
+}
+
+/// Closes it from code, even while its popup is `pending`.
+pub fn NavigationMenu.shut<Msg>(mut n: NavigationMenu, mut cmds: ui.Cmds<Msg>, reason: Reason = .Imperative, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    if !n.popup.is_open() { return }
+    let change = NavigationMenu.Change { popup: popup_unchanged(n.popup), next: n.clone() }
+    change.popup.open = .Some(false)
+    change.popup.reason = reason
+    n.apply(change, mut cmds, wrap)
+}
+
+/// Moves focus to an item's trigger. Without a value that is the open item's, or the first.
+pub fn NavigationMenu.focus<Msg>(n: NavigationMenu, value: Option<str>, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    let row = n.row()
+    if row.is_empty() { return }
+    if n.trigger_id(value ?? n.open_item() ?? row[0].clone()) is .Some(id) { cmds.focus(id) }
+}
+
+/// Makes the part drawn last the list of the menu: it holds every trigger, and the links that
+/// stand beside them. Arrow keys, Home and End move between those, and focus that leaves it and
+/// the panel closes the menu.
+pub fn NavigationMenu.list<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    Places.draw_part(PopupPart { id, popup: popup_content_id(n.popup), role: .List })
+    Places.pass_over(id, .Always)
+    listen_to_steps(mut v, id, n.orientation, wrap)
+}
+
+/// Makes the part drawn last the trigger of an item. A `disabled` one doesn't open.
+pub fn NavigationMenu.trigger<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value: str, disabled: bool = false, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    watch(id)
+    Places.draw_part(PopupPart { id, popup: popup_content_id(n.popup), role: .Trigger, payload: value.clone() })
+    if disabled {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    describe_opener(mut v, n.open_item() == .Some(value.clone()), popup_content_id(n.popup))
+    v.on_click(wrap(.Activated { value: value.clone() }))
+    let is_right_to_left = v.rtl()
+    let is_vertical = n.orientation is .Vertical
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Down { button: .Left, .. } | .Key { key: .Enter | .Space, .. } | .Move | .Leave => true
+            .Key { key, .. } => !input.mods.shift && !has_command_key(input.mods) && (if is_vertical { bar_arrow(key, is_right_to_left) > 0 } else { key is .Down })
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Trigger { value: value.clone(), input, is_right_to_left })) } else { .Pass }
+    }
+}
+
+/// Makes the part drawn last a link, in a panel or beside the triggers. The app goes where
+/// [[NavigationMenu.Change.link]] says.
+pub fn NavigationMenu.link<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value: str, closes: Option<bool> = .None, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    let panels = popup_content_id(n.popup).child(PANELS)
+    let is_in_panel = false
+    for node in v.open {
+        let around = v.decl.id[node.to_u64()]
+        if around == panels { is_in_panel = true }
+        for left in n.leaving { if around == panels.child(left.value) { return } }
+    }
+    if !is_in_panel {
+        watch(id)
+        Places.draw_part(PopupPart { id, popup: popup_content_id(n.popup), role: .Link, payload: value.clone() })
+    }
+    v.describe(if n.current == .Some(value.clone()) { ui.SELECTED } else { 0u8 }, "")
+    v.on_click(wrap(.Link { value: value.clone(), closes }))
+    let is_over = n.over == .Some(value.clone())
+    v.on_input { move input =>
+        let has_modifier = input.mods.shift || has_command_key(input.mods)
+        match input.kind {
+            .Down { button: .Left, .. } if has_modifier => .Take
+            .Up { button: .Left } if has_modifier => .Send(wrap(.Link { value: value.clone(), closes, opens_elsewhere: true }))
+            .Key { key: .Enter | .Space, .. } if !has_modifier => .Send(wrap(.Link { value: value.clone(), closes, source: .Keyboard }))
+            .Move if !is_in_panel && !is_over => .Send(wrap(.Hovered { value: .Some(value.clone()) }))
+            .Leave if is_over => .Send(wrap(.Hovered { value: .None }))
+            _ => .Pass
+        }
+    }
+}
+
+/// Draws the popup in its place while it is open or closing, on `surface`. Call it as a direct child
+/// of [[layers]], after the menu it is inside of. It takes the size of the open panel.
+pub fn NavigationMenu.content<Msg: std.Storable>(n: NavigationMenu, mut v: ui.View<Msg>, surface: ui.Box, wrap: (move NavigationMenu.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    n.popup.content(mut v, { move event => wrap(.Popup(move event)) }) { mut v =>
+        v.stack(PANELS, surface) { mut v => body(mut v) }
+    }
+}
+
+/// Draws one of [[NavigationMenu.panels]]. The links of one on its way out can't be pressed.
+pub fn NavigationMenu.panel<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, panel: NavigationPanel, wrap: (move NavigationMenu.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let style = if panel.is_leaving { v.style(ui.Style { overlay: true, blocks_input: false }) } else { ui.StyleId.none() }
+    v.row(panel.value, ui.Box { align: .Start, style }) { mut v => v.stack(PANEL_SURFACE, ui.Box { w: .Hug, h: .Hug }) { mut v => body(mut v) } }
+    if !panel.is_leaving { listen_to_steps(mut v, popup_content_id(n.popup), .Both, wrap) }
+}
+
+/// Where a line or a shape that marks one of the items goes in the window: over the open trigger,
+/// or over the [[NavigationMenu.current]] link beside the triggers while every panel is closed.
+/// With `follows_pointer` it goes to the one under the pointer first.
+pub fn NavigationMenu.indicator(n: NavigationMenu, follows_pointer: bool = false) -> Option<ui.Rect> needs { Places } {
+    if follows_pointer && n.over is .Some(value) && n.item_rect(value) is .Some(rect) { return .Some(rect) }
+    n.item_rect(n.open_item() ?? n.current?)
+}
+
+priv fn NavigationMenu.item_rect(n: NavigationMenu, value: str) -> Option<ui.Rect> needs { Places } {
+    for role in [PartRole.Trigger, PartRole.Link] {
+        for part in n.parts(role) { if part.payload == value { return Places.of(part.id) } }
+    }
+    .None
+}
+
+priv fn NavigationMenu.parts(n: NavigationMenu, role: PartRole) -> Vec<PopupPart> needs { Places } {
+    let id = popup_content_id(n.popup)
+    Places.popup_parts().filter { part => part.popup == id && part.role == role }
+}
+
+priv fn NavigationMenu.trigger_id(n: NavigationMenu, value: str) -> Option<ui.Id> needs { Places } {
+    for part in n.parts(.Trigger) { if part.payload == value { return .Some(part.id) } }
+    .None
+}
+
+priv fn NavigationMenu.row(n: NavigationMenu) -> Vec<str> needs { Places } {
+    let row: Vec<str> = []
+    for id in Places.seen().tabs { for part in n.parts(.Trigger) { if part.id == id { row.push(part.payload.clone()) } } }
+    row
+}
+
+priv fn listen_to_steps<Msg>(mut v: ui.View<Msg>, inside: ui.Id, orientation: Orientation, wrap: (move NavigationMenu.Event) -> Msg) needs { Places } {
+    if !Places.holds_focus(inside) || Places.caret() is .Some(_) { return }
+    for key in [ui.KeyIn.Up, ui.KeyIn.Down, ui.KeyIn.Left, ui.KeyIn.Right, ui.KeyIn.Home, ui.KeyIn.End] {
+        if roving_step(key, ui.Mods {}, orientation, v.rtl()) is .Some(step) { v.key(key, ui.Mods {}, wrap(.Stepped { inside, step })) }
+    }
+}
+
+priv fn NavigationMenu.Change.take_over(mut c: NavigationMenu.Change, value: str, by: OpenedBy, reason: Reason, source: Source) needs { Places } {
+    let .Some(id) = c.next.trigger_id(value) else { return }
+    if c.next.open_item() == .Some(value.clone()) { return }
+    c.popup = c.next.popup.propose(.Activated { id, payload: value.clone() })
+    c.popup.next.opened_by = by
+    c.popup.reason = reason
+    c.popup.source = source
+}
+
+priv fn NavigationMenu.Change.press(mut c: NavigationMenu.Change, value: str, source: Source) needs { Places } {
+    if c.next.open_item() != .Some(value.clone()) {
+        c.take_over(value, .Press, .TriggerPress, source)
+    } else if c.next.popup.opened_by is .Hover && source is .Mouse {
+        c.popup.next.opened_by = .Press
+    } else {
+        c.popup = c.next.popup.propose(.Close { value: "" })
+        c.popup.reason = .TriggerPress
+        c.popup.source = source
+    }
+}
+
+priv fn NavigationMenu.Change.on_trigger(mut c: NavigationMenu.Change, value: str, input: ui.InputEvent, is_right_to_left: bool) needs { Places } {
+    match input.kind {
+        .Down { .. } => c.press(value, .Mouse)
+        .Key { key: .Enter | .Space, .. } => c.press(value, .Keyboard)
+        .Key { .. } => {
+            c.take_over(value, .Press, .TriggerPress, .Keyboard)
+            c.enters = true
+        }
+        _ => c.point(value, input)
+    }
+}
+
+priv fn NavigationMenu.Change.point(mut c: NavigationMenu.Change, value: str, input: ui.InputEvent) needs { Places } {
+    let to = (input.rect.x + input.x, input.rect.y + input.y)
+    if c.next.at != .Some(to) {
+        c.next.from = c.next.at
+        c.next.at = .Some(to)
+    }
+    let open = c.next.open_item()
+    if input.kind is .Leave {
+        c.next.over = .None
+        if open == .Some(value.clone()) { c.next.aim = .Some(Aim { list: value.clone(), apex: to, last: to }) }
+        if open is .None { c.popup = c.next.popup.propose(.Noticed { notice: .PointerLeft }) }
+        return
+    }
+    let has_entered = c.next.over != .Some(value.clone())
+    c.next.over = .Some(value.clone())
+    if !c.next.popup.opens_on_hover || !(has_entered || c.next.aim is .Some(_)) || open == .Some(value.clone()) { return }
+    let popup = c.next.popup.clone()
+    if open is .None {
+        let .Some(id) = c.next.trigger_id(value) else { return }
+        if c.next.is_warm || popup.phase is .Closing { popup.delay = std.time.millis(0) }
+        c.popup = popup.propose(.Noticed { notice: .PointerEntered, trigger: .Some(id), payload: value.clone() })
+        c.popup.next.delay = c.next.popup.delay
+        return
+    }
+    let is_beside = c.next.orientation is .Vertical
+    if !c.goes_along(is_beside) && c.next.aim.clone() is .Some(aim) && Places.of(popup_content_id(popup)) is .Some(rect) && goes_on(aim, to, rect, is_beside) {
+        c.next.aim = .Some(Aim { last: to, ..aim })
+        c.next.aim_turn += 1
+        c.rests = true
+        return
+    }
+    c.take_over(value, .Hover, .TriggerHover, .Mouse)
+}
+
+priv fn NavigationMenu.Change.goes_along(c: NavigationMenu.Change, is_beside: bool) -> bool {
+    let (.Some(at), .Some(from)) = (c.next.at, c.next.from) else { return false }
+    let (across, down) = (std.f32.abs(at.0 - from.0), std.f32.abs(at.1 - from.1))
+    if is_beside { down > across * ALONG } else { across > down * ALONG }
+}

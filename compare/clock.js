@@ -12,7 +12,7 @@ window.requestAnimationFrame = (run) => {
 }
 
 const media = window.matchMedia.bind(window)
-window.matchMedia = (query) => (query.includes("reduced-motion") ? Object.assign(new EventTarget(), { matches: false, media: query }) : media(query))
+window.matchMedia = (query) => (query.includes("reduced-motion") ? Object.defineProperty(new EventTarget(), "matches", { get: () => Boolean(window.hasLessMotion) }) : media(query))
 
 function seek(animation) {
   const start = moving.get(animation)

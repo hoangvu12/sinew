@@ -1,0 +1,289 @@
+namespace sinew
+
+/// What a control holds, or should hold.
+@derive(Eq)
+pub struct ControlValue {
+    /// The control, by its ref or its label.
+    pub ref: str
+    /// `value`, `checked`, `open` or `expanded`.
+    pub key: str = "value"
+    pub value: str
+}
+
+/// One change in a [[History]].
+@derive(Eq)
+pub struct HistoryEntry {
+    pub ref: str
+    pub label: str
+    pub key: str
+    pub value: str
+    /// What stepping back over it puts back.
+    pub previous: str
+    pub reason: Reason
+    pub source: Source
+    /// Undone by [[History.undo_source]].
+    pub reverted: bool = false
+    /// A secret's change, which is never put back.
+    pub redacted: bool = false
+    priv is_choice: bool = false
+}
+
+@derive(Copy, Eq)
+priv enum HistoryMove {
+    Seek { to: u64, source: Source }
+    UndoSource { of: Source, source: Source }
+}
+
+@derive(Eq)
+priv struct Restoring {
+    call: u64
+    asked: HistoryMove
+    from: u64
+    has_heard: bool = false
+    left: Vec<ControlValue>
+    values: Vec<ControlValue>
+}
+
+/// Every change people and agents make in a window, to step through and take back. Keep it in the
+/// app's state and hand it every [[WindowEvent]]. For a history of one panel, hand it only the
+/// changes for which [[ObservedChange.is_within]] is true.
+@derive(Eq)
+pub struct History {
+    /// What is worth an entry.
+    pub keys: Vec<str> = ["value", "checked"]
+    /// Makes a run of key presses on one control one entry.
+    pub coalesce: bool = true
+    priv entries: Vec<HistoryEntry> = []
+    priv position: u64 = 0
+    priv restoring: Option<Restoring> = .None
+    priv waiting: Vec<HistoryMove> = []
+}
+
+pub fn History.new() -> History { History {} }
+
+/// Every entry, oldest first.
+pub fn History.entries(h: History) -> Vec<HistoryEntry> { h.entries.clone() }
+
+/// How many entries are applied: 0 is the start.
+pub fn History.position(h: History) -> u64 { h.position }
+
+/// Forgets every entry and keeps the window as it is.
+pub fn History.clear(mut h: History) {
+    h.entries = []
+    h.position = 0
+}
+
+/// Takes in what happened. When a [[History.seek]] or [[History.undo_source]] is over, returns
+/// what could not be put back.
+pub fn History.hear(mut h: History, event: WindowEvent) -> Option<Vec<ControlValue>> needs { Places } {
+    match event {
+        .Changed(change) => {
+            if h.keys.contains(change.key) { h.record(change) }
+            .None
+        }
+        .Acted { call, result } => h.finish(call, result)
+        .Asked(_) => .None
+    }
+}
+
+/// Puts the window back to how it was after `to` entries, or forward again. `source` is who asked
+/// for it, like `.Mouse` for an Undo button.
+pub fn History.seek(mut h: History, to: u64, source: Source = .Programmatic) needs { Places } {
+    h.waiting.push(.Seek { to, source })
+    h.start_next()
+}
+
+/// Takes back what one source did, like `.Agent`, and keeps the rest.
+pub fn History.undo_source(mut h: History, of: Source, source: Source = .Programmatic) needs { Places } {
+    h.waiting.push(.UndoSource { of, source })
+    h.start_next()
+}
+
+/// A change in words, like "Agent set Region to Frankfurt".
+pub fn describe_entry(entry: HistoryEntry) -> str {
+    let value = if entry.value.is_empty() && entry.is_choice { "none" } else { entry.value.clone() }
+    "${if entry.source is .Agent { "Agent" } else { "You" }} set ${entry.label} to $value"
+}
+
+priv fn History.record(mut h: History, change: ObservedChange) needs { Places } {
+    if h.restoring is .Some(restoring) {
+        let at = restoring.values.find_index { step => step.ref == change.ref && step.key == change.key }
+        if at is .Some(index) {
+            let is_own = change.reason is .Imperative && change.value == restoring.values[index].value
+            if is_own { return }
+            skip_in_call(restoring.call, change.ref)
+        }
+        h.restoring = .Some(Restoring { has_heard: true, ..restoring.clone() })
+    }
+    h.entries.truncate(h.position)
+    if h.coalesce && h.position > 0 {
+        let last = h.entries[h.position - 1]
+        let is_run = !last.reverted && last.ref == change.ref && last.key == change.key && last.source == change.source && last.reason == change.reason
+        if is_run && !(change.reason is .ItemPress | .Imperative) {
+            h.entries[h.position - 1] = HistoryEntry { value: change.value.clone(), ..last.clone() }
+            return
+        }
+    }
+    h.entries.push(HistoryEntry {
+        ref: change.ref.clone(), label: change.label.clone(), key: change.key.clone(), value: change.value.clone(), previous: change.previous.clone()
+        reason: change.reason, source: change.source, redacted: change.is_secret, is_choice: change.kind is .Choice | .Opener
+    })
+    h.position = h.entries.len()
+}
+
+priv fn History.start_next(mut h: History) needs { Places } {
+    if h.restoring is .Some(_) || h.waiting.is_empty() { return }
+    let asked = h.waiting.remove(0) ?? return
+    let from = h.position
+    let (values, source) = match asked {
+        .Seek { to, source } => (h.values_after(std.num.min(to, h.entries.len())), source)
+        .UndoSource { of, source } => (h.values_without(of), source)
+    }
+    if asked is .Seek { to, .. } { h.position = std.num.min(to, h.entries.len()) }
+    let secrets = [entry.ref.clone() for entry in h.entries if entry.redacted]
+    let left = [value.clone() for value in values if secrets.contains(value.ref)]
+    let steps = [value.clone() for value in values if !secrets.contains(value.ref)]
+    let call = start_call(AgentCall { number: 0, steps: [step_to(value) for value in steps], source, is_each_alone: true })
+    h.restoring = .Some(Restoring { call, asked, from, left, values: steps })
+}
+
+priv fn History.finish(mut h: History, call: u64, result: AgentResult) -> Option<Vec<ControlValue>> needs { Places } {
+    let .Some(restoring) = h.restoring.clone() else { return .None }
+    if restoring.call != call { return .None }
+    let done = [step.step for step in result.steps]
+    let left = restoring.left.clone()
+    for at in 0..restoring.values.len() { if !done.contains(at) { left.push(restoring.values[at].clone()) } }
+    match restoring.asked {
+        .Seek { .. } => if done.is_empty() && !restoring.has_heard { h.position = restoring.from }
+        .UndoSource { of, .. } => for at in 0..std.num.min(restoring.from, h.entries.len()) {
+            let entry = h.entries[at].clone()
+            let has_stayed = left.any { value => value.ref == entry.ref && value.key == entry.key }
+            if entry.source == of && !has_stayed { h.entries[at] = HistoryEntry { reverted: true, ..entry } }
+        }
+    }
+    h.restoring = .None
+    h.start_next()
+    .Some(left)
+}
+
+priv fn History.values_after(h: History, to: u64) -> Vec<ControlValue> {
+    let values: Vec<ControlValue> = []
+    let is_back = to < h.position
+    let count = if is_back { h.position - to } else { to - h.position }
+    for step in 0..count {
+        let entry = h.entries[if is_back { h.position - 1 - step } else { h.position + step }]
+        values.retain { value => value.ref != entry.ref || value.key != entry.key }
+        values.push(ControlValue { ref: entry.ref.clone(), key: entry.key.clone(), value: h.value_at(entry, to) })
+    }
+    values
+}
+
+priv fn History.value_at(h: History, of: HistoryEntry, to: u64) -> str {
+    let value: Option<str> = .None
+    for at in 0..h.entries.len() {
+        let entry = h.entries[at]
+        if entry.ref != of.ref || entry.key != of.key { continue }
+        if value is .None { value = .Some(entry.previous.clone()) }
+        if at >= to { break }
+        if !entry.reverted { value = .Some(entry.value.clone()) }
+    }
+    value ?? ""
+}
+
+priv fn History.values_without(h: History, source: Source) -> Vec<ControlValue> {
+    let kept: Vec<ControlValue> = []
+    let undone: Vec<ControlValue> = []
+    for at in 0..h.position {
+        let entry = h.entries[at]
+        let known = kept.find_index { value => value.ref == entry.ref && value.key == entry.key }
+        let index = known ?? kept.len()
+        if known is .None { kept.push(ControlValue { ref: entry.ref.clone(), key: entry.key.clone(), value: entry.previous.clone() }) }
+        if entry.reverted { continue }
+        if entry.source != source {
+            kept[index].value = entry.value.clone()
+        } else {
+            undone.retain { value => value.ref != entry.ref || value.key != entry.key }
+            undone.push(kept[index].clone())
+        }
+    }
+    undone.reverse()
+    [ControlValue { value: value_of(kept, undo), ..undo.clone() } for undo in undone]
+}
+
+priv fn value_of(values: [ControlValue], of: ControlValue) -> str {
+    for value in values { if value.ref == of.ref && value.key == of.key { return value.value.clone() } }
+    ""
+}
+
+priv fn step_to(to: ControlValue) -> AgentStep {
+    let action = match to.key {
+        "checked" => "setChecked"
+        "open" => "setOpen"
+        "expanded" => "setExpanded"
+        _ => "setValue"
+    }
+    AgentStep { ref: to.ref.clone(), action, args: [to.value.clone()] }
+}
+
+/// A value that was put on a control to try it.
+@derive(Eq)
+pub struct StagedValue {
+    pub ref: str
+    pub key: str
+    /// What the control held.
+    pub before: str
+    pub value: str
+}
+
+/// Values that were put on the window's controls to try them, like a suggestion of an agent or a
+/// preset. Keep it in the app's state and hand it every [[WindowEvent]].
+@derive(Eq)
+pub struct Staged {
+    priv call: u64
+    priv values: Vec<StagedValue>
+    priv is_on: bool = false
+    priv wants_revert: bool = false
+}
+
+/// Puts values on controls, the way an agent does. The ones that can't be are left out.
+pub fn stage_changes(changes: [ControlValue]) -> Staged needs { Places } {
+    let controls = seen_controls()
+    let values: Vec<StagedValue> = []
+    for change in changes {
+        if (try find_control(controls, step_to(change))) is .Ok(found) {
+            values.push(StagedValue { ref: found.control.ref.clone(), key: change.key.clone(), before: held_word(found.control, change.key), value: change.value.clone() })
+        }
+    }
+    let steps = [step_to(ControlValue { ref: value.ref.clone(), key: value.key.clone(), value: value.value.clone() }) for value in values]
+    Staged { call: start_call(AgentCall { number: 0, steps, is_each_alone: true }), values }
+}
+
+/// The values that are on, each with the one it replaced.
+pub fn Staged.applied(s: Staged) -> Vec<StagedValue> { if s.is_on { s.values.clone() } else { [] } }
+
+/// Takes in what happened. When the values are on, or were put back, returns the ones for which
+/// that could not be done.
+pub fn Staged.hear(mut s: Staged, event: WindowEvent) -> Option<Vec<StagedValue>> needs { Places } {
+    let .Acted { call, result } = event else { return .None }
+    if call != s.call { return .None }
+    let done = [step.step for step in result.steps]
+    let left = [s.values[at].clone() for at in 0..s.values.len() if !done.contains(at)]
+    if s.is_on { return .Some(left) }
+    s.values = [s.values[at].clone() for at in 0..s.values.len() if done.contains(at)]
+    s.is_on = true
+    if s.wants_revert { s.put_back() }
+    .Some(left)
+}
+
+/// Puts back what the controls held. It does so once.
+pub fn Staged.revert(mut s: Staged) needs { Places } {
+    if s.wants_revert { return }
+    s.wants_revert = true
+    if s.is_on { s.put_back() }
+}
+
+priv fn Staged.put_back(mut s: Staged) needs { Places } {
+    s.values.reverse()
+    let steps = [step_to(ControlValue { ref: value.ref.clone(), key: value.key.clone(), value: value.before.clone() }) for value in s.values]
+    s.call = start_call(AgentCall { number: 0, steps, is_each_alone: true })
+}

@@ -179,7 +179,7 @@ fn choices(mut v: ui.View<Msg>, select: sinew.Select, items: [sinew.Item], list:
     select.content(mut v, items, ui.Box { w: .Fixed { pt: 130.0 }, pad: ui.Insets.all(5.0), style: surface }, { move event => .Choice { list, event } }) { mut v =>
         for item in items {
             let row = v.style(ui.Style {
-                bg: if select.list.is_highlighted(item.value) { color(RAISED) } else { .None }, radius: 6.0
+                bg: if select.list.is_highlighted(items, item.value) { color(RAISED) } else { .None }, radius: 6.0
                 pad: ui.Insets { left: 9.0, top: 0.0, right: 9.0, bottom: 0.0 }
             })
             select.item(mut v, item, ui.Box { w: .Fill, h: .Fixed { pt: 30.0 }, align: .Center, style: row }, { move event => .Choice { list, event } }) { mut v =>

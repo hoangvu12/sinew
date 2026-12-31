@@ -1,0 +1,121 @@
+case every kind of control
+set focus true
+set animated true
+do 739 press name
+is name | 
+do 806 act Sound > Wifi|setChecked|true; Volume|setValue|80; region|setValue|asia; Plan|setValue|Team; Name|setValue|Bo Li; Save|press
+is name | Wifi checked false>true imperative agent; Volume value 50>80 imperative agent
+do 856 wait 800
+is name | Wifi checked false>true imperative agent; Volume value 50>80 imperative agent; Region value Europe>Asia imperative agent; Plan value Free>Team imperative agent; Name value Ana>Bo Li imperative agent; done [Pressed "Save".]
+case by a ref or a kind
+set focus true
+set animated true
+do 700 press name
+is name | 
+do 768 act c4|setValue|; slider|setValue|0
+is name | Name value Ana> imperative agent; Volume value 50>0 imperative agent
+do 816 wait 800
+is name | Name value Ana> imperative agent; Volume value 50>0 imperative agent; done
+case what is already so
+set animated true
+do 699 act Volume|expect|50; Volume|setValue|50; Sound > Wifi|expect|false; Plan|setValue|Free
+is done [Volume (c7) is already 50, so nothing changed.] [Plan (c3) is already "Free", so nothing changed.]
+do 767 wait 500
+is done [Volume (c7) is already 50, so nothing changed.] [Plan (c3) is already "Free", so nothing changed.]
+do 1299 act Region|expect|asia
+is step 0 failed: Region (c2) is "Europe", not "asia".
+do 1348 wait 300
+is step 0 failed: Region (c2) is "Europe", not "asia".
+case a name that fits nothing or two
+set animated true
+do 617 act Wifi|setChecked|true
+is step 0 failed: "Wifi" names 2 components: c1 Wifi (in Sound), c5 Wifi (in Alerts). Use a ref, or put its section first, like "Sound > Wifi". A page tells them apart with a word in one label the other lacks, like a verb or the row's name.
+do 667 wait 300
+is step 0 failed: "Wifi" names 2 components: c1 Wifi (in Sound), c5 Wifi (in Alerts). Use a ref, or put its section first, like "Sound > Wifi". A page tells them apart with a word in one label the other lacks, like a verb or the row's name.
+do 999 act Nothing|press
+is step 0 failed: No component "Nothing" on the page. Its labels: Wifi, Region, Plan, Name, Save, Volume.
+do 1049 wait 300
+is step 0 failed: No component "Nothing" on the page. Its labels: Wifi, Region, Plan, Name, Save, Volume.
+do 1383 act Kitchen > Wifi|setChecked|true
+is step 0 failed: No "Wifi" in a section or tab named like "Kitchen".
+do 1432 wait 300
+is step 0 failed: No "Wifi" in a section or tab named like "Kitchen".
+case a value that doesn't fit
+set animated true
+do 630 act Volume|setValue|200
+is step 0 failed: setValue on Volume (c7) takes a number from 0 to 100, not 200.
+do 681 wait 300
+is step 0 failed: setValue on Volume (c7) takes a number from 0 to 100, not 200.
+do 1014 act Volume|setValue|42
+is Volume value 50>40 imperative agent; step 0 failed: setValue on Volume (c7) took 40, not 42: it moves in steps of 5. It is 40 now.
+do 1064 wait 300
+is Volume value 50>40 imperative agent; step 0 failed: setValue on Volume (c7) took 40, not 42: it moves in steps of 5. It is 40 now.
+do 1398 act Region|setValue|Mars
+is step 0 failed: No item "Mars" in Region (c2). Its items: Europe, Asia, America.
+do 1448 wait 300
+is step 0 failed: No item "Mars" in Region (c2). Its items: Europe, Asia, America.
+do 1781 act Sound > Wifi|setChecked|7
+is step 0 failed: setChecked on Wifi (c1) takes true or false, not 7.
+do 1831 wait 300
+is step 0 failed: setChecked on Wifi (c1) takes true or false, not 7.
+do 2165 act Save|setValue|7
+is step 0 failed: button c6 takes no setValue now. It takes: press.
+do 2215 wait 300
+is step 0 failed: button c6 takes no setValue now. It takes: press.
+do 2548 act Volume|setValue|loud
+is step 0 failed: slider c7 takes a number.
+do 2598 wait 300
+is step 0 failed: slider c7 takes a number.
+case a change the app refuses
+set keeps true
+set animated true
+do 696 act Region|setValue|Asia; Sound > Wifi|setChecked|true; Save|press
+is 
+do 747 wait 2500
+is Region value Europe>Asia imperative agent; step 1 failed: setChecked on Wifi (c1) didn't take: it is still false. The steps before this one stay done. Send it again with the step after it, 2 steps in one call.
+case the app is asked
+set asks true
+set animated true
+do 661 act Region|setValue|Asia; Save|press
+is asked setValue Region Asia
+do 712 wait 200
+is asked setValue Region Asia
+do 945 answer yes
+is asked setValue Region Asia
+do 995 wait 200
+is asked setValue Region Asia; Region value Europe>Asia imperative agent; asked press Save 
+do 1228 answer yes
+is asked setValue Region Asia; Region value Europe>Asia imperative agent; asked press Save 
+do 1278 wait 500
+is asked setValue Region Asia; Region value Europe>Asia imperative agent; asked press Save ; done [Pressed "Save".]
+do 1812 answer no
+is asked setValue Region Asia; Region value Europe>Asia imperative agent; asked press Save ; done [Pressed "Save".]
+do 1863 wait 300
+is asked setValue Region Asia; Region value Europe>Asia imperative agent; asked press Save ; done [Pressed "Save".]
+do 2195 act Save|press
+is asked press Save 
+do 2245 wait 1500
+is asked press Save ; step 0 failed: No answer to press on c6 in 1 seconds, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.
+case what needs a person
+set marks true
+set animated true
+do 726 act Name|setValue|Cy; Save|press
+is Name value [redacted]>[redacted] imperative agent; step 1 failed: Needs a person: "Charges $20 to your card". Ask them to press "Save" themselves. The steps before this one stay done.
+do 776 wait 500
+is Name value [redacted]>[redacted] imperative agent; step 1 failed: Needs a person: "Charges $20 to your card". Ask them to press "Save" themselves. The steps before this one stay done.
+do 1310 act Alerts > Wifi|setChecked|true
+is step 0 failed: "Wifi" isn't available to agents here. Ask the person.
+do 1359 wait 300
+is step 0 failed: "Wifi" isn't available to agents here. Ask the person.
+case what an open list covers
+set animated true
+do 609 press region
+is Region open false>true trigger-press mouse
+do 693 act Save|press
+is 
+do 741 wait 500
+is done [Pressed "Save".]
+do 1275 act Region|setValue|America
+is Region value Europe>America imperative agent; done
+do 1324 wait 500
+is Region value Europe>America imperative agent; done

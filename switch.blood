@@ -27,12 +27,13 @@ pub fn Switch.propose(s: Switch, event: Switch.Event) -> Switch.Change {
 }
 
 /// Carries out what [[Switch.propose]] returned.
-pub fn Switch.apply(mut s: Switch, change: Switch.Change) {
+pub fn Switch.apply(mut s: Switch, change: Switch.Change) needs { Places } {
+    report(change.reason, change.source)
     s.checked = change.checked ?? s.checked
 }
 
 /// [[Switch.propose]] and [[Switch.apply]] in one, for an app that refuses nothing.
-pub fn Switch.on(mut s: Switch, event: Switch.Event) -> Switch.Change {
+pub fn Switch.on(mut s: Switch, event: Switch.Event) -> Switch.Change needs { Places } {
     let change = s.propose(event)
     s.apply(change)
     change

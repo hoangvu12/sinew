@@ -101,10 +101,11 @@ priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmd
         .Slides(event) => {
             let change = p.carousel.propose(move event)
             let reason = reason_word(change.reason)
+            let why = "$reason ${source_word(change.source)}"
             let is_refused = p.refuses.contains(reason)
-            if change.pressed is .Some(slide) { p.log.push("link $slide") }
-            if change.playing is .Some(plays) { p.log.push("${if plays { "play" } else { "stop" }} $reason") }
-            if change.page is .Some(page) { p.log.push("page $page $reason") }
+            if change.pressed is .Some(slide) { p.log.push("link $slide ${source_word(change.source)}") }
+            if change.playing is .Some(plays) { p.log.push("${if plays { "play" } else { "stop" }} $why") }
+            if change.page is .Some(page) { p.log.push("page $page $why") }
             if change.rested_on is .Some(page) { p.log.push("rest $page") }
             if is_refused {
                 change.page = .None
@@ -118,8 +119,8 @@ priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmd
                 "page" => p.carousel.set_page(number(rest).to_u64())
                 "next" => p.carousel.next()
                 "play" => {
+                    if !p.carousel.playing { p.log.push("play imperative programmatic") }
                     p.carousel.playing = true
-                    p.log.push("play imperative")
                 }
                 "names" => p.slides = rest.split(",")
                 "room" => p.room = number(rest)
@@ -127,7 +128,7 @@ priv fn SlidesPage.on(mut p: SlidesPage, move msg: CarouselMsg, mut cmds: ui.Cmd
                 "return" => p.is_shown = true
                 _ => ()
             }
-            if p.carousel.page != before { p.log.push("page ${p.carousel.page} imperative") }
+            if p.carousel.page != before { p.log.push("page ${p.carousel.page} imperative programmatic") }
         }
     }
 }
@@ -168,6 +169,7 @@ test "a carousel does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("carousel")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, SlidesPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }

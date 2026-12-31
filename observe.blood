@@ -1,0 +1,254 @@
+namespace sinew
+
+/// A change of a control in the window, made by a person, an agent or the app.
+@derive(Eq)
+pub struct ObservedChange {
+    /// The control, by the name agents use for it, like "c4".
+    pub ref: str
+    pub id: ui.Id
+    pub kind: ControlKind
+    pub label: str
+    pub row: str
+    /// `value`, `checked`, `open`, or `expanded` for the open branches of a tree.
+    pub key: str
+    /// What it holds now, in the words on the screen; `true`, `false` or `mixed` for the other keys.
+    pub value: str
+    /// What it held before, or before the drag that ended now.
+    pub previous: str
+    pub reason: Reason
+    pub source: Source
+    priv path: Vec<ui.Id>
+    priv is_secret: bool
+}
+
+/// Whether the control is this part or inside it.
+pub fn ObservedChange.is_within(c: ObservedChange, id: ui.Id) -> bool {
+    c.path.contains(id)
+}
+
+@derive(Copy, Eq)
+priv struct ChangeReport {
+    reason: Reason
+    source: Source
+    is_step: bool
+    frame: Option<u64> = .None
+}
+
+@derive(Eq)
+priv struct HeldChange {
+    ref: str
+    key: str
+    previous: str
+    secret: str
+    reason: Option<Reason>
+}
+
+/// What happened in a window that the app watches.
+@derive(Eq)
+pub enum WindowEvent {
+    /// A control changed.
+    Changed(ObservedChange)
+    /// An agent wants to do this. Decide with [[answer_agent]].
+    Asked(AgentAction)
+    /// The call of an agent with this number, which [[agent_act]] returned, is over.
+    Acted { call: u64, result: AgentResult }
+}
+
+/// What Sinew keeps about the window while the app watches it.
+pub struct Watched {
+    priv is_on: bool = false
+    priv is_live: bool = false
+    priv notes: Map<ui.Id, PartNote> = Map.new()
+    priv refs: Map<ui.Id, str> = Map.new()
+    priv controls: Vec<Control> = []
+    priv report: Option<ChangeReport> = .None
+    priv held: Vec<HeldChange> = []
+    priv events: Vec<WindowEvent> = []
+    priv agent: Agent = Agent {}
+}
+
+/// Starts to watch the controls in the window. Call it before the window opens. A drag is one
+/// change when it ends; with `is_live` every step of it is one.
+pub fn observe(is_live: bool = false) needs { Places } {
+    let watched = Places.take_watched()
+    watched.is_on = true
+    watched.is_live = is_live
+    Places.put_watched(move watched)
+}
+
+/// What happened since the last call, for an app with a loop of its own. [[run_watched]] hands it
+/// to the app as messages.
+pub fn take_events() -> Vec<WindowEvent> needs { Places } {
+    let watched = Places.take_watched()
+    let events = std.mem.replace(mut watched.events, [])
+    Places.put_watched(move watched)
+    events
+}
+
+priv fn report(reason: Reason, source: Source) needs { Places } {
+    note_report(ChangeReport { reason, source, is_step: false })
+}
+
+priv fn report_step(reason: Reason, source: Source) needs { Places } {
+    note_report(ChangeReport { reason, source, is_step: true })
+}
+
+priv fn report_until_commit<Value>(commit: Option<Commit<Value>>, reason: Reason, source: Source) needs { Places } {
+    if commit is .Some(done) { report(done.reason, done.source) } else if source is .Programmatic { report(reason, source) } else { report_step(reason, source) }
+}
+
+priv fn note_report(report: ChangeReport) needs { Places } {
+    let watched = Places.take_watched()
+    if watched.is_on { watched.report = .Some(report) }
+    Places.put_watched(move watched)
+}
+
+priv fn ref_of(mut refs: Map<ui.Id, str>, id: ui.Id) -> str {
+    if refs.lookup(id) is .Some(ref) { return ref }
+    let ref = "c${refs.len() + 1}"
+    refs.insert(id, ref.clone())
+    ref
+}
+
+priv fn watch_scene<Msg>(mut scene: ui.Scene<Msg>, now_ns: u64, mut inputs: Vec<ui.Input>) -> bool needs { Places } {
+    let watched = Places.take_watched()
+    if watched.is_on {
+        let before = std.mem.replace(mut watched.controls, [])
+        watched.controls = read_controls(scene.slab.v.decl, scene.slab.shown, mut watched, Places.joined())
+        let near = path_to(scene, scene.focused())
+        for id in path_to(scene, scene.hovered()) { near.push(id) }
+        watched.compare(before, near, scene.focused())
+        if watched.report is .Some(why) {
+            let is_shown = why.frame is .Some(frame) && scene.frames > frame
+            watched.report = if is_shown { .None } else { .Some(ChangeReport { frame: .Some(why.frame ?? scene.frames), ..why }) }
+        }
+        let focused = scene.focused()
+        agent_turn(mut watched, mut scene, now_ns)
+        for input in std.mem.replace(mut watched.agent.inputs, []) { inputs.push(input.clone()) }
+        if scene.focused() != focused { inputs.push(.Tick { now_ns: scene.now_ns }) }
+    }
+    let is_busy = !watched.agent.calls.is_empty() && !agent_waits(watched.agent)
+    Places.put_watched(move watched)
+    is_busy
+}
+
+priv fn Watched.compare(mut w: Watched, before: [Control], near: Vec<ui.Id>, focused: ui.Id) {
+    let changes = w.differences(before)
+    if agent_works(w.agent) {
+        let reason: Option<Reason> = if agent_presses(w.agent) && w.report is .Some(why) { .Some(why.reason) } else { .None }
+        for change in changes { w.hold(change, before, reason) }
+        return
+    }
+    let is_one = changes.all { change => change.ref == changes[0].ref }
+    for change in changes {
+        let known = change.clone()
+        if w.report is .Some(why) && (is_one || w.is_near(change, near)) {
+            known.reason = why.reason
+            known.source = why.source
+            if !w.is_live && (why.is_step || w.is_held(change)) {
+                w.hold(change, before, .None)
+                continue
+            }
+        } else if change.kind is .Input && change.id == focused {
+            known.reason = .InputChange
+            known.source = .Keyboard
+        }
+        w.held.retain { held => held.ref != change.ref || held.key != change.key }
+        w.events.push(.Changed(known))
+    }
+    if w.report is .Some(why) && !why.is_step {
+        for change in let_go(mut w, why) { w.events.push(.Changed(change.clone())) }
+    }
+}
+
+priv fn Watched.differences(w: Watched, before: [Control]) -> Vec<ObservedChange> {
+    let changes: Vec<ObservedChange> = []
+    for control in w.controls {
+        if control.is_popup_list { continue }
+        let .Some(old) = control_named(before, control.ref) else { continue }
+        for key in ["value", "expanded", "checked", "open"] {
+            if held_word(old, key) == held_word(control, key) && (key != "value" || old.secret == control.secret) { continue }
+            changes.push(observed(control, key, held_word(old, key)))
+        }
+    }
+    changes
+}
+
+priv fn observed(control: Control, key: str, previous: str) -> ObservedChange {
+    ObservedChange {
+        ref: control.ref.clone(), id: control.id, kind: control.kind, label: control.label.clone(), row: control.row.clone()
+        key: key.clone(), value: if control.is_secret { REDACTED } else { held_word(control, key) }, previous: if control.is_secret { REDACTED } else { previous.clone() }, reason: .Imperative, source: .Programmatic
+        path: control.path.clone(), is_secret: control.is_secret
+    }
+}
+
+priv fn Watched.is_near(w: Watched, change: ObservedChange, near: Vec<ui.Id>) -> bool {
+    let .Some(control) = control_named(w.controls, change.ref) else { return false }
+    near.contains(control.id) || control.parts.any { part => near.contains(part) }
+}
+
+priv fn Watched.is_held(w: Watched, change: ObservedChange) -> bool {
+    w.held.any { held => held.ref == change.ref && held.key == change.key }
+}
+
+priv fn Watched.hold(mut w: Watched, change: ObservedChange, before: [Control], reason: Option<Reason>) {
+    if w.is_held(change) { return }
+    let secret = if control_named(before, change.ref) is .Some(old) { old.secret } else { "" }
+    w.held.push(HeldChange { ref: change.ref.clone(), key: change.key.clone(), previous: change.previous.clone(), secret, reason })
+}
+
+priv fn let_go(mut w: Watched, why: ChangeReport) -> Vec<ObservedChange> {
+    let changes: Vec<ObservedChange> = []
+    for held in std.mem.replace(mut w.held, []) {
+        let .Some(control) = control_named(w.controls, held.ref) else { continue }
+        if held_word(control, held.key) == held.previous && (held.key != "value" || control.secret == held.secret) { continue }
+        changes.push(ObservedChange { reason: held.reason ?? why.reason, source: why.source, ..observed(control, held.key, held.previous) })
+    }
+    changes
+}
+
+priv fn control_named(controls: [Control], ref: str) -> Option<Control> {
+    for control in controls { if control.ref == ref { return .Some(control.clone()) } }
+    .None
+}
+
+priv fn held_word(control: Control, key: str) -> str {
+    match key {
+        "value" => control.value.clone() ?? ""
+        "checked" => match control.checked {
+            .Some(.Checked) => "true"
+            .Some(.Indeterminate) => "mixed"
+            .Some(.Unchecked) => "false"
+            .None => if control.tree is .Some(tree) { std.text.join(tree.checked ?? [], ", ") } else { "" }
+        }
+        "expanded" => if control.tree is .Some(tree) { std.text.join(tree.expanded, ", ") } else { "" }
+        _ => if control.open is .Some(is_open) { "$is_open" } else { "" }
+    }
+}
+
+/// [[run]], for an app that hears what happens in its window: `heard` makes a message of it, or
+/// `.None` for what the app doesn't need.
+@inline
+pub fn run_watched<S: std.Storable, Msg: std.Clone + std.Storable>(
+    title: str,
+    w: f32,
+    h: f32,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+    heard: (move WindowEvent) -> Option<Msg>,
+) -> u8 from {} needs { ui.WindowHost, Places, System } {
+    observe()
+    run_telling(title, w, h, move state, draw, on, heard)
+}
+
+priv fn tell_events<Msg: std.Storable>(mut scene: ui.Scene<Msg>, heard: (move WindowEvent) -> Option<Msg>) -> bool needs { Places } {
+    let has_told = false
+    for event in move take_events() {
+        if heard(move event) is .Some(msg) {
+            scene.later.push(ui.engine.Later { due_ns: scene.now_ns, msg: move msg })
+            has_told = true
+        }
+    }
+    has_told
+}

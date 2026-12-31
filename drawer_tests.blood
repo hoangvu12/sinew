@@ -156,7 +156,7 @@ priv fn DrawerPage.snapshot(mut p: DrawerPage, scene: ui.Scene<DrawerMsg>) -> st
     let focus = name_among(p, scene, ["before", "trigger", "popup", "handle", "first", "close", "list", "nest", "inner", "deep"])
     let events = joined(p.log, "; ")
     p.log.clear()
-    "${rect_or_dash(outer)} | $snap | ${joined(words, " ")} | $shares | ${rect_or_dash(scene.rect_of(popup_content_id(p.inner.popup)))} | $focus | $events"
+    "${rect_or_dash(outer)} | $snap | ${joined(words, " ")} | ${if outer is .Some(_) { "${whole(p.outer.motion.opacity(v.now_ns) * 100.0)}" } else { "-" }} | $shares | ${rect_or_dash(scene.rect_of(popup_content_id(p.inner.popup)))} | $focus | $events"
 }
 
 test "a drawer does what UI SDK's does" {
@@ -164,6 +164,7 @@ test "a drawer does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("drawer")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, DrawerPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }

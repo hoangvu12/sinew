@@ -1,0 +1,300 @@
+case accents don't count
+do 508 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 670 results crème,leek
+is open | search | - | - | - | crème,leek | 40,136,160,114 | 0 | - | 2 | - | -
+do 721 type creme
+is open | search | crème | - | creme | crème | 40,136,160,86 | 0 | - | 1 | - | query c input-change; query cr input-change; query cre input-change; query crem input-change; query creme input-change
+case keys in the search field
+do 480 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 632 key ArrowUp
+is open | search | leek | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | -
+do 695 key ArrowDown
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | -
+do 746 key ArrowDown
+is open | search | banana | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | -
+do 795 key PageDown
+is open | search | leek | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | -
+do 845 key PageUp
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | -
+do 897 type ro
+is open | search | broccoli | - | ro | heading:Vegetables,broccoli,carrot | 40,136,160,138 | 0 | - | 2 | - | query r input-change; query ro input-change
+do 960 key Home
+is open | search | broccoli | - | ro | heading:Vegetables,broccoli,carrot | 40,136,160,138 | 0 | - | 2 | - | -
+do 1011 type b
+is open | search | broccoli | - | bro | heading:Vegetables,broccoli | 40,136,160,110 | 0 | - | 1 | - | query bro input-change
+do 1060 key End
+is open | search | broccoli | - | bro | heading:Vegetables,broccoli | 40,136,160,110 | 0 | - | 1 | - | -
+do 1112 key Space
+is open | search | broccoli | - | bro  | heading:Vegetables,broccoli | 40,136,160,110 | 0 | - | 1 | - | query bro  input-change
+do 1161 key Backspace
+is open | search | broccoli | - | bro | heading:Vegetables,broccoli | 40,136,160,110 | 0 | - | 1 | - | query bro input-change
+do 1211 key Alt+ArrowUp
+is closed | trigger | - | broccoli | - | - | - | 0 | clear | - | - | value broccoli item-press; close item-press; query  item-press
+case closing empties the search once the list has left
+set animated true
+do 500 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 657 type b
+is open | search | banana | - | b | heading:Fruit,banana,blueberry,lemon,heading:Vegetables,broccoli | 40,136,160,218 | 0 | - | 4 | - | query b input-change
+do 727 wait 400
+is open | search | banana | - | b | heading:Fruit,banana,blueberry,lemon,heading:Vegetables,broccoli | 40,136,160,218 | 0 | - | 4 | - | -
+do 1159 key Escape
+is closed | trigger | - | - | b | - | - | 0 | - | - | - | close escape-key
+do 1210 wait 60
+is closed | trigger | - | - | b | - | - | 0 | - | - | - | -
+do 1309 wait 400
+is closed | trigger | - | - | - | - | - | 0 | - | - | - | query  escape-key
+case matching from the start
+set filter startsWith
+do 425 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 558 type b
+is open | search | banana | - | b | heading:Fruit,banana,blueberry,heading:Vegetables,broccoli | 40,136,160,190 | 0 | - | 3 | - | query b input-change
+do 622 type r
+is open | search | broccoli | - | br | heading:Vegetables,broccoli | 40,136,160,110 | 0 | - | 1 | - | query br input-change
+do 668 key Backspace
+is open | search | banana | - | b | heading:Fruit,banana,blueberry,heading:Vegetables,broccoli | 40,136,160,190 | 0 | - | 3 | - | query b input-change
+do 716 key Backspace
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | query  input-change
+do 767 type sour
+is open | search | lemon | - | sour | heading:Fruit,lemon | 40,136,160,110 | 0 | - | 1 | - | query s input-change; query so input-change; query sou input-change; query sour input-change
+do 818 type  l
+is open | search | - | - | sour l | - | 40,136,160,98 | 0 | - | 0Nothing | - | query sour  input-change; query sour l input-change
+case best matches first
+set filter short
+do 389 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 556 type r
+is open | search | blueberry | - | r | heading:Fruit,grape,blueberry,heading:Vegetables,carrot,broccoli | 40,136,160,218 | 0 | - | 4 | - | query r input-change
+do 616 key Backspace
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | query  input-change
+do 670 type e
+is open | search | leek | - | e | heading:Vegetables,leek,heading:Fruit,apple,grape,lemon,blueberry | 40,136,160,246 | 0 | - | 5 | - | query e input-change
+do 715 key ArrowDown
+is open | search | apple | - | e | heading:Vegetables,leek,heading:Fruit,apple,grape,lemon,blueberry | 40,136,160,246 | 0 | - | 5 | - | -
+do 766 type r
+is open | search | blueberry | - | er | heading:Fruit,blueberry | 40,136,160,110 | 0 | - | 1 | - | query er input-change
+do 815 key Enter
+is closed | trigger | - | blueberry | - | - | - | 0 | clear | - | - | value blueberry item-press; close item-press; query  item-press
+case results that come later
+set filter none
+do 463 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 582 type a
+is open | search | apple | - | a | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | query a input-change
+do 631 results pear,plum
+is open | search | pear | - | a | pear,plum | 40,136,160,114 | 0 | - | 2 | - | -
+do 681 results fig,plum
+is open | search | fig | - | a | fig,plum | 40,136,160,114 | 0 | - | 2 | - | -
+do 731 key ArrowDown
+is open | search | plum | - | a | fig,plum | 40,136,160,114 | 0 | - | 2 | - | -
+do 780 results fig,date,plum
+is open | search | plum | - | a | fig,date,plum | 40,136,160,142 | 0 | - | 3 | - | -
+do 830 results kiwi,lime
+is open | search | - | - | a | kiwi,lime | 40,136,160,114 | 0 | - | 2 | - | -
+do 880 results
+is open | search | - | - | a | - | 40,136,160,98 | 0 | - | 0Nothing | - | -
+do 929 results kiwi
+is open | search | - | - | a | kiwi | 40,136,160,86 | 0 | - | 1 | - | -
+case typing after the wheel
+set items towns
+do 480 press trigger
+is open | search | town0 | - | - | 40 | 40,136,160,336 | 0 | - | 40 | - | open trigger-press
+do 615 move 80,250
+is open | search | town2 | - | - | 40 | 40,136,160,336 | 0 | - | 40 | - | -
+do 728 wheel 300
+is open | search | town2 | - | - | 40 | 40,136,160,336 | 300 | - | 40 | - | -
+do 1279 key ArrowUp
+is open | search | town1 | - | - | 40 | 40,136,160,336 | 28 | - | 40 | - | -
+do 1331 type t
+is open | search | town0 | - | t | 40 | 40,136,160,336 | 0 | - | 40 | - | query t input-change
+do 1379 wheel 300
+is open | search | town0 | - | t | 40 | 40,136,160,336 | 300 | - | 40 | - | -
+do 1929 type o
+is open | search | town0 | - | to | 40 | 40,136,160,336 | 300 | - | 40 | - | query to input-change
+case select all of a list
+set multiple true
+set all list
+set values carrot
+do 478 press trigger
+is open | search | carrot | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | open trigger-press
+do 612 key ArrowUp
+is open | search | broccoli | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | -
+do 664 key ArrowUp
+is open | search | lemon | carrot | - | ~all,heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,+carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | -
+do 709 press item:all
+is open | search | all | carrot+apple+banana+blueberry+lemon+broccoli+leek | - | +all,heading:Fruit,+apple,+banana,+blueberry,grape,+lemon,heading:Vegetables,+broccoli,+carrot,+leek | 40,136,160,336 | 0 | clear | 8 | - | value carrot+apple+banana+blueberry+lemon+broccoli+leek item-press
+do 761 type l
+is open | search | apple | carrot+apple+banana+blueberry+lemon+broccoli+leek | l | +all,heading:Fruit,+apple,+blueberry,+lemon,heading:Vegetables,+broccoli,+leek | 40,136,160,274 | 0 | clear | 5 | - | query l input-change
+do 810 press item:all
+is open | search | apple | carrot+banana | l | all,heading:Fruit,apple,blueberry,lemon,heading:Vegetables,broccoli,leek | 40,136,160,274 | 0 | clear | 5 | - | value carrot+banana item-press
+do 861 press item:all
+is open | search | apple | carrot+banana+apple+blueberry+lemon+broccoli+leek | l | +all,heading:Fruit,+apple,+blueberry,+lemon,heading:Vegetables,+broccoli,+leek | 40,136,160,274 | 0 | clear | 5 | - | value carrot+banana+apple+blueberry+lemon+broccoli+leek item-press
+do 910 type zz
+is open | search | - | carrot+banana+apple+blueberry+lemon+broccoli+leek | lzz | all | 40,136,160,126 | 0 | clear | 0Nothing | - | query lz input-change; query lzz input-change
+do 959 press item:all
+is open | search | all | carrot+banana+apple+blueberry+lemon+broccoli+leek | lzz | all | 40,136,160,126 | 0 | clear | 0Nothing | - | -
+case select all of a group
+set multiple true
+set all groups
+set isComposed true
+do 494 press trigger
+is open | search | apple | - | - | heading:Fruit,all Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,all Vegetables,broccoli,carrot,leek | 40,136,160,336 | 0 | - | 8 | - | open trigger-press
+do 610 press item:all Fruit
+is open | search | all Fruit | apple+banana+blueberry+lemon | - | heading:Fruit,+all Fruit,+apple,+banana,+blueberry,grape,+lemon,heading:Vegetables,all Vegetables,broccoli,carrot,leek | 40,136,160,336 | 0 | clear | 8 | - | value apple+banana+blueberry+lemon item-press
+do 676 press item:all Vegetables
+is open | search | all Vegetables | apple+banana+blueberry+lemon+broccoli+carrot+leek | - | heading:Fruit,+all Fruit,+apple,+banana,+blueberry,grape,+lemon,heading:Vegetables,+all Vegetables,+broccoli,+carrot,+leek | 40,136,160,336 | 0 | clear | 8 | - | value apple+banana+blueberry+lemon+broccoli+carrot+leek item-press
+do 726 press item:all Fruit
+is open | search | all Fruit | broccoli+carrot+leek | - | heading:Fruit,all Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,+all Vegetables,+broccoli,+carrot,+leek | 40,136,160,336 | 0 | clear | 8 | - | value broccoli+carrot+leek item-press
+do 775 press item:apple
+is open | search | apple | broccoli+carrot+leek+apple | - | heading:Fruit,~all Fruit,+apple,banana,blueberry,grape,lemon,heading:Vegetables,+all Vegetables,+broccoli,+carrot,+leek | 40,136,160,336 | 0 | clear | 8 | - | value broccoli+carrot+leek+apple item-press
+do 826 type le
+is open | search | apple | broccoli+carrot+leek+apple | le | heading:Fruit,~all Fruit,+apple,lemon,heading:Vegetables,+all Vegetables,+leek | 40,136,160,246 | 0 | clear | 3 | - | query l input-change; query le input-change
+do 875 press item:all Vegetables
+is open | search | all Vegetables | broccoli+carrot+apple | le | heading:Fruit,~all Fruit,+apple,lemon,heading:Vegetables,all Vegetables,leek | 40,136,160,246 | 0 | clear | 3 | - | value broccoli+carrot+apple item-press
+do 924 key Enter
+is open | search | all Vegetables | broccoli+carrot+apple+leek | le | heading:Fruit,~all Fruit,+apple,lemon,heading:Vegetables,+all Vegetables,+leek | 40,136,160,246 | 0 | clear | 3 | - | value broccoli+carrot+apple+leek item-press
+do 976 type mon
+is open | search | lemon | broccoli+carrot+apple+leek | lemon | heading:Fruit,all Fruit,lemon | 40,136,160,138 | 0 | clear | 1 | - | query lem input-change; query lemo input-change; query lemon input-change
+case clear
+set values leek
+do 473 press clear
+is closed | trigger | - | - | - | - | - | 0 | - | - | - | value  clear-press
+do 589 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 639 key Enter
+is closed | trigger | - | apple | - | - | - | 0 | clear | - | - | value apple item-press; close item-press
+do 689 press clear
+is closed | trigger | - | - | - | - | - | 0 | - | - | - | value  clear-press
+case the next page
+set items towns
+set loop false
+set loads true
+do 437 press trigger
+is open | search | town0 | - | - | 40 | 40,136,160,336 | 0 | - | 40 | - | open trigger-press
+do 570 key PageDown
+is open | search | town39 | - | - | 40 | 40,136,160,336 | 842 | - | loading | - | load
+do 621 key ArrowDown
+is open | search | town39 | - | - | 40 | 40,136,160,336 | 842 | - | loading | - | -
+do 670 add 20
+is open | search | town39 | - | - | 60 | 40,136,160,336 | 842 | - | loading | - | -
+do 720 status idle
+is open | search | town39 | - | - | 60 | 40,136,160,336 | 842 | - | 60 | - | -
+do 770 key ArrowUp
+is open | search | town38 | - | - | 60 | 40,136,160,336 | 842 | - | 60 | - | -
+do 819 key ArrowDown
+is open | search | town39 | - | - | 60 | 40,136,160,336 | 842 | - | 60 | - | -
+do 869 move 80,250
+is open | search | town32 | - | - | 60 | 40,136,160,336 | 842 | - | 60 | - | -
+do 985 wheel 2000
+is open | search | town32 | - | - | 60 | 40,136,160,336 | 1402 | - | loading | - | load
+do 1536 status error
+is open | search | town32 | - | - | 60 | 40,136,160,336 | 1402 | - | 60 | - | -
+do 1586 key PageDown
+is open | search | town59 | - | - | 60 | 40,136,160,336 | 1402 | - | loading | - | load
+do 1635 status idle
+is open | search | town59 | - | - | 60 | 40,136,160,336 | 1402 | - | 60 | - | -
+do 1686 key PageDown
+is open | search | town59 | - | - | 60 | 40,136,160,336 | 1402 | - | 60 | - | -
+do 1736 key PageUp
+is open | search | town0 | - | - | 60 | 40,136,160,336 | 0 | - | 60 | - | -
+do 1787 type 5
+is open | search | town5 | - | 5 | 15 | 40,136,160,336 | 0 | - | 15 | - | query 5 input-change
+do 1837 key Backspace
+is open | search | town0 | - | - | 60 | 40,136,160,336 | 0 | - | 60 | - | query  input-change
+do 1887 key PageDown
+is open | search | town59 | - | - | 60 | 40,136,160,336 | 1402 | - | loading | - | load
+case the last item that can be chosen
+set loads true
+do 518 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,330 | 0 | - | 8 | - | open trigger-press
+do 622 type p
+is open | search | apple | - | p | heading:Fruit,apple,grape | 40,136,160,138 | 0 | - | 2 | - | query p input-change
+do 684 key ArrowDown
+is open | search | apple | - | p | heading:Fruit,apple,grape | 40,136,160,138 | 0 | - | loading | - | load
+case how many results are read out
+set plain true
+set filter none
+do 467 press trigger
+is open | search | apple | - | - | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | - | open trigger-press
+do 606 type a
+is open | search | apple | - | a | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | - | query a input-change
+do 651 wait 300
+is open | search | apple | - | a | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | - | -
+do 985 type b
+is open | search | apple | - | ab | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | - | query ab input-change
+do 1032 wait 300
+is open | search | apple | - | ab | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | - | -
+do 1366 wait 300
+is open | search | apple | - | ab | heading:Fruit,apple,banana,blueberry,grape,lemon,heading:Vegetables,broccoli,carrot,leek | 40,136,160,310 | 0 | - | - | 8 results | -
+do 1700 results pear
+is open | search | pear | - | ab | pear | 40,136,160,66 | 0 | - | - | - | -
+do 1750 type c
+is open | search | pear | - | abc | pear | 40,136,160,66 | 0 | - | - | - | query abc input-change
+do 1798 wait 700
+is open | search | pear | - | abc | pear | 40,136,160,66 | 0 | - | - | 1 result | -
+do 2532 results
+is open | search | - | - | abc | - | 40,136,160,38 | 0 | - | - | - | -
+do 2583 type d
+is open | search | - | - | abcd | - | 40,136,160,38 | 0 | - | - | - | query abcd input-change
+do 2632 wait 700
+is open | search | - | - | abcd | - | 40,136,160,38 | 0 | - | - | No results | -
+do 3367 key Backspace
+is open | search | - | - | abc | - | 40,136,160,38 | 0 | - | - | - | query abc input-change
+do 3416 key Backspace
+is open | search | - | - | ab | - | 40,136,160,38 | 0 | - | - | - | query ab input-change
+do 3467 key Backspace
+is open | search | - | - | a | - | 40,136,160,38 | 0 | - | - | - | query a input-change
+do 3516 key Backspace
+is open | search | - | - | - | - | 40,136,160,38 | 0 | - | - | - | query  input-change
+do 3567 wait 700
+is open | search | - | - | - | - | 40,136,160,38 | 0 | - | - | - | -
+do 4302 type  
+is open | search | - | - |   | - | 40,136,160,38 | 0 | - | - | - | query   input-change
+do 4350 wait 700
+is open | search | - | - |   | - | 40,136,160,38 | 0 | - | - | - | -
+do 5084 status loading
+is open | search | - | - |   | - | 40,136,160,38 | 0 | - | - | - | -
+do 5137 type e
+is open | search | - | - |  e | - | 40,136,160,38 | 0 | - | - | - | query  e input-change
+do 5183 wait 700
+is open | search | - | - |  e | - | 40,136,160,38 | 0 | - | - | Loading | -
+do 5916 wait 700
+is open | search | - | - |  e | - | 40,136,160,38 | 0 | - | - | - | -
+do 6650 results fig,plum
+is open | search | fig | - |  e | fig,plum | 40,136,160,94 | 0 | - | - | - | -
+do 6700 status idle
+is open | search | fig | - |  e | fig,plum | 40,136,160,94 | 0 | - | - | - | -
+do 6750 wait 1200
+is open | search | fig | - |  e | fig,plum | 40,136,160,94 | 0 | - | - | 2 results | -
+do 7988 type f
+is open | search | fig | - |  ef | fig,plum | 40,136,160,94 | 0 | - | - | - | query  ef input-change
+do 8032 key Escape
+is closed | trigger | - | - | - | - | - | 0 | - | - | - | close escape-key; query  escape-key
+do 8084 wait 700
+is closed | trigger | - | - | - | - | - | 0 | - | - | - | -
+case arrows scroll the list
+set items towns
+set arrows true
+set isRough true
+set animated true
+do 498 press trigger
+is open | search | - | - | - | 40 | 40,136,160,336 | 0 | down | 40 | - | open trigger-press
+do 615 move down
+is open | search | - | - | - | 40 | 40,136,160,336 | 0 | up,down | 40 | - | -
+do 731 wait 1184
+is open | search | - | - | - | 40 | 40,136,160,336 | 600 | up,down | 40 | - | -
+do 1963 move 80,250
+is open | search | - | - | - | 40 | 40,136,160,336 | 600 | up,down | 40 | - | -
+do 2079 wait 160
+is open | search | - | - | - | 40 | 40,136,160,336 | 600 | up,down | 40 | - | -
+do 2265 move down
+is open | search | - | - | - | 40 | 40,136,160,336 | 600 | up,down | 40 | - | -
+do 2381 wait 1800
+is open | search | - | - | - | 40 | 40,136,160,336 | 800 | up | 40 | - | -
+do 4213 move up
+is open | search | - | - | - | 40 | 40,136,160,336 | 800 | up,down | 40 | - | -
+do 4331 wait 2600
+is open | search | - | - | - | 40 | 40,136,160,336 | 0 | down | 40 | - | -

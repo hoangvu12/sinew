@@ -36,12 +36,13 @@ pub fn Checkbox.propose(c: Checkbox, event: Checkbox.Event) -> Checkbox.Change {
 }
 
 /// Carries out what [[Checkbox.propose]] returned.
-pub fn Checkbox.apply(mut c: Checkbox, change: Checkbox.Change) {
+pub fn Checkbox.apply(mut c: Checkbox, change: Checkbox.Change) needs { Places } {
+    report(change.reason, change.source)
     c.checked = change.checked ?? c.checked
 }
 
 /// [[Checkbox.propose]] and [[Checkbox.apply]] in one, for an app that refuses nothing.
-pub fn Checkbox.on(mut c: Checkbox, event: Checkbox.Event) -> Checkbox.Change {
+pub fn Checkbox.on(mut c: Checkbox, event: Checkbox.Event) -> Checkbox.Change needs { Places } {
     let change = c.propose(event)
     c.apply(change)
     change

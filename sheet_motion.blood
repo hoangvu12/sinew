@@ -55,11 +55,15 @@ struct SnapCaught {
 }
 
 @derive(Copy, Eq)
+enum SnapPace { Spring, Brief, Fade, AtOnce }
+
+@derive(Copy, Eq)
 struct SnapSettle {
     target: Option<u64>
     to: f32
     velocity: f32
     spring: motion.Spring
+    pace: SnapPace
     start_ns: Option<u64> = .None
 }
 
@@ -76,6 +80,7 @@ struct SnapRoom {
     closed: Option<f32> = .None
     is_dismissible: bool = false
     expands_on_scroll: bool = false
+    pace: SnapPace = .Spring
     physics: SheetPhysics
 }
 
@@ -88,6 +93,8 @@ struct SnapRelease {
 
 priv const NUDGE_VELOCITY: f32 = 1.0
 priv const WHEEL_REST: f32 = 0.12
+priv const BRIEF: f32 = 0.2
+priv const FADE: f32 = 0.15
 
 fn Snapper.resting_at(index: u64, extent: f32) -> Snapper {
     Snapper { extent, resting: .Some(index) }
@@ -97,7 +104,7 @@ fn Snapper.is_dragging(s: Snapper) -> bool { s.phase is .Dragging(_) }
 
 fn Snapper.is_settling(s: Snapper) -> bool { s.phase is .Settling(_) }
 
-fn Snapper.is_held(s: Snapper) -> bool { s.phase is .Pending { .. } | .Dragging(_) | .Scrolling { .. } | .Gliding(_) }
+fn Snapper.is_held(s: Snapper) -> bool { s.phase is .Pending { .. } | .Dragging(_) | .Scrolling { .. } }
 
 fn Snapper.is_gliding(s: Snapper) -> bool { s.phase is .Gliding(_) }
 
@@ -118,7 +125,25 @@ fn Snapper.pose(s: Snapper, now_ns: u64) -> motion.Pose {
     let .Settling(settle) = s.phase else { return motion.Pose { x: s.extent, v: 0.0 } }
     let elapsed = seconds_since(settle.start_ns, now_ns)
     if elapsed >= s.settle_time() { return motion.Pose { x: settle.to, v: 0.0 } }
-    motion.pose(s.segment(settle), elapsed)
+    match settle.pace {
+        .Brief => {
+            let left = 1.0 - elapsed / BRIEF
+            motion.Pose { x: settle.to + (s.extent - settle.to) * left * left * left, v: 0.0 }
+        }
+        .Fade => motion.Pose { x: s.place(now_ns) * s.opacity(now_ns), v: 0.0 }
+        _ => motion.pose(s.segment(settle), elapsed)
+    }
+}
+
+fn Snapper.place(s: Snapper, now_ns: u64) -> f32 {
+    if s.phase is .Settling(settle) && settle.pace is .Fade { std.num.max(s.extent, settle.to) } else { s.pose(now_ns).x }
+}
+
+fn Snapper.opacity(s: Snapper, now_ns: u64) -> f32 {
+    let .Settling(settle) = s.phase else { return 1.0 }
+    if !(settle.pace is .Fade) { return 1.0 }
+    let share = std.num.min(1.0, seconds_since(settle.start_ns, now_ns) / FADE)
+    if s.extent < settle.to { share } else { 1.0 - share }
 }
 
 priv fn seconds_since(start_ns: Option<u64>, now_ns: u64) -> f32 {
@@ -141,7 +166,12 @@ fn Snapper.settle_time(s: Snapper) -> f32 {
     if s.phase is .Gliding(glide) { return std.num.max(glide.ease.duration().to_f32(), WHEEL_REST) }
     let .Settling(settle) = s.phase else { return 0.0 }
     if std.f32.abs(settle.to - s.extent) < 0.5 && settle.velocity == 0.0 { return 0.0 }
-    motion.settle_within(s.segment(settle), 0.5, 20.0)
+    match settle.pace {
+        .Spring => motion.settle_within(s.segment(settle), 0.5, 20.0)
+        .Brief => BRIEF
+        .Fade => FADE
+        .AtOnce => 0.0
+    }
 }
 
 fn Snapper.start(mut s: Snapper, now_ns: u64) {
@@ -245,11 +275,11 @@ fn Snapper.fit(mut s: Snapper, target: u64, size: f32, now_ns: u64, room: SnapRo
 }
 
 fn Snapper.nudge(mut s: Snapper, room: SnapRoom) {
-    if s.phase is .Idle && s.resting is .Some(index) { s.settle_to(.Some(index), -NUDGE_VELOCITY, room) }
+    if room.pace is .Spring && s.phase is .Idle && s.resting is .Some(index) { s.settle_to(.Some(index), -NUDGE_VELOCITY, room) }
 }
 
 fn Snapper.coast(mut s: Snapper, target: u64, to: f32, velocity: f32, room: SnapRoom) {
-    s.phase = .Settling(SnapSettle { target: .Some(target), to, velocity, spring: room.physics.spring })
+    s.set_off(.Some(target), to, velocity, room.physics.spring, room)
 }
 
 fn Snapper.glide(mut s: Snapper, by: f32, is_smooth: bool, now_ns: u64, room: SnapRoom) {
@@ -261,29 +291,31 @@ fn Snapper.glide(mut s: Snapper, by: f32, is_smooth: bool, now_ns: u64, room: Sn
     s.phase = .Gliding(SnapGlide { ease })
 }
 
-fn Snapper.shift(mut s: Snapper, by: f32, places: Vec<u64>) {
+fn Snapper.shift(mut s: Snapper, by: f32) {
     s.extent += by
-    if s.resting is .Some(index) { s.resting = .Some(places[index]) }
     match s.phase {
         .Dragging(drag) => s.phase = .Dragging(SnapDrag { anchor: drag.last, anchor_extent: s.extent, ..drag })
-        .Settling(settle) => s.phase = .Settling(SnapSettle { to: settle.to + by, target: if settle.target is .Some(index) { .Some(places[index]) } else { .None }, ..settle })
+        .Settling(settle) => s.phase = .Settling(SnapSettle { to: settle.to + by, ..settle })
         _ => ()
     }
 }
 
-fn Snapper.aim(mut s: Snapper, target: u64) {
+fn Snapper.aim(mut s: Snapper, target: u64, most: f32) {
+    s.extent = std.num.min(s.extent, most)
     s.resting = .Some(target)
-    if s.phase is .Settling(settle) { s.phase = .Settling(SnapSettle { target: .Some(target), ..settle }) }
+    if s.phase is .Settling(settle) { s.phase = .Settling(SnapSettle { target: .Some(target), to: std.num.min(settle.to, most), ..settle }) }
 }
 
 priv fn Snapper.settle_to(mut s: Snapper, target: Option<u64>, velocity: f32, room: SnapRoom) {
     let physics = room.physics
     if room.closed is .Some(closed) && s.extent <= 0.0 { s.extent = closed }
-    s.phase = .Settling(SnapSettle {
-        target, velocity
-        to: if target is .Some(index) { room.extents[index] } else { room.closed ?? 0.0 }
-        spring: if std.f32.abs(velocity) >= physics.min_fling_velocity { physics.throw_spring } else { physics.spring }
-    })
+    let to = if target is .Some(index) { room.extents[index] } else { room.closed ?? 0.0 }
+    s.set_off(target, to, velocity, if std.f32.abs(velocity) >= physics.min_fling_velocity { physics.throw_spring } else { physics.spring }, room)
+}
+
+priv fn Snapper.set_off(mut s: Snapper, target: Option<u64>, to: f32, velocity: f32, spring: motion.Spring, room: SnapRoom) {
+    let is_fade = room.pace is .Brief && (target is .None || room.closed == .Some(s.extent))
+    s.phase = .Settling(SnapSettle { target, to, velocity, spring, pace: if is_fade { .Fade } else { room.pace } })
 }
 
 fn SnapRoom.largest(r: SnapRoom) -> f32 { r.extents[r.extents.len() - 1] }

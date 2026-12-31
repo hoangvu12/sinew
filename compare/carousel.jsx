@@ -8,7 +8,8 @@ const controller = createCarouselController()
 let isMoved = false
 for (const type of ["pointermove", "keydown"]) window.addEventListener(type, () => (isMoved = true), true)
 
-function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links, refuses = [], page, playing, ...options }) {
+function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links, refuses = [], page, playing, reduces, ...options }) {
+  window.hasLessMotion = reduces
   const [names, setNames] = useState(Array.from({ length: slides }, (_, index) => `${index + 1}`))
   const [room, setRoom] = useState(vertical ? 200 : 300)
   const [shown, setShown] = useState(true)
@@ -24,7 +25,7 @@ function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links
   const size = (name) => (widths ? widths[Number(name) - 1] : (room - gap * (view - 1)) / view)
   const slide = (name) => ({ flex: `0 0 ${size(name)}px`, ...(heights ? { height: heights[Number(name) - 1] } : {}) })
   const told = (word, details) => {
-    report(`${word} ${details.reason}`)
+    report(`${word} ${details.reason} ${details.source}`)
     if (refuses.includes(details.reason)) details.cancel()
   }
   return (
@@ -42,7 +43,7 @@ function Page({ slides = 5, view = 1, gap = 10, widths, heights, vertical, links
             <CarouselContent style={{ gap, width: "100%", height: "100%", alignItems: heights ? "start" : undefined }}>
               {names.map((name) => (
                 <CarouselItem key={name} data-slide={name} style={slide(name)}>
-                  {links ? <button data-part={`link${name}`} style={{ ...at(10, 10, 60, 30), position: "relative" }} onClick={() => report(`link ${name}`)} /> : null}
+                  {links ? <button data-part={`link${name}`} style={{ ...at(10, 10, 60, 30), position: "relative" }} onClick={(event) => report(`link ${name} ${!event.isTrusted || event.detail ? "mouse" : "keyboard"}`)} /> : null}
                 </CarouselItem>
               ))}
             </CarouselContent>

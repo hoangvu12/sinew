@@ -2,7 +2,7 @@ namespace sinew
 
 /// Where parts are in the window, as they were last drawn. Sinew's parts ask it while they are
 /// drawn and when something happens to them, and so can the app's own. [[run]] keeps it up to
-/// date; an app with a loop of its own calls [[look]].
+/// date; an app with a loop of its own calls [[next]].
 ///
 /// A part is known from the frame after the first time someone asked for it.
 pub service Places {
@@ -10,7 +10,9 @@ pub service Places {
     fn content_of(id: ui.Id) -> Option<Content>
     fn set_content(id: ui.Id, content: Content)
     fn tracked() -> Vec<ui.Id>
-    fn put(id: ui.Id, rect: Option<ui.Rect>)
+    /// Whether a part can be seen at a point: it is there, and not scrolled out of view.
+    fn shows(id: ui.Id, x: f32, y: f32) -> bool
+    fn put(id: ui.Id, rect: Option<ui.Rect>, shown: ui.Rect)
     fn take_changed() -> bool
     /// The part that gets focus back, while another window is in front.
     fn kept_focus() -> Option<KeptFocus>
@@ -18,6 +20,9 @@ pub service Places {
     /// Moves focus on like Tab after this frame, from where it is then.
     fn pass_tab(way: TabWay)
     fn take_tab() -> Option<TabWay>
+    /// Moves focus between the Tab stops inside this part after this frame, stopping at the ends.
+    fn step_inside(id: ui.Id, step: Step)
+    fn take_step() -> Option<InnerStep>
     fn popups() -> Vec<Popup>
     fn draw_popup(popup: Popup)
     fn forget_popup(id: ui.Id)
@@ -94,16 +99,35 @@ pub service Places {
     fn note_recovering(recovery: Option<Recovery>)
     fn ask_auto_scroll(asked: AutoScroll)
     fn take_auto_scroll() -> Option<AutoScroll>
+    /// Has the scrolling parts around a part show it after the frame that is being drawn.
+    fn show(showing: Showing)
+    /// The same, once for as long as it is the one to show.
+    fn keep_shown(showing: Showing)
+    fn take_shown() -> Vec<Showing>
+    /// Notes a [[ScrollArea]] that is drawn.
+    fn add_scroller(scroller: Scroller)
+    fn scrollers() -> Vec<Scroller>
+    /// Has a [[ScrollArea]] scroll, once it hears of it.
+    fn nudge(area: ui.Id, nudge: Nudge)
+    fn take_nudge(area: ui.Id) -> Option<Nudge>
     fn roll() -> Option<Roll>
     fn note_roll(roll: Option<Roll>)
     /// Has the pressed part hear a move after this frame, though the mouse stays where it is.
     fn repeat_move()
     fn take_repeat() -> bool
+    /// Sends `key` once a drawn part that listens to it is on the screen.
+    fn wake(key: ui.KeyIn)
+    fn take_woken() -> Vec<ui.KeyIn>
     /// Where the caret is in the focused text field, or what it selects: byte offsets.
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
     /// Notes how the computer is set up. A new answer draws the window once more.
-    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind, reduces_motion: bool)
+    /// Whether Sinew jumps where it would glide: what the app says, or else what the person asked of
+    /// the computer. Ask it for motion of your own.
+    fn reduces_motion() -> bool
+    /// Says it for the app, or follows the computer again with `.None`.
+    fn set_reduced_motion(is_reduced: Option<bool>)
     /// Says while you draw whether the page is light, so that the title bar and the outline of the
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
@@ -119,6 +143,9 @@ pub service Places {
     fn see_carousels(drawn: Vec<CarouselDrawn>)
     /// Has the window draw another frame after this one, for something that moves with the time.
     fn keep_drawing()
+    /// Takes out what [[observe]] and agents keep about the window. Put it back when you are done.
+    fn take_watched() -> Watched
+    fn put_watched(move watched: Watched)
 }
 
 /// How soon a screen reader says a text.
@@ -169,6 +196,13 @@ pub enum PassOver {
     WhenFull
 }
 
+/// A move of focus between the Tab stops inside a part.
+@derive(Copy, Eq)
+pub struct InnerStep {
+    pub id: ui.Id
+    pub step: Step
+}
+
 @derive(Copy, Eq)
 pub enum TabWay {
     Forward
@@ -207,6 +241,7 @@ pub struct Content {
 @derive(Eq)
 priv struct Place {
     rect: Option<ui.Rect> = .None
+    shown: ui.Rect = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
     content: Option<Content> = .None
     is_asked: bool = true
     name: Option<ui.Id> = .None
@@ -230,6 +265,7 @@ priv struct Known {
     heir: Option<ui.Id> = .None
     was_focused: bool = false
     tab: Option<TabWay> = .None
+    step: Option<InnerStep> = .None
     popups: Vec<Popup> = []
     popup_parts: Vec<PopupPart> = []
     usable: Vec<ui.Id> = []
@@ -250,15 +286,23 @@ priv struct Known {
     recoveries: Vec<Recovery> = []
     recovering: Option<Recovery> = .None
     auto_scroll: Option<AutoScroll> = .None
+    shown: Vec<Showing> = []
+    kept_shown: Map<ui.Id, ui.Id> = Map.new()
+    scrollers: Vec<Scroller> = []
+    nudges: Map<ui.Id, Nudge> = Map.new()
     roll: Option<Roll> = .None
     repeats_move: bool = false
+    woken: Vec<ui.KeyIn> = []
     caret: Option<Caret> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
+    system_reduces_motion: bool = false
+    reduces_motion: Option<bool> = .None
     is_light: Option<bool> = .None
     toasts: Vec<ToastsDrawn> = []
     drawers: Vec<DrawerDrawn> = []
     carousels: Vec<CarouselDrawn> = []
+    watched: Watched = Watched {}
 }
 
 priv fn Known.change(mut k: Known, id: ui.Id, move place: Place) {
@@ -289,7 +333,10 @@ pub layer Places.Live: Places, System {
     fn tracked() -> Vec<ui.Id> {
         known.with { mut k => k.places.keys() }
     }
-    fn put(id: ui.Id, rect: Option<ui.Rect>) {
+    fn shows(id: ui.Id, x: f32, y: f32) -> bool {
+        known.with { mut k => k.places.lookup(id) is .Some(place) && place.shown.contains(x, y) }
+    }
+    fn put(id: ui.Id, rect: Option<ui.Rect>, shown: ui.Rect) {
         known.with { mut k =>
             let place = k.places.lookup(id) ?? Place {}
             if rect is .None && !place.is_asked {
@@ -297,7 +344,7 @@ pub layer Places.Live: Places, System {
                 k.places.remove(id)
                 return
             }
-            k.change(id, Place { rect, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
+            k.change(id, Place { rect, shown, content: if rect is .None { .None } else { place.content }, is_asked: false, ..place })
         }
     }
     fn take_changed() -> bool {
@@ -344,6 +391,16 @@ pub layer Places.Live: Places, System {
             tab
         }
     }
+    fn step_inside(id: ui.Id, step: Step) {
+        known.with { mut k => k.step = .Some(InnerStep { id, step }) }
+    }
+    fn take_step() -> Option<InnerStep> {
+        known.with { mut k =>
+            let step = k.step
+            k.step = .None
+            step
+        }
+    }
     fn popups() -> Vec<Popup> {
         known.with { mut k => k.popups.clone() }
     }
@@ -365,7 +422,10 @@ pub layer Places.Live: Places, System {
         known.with { mut k => k.popup_parts.clone() }
     }
     fn draw_part(part: PopupPart) {
-        known.with { mut k => if !k.popup_parts.contains(part) { k.popup_parts.push(part) } }
+        known.with { mut k =>
+            k.popup_parts.retain { held => held.id != part.id || held.popup != part.popup || held.role != part.role }
+            k.popup_parts.push(part.clone())
+        }
     }
     fn forget_part(part: PopupPart) {
         known.with { mut k => k.popup_parts = k.popup_parts.filter { other => other != part } }
@@ -552,6 +612,46 @@ pub layer Places.Live: Places, System {
             asked
         }
     }
+    fn show(showing: Showing) {
+        known.with { mut k => k.shown.push(showing) }
+    }
+    fn keep_shown(showing: Showing) {
+        known.with { mut k =>
+            if k.kept_shown.lookup(showing.within) == .Some(showing.part) { return }
+            k.kept_shown.insert(showing.within, showing.part)
+            k.shown.push(showing)
+        }
+    }
+    fn take_shown() -> Vec<Showing> {
+        known.with { mut k =>
+            let shown = k.shown.clone()
+            k.shown.clear()
+            shown
+        }
+    }
+    fn add_scroller(scroller: Scroller) {
+        known.with { mut k =>
+            k.scrollers.retain { held => held.name != scroller.name }
+            k.scrollers.push(scroller)
+        }
+    }
+    fn scrollers() -> Vec<Scroller> {
+        known.with { mut k => k.scrollers.clone() }
+    }
+    fn nudge(area: ui.Id, nudge: Nudge) {
+        known.with { mut k =>
+            let next = nudge
+            if !nudge.is_from_drawn && k.nudges.lookup(area) is .Some(held) { next = Nudge { dx: held.dx + nudge.dx, dy: held.dy + nudge.dy, ..held } }
+            k.nudges.insert(area, next)
+        }
+    }
+    fn take_nudge(area: ui.Id) -> Option<Nudge> {
+        known.with { mut k =>
+            let nudge = k.nudges.lookup(area)
+            let _ = k.nudges.remove(area)
+            nudge
+        }
+    }
     fn roll() -> Option<Roll> {
         known.with { mut k => k.roll }
     }
@@ -560,6 +660,12 @@ pub layer Places.Live: Places, System {
     }
     fn repeat_move() {
         known.with { mut k => k.repeats_move = true }
+    }
+    fn wake(key: ui.KeyIn) {
+        known.with { mut k => if !k.woken.contains(key) { k.woken.push(key) } }
+    }
+    fn take_woken() -> Vec<ui.KeyIn> {
+        known.with { mut k => std.mem.replace(mut k.woken, []) }
     }
     fn take_repeat() -> bool {
         known.with { mut k =>
@@ -574,12 +680,19 @@ pub layer Places.Live: Places, System {
     fn note_caret(caret: Option<Caret>) {
         known.with { mut k => k.caret = caret }
     }
-    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind) {
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind, reduces_motion: bool) {
         known.with { mut k =>
-            if scheme != k.system_scheme || pointer != k.system_pointer { k.has_changed = true }
+            if scheme != k.system_scheme || pointer != k.system_pointer || reduces_motion != k.system_reduces_motion { k.has_changed = true }
             k.system_scheme = scheme
             k.system_pointer = pointer
+            k.system_reduces_motion = reduces_motion
         }
+    }
+    fn reduces_motion() -> bool {
+        known.with { mut k => k.reduces_motion ?? k.system_reduces_motion }
+    }
+    fn set_reduced_motion(is_reduced: Option<bool>) {
+        known.with { mut k => k.reduces_motion = is_reduced }
     }
     fn set_light(is_light: bool) {
         known.with { mut k => k.is_light = .Some(is_light) }
@@ -626,8 +739,15 @@ pub layer Places.Live: Places, System {
     fn keep_drawing() {
         known.with { mut k => k.has_changed = true }
     }
+    fn take_watched() -> Watched {
+        known.with { mut k => std.mem.replace(mut k.watched, Watched {}) }
+    }
+    fn put_watched(move watched: Watched) {
+        known.with { mut k => k.watched = watched.clone() }
+    }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
+    fn prefers_reduced_motion() -> bool { false }
 }
 
 priv struct Looked {
@@ -635,8 +755,11 @@ priv struct Looked {
     inputs: Vec<ui.Input>
 }
 
-priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs { Places } {
-    for id in Places.tracked() { Places.put(id, scene.rect_of(id)) }
+priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, now_ns: u64) -> Looked needs { Places } {
+    if scene.staged { return Looked { has_changed: false, inputs: [] } }
+    for id in Places.tracked() { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) }
+    add_hidden_stops(mut scene)
+    let before = Places.followed_focus()
     let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
@@ -648,15 +771,25 @@ priv fn look_at<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> Looked needs 
     let next = if holder is .None { heir } else { holder }
     let is_held = is_active && scene.focused().is_none() && next is .Some(id) && scene.eph.focus_to(id)
     Places.follow_focus(scene.focused(), !scene.eph.pointer_focus && !has_switched)
+    let is_new = !has_switched && !scene.eph.pointer_focus && scene.focused() != before
+    let has_scrolled = scroll_to_shown(mut scene, if is_new { scene.focused() } else { ui.Id.none() }, mut inputs)
     let has_left_range = leave_ranges(mut scene)
     inputs.append_move(look_at_toasts(scene, is_active))
     inputs.append_move(look_at_drawers(scene))
     inputs.append_move(look_at_carousels(scene))
     Places.note_caret(caret_in(scene))
-    let is_rolling = roll(mut scene)
+    let is_rolling = roll(mut scene, now_ns, mut inputs)
     Places.note_focus_path(path_to(scene, scene.focused()))
+    for key in Places.take_woken() { inputs.push(.Key { key }) }
+    let is_busy = watch_scene(mut scene, now_ns, mut inputs)
     let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
-    Looked { has_changed: Places.take_changed() || has_left_range || has_moved_focus || is_rolling, inputs }
+    Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || is_rolling, inputs }
+}
+
+priv fn rect_in_view<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> ui.Rect {
+    let .Some(node) = scene.slab.v.decl.find(id) else { return ui.Rect.zero() }
+    let i = node.to_u64()
+    ui.engine.clip_to(scene.slab.shown.clip[i], scene.slab.shown.presented[i])
 }
 
 priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
@@ -754,24 +887,103 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
     scene.eph.focus_to(ui.Id.none())
 }
 
-/// Notes where the parts of a runner's only window were just drawn, and draws it once more when
-/// something moved or [[System]] has a new answer. Takes focus from them while another window is in
-/// front, and has a screen reader say what was announced. Call it after every
-/// [[ui.app.Runner.next]].
-pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
-    Places.follow_system(System.color_scheme(), System.pointer_kind())
-    let is_active = runner.window(id) is .Some(info) && info.focused
+/// [[ui.app.Runner.next]] for an app that draws Sinew's parts in a runner's only window, `id`. It
+/// also notes where they were drawn, and draws the window once more when something moved or
+/// [[System]] has a new answer. Takes focus from them while another window is in front, and has a
+/// screen reader say what was announced.
+@inline
+pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.Clone + std.Storable>(
+    mut runner: ui.app.Runner<WinId, Msg>,
+    id: WinId,
+    mut state: S,
+    shell: |S, mut ui.app.Shell<WinId, Msg>| -> (),
+    draw: |WinId, S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+) -> bool from {} needs { ui.WindowHost, Places, System } {
+    if runner.should_exit() { return false }
+    let shell_retries: u8 = 0
+    let is_shell_due = true
+    let probed: Option<(u64, ui.WindowInfo)> = .None
+    let pump = ui.app.TurnPump<Msg>.Done
+    loop {
+        if is_shell_due {
+            is_shell_due = false
+            if probed is .Some((slot, info)) { runner.sh.begin_change_probe(runner.slot_id(slot), info) } else { runner.sh.clear() }
+            shell(state, mut runner.sh)
+            if probed is .Some((slot, info)) {
+                probed = .None
+                pump = runner.finish_shell_change(slot, info)
+            } else {
+                runner.reconcile_windows()
+                pump = runner.begin_pre_shell()
+            }
+        }
+        match move pump {
+            .Done => {
+                if runner.is_post_route() { break }
+                if runner.should_exit() { return false }
+                if runner.take_shell_dirty() {
+                    if shell_retries < 4 {
+                        shell_retries += 1
+                        is_shell_due = true
+                        pump = .Done
+                        continue
+                    }
+                    runner.wake_now()
+                }
+                if runner.take_shell_then_step() {
+                    pump = runner.begin_step()
+                    if !(pump is .Done) { continue }
+                }
+                if runner.check_quit_after_step() { return false }
+                if runner.open_count() == 0 { runner.sample_clock() }
+                pump = runner.maybe_queue_quit()
+                if !(pump is .Done) { continue }
+                runner.reconcile_wakes()
+                runner.begin_post_route()
+                let leased = runner.take_slot(0)
+                if move leased is .Some(window) {
+                    add_hidden_stops(mut window.session.scene)
+                    runner.restore_slot(0, move window)
+                }
+                pump = runner.poll_and_begin_route()
+            }
+            .Draw { slot } => {
+                let window = runner.slot_id(slot)
+                let leased = runner.take_slot(slot)
+                if move leased is .Some(held) {
+                    draw(window, state, mut held.session.scene.draft)
+                    runner.restore_slot(slot, move held)
+                }
+                pump = runner.after_draw()
+            }
+            .On { slot, msg } => {
+                let cmds = runner.begin_on_any(slot)
+                on(mut state, move msg, mut cmds)
+                pump = runner.end_on_any(slot, move cmds)
+            }
+            .ShellChange { slot, info } => {
+                probed = .Some((slot, info))
+                is_shell_due = true
+                pump = .Done
+            }
+        }
+    }
+    look(mut runner, id)
+    !runner.should_exit()
+}
+
+priv fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
+    Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
+    let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
         let was_light = window.sh.core.theme is .Light
         let is_light = Places.is_light() ?? was_light
         if is_light != was_light { let _ = window.sh.set_theme(if is_light { .Light } else { .Dark }) }
-        let looked = look_at(mut window.session.scene, is_active)
+        let looked = look_at(mut window.session.scene, is_active, runner.now_ns())
         if looked.has_changed || is_light != was_light { window.session.scene.invalidate() }
-        for input in looked.inputs {
-            if input is .Key { key: .Hotkey { id: hotkey }, .. } { let _ = window.sh.post_event(ui.engine.EV_HOTKEY, 0, hotkey.to_i32(), 0) }
-            if input is .Tick { .. } { let _ = window.sh.post_event(ui.engine.EV_TICK, 0, 0, 0) }
-        }
+        for input in looked.inputs { post_input(window.sh, input) }
         if Places.take_repeat() {
             let (x, y) = (window.session.scene.eph.pointer_x * 16.0, window.session.scene.eph.pointer_y * 16.0)
             let _ = window.sh.post_event(ui.engine.EV_MOVE, 0, x.to_i32(), y.to_i32())
@@ -782,6 +994,7 @@ pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId
         let _ = window.sh.a11y_announce(Places.take_announcement(.Assertive), false)
         runner.restore_slot(0, move window)
         if will_draw { runner.wake_now() }
+        runner.set_idle_wait_ms(if is_agent_waiting() { 250 } else { ui.app.DEFAULT_IDLE_WAIT_MS })
     }
 }
 
@@ -807,11 +1020,26 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     draw: |S, mut ui.View<Msg>| -> (),
     on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
 ) -> u8 from {} needs { ui.WindowHost, Places, System } {
+    run_telling(title, w, h, move state, draw, on, { move _ => .None })
+}
+
+@inline
+priv fn run_telling<S: std.Storable, Msg: std.Clone + std.Storable>(
+    title: str,
+    w: f32,
+    h: f32,
+    move state: S,
+    draw: |S, mut ui.View<Msg>| -> (),
+    on: |mut S, move Msg, mut ui.Cmds<Msg>| -> (),
+    heard: (move WindowEvent) -> Option<Msg>,
+) -> u8 from {} needs { ui.WindowHost, Places, System } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let app = move state
     let has_opened = false
-    while runner.next(
+    while next(
+        mut runner,
+        ui.app.MAIN,
         mut app,
         { _, mut shell => shell.window(ui.app.MAIN, title, w, h) },
         { _, now, mut v => draw(now, mut v) },
@@ -819,7 +1047,12 @@ pub fn run<S: std.Storable, Msg: std.Clone + std.Storable>(
     ) {
         if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
         has_opened = true
-        look(mut runner, ui.app.MAIN)
+        let leased = runner.take_slot(0)
+        if move leased is .Some(window) {
+            let has_told = tell_events(mut window.session.scene, heard)
+            runner.restore_slot(0, move window)
+            if has_told { runner.wake_now() }
+        }
     }
     0
 }

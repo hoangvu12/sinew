@@ -1,0 +1,61 @@
+namespace sinew
+
+priv fn tree_node(text: str) -> TreeNode {
+    let sides = text.split("+")[0].split("<")
+    TreeNode { key: sides[0].clone(), parent: if sides.len() > 1 { .Some(sides[1].clone()) } else { .None }, branch: text.ends_with("+") }
+}
+
+priv fn words_of(text: str) -> Vec<str> {
+    text.split(" ").filter { word => !word.is_empty() }
+}
+
+priv fn said_list(words: [str]) -> str {
+    joined(words, " ")
+}
+
+priv fn drawn_tree(items: [TreeItem]) -> str {
+    let parts: Vec<str> = []
+    for item in items {
+        parts.push(if item.children is .Some(children) { "${item.label}(${drawn_tree(children)})" } else { item.label.clone() })
+    }
+    std.text.join(parts, " ")
+}
+
+priv fn strategy_of(name: str) -> TreeCheckStrategy {
+    match name {
+        "leaf" => .Leaf
+        "trunk" => .Trunk
+        "branch" => .Branch
+        _ => .Independent
+    }
+}
+
+priv fn drawn_node(tree: TreeCollection, key: str) -> str {
+    let (index, size) = tree.position(key)
+    let place = "$index of $size, level ${tree.level(key)}, in ${said_list(tree.ancestors(key))}"
+    let kind = if tree.is_branch(key) { "branch" } else { "leaf" }
+    "${tree.len()}: ${said_list(tree.keys())} / $place, holds ${said_list(tree.children(.Some(key.clone())))}, $kind"
+}
+
+test "a tree's shape and its checkboxes are UI SDK's" {
+    provide { std.sys.Host } {
+        let found = table_differences("tree_items") { question, given =>
+            if question == "nodes" { return drawn_node(TreeCollection.new([tree_node(word) for word in words_of(given[0])]), given[1]) }
+            let items = tree_from_paths(words_of(given[0]))
+            if question == "paths" { return drawn_tree(items) }
+            let tree = TreeCollection.new(tree_nodes(items))
+            let value = words_of(given[1])
+            if question == "rows" {
+                let rows = ["${row.index}:${row.item.label}:${row.level}:${row.parent ?? "-"}:${if row.item.children is .Some(_) { "branch" } else { "leaf" }}" for row in visible_tree_rows(items, value)]
+                return "${std.text.join(rows, " ")} / ${said_list(tree.visible(value))}"
+            }
+            if question == "checks" {
+                let states = tree_checked_states(tree, value, strategy_of(given[2]))
+                return said_list(["$key${if states.of(key) is .Checked { "+" } else { "~" }}" for key in tree.keys() if !(states.of(key) is .Unchecked)])
+            }
+            let refused = words_of(given[4])
+            said_list(toggle_tree_checked(tree, value, given[2], strategy_of(given[3])) { key => !refused.contains(key) })
+        }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

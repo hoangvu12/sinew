@@ -49,6 +49,7 @@ pub fn Rating.propose(r: Rating, event: Rating.Event) -> Rating.Change needs { P
 
 /// Carries out what [[Rating.propose]] returned.
 pub fn Rating.apply<Msg>(mut r: Rating, change: Rating.Change, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    if change.value is .Some(_) { report(change.reason, change.source) }
     r.value = change.value ?? r.value
     if change.focus is .Some(moved) {
         let radios = r.radios()

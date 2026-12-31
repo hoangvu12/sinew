@@ -62,32 +62,33 @@ pub fn Accordion.propose(a: Accordion, event: Accordion.Event) -> Accordion.Chan
 }
 
 /// Carries out what [[Accordion.propose]] returned.
-pub fn Accordion.apply<Msg>(mut a: Accordion, change: Accordion.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+pub fn Accordion.apply<Msg>(mut a: Accordion, change: Accordion.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) needs { Places } {
     if change.settled is .Some(.Settled { value, event }) && a.panels.lookup(value) is .Some(panel) {
         let settled = panel.clone()
         let _ = settled.presence.on(event)
         a.panels.insert(value.clone(), settled)
     }
     let .Some(next) = change.value else { return }
+    report(change.reason, change.source)
     for value in a.value.clone() { if !next.contains(value) { a.show(value, false, mut cmds, wrap) } }
     for value in next { if !a.is_open(value) { a.show(value, true, mut cmds, wrap) } }
     a.value = next.clone()
 }
 
 /// [[Accordion.propose]] and [[Accordion.apply]] in one, for an app that refuses nothing.
-pub fn Accordion.on<Msg>(mut a: Accordion, event: Accordion.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) -> Accordion.Change {
+pub fn Accordion.on<Msg>(mut a: Accordion, event: Accordion.Event, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) -> Accordion.Change needs { Places } {
     let change = a.propose(event)
     a.apply(change, mut cmds, wrap)
     change
 }
 
 /// Opens or closes an item from code.
-pub fn Accordion.set_open<Msg>(mut a: Accordion, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+pub fn Accordion.set_open<Msg>(mut a: Accordion, value: str, is_open: bool, mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) needs { Places } {
     a.apply(a.changing(a.turned(value, is_open), .Imperative, .Programmatic), mut cmds, wrap)
 }
 
 /// Opens every item that isn't disabled, where several can be open at once.
-pub fn Accordion.open_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+pub fn Accordion.open_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) needs { Places } {
     if !a.multiple { return }
     let next = a.value.clone()
     for item in items { if !item.disabled && !next.contains(item.value) { next.push(item.value.clone()) } }
@@ -95,20 +96,20 @@ pub fn Accordion.open_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmd
 }
 
 /// Closes every item but the disabled ones, and the one that has to stay open.
-pub fn Accordion.close_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) {
+pub fn Accordion.close_all<Msg>(mut a: Accordion, items: [Item], mut cmds: ui.Cmds<Msg>, wrap: (move Accordion.Event) -> Msg) needs { Places } {
     let next = a.value.filter { value => a.is_locked(value) || (index_of(items, value) is .Some(at) && items[at].disabled) }
     a.apply(a.changing(next, .Imperative, .Programmatic), mut cmds, wrap)
 }
 
 /// Makes the part drawn last the heading that opens and closes an item. It stays reachable while it
 /// is disabled.
-pub fn Accordion.trigger<Msg>(a: Accordion, mut v: ui.View<Msg>, item: Item, wrap: (move Accordion.Event) -> Msg) {
+pub fn Accordion.trigger<Msg>(a: Accordion, mut v: ui.View<Msg>, item: Item, wrap: (move Accordion.Event) -> Msg) needs { Places } {
     let value = item.value
     expander(mut v, a.is_open(value), a.disabled || item.disabled, Accordion.Event.Pressed { value: value.clone(), source: .Mouse }, Accordion.Event.Pressed { value: value.clone(), source: .Keyboard }, wrap)
 }
 
-priv fn expander<Event, Msg>(mut v: ui.View<Msg>, is_open: bool, is_disabled: bool, move by_mouse: Event, move by_key: Event, wrap: (move Event) -> Msg) {
-    v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
+priv fn expander<Event, Msg>(mut v: ui.View<Msg>, is_open: bool, is_disabled: bool, move by_mouse: Event, move by_key: Event, wrap: (move Event) -> Msg) needs { Places } {
+    describe_opener(mut v, is_open, ui.Id.none())
     if is_disabled { v.on_input { move _ => .Pass } } else { press_button(mut v, move by_mouse, move by_key, wrap) }
 }
 

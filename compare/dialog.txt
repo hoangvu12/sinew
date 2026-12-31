@@ -1,124 +1,137 @@
 case a press outside counts once it is let go there
-do 417 press trigger
+do 437 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 502 move first
+do 572 move first
 is 220,180,200,120 | 0 | - | first | -
-do 618 down
+do 687 down
 is 220,180,200,120 | 0 | - | first | -
-do 667 move 40,300
+do 741 move 40,300
 is 220,180,200,120 | 0 | - | first | -
-do 785 up
+do 854 up
 is 220,180,200,120 | 0 | - | first | -
-do 834 down
+do 904 down
 is 220,180,200,120 | 0 | - | first | -
-do 885 move first
+do 954 move first
 is 220,180,200,120 | 0 | - | first | -
-do 1001 up
+do 1071 up
 is 220,180,200,120 | 0 | - | first | -
-do 1050 press after
+do 1120 press after
 is - | - | - | trigger | close outside-press
-do 1101 press trigger
+do 1171 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 1150 press trigger
+do 1221 press trigger
 is - | - | - | trigger | close outside-press
 case beside the page
 set modal false
-do 395 press trigger
+do 433 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 480 press after
+do 568 press after
 is 220,180,200,120 | 0 | - | after | -
-do 530 key Escape
+do 633 key Escape
 is 220,180,200,120 | 0 | - | after | -
-do 580 press first
+do 682 press first
 is 220,180,200,120 | 0 | - | first | -
-do 629 key Escape
+do 736 key Escape
 is - | - | - | trigger | close escape-key
-do 680 press trigger
+do 799 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 729 press trigger
+do 849 press trigger
 is - | - | - | trigger | close trigger-press
 case only the keyboard kept inside
 set modal trap-focus
-do 361 press trigger
+do 460 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 445 key Shift+Tab
+do 565 key Shift+Tab
 is 220,180,200,120 | 0 | - | save | -
-do 495 press after
+do 613 press after
 is - | - | - | after | close outside-press
 case it may not be dismissed
 set dismissible false
-do 302 press trigger
+do 393 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 387 key Escape
+do 491 key Escape
 is 220,180,200,120 | 0 | - | first | refused escape-key
-do 436 press 40,300
+do 544 press 40,300
 is 220,180,200,120 | 0 | - | first | refused outside-press
-do 486 press close
+do 590 press close
 is - | - | - | trigger | close close-press no
 case a question
 set alert true
-do 300 press trigger
+do 322 press trigger
 is 220,180,200,120 | 0 | - | close | open trigger-press
-do 386 press 40,300
+do 439 press 40,300
 is 220,180,200,120 | 0 | - | close | refused outside-press
-do 435 key Escape
+do 489 key Escape
 is - | - | - | trigger | close escape-key
 case it stays while it saves
 set slow true
-do 332 press trigger
+do 351 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 417 press save
+do 456 press save
 is 220,180,200,120 | 0 | - | save | -
-do 466 key Escape
+do 521 key Escape
 is 220,180,200,120 | 0 | - | save | refused escape-key
-do 515 press 40,300
+do 571 press 40,300
 is 220,180,200,120 | 0 | - | save | refused outside-press
-do 566 press close
+do 625 press close
 is 220,180,200,120 | 0 | - | close | -
-do 615 press nest
+do 687 press nest
 is 220,180,200,120 | 1 | open | deep | inner open trigger-press
-do 665 finish now
+do 737 finish now
 is - | - | - | trigger | close action yes; inner close parent-close
 case opened from code while a part is pressed
-do 330 press before
+do 386 press before
 is 220,180,200,120 | 0 | - | first | open imperative
-do 415 key Escape
+do 485 key Escape
 is - | - | - | trigger | close escape-key
 case taller than the window
 set tall true
-do 329 press trigger
+do 417 press trigger
 is 220,0,200,900 | 0 | - | first | open trigger-press
-do 412 move 320,240
+do 500 move 320,240
 is 220,0,200,900 | 0 | - | first | -
-do 529 wheel 5000
+do 619 wheel 5000
 is 220,-420,200,900 | 0 | - | first | -
-do 1079 press save
+do 1166 press save
 is - | - | - | trigger | close close-press yes
-do 1130 press trigger
+do 1233 press trigger
 is 220,0,200,900 | 0 | - | first | open trigger-press
-do 1179 press 40,300
+do 1283 press 40,300
 is - | - | - | trigger | close outside-press
+case tab through one taller than the window
+set tall true
+set follows true
+do 355 press trigger
+is 220,0,200,900 | 0 | - | first | open trigger-press
+do 465 key Shift+Tab
+is 220,-420,200,900 | 0 | - | save | -
+do 515 key Shift+Tab
+is 220,0,200,900 | 0 | - | close | -
+do 564 key Tab
+is 220,-420,200,900 | 0 | - | save | -
+do 618 key Tab
+is 220,0,200,900 | 0 | - | first | -
 case a toast stays usable above it
 set toast true
-do 327 press trigger
+do 413 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 412 press toast
+do 496 press toast
 is 220,180,200,120 | 0 | - | toast | -
-do 461 key Escape
+do 545 key Escape
 is - | - | - | trigger | close escape-key
 case its trigger goes away
-do 344 press trigger
+do 411 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 426 gone trigger
+do 495 gone trigger
 is 220,180,200,120 | 0 | - | first | -
-do 476 key Escape
+do 543 key Escape
 is - | - | - | after | close escape-key
 case another window comes to the front
-do 342 press trigger
+do 392 press trigger
 is 220,180,200,120 | 0 | - | first | open trigger-press
-do 425 window inactive
+do 491 window inactive
 is 220,180,200,120 | 0 | - | first | -
-do 473 window active
+do 541 window active
 is 220,180,200,120 | 0 | - | first | -
-do 524 key Escape
+do 592 key Escape
 is - | - | - | trigger | close escape-key

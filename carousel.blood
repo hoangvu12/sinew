@@ -167,8 +167,7 @@ pub fn Carousel.progress<Msg>(c: Carousel, v: ui.View<Msg>) -> f32 {
     let from = c.pages[order[step]].position
     let to = if step + 1 < order.len() { c.pages[order[step + 1]].position } else { from }
     let share = if to > from { std.num.clamp((at - from) / (to - from), 0.0, 1.0) } else { 0.0 }
-    let progress = (order[step].to_f32() + share) / order.len().to_f32()
-    if progress >= 1.0 { 0.0 } else { progress }
+    (order[step].to_f32() + share) / order.len().to_f32()
 }
 
 /// How far a slide is from its place now: 0 there, up to 1 a page before it, down to -1 a page
@@ -233,7 +232,7 @@ pub fn Carousel.propose(c: Carousel, move event: Carousel.Event) -> Carousel.Cha
 
 /// Carries out what [[Carousel.propose]] returned, and queues the timers it needs.
 pub fn Carousel.apply<Msg: std.Storable>(mut c: Carousel, move change: Carousel.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Carousel.Event) -> Msg) needs { Places } {
-    let Carousel.Change { page, playing, next, moves, is_forward, moves_focus, indicator, settles_in, time_left, .. } = move change
+    let Carousel.Change { page, playing, next, moves, is_forward, moves_focus, indicator, settles_in, time_left, reason, source, .. } = move change
     let before = next.page
     c = next
     if playing is .Some(plays) {
@@ -249,6 +248,7 @@ pub fn Carousel.apply<Msg: std.Storable>(mut c: Carousel, move change: Carousel.
     if indicator is .Some(moved) { c.indicators().apply(moved, mut cmds) }
     if settles_in is .Some(time) { cmds.after(time, wrap(.Settled { turn: c.turn })) }
     if time_left is .Some(time) { cmds.after(time, wrap(.TimeUp { turn: c.time_turn })) }
+    if page is .Some(_) || playing is .Some(_) { report(reason, source) }
 }
 
 /// [[Carousel.propose]] and [[Carousel.apply]] in one, for an app that refuses nothing.
@@ -371,7 +371,7 @@ priv fn slide_id(viewport: ui.Id, slide: str) -> ui.Id {
 priv fn Carousel.draw_slide<Msg>(c: Carousel, mut v: ui.View<Msg>, key: str, label: str, box: ui.Box, body: (mut ui.View<Msg>, str) -> ()) needs { Places } {
     let id = v.scope_id().child(key)
     let is_awaited = c.focus_on == .Some(key.clone())
-    let is_out = !c.pages.is_empty() && !is_awaited && !c.is_in_view(v, key) && !Places.holds_focus(id) && c.pressed_slide != .Some(key.clone())
+    let is_out = !c.pages.is_empty() && !is_awaited && !c.is_in_view(v, key) && !Places.holds_focus(id)
     let start = id.child(START)
     v.stack(key, ui.Box { w: box.w, h: box.h }) { mut v =>
         if is_awaited || Places.followed_focus() == start {
@@ -426,9 +426,9 @@ priv fn Carousel.order(c: Carousel) -> Vec<u64> {
 
 priv fn Carousel.place_of(c: Carousel, page: u64) -> u64 { c.order().find_index { at => at + 1 == page } ?? 0 }
 
-priv fn Carousel.room(c: Carousel) -> SnapRoom {
+priv fn Carousel.room(c: Carousel) -> SnapRoom needs { Places } {
     SnapRoom {
-        extents: [std.num.clamp(c.pages[page].position, 0.0, c.track.most()) for page in c.order()], dimension: c.track.room
+        extents: [std.num.clamp(c.pages[page].position, 0.0, c.track.most()) for page in c.order()], dimension: c.track.room, pace: if Places.reduces_motion() { .AtOnce } else { .Spring }
         physics: SheetPhysics { rubber_band: 0.55, rubber_band_dimension: .None, skip_snap_points: c.skips_pages }
     }
 }
@@ -441,7 +441,7 @@ priv fn Carousel.page_beside(c: Carousel, is_forward: bool) -> u64 {
     if c.pages.is_empty() && is_forward { c.page + 1 } else { page_after(c.page, is_forward, c.pages.len(), c.wraps && !c.pages.is_empty()) }
 }
 
-priv fn Carousel.is_on(c: Carousel, page: u64) -> bool {
+priv fn Carousel.is_on(c: Carousel, page: u64) -> bool needs { Places } {
     std.f32.abs(c.room().extents[c.place_of(page)] - c.motion.extent) < 1.0
 }
 
@@ -462,6 +462,7 @@ priv fn Carousel.go_to_page(mut c: Carousel, is_forward: Option<bool>) needs { P
     if c.page > c.pages.len() || c.motion.is_held() { return }
     c.waiting = .None
     let now_ns = c.now_ns()
+    if c.motion.is_gliding() { c.motion = Snapper { extent: c.position(now_ns) } }
     if !c.turn_toward(is_forward, now_ns) && c.motion.is_settling() {
         c.waiting = .Some(CarouselWait { is_forward })
         return
@@ -481,11 +482,9 @@ priv fn Carousel.turn_slides(mut c: Carousel, to: Option<CarouselHeading>, now_n
     if !c.track.goes_round() || (c.motion.is_held() && !c.is_dragging()) { return true }
     let .Some(turned) = c.track.turn(c.position(now_ns), c.first, to) else { return false }
     if turned.first == c.first { return true }
-    let before = c.order()
     c.first = turned.first
     c.pages = c.track.pages(c.first)
-    let after = c.order()
-    c.motion.shift(turned.delta, [after.find_index { page => page == held } ?? 0 for held in before])
+    c.motion.shift(turned.delta)
     true
 }
 
@@ -521,8 +520,8 @@ priv fn Carousel.Change.press_key(mut c: Carousel.Change, key: ui.KeyIn) {
 
 priv fn Carousel.Change.wheel(mut c: Carousel.Change, input: ui.InputEvent) needs { Places } {
     let .Wheel { dx, dy, precise } = input.kind else { return }
-    if c.next.pages.is_empty() || (c.next.motion.is_held() && !c.next.motion.is_gliding()) { return }
-    c.next.motion.glide(c.next.along(wheel_by(dx, dy, input.mods.shift, c.next.track.is_rtl)), !precise, c.next.now_ns(), c.next.room())
+    if c.next.pages.is_empty() || c.next.motion.is_held() { return }
+    c.next.motion.glide(c.next.along(wheel_by(dx, dy, input.mods.shift, c.next.track.is_rtl)), !precise && !Places.reduces_motion(), c.next.now_ns(), c.next.room())
 }
 
 priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, link: Option<str>) needs { Places } {
@@ -561,7 +560,7 @@ priv fn Carousel.Change.follow(mut c: Carousel.Change, input: ui.InputEvent, lin
             if is_canceled || c.next.has_dragged || !input.rect.contains(x, y) { return }
             c.source = .Mouse
             c.pressed = link.clone()
-            if link is .None && slide is .Some(key) { c.press_slide(key, now_ns) }
+            if slide is .Some(key) { c.press_slide(key, now_ns) }
         }
     }
 }
@@ -655,9 +654,9 @@ priv fn Carousel.Change.lay_out(mut c: Carousel.Change, track: CarouselTrack) ne
     c.next.stay_on(page)
 }
 
-priv fn Carousel.stay_on(mut c: Carousel, page: u64) {
+priv fn Carousel.stay_on(mut c: Carousel, page: u64) needs { Places } {
     let place = c.place_of(page)
-    if c.motion.is_held() || c.motion.is_settling() { c.motion.aim(place) } else { c.motion = Snapper.resting_at(place, c.room().extents[place]) }
+    if c.motion.is_held() || c.motion.is_settling() { c.motion.aim(place, c.track.most()) } else { c.motion = Snapper.resting_at(place, c.room().extents[place]) }
 }
 
 priv fn is_scrolled_out<Msg>(scene: ui.Scene<Msg>, id: ui.Id, rect: ui.Rect) -> bool {
