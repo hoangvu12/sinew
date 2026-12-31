@@ -32,7 +32,7 @@ pub enum NavigationMenu.Event {
     Trigger { value: str, input: ui.InputEvent, is_right_to_left: bool }
     /// Assistive technology pressed the trigger.
     Activated { value: str }
-    Link { value: str, closes: Option<bool>, opens_elsewhere: bool }
+    Link { value: str, closes: Option<bool>, opens_elsewhere: bool = false, source: Source = .Mouse }
     Hovered { value: Option<str> }
     Stepped { inside: ui.Id, step: Step }
     Rested { turn: u64 }
@@ -125,9 +125,9 @@ pub fn NavigationMenu.propose(n: NavigationMenu, move event: NavigationMenu.Even
         }
         .Trigger { value, input, is_right_to_left } => change.on_trigger(value, input, is_right_to_left)
         .Activated { value } => change.press(value, .Virtual)
-        .Link { value, closes, opens_elsewhere } => {
+        .Link { value, closes, opens_elsewhere, source } => {
             if !opens_elsewhere && (closes ?? n.closes_on_link) {
-                change.popup = n.popup.propose(.Close { value: value.clone() })
+                change.popup = n.popup.propose(.Close { value: value.clone(), source })
                 change.popup.reason = .LinkPress
             }
             change.link = .Some(value)
@@ -251,13 +251,14 @@ pub fn NavigationMenu.link<Msg>(n: NavigationMenu, mut v: ui.View<Msg>, value: s
         Places.draw_part(PopupPart { id, popup: popup_content_id(n.popup), role: .Link, payload: value.clone() })
     }
     v.describe(if n.current == .Some(value.clone()) { ui.SELECTED } else { 0u8 }, "")
-    v.on_click(wrap(.Link { value: value.clone(), closes, opens_elsewhere: false }))
+    v.on_click(wrap(.Link { value: value.clone(), closes }))
     let is_over = n.over == .Some(value.clone())
     v.on_input { move input =>
         let has_modifier = input.mods.shift || has_command_key(input.mods)
         match input.kind {
             .Down { button: .Left, .. } if has_modifier => .Take
             .Up { button: .Left } if has_modifier => .Send(wrap(.Link { value: value.clone(), closes, opens_elsewhere: true }))
+            .Key { key: .Enter | .Space, .. } if !has_modifier => .Send(wrap(.Link { value: value.clone(), closes, source: .Keyboard }))
             .Move if !is_in_panel && !is_over => .Send(wrap(.Hovered { value: .Some(value.clone()) }))
             .Leave if is_over => .Send(wrap(.Hovered { value: .None }))
             _ => .Pass

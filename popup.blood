@@ -126,7 +126,7 @@ pub enum Popup.Event {
     Activated { id: ui.Id, payload: str = "" }
     Content { input: ui.InputEvent }
     /// A [[Popup.close]] part was pressed.
-    Close { value: str }
+    Close { value: str, source: Source = .Mouse }
     Escape
     /// A keyboard shortcut that stands for pressing the trigger.
     Shortcut { id: ui.Id, payload: str = "" }
@@ -293,9 +293,9 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
             .Key { key: .Tab, .. } => change.move_on(if input.mods.shift { .Back } else { .Forward })
             _ => ()
         }
-        .Close { value } => {
+        .Close { value, source } => {
             change.value = value
-            change.ask(false, .ClosePress, if Places.seen().is_held { .Mouse } else { .Keyboard })
+            change.ask(false, .ClosePress, source)
         }
         .Escape => change.dismiss(.EscapeKey, .Keyboard)
         .Shortcut { id, payload } => if p.is_open() { change.ask(false, .Shortcut, .Keyboard) } else { change.open_by(.Code, id, payload, .Shortcut, .Keyboard) }
@@ -558,6 +558,7 @@ pub fn Popup.close<Msg>(p: Popup, mut v: ui.View<Msg>, value: str = "", wrap: (m
     if !p.is_open() { return }
     Places.draw_part(PopupPart { id: last_part(v), popup: popup_content_id(p), role: .Close })
     v.on_click(wrap(.Close { value: value.clone() }))
+    v.on_input { move input => if input.kind is .Key { key: .Enter | .Space, .. } { .Send(wrap(.Close { value: value.clone(), source: .Keyboard })) } else { .Pass } }
 }
 
 /// Names the popup after the text drawn last, for a screen reader. A popup without a title is named
