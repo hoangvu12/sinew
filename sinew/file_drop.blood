@@ -72,7 +72,7 @@ priv fn zone_with_focus(zones: [DropZone]) -> Option<ui.Id> needs { Places } {
 
 priv fn look_at_drops<Msg>(scene: ui.Scene<Msg>) needs { Places } {
     let drops = Places.file_drops()
-    if drops.zones.is_empty() { return }
+    if drops.zones.is_empty() && drops.drag is .None { return }
     let front = Places.popups().filter { popup => popup.is_open() && popup.modal is .Full }
     let drawn: Vec<(u32, DropZone)> = []
     for zone in drops.zones {

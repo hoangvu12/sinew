@@ -1105,7 +1105,10 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
 priv fn look<WinId: std.Eq, Msg: std.Clone + std.Storable>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System, Files } {
     Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
     let drops = Places.file_drops()
-    Places.note_file_drops(FileDrops { drag: Files.drag(runner.window_handle(id), drops.zones), clipboard: Files.clipboard(), ..drops })
+    let has_unread_drop = drops.drag.clone() is .Some(drag) && drag.is_dropped
+    if !has_unread_drop { drops.drag = Files.drag(runner.window_handle(id), drops.zones) }
+    drops.clipboard = Files.clipboard()
+    Places.note_file_drops(drops)
     let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {
