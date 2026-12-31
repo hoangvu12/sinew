@@ -4,10 +4,10 @@ Package {
     deps: [
         Dep { name: "sinew", caps: [.Env, .Fs] },
         Dep { name: "sinew.system", allow_ffi: true, caps: [.Env, .Fs] },
-        Dep { name: "image", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/image" } },
-        Dep { name: "motion", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/motion" } },
-        Dep { name: "ui.desktop", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/ui/desktop" }, allow_ffi: true },
-        Dep { name: "ui", source: .Git { url: "https://github.com/anomalyco/blood.git", rev: "e81cbcb1b714fe58b5f7105029795fb684385674", path: "pkg/ui" }, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "image", source: .Blood },
+        Dep { name: "motion", source: .Blood },
+        Dep { name: "ui.desktop", source: .Blood, allow_ffi: true },
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
     ffi: Ffi {
         symbols: []
