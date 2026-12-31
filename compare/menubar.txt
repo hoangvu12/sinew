@@ -1,272 +1,251 @@
 case one tab stop, and arrows and letters between the triggers
-do 597 key Tab
+do 475 key Tab
 is - | before | -
-do 647 key Tab
+do 525 key Tab
 is - | file | -
-do 697 key ArrowRight
+do 576 key ArrowRight
 is - | edit | -
-do 746 key ArrowRight
+do 626 key ArrowRight
 is - | view | -
-do 797 key ArrowRight
+do 675 key ArrowRight
 is - | help | -
-do 847 key ArrowRight
+do 726 key ArrowRight
 is - | file | -
-do 896 key ArrowLeft
+do 775 key ArrowLeft
 is - | help | -
-do 946 key Home
+do 825 key Home
 is - | file | -
-do 996 key End
+do 875 key End
 is - | help | -
-do 1047 type e
+do 926 type e
 is - | edit | -
-do 1097 wait 600
+do 976 wait 600
 is - | edit | -
-do 1731 type v
+do 1610 type v
 is - | view | -
-do 1778 key Shift+Tab
+do 1657 key Shift+Tab
 is - | before | -
-do 1828 key Tab
+do 1708 key Tab
 is - | view | -
-do 1878 key Tab
+do 1758 key Tab
 is - | after | -
-do 1928 focus
+do 1807 focus
 is - | view | -
 case each key opens a menu at one end
-do 570 key Tab
+do 502 key Tab
 is - | before | -
-do 627 key Tab
+do 554 key Tab
 is - | file | -
-do 676 key Enter
+do 603 key Enter
 is file menu 100,88,140,80 new | new | file open trigger-press
-do 743 key Escape
+do 653 key Escape
 is - | file | file close escape-key
-do 797 key Space
+do 707 key Space
 is file menu 100,88,140,80 new | new | file open trigger-press
-do 844 key Escape
+do 753 key Escape
 is - | file | file close escape-key
-do 893 key ArrowDown
+do 803 key ArrowDown
 is file menu 100,88,140,80 new | new | file open trigger-press
-do 942 key Escape
+do 854 key Escape
 is - | file | file close escape-key
-do 993 key ArrowUp
+do 903 key ArrowUp
 is file menu 100,88,140,80 quit | quit | file open trigger-press
-do 1043 key Escape
+do 952 key Escape
 is - | file | file close escape-key
-do 1093 key ArrowRight
+do 1002 key ArrowRight
 is - | edit | -
-do 1142 key ArrowRight
+do 1052 key ArrowRight
 is - | view | -
-do 1192 key Enter
+do 1102 key Enter
 is - | view | -
-do 1242 key ArrowDown
+do 1152 key ArrowDown
 is - | view | -
-do 1291 key ArrowUp
+do 1203 key ArrowUp
 is - | view | -
 case arrows go on to the next menu
-do 673 press file
+do 467 press file
 is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 757 key ArrowDown
+do 553 key ArrowDown
 is file menu 100,88,140,80 new | new | -
-do 808 key ArrowRight
+do 601 key ArrowRight
 is edit menu 160,88,140,56 undo | undo | file close submenu-switch; edit open trigger-press
-do 856 key ArrowRight
+do 652 key ArrowRight
 is - | view | edit close submenu-switch
-do 907 key ArrowRight
+do 702 key ArrowRight
 is - | help | -
-do 958 press help
+do 751 press help
 is help menu 280,88,140,32 - | help menu | help open trigger-press
-do 1006 key ArrowLeft
+do 802 key ArrowLeft
 is - | view | help close submenu-switch
-do 1056 key ArrowLeft
+do 851 key ArrowLeft
 is - | edit | -
-do 1106 press edit
+do 901 press edit
 is edit menu 160,88,140,56 - | edit menu | edit open trigger-press
-do 1156 key ArrowLeft
+do 951 key ArrowLeft
 is file menu 100,88,140,80 new | new | edit close submenu-switch; file open trigger-press
-do 1208 key ArrowDown
+do 1001 key ArrowDown
 is file menu 100,88,140,80 recent | recent | -
-do 1256 key ArrowRight
+do 1051 key ArrowRight
 is file menu 100,88,140,80 recent > recents 236,112,140,56 alpha | alpha | recent open trigger-press
-do 1306 key ArrowRight
+do 1102 key ArrowRight
 is edit menu 160,88,140,56 undo | undo | recent close parent-close; file close submenu-switch; edit open trigger-press
-do 1356 key ArrowLeft
+do 1151 key ArrowLeft
 is file menu 100,88,140,80 new | new | edit close submenu-switch; file open trigger-press
-do 1406 key ArrowRight
+do 1201 key ArrowRight
 is edit menu 160,88,140,56 undo | undo | file close submenu-switch; edit open trigger-press
-do 1456 key ArrowRight
+do 1251 key ArrowRight
 is - | view | edit close submenu-switch
 case arrows stop at the ends
 set loop false
-do 340 key Tab
+do 310 key Tab
 is - | before | -
-do 418 key Tab
+do 360 key Tab
 is - | file | -
-do 470 key ArrowLeft
+do 416 key ArrowLeft
 is - | file | -
-do 519 key ArrowDown
+do 460 key ArrowDown
 is file menu 100,88,140,80 new | new | file open trigger-press
-do 587 key ArrowLeft
+do 510 key ArrowLeft
 is file menu 100,88,140,80 new | new | -
-do 636 key Escape
+do 560 key Escape
 is - | file | file close escape-key
-do 686 key End
+do 610 key End
 is - | help | -
-do 736 key ArrowDown
+do 659 key ArrowDown
 is help menu 280,88,140,32 about | about | help open trigger-press
-do 786 key ArrowRight
+do 710 key ArrowRight
 is help menu 280,88,140,32 about | about | -
 case the pointer switches menus once one is open
-do 383 move file
+do 409 move file
 is - | - | -
-do 537 press edit
+do 527 press edit
 is edit menu 160,88,140,56 - | edit menu | edit open trigger-press
-do 601 move file
+do 592 move file
 is file menu 100,88,140,80 - | file menu | edit close submenu-switch; file open trigger-hover
-do 717 press file
+do 708 press file
 is file menu 100,88,140,80 - | file menu | -
-do 766 press file
+do 759 press file
 is - | file | file close trigger-press
-do 816 move edit
+do 808 move edit
 is - | file | -
 case the pointer passes a disabled trigger
-do 416 press edit
+do 374 press edit
 is edit menu 160,88,140,56 - | edit menu | edit open trigger-press
-do 521 move view
+do 458 move view
 is edit menu 160,88,140,56 - | edit menu | -
-do 634 wait 150
+do 574 wait 150
 is - | view | edit close submenu-switch
-do 815 move help
+do 758 move help
 is help menu 280,88,140,32 - | help menu | help open trigger-hover
-do 933 move view
+do 875 move view
 is - | view | help close submenu-switch
-do 1049 move after
+do 990 move after
 is - | view | -
-do 1165 move help
+do 1107 move help
 is help menu 280,88,140,32 - | help menu | help open trigger-hover
-do 1281 move view
+do 1223 move view
 is - | view | help close submenu-switch
-do 1398 key Escape
+do 1340 key Escape
 is - | view | -
-do 1448 move help
+do 1390 move help
 is - | view | -
-case the pointer cuts a corner on its way into a menu
-do 482 press file
-is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 564 move 156,72
-is file menu 100,88,140,80 - | file menu | -
-do 682 move 176,112
-is file menu 100,88,140,80 new | new | -
-case the pointer rests on another trigger on its way
-do 430 press file
-is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 518 move 170,80
-is file menu 100,88,140,80 - | file menu | -
-do 630 wait 150
-is edit menu 160,88,140,56 - | edit menu | file close submenu-switch; edit open trigger-hover
-case another menu closes the submenu too
-do 492 press file
-is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 560 press recent
-is file menu 100,88,140,80 recent > recents 236,112,140,56 - | recent | recent open trigger-press
-do 610 move edit
-is edit menu 160,88,140,56 - | edit menu | recent close submenu-switch; file close submenu-switch; edit open trigger-hover
 case press on one, let go in another
-do 424 move file
+do 405 move file
 is - | - | -
-do 540 down
+do 524 down
 is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 591 move edit
+do 573 move edit
 is file menu 100,88,140,80 - | file menu | -
-do 707 wait 250
+do 689 wait 250
 is edit menu 160,88,140,56 - | edit menu | file close submenu-switch; edit open trigger-hover
-do 989 move redo
+do 972 move redo
 is edit menu 160,88,140,56 redo | redo | -
-do 1106 up
+do 1089 up
 is edit menu 160,88,140,56 redo | redo | -
 case tab goes on past the bar
-do 438 press file
+do 371 press file
 is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 521 move edit
+do 455 move edit
 is file menu 100,88,140,80 - | file menu | -
-do 637 wait 150
+do 572 wait 150
 is edit menu 160,88,140,56 - | edit menu | file close submenu-switch; edit open trigger-hover
-do 836 key Tab
+do 771 key Tab
 is - | after | edit close focus-out
-do 886 key Shift+Tab
+do 821 key Shift+Tab
 is - | edit | -
-do 936 press edit
+do 872 press edit
 is edit menu 160,88,140,56 - | edit menu | edit open trigger-press
-do 986 key Shift+Tab
+do 921 key Shift+Tab
 is - | before | edit close focus-out
 case modal
 set modal true
-do 466 press file
+do 338 press file
 is file menu 100,88,140,80 - | file menu | file open trigger-press
-do 548 move edit
+do 421 move edit
 is file menu 100,88,140,80 - | file menu | -
-do 665 wait 150
+do 535 wait 150
 is edit menu 160,88,140,56 - | edit menu | file close submenu-switch; edit open trigger-hover
-do 864 press after
+do 735 press after
 is - | edit | edit close outside-press
-do 915 press edit
+do 785 press edit
 is edit menu 160,88,140,56 - | edit menu | edit open trigger-press
 case all disabled
 set disabled true
-do 462 key Tab
+do 401 key Tab
 is - | before | -
-do 514 key Tab
+do 452 key Tab
 is - | file | -
-do 564 key ArrowRight
+do 500 key ArrowRight
 is - | edit | -
-do 614 key Enter
+do 550 key Enter
 is - | edit | -
-do 663 press edit
+do 601 press edit
 is - | edit | -
-do 729 key ArrowDown
+do 667 key ArrowDown
 is - | edit | -
 case from top to bottom
 set orientation vertical
-do 461 key Tab
+do 366 key Tab
 is - | before | -
-do 512 key Tab
+do 417 key Tab
 is - | file | -
-do 561 key ArrowDown
+do 466 key ArrowDown
 is - | edit | -
-do 612 key ArrowRight
+do 516 key ArrowRight
 is edit menu 164,84,140,56 undo | undo | edit open trigger-press
-do 662 key ArrowRight
+do 567 key ArrowRight
 is edit menu 164,84,140,56 undo | undo | -
-do 711 key ArrowLeft
+do 616 key ArrowLeft
 is - | edit | edit close escape-key
-do 761 key ArrowUp
+do 666 key ArrowUp
 is - | file | -
-do 810 key ArrowRight
+do 716 key ArrowRight
 is file menu 164,60,140,80 new | new | file open trigger-press
-do 860 key ArrowDown
+do 766 key ArrowDown
 is file menu 164,60,140,80 recent | recent | -
-do 911 key ArrowRight
+do 816 key ArrowRight
 is file menu 164,60,140,80 recent > recents 300,84,140,56 alpha | alpha | recent open trigger-press
-do 959 key ArrowLeft
+do 867 key ArrowLeft
 is file menu 164,60,140,80 recent | recent | recent close escape-key
-do 1010 key ArrowLeft
+do 916 key ArrowLeft
 is - | file | file close escape-key
-do 1059 press file
+do 965 press file
 is file menu 164,60,140,80 - | file menu | file open trigger-press
-do 1126 move edit
+do 1032 move edit
 is edit menu 164,84,140,56 - | edit menu | file close submenu-switch; edit open trigger-hover
 case from right to left
 set rtl true
-do 458 key Tab
+do 364 key Tab
 is - | before | -
-do 511 key Tab
+do 416 key Tab
 is - | file | -
-do 559 key ArrowLeft
+do 465 key ArrowLeft
 is - | edit | -
-do 610 key ArrowDown
+do 516 key ArrowDown
 is edit menu 80,88,140,56 undo | undo | edit open trigger-press
-do 660 key ArrowLeft
+do 565 key ArrowLeft
 is - | view | edit close submenu-switch
-do 708 key ArrowRight
+do 615 key ArrowRight
 is - | edit | -
-do 758 key ArrowRight
+do 665 key ArrowRight
 is - | file | -

@@ -36,7 +36,7 @@ pub struct Menubar.Change {
 /// A row of menus like File, Edit and View: one Tab stop, arrow keys from menu to menu, and while
 /// one is open the pointer opens the others. The app keeps the menus and hands the same ones to
 /// every call. They share one [[Menu]], whose payload is the value of the open one: draw its
-/// [[Menubar.lists]] with [[Menu.content]] and [[Menu.item]].
+/// lists of [[Menubar.open_items]] with [[Menu.content]] and [[Menu.item]].
 @derive(Eq)
 pub struct Menubar {
     pub menu: Menu
@@ -64,9 +64,9 @@ pub fn Menubar.open_menu(b: Menubar) -> Option<str> {
     if b.menu.is_open() { .Some(b.menu.popup.payload.clone()) } else { .None }
 }
 
-/// The open menu and its submenus, each to draw with [[Menu.content]] in this order.
-pub fn Menubar.lists(b: Menubar, menus: [BarMenu]) -> Vec<MenuList> {
-    b.menu.lists(bar_items(menus, b.menu.popup.payload))
+/// The items of the open menu, for [[Menu.lists]].
+pub fn Menubar.open_items(b: Menubar, menus: [BarMenu]) -> Vec<MenuItem> {
+    bar_items(menus, b.menu.popup.payload)
 }
 
 /// What `event` would change, without changing it.
@@ -113,7 +113,7 @@ pub fn Menubar.focus<Msg>(b: Menubar, mut cmds: ui.Cmds<Msg>) needs { Places } {
 pub fn Menubar.trigger<Msg>(b: Menubar, mut v: ui.View<Msg>, menu: BarMenu, wrap: (move Menubar.Event) -> Msg) needs { Places } {
     let id = last_part(v)
     watch(id)
-    b.roving.join(mut v, RovingItem { key: menu.value.clone(), disabled: b.disabled || menu.disabled })
+    b.roving.join(mut v, RovingItem { key: menu.value.clone() })
     Places.draw_part(PopupPart { id, popup: popup_content_id(b.menu.popup), role: .Trigger })
     let is_open = b.open_menu() == .Some(menu.value.clone())
     v.describe(if is_open { ui.EXPANDED } else { 0u8 }, "")
@@ -210,10 +210,7 @@ priv fn Menubar.Change.go_to(mut c: Menubar.Change, from: u64, to: u64, opens: b
 }
 
 priv fn Menubar.Change.focus_trigger(mut c: Menubar.Change, value: str, source: Source) {
-    if c.next.menu.is_open() {
-        menu_close(mut c.menu, .SubmenuSwitch, source)
-        c.menu.popup.returns_focus = false
-    }
+    if c.next.menu.is_open() { menu_close(mut c.menu, .SubmenuSwitch, source) }
     c.focus = .Some(value.clone())
 }
 
@@ -284,10 +281,7 @@ priv fn Menubar.Change.point(mut c: Menubar.Change, x: f32, y: f32, menus: [BarM
     let open = c.next.open_menu()
     if has_moved_on && open is .Some(value) && before == .Some(value.clone()) { c.next.aim = .Some(Aim { list: value.clone(), apex: (x, y), last: (x, y) }) }
     let popup = Places.of(popup_content_id(c.next.menu.popup))
-    if open is .Some(_) && popup is .Some(rect) && rect.contains(x, y) {
-        c.next.aim = .None
-        return
-    }
+    if open is .Some(_) && popup is .Some(rect) && rect.contains(x, y) { return }
     let .Some(value) = c.next.over.clone() else { return }
     if !has_moved_on && c.next.aim is .None { return }
     if c.next.aim.clone() is .Some(aim) && popup is .Some(rect) && goes_on(aim, (x, y), rect, c.next.roving.orientation is .Vertical) {
