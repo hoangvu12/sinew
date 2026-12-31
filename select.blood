@@ -336,7 +336,7 @@ priv fn Select.Change.on_list_input(mut c: Select.Change, input: ui.InputEvent, 
         }
         .Text { text } => if c.next.list.type_text(items, text, input.time_ns) { c.focus_highlighted(items) }
         .Wheel { dy, precise, .. } => if select_drawn_list(c.next, items) is .Some(drawn) {
-            c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise)
+            c.glide_steps = scroll_wheel(mut c.next.scroll, drawn, dy, precise || Places.reduces_motion())
         }
         _ => ()
     }

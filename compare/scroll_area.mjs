@@ -26,6 +26,7 @@ const cases = [
   ["one inside another", { rows: 20, inner: true, type: "auto", animated: true }, ["move 100,60", "wheel 30", "wait 1000", "wheel 100", "wait 1000", "wheel 20", "wait 600", "move 100,130", "wheel -100", "wait 600", "key Tab", "key Tab", "wait 100", "key ArrowUp", "wait 400", "key ArrowUp", "wait 400", "key ArrowDown", "wait 400", "key ArrowDown", "wait 400", "key ArrowUp", "wait 400", "key ArrowUp", "wait 400"]],
   ["it follows the end until it is scrolled up", { rows: 20, stickToEnd: true }, ["rows 25", "move 100,80", "wheel -40", "rows 30", "wheel 60", "rows 32", "wheel 1000", "rows 35", "down", "rows 38", "up", "rows 40", "move 235,138", "down", "rows 42", "move 235,100", "up", "wait 300", "rows 44"]],
   ["to the end and to the start from code", { rows: 20, stickToEnd: true, glides: true, animated: true }, ["move 100,80", "wheel -300", "wait 400", "end", "wait 100", "start", "wait 1000", "end", "end", "wait 160", "wait 600", "rows 26", "wait 100", "end", "wait 64", "start", "end", "wait 500"]],
+  ["to the end and to the start with less motion", { rows: 20, stickToEnd: true, reduces: true }, ["start", "end", "rows 26", "start", "rows 28", "end", "wait 300", "rows 30"]],
 ]
 
 export default { cases, style }

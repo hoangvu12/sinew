@@ -114,7 +114,12 @@ pub service Places {
     fn caret() -> Option<Caret>
     fn note_caret(caret: Option<Caret>)
     /// Notes how the computer is set up. A new answer draws the window once more.
-    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind)
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind, reduces_motion: bool)
+    /// Whether Sinew jumps where it would glide: what the app says, or else what the person asked of
+    /// the computer. Ask it for motion of your own.
+    fn reduces_motion() -> bool
+    /// Says it for the app, or follows the computer again with `.None`.
+    fn set_reduced_motion(is_reduced: Option<bool>)
     /// Says while you draw whether the page is light, so that the title bar and the outline of the
     /// focused part fit it. Until then they stay as the window was opened, which is dark for [[run]].
     fn set_light(is_light: bool)
@@ -262,6 +267,8 @@ priv struct Known {
     caret: Option<Caret> = .None
     system_scheme: SystemColorScheme = .Unknown
     system_pointer: PointerKind = PointerKind {}
+    system_reduces_motion: bool = false
+    reduces_motion: Option<bool> = .None
     is_light: Option<bool> = .None
     watched: Watched = Watched {}
 }
@@ -618,12 +625,19 @@ pub layer Places.Live: Places, System {
     fn note_caret(caret: Option<Caret>) {
         known.with { mut k => k.caret = caret }
     }
-    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind) {
+    fn follow_system(scheme: SystemColorScheme, pointer: PointerKind, reduces_motion: bool) {
         known.with { mut k =>
-            if scheme != k.system_scheme || pointer != k.system_pointer { k.has_changed = true }
+            if scheme != k.system_scheme || pointer != k.system_pointer || reduces_motion != k.system_reduces_motion { k.has_changed = true }
             k.system_scheme = scheme
             k.system_pointer = pointer
+            k.system_reduces_motion = reduces_motion
         }
+    }
+    fn reduces_motion() -> bool {
+        known.with { mut k => k.reduces_motion ?? k.system_reduces_motion }
+    }
+    fn set_reduced_motion(is_reduced: Option<bool>) {
+        known.with { mut k => k.reduces_motion = is_reduced }
     }
     fn set_light(is_light: bool) {
         known.with { mut k => k.is_light = .Some(is_light) }
@@ -639,6 +653,7 @@ pub layer Places.Live: Places, System {
     }
     fn color_scheme() -> SystemColorScheme { .Unknown }
     fn pointer_kind() -> PointerKind { PointerKind {} }
+    fn prefers_reduced_motion() -> bool { false }
 }
 
 priv struct Looked {
@@ -772,7 +787,7 @@ priv fn switch_focus<Msg>(mut scene: ui.Scene<Msg>, is_active: bool) -> bool nee
 /// front, and has a screen reader say what was announced. Call it after every
 /// [[ui.app.Runner.next]].
 pub fn look<WinId: std.Eq, Msg>(mut runner: ui.app.Runner<WinId, Msg>, id: WinId) needs { ui.WindowHost, Places, System } {
-    Places.follow_system(System.color_scheme(), System.pointer_kind())
+    Places.follow_system(System.color_scheme(), System.pointer_kind(), System.prefers_reduced_motion())
     let is_active = (runner.window(id) is .Some(info) && info.focused) || is_agent_working()
     let leased = runner.take_slot(0)
     if move leased is .Some(window) {

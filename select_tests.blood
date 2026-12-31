@@ -199,3 +199,17 @@ test "a key pressed while the list glides keeps the highlighted row in view" {
         assert list.contains(row.x + 1.0, row.y + 1.0) && row.y + row.h <= list.y + list.h
     }
 }
+
+test "with less motion the list is where the wheel sends it at once" {
+    provide { Places.Live } {
+        Places.set_reduced_motion(.Some(true))
+        let towns: Map<str, str> = Map.new()
+        towns.insert("items", "towns")
+        let window = test_window<SelectPage, SelectMsg>(SelectPage.open(Settings { given: towns }))
+        for step in ["wait 16", "press trigger", "move 80,200", "turn"] {
+            let acts = acts_of(mut window, step) ?? [.Input(.Wheel { x: 80.0, y: 200.0, dy: 100.0, notch: true })]
+            run_acts(mut window, move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+        }
+        assert window.page.fruit.scroll.offset == 100.0
+    }
+}

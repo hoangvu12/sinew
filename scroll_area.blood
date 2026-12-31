@@ -372,6 +372,10 @@ priv fn ScrollArea.jump_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset
 }
 
 priv fn ScrollArea.glide_to<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, offset: f32, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {
+    if Places.reduces_motion() {
+        s.jump_to(axis, offset, mut cmds, wrap)
+        return
+    }
     let track = s.track(axis)
     let from = s.offset(axis)
     let to = std.num.clamp(offset, 0.0, s.room(axis).most())
@@ -391,6 +395,10 @@ priv fn ScrollArea.ease_to_end<Msg>(mut s: ScrollArea, mut cmds: ui.Cmds<Msg>, w
     s.stop()
     s.vertical.offset = from
     s.has_let_go = false
+    if Places.reduces_motion() {
+        s.scroll_to(.Vertical, s.room(.Vertical).most(), mut cmds, wrap)
+        return
+    }
     s.turn += 1
     s.easing = .Some(s.turn)
     cmds.after(std.time.millis(EASE_EVERY_MS), wrap(.Tick(.Ease { turn: s.turn })))

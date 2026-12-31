@@ -134,9 +134,31 @@ test "a scroll area does what UI SDK's does" {
         let found = ""
         for one in recorded_cases("scroll_area")? {
             provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
                 found.push(first_difference(one, ScrollPageTest.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
             }
         }
         std.test.assert_msg(found.is_empty(), found)
+    }
+}
+
+test "with less motion a scroll area is where it goes at once, unless the app says otherwise" {
+    provide { Places.Live } {
+        let given: Map<str, str> = Map.new()
+        given.insert("rows", "20")
+        let window = test_window<ScrollPageTest, ScrollMsg>(ScrollPageTest.open(Settings { given }))
+        Places.follow_system(.Unknown, PointerKind {}, true)
+        let offsets: Vec<f32> = []
+        for step in ["wait 16", "press 100,80", "turn", "key ArrowDown", "end", "start", "app", "turn"] {
+            if step == "app" { Places.set_reduced_motion(.Some(false)) }
+            let acts: Vec<Act<ScrollMsg>> = match step {
+                "turn" => [.Input(.Wheel { x: 100.0, y: 80.0, dy: 100.0, notch: true })]
+                "app" => []
+                _ => acts_of(mut window, step) ?? []
+            }
+            run_acts(mut window, move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+            offsets.push(window.page.area.offset())
+        }
+        assert offsets == [0.0, 0.0, 100.0, 140.0, 296.0, 0.0, 0.0, 0.0]
     }
 }
