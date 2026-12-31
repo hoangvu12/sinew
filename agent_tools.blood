@@ -13,8 +13,10 @@ pub struct AgentComponent {
     /// The named regions around it, like "Notifications > Email".
     @std.Json(omit_empty: true) pub section: str = ""
     @std.Json(omit_empty: true) pub value: Option<str> = .None
-    /// `true`, `false` or `mixed`.
+    /// `true`, `false` or `mixed`, or the checked items of a tree.
     @std.Json(omit_empty: true) pub checked: str = ""
+    /// The open branches of a tree.
+    @std.Json(omit_empty: true) pub expanded: str = ""
     @std.Json(omit_empty: true) pub open: Option<bool> = .None
     @std.Json(omit_empty: true) pub min: Option<f32> = .None
     @std.Json(omit_empty: true) pub max: Option<f32> = .None
@@ -184,7 +186,7 @@ priv fn component_of(control: Control) -> AgentComponent {
     let is_long = control.items.len() > 10
     AgentComponent {
         ref: control.ref.clone(), component: kind_word(control.kind), label: control.label.clone(), row: control.row.clone(), section: control.section.clone()
-        value: control.value.clone(), checked: held_word(control, "checked"), open: control.open
+        value: control.value.clone(), checked: held_word(control, "checked"), expanded: held_word(control, "expanded"), open: control.open
         min: if control.number is .Some(_) { .Some(control.min) } else { .None }, max: if control.number is .Some(_) { .Some(control.max) } else { .None }
         items: if is_long { [] } else { control.items.clone() }, more: if is_long { .Some(control.items.len()) } else { .None }
         disabled: if control.disabled { .Some(true) } else { .None }, confirm: control.confirm.clone(), actions: actions_taken(control)

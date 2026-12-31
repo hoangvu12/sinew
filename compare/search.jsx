@@ -3,7 +3,7 @@ import {
   Select, SelectClear, SelectContent, SelectEmpty, SelectGroup, SelectGroupLabel, SelectInput, SelectItem, SelectList,
   SelectScrollDownArrow, SelectScrollUpArrow, SelectSelectAll, SelectStatus, SelectTrigger, SelectValue,
 } from "@ui-sdk/react/select"
-import { partOf, report, rounded, show, takeReports } from "./page.jsx"
+import { partOf, report, rounded, show, takeReports, takeSaid } from "./page.jsx"
 
 const group = (label, items) => ({ type: "group", label, items })
 const item = (value, more) => ({ value, label: value[0].toUpperCase() + value.slice(1), ...more })
@@ -16,7 +16,7 @@ const short = (one, query) => (one.label.toLowerCase().includes(query.toLowerCas
 const filters = { startsWith: "startsWith", none: false, short }
 let now
 
-function Page({ items: list = "food", values: start = [], multiple, filter, all, isRough, isComposed, loads, arrows, readOnly, loop, animated }) {
+function Page({ items: list = "food", values: start = [], multiple, filter, all, isRough, isComposed, loads, arrows, readOnly, loop, animated, plain }) {
   const [items, setItems] = useState(list === "food" ? food : towns(0, 40))
   const [values, setValues] = useState(multiple ? start : (start[0] ?? null))
   const [query, setQuery] = useState("")
@@ -59,8 +59,8 @@ function Page({ items: list = "food", values: start = [], multiple, filter, all,
             )}
           </SelectList>
           {arrows && <SelectScrollDownArrow data-part="down" />}
-          <SelectStatus data-part="status">{({ loading, count }) => (loading ? "loading" : `${count}`)}</SelectStatus>
-          <SelectEmpty data-part="empty">Nothing</SelectEmpty>
+          {!plain && <SelectStatus data-part="status">{({ loading, count }) => (loading ? "loading" : `${count}`)}</SelectStatus>}
+          {!plain && <SelectEmpty data-part="empty">Nothing</SelectEmpty>}
         </SelectContent>
       </Select>
       <button data-part="after" />
@@ -89,7 +89,8 @@ window.snapshot = () => {
     popup: rect ? rounded([rect.x, rect.y, rect.width, rect.height]) : "-",
     scroll: now.isRough ? Math.round(scroll / 200) * 200 : Math.round(scroll),
     around: ["up", "down", "clear"].filter((name) => part(name)?.offsetHeight).join(",") || "-",
-    status: isOpen ? `${part("status").textContent}${part("empty").textContent}` : "-",
+    status: isOpen && part("status") ? `${part("status").textContent}${part("empty").textContent}` : "-",
+    said: takeSaid(),
     events: takeReports(),
   }
 }
