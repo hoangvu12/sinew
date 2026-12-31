@@ -1,0 +1,22 @@
+namespace sinew
+
+priv fn dropped_names(paths: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let tops: Vec<str> = []
+    for path in paths {
+        let parts = path.split("/")
+        if !tops.contains(parts[0]) { tops.push(parts[0].clone()) }
+        if parts.len() > 1 { std.sys.Fs.make_dir_all(std.text.join(parts[0..parts.len() - 1].to_vec(), "/"))? }
+        std.sys.Fs.write(path, [])?
+    }
+    std.text.join([file.relative_path.clone() for file in files_at(tops)], " ")
+}
+
+test "a file's size and the files of a dropped folder are UI SDK's" {
+    provide { std.sys.Host } {
+        let found = table_differences("files") { question, given =>
+            if question == "size" { return format_file_size(std.num.parse_u64(given[0]) ?? 0) }
+            provide { std.sys.MemFs() } { dropped_names(given[0].split(" ")) catch { problem => "$problem" } }
+        }?
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

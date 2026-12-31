@@ -1,0 +1,91 @@
+namespace sinew
+
+/// A part of the window that takes dropped files.
+@derive(Eq)
+pub struct DropZone {
+    pub id: ui.Id
+    /// The [[FileInput]] it belongs to.
+    pub input: str
+    /// Whether it takes what is dropped anywhere in the window, where no other zone is.
+    pub is_window: bool = false
+    pub disabled: bool = false
+    pub rect: ui.Rect = ui.Rect.zero()
+}
+
+/// What the window knows about files from outside the app.
+@derive(Eq)
+pub struct FileDrops {
+    /// The zones that are drawn, those inside another one after it.
+    pub zones: Vec<DropZone> = []
+    pub drag: Option<FileDrag> = .None
+    pub clipboard: CopiedFiles = .None
+    priv dropped: Option<DroppedFiles> = .None
+    priv turn: u64 = 0
+}
+
+@derive(Eq)
+priv struct DroppedFiles {
+    zone: ui.Id
+    files: Vec<File>
+    turn: u64
+}
+
+/// Which of these zones takes a drop at this point.
+pub fn drop_zone_at(zones: [DropZone], x: f32, y: f32) -> Option<DropZone> {
+    let found: Option<DropZone> = .None
+    for zone in zones {
+        if !zone.is_window && zone.rect.contains(x, y) || zone.is_window && found is .None { found = .Some(zone.clone()) }
+    }
+    found
+}
+
+priv fn add_drop_zone(zone: DropZone) needs { Places } {
+    let drops = Places.file_drops()
+    let held = drops.zones.find_index { held => held.id == zone.id }
+    if held is .Some(at) {
+        drops.zones[at] = DropZone { rect: drops.zones[at].rect, ..zone.clone() }
+    } else {
+        drops.zones.push(zone.clone())
+    }
+    Places.note_file_drops(drops)
+}
+
+priv fn drop_on(id: ui.Id) -> Option<u64> needs { Places } {
+    let dropped = Places.file_drops().dropped?
+    if dropped.zone == id { .Some(dropped.turn) } else { .None }
+}
+
+priv fn take_drop(turn: u64) -> Vec<File> needs { Places } {
+    let drops = Places.file_drops()
+    let .Some(dropped) = drops.dropped.clone() else { return [] }
+    if dropped.turn != turn { return [] }
+    drops.dropped = .None
+    Places.note_file_drops(drops)
+    dropped.files
+}
+
+priv fn zone_with_focus(zones: [DropZone]) -> Option<ui.Id> needs { Places } {
+    let found: Option<ui.Id> = .None
+    for zone in zones { if Places.holds_focus(zone.id) { found = .Some(zone.id) } }
+    found
+}
+
+priv fn look_at_drops<Msg>(scene: ui.Scene<Msg>) needs { Places } {
+    let drops = Places.file_drops()
+    if drops.zones.is_empty() { return }
+    let front = Places.popups().filter { popup => popup.is_open() && popup.modal is .Full }
+    let drawn: Vec<(u32, DropZone)> = []
+    for zone in drops.zones {
+        let .Some(node) = scene.slab.v.decl.find(zone.id) else { continue }
+        if !front.is_empty() && !path_to(scene, zone.id).contains(popup_content_id(front[front.len() - 1])) { continue }
+        drawn.push((node, DropZone { rect: scene.rect_of(zone.id) ?? ui.Rect.zero(), ..zone.clone() }))
+    }
+    drawn.sort_by { (a: (u32, DropZone), b: (u32, DropZone)) -> Ordering => a.0.cmp(b.0) }
+    drops.zones = [zone.1.clone() for zone in drawn]
+    if drops.drag.clone() is .Some(drag) && drag.is_dropped {
+        drops.drag = .None
+        drops.turn += 1
+        if drop_zone_at(drops.zones, drag.x, drag.y) is .Some(zone) { drops.dropped = .Some(DroppedFiles { zone: zone.id, files: drag.files, turn: drops.turn }) }
+    }
+    Places.note_file_drops(drops)
+}
