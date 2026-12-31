@@ -1,0 +1,173 @@
+namespace sinew
+
+@derive(Eq)
+priv enum DrawerMsg {
+    Outer(Drawer.Event)
+    Inner(Drawer.Event)
+    List(ScrollArea.Event)
+    Do { word: str, rest: str }
+    Say { word: str }
+}
+
+priv struct DrawerPage {
+    outer: Drawer
+    inner: Drawer = Drawer.new("inner")
+    list: ScrollArea = ScrollArea.new("list")
+    is_popover: bool
+    is_rtl: bool
+    size: f32
+    refuses: Vec<str>
+    log: Vec<str> = []
+}
+
+priv fn snap_named(word: str) -> SnapPoint {
+    let size = number(word)
+    if word == "content" { .Content } else if size <= 1.0 { .Share { of: size } } else { .Points { pt: size } }
+}
+
+priv fn snap_word(point: SnapPoint) -> str {
+    let size = match point {
+        .Content => return "content"
+        .Share { of } => of
+        .Points { pt } => pt
+    }
+    let hundredths = whole(size * 100.0)
+    if hundredths % 100 == 0 { "${hundredths / 100}" } else if hundredths % 10 == 0 { "0.${hundredths / 10}" } else { "0.$hundredths" }
+}
+
+priv fn DrawerPage.open(settings: Settings) -> DrawerPage {
+    let outer = Drawer.new("popup")
+    let is_popover = settings.is_on("popover")
+    if is_popover { outer.popup = Popup { name: "popup" } }
+    if settings.is_given("snaps") { outer.snap_points = [snap_named(word) for word in settings.words("snaps")] }
+    if settings.is_given("start") { outer.default_snap = .Some(snap_named(settings.text("start"))) }
+    if settings.is_given("above") { outer.modal_above = .Some(snap_named(settings.text("above"))) }
+    if settings.is_given("modal") { outer.modal = modal_named(settings.text("modal")) }
+    if settings.is_on("open") { outer.popup.phase = .Open }
+    outer.popup.dismissible = settings.text("dismissible") != "false"
+    outer.expand_on_scroll = settings.text("expandOnScroll") != "false"
+    outer.physics.skip_snap_points = settings.text("skip") != "false"
+    outer.side = match settings.text("side") {
+        "top" => .Top
+        "left" => .Left
+        "right" => .Right
+        "start" => .Start
+        "end" => .End
+        _ => .Bottom
+    }
+    DrawerPage { outer, is_popover, is_rtl: settings.is_on("rtl"), size: if settings.is_given("size") { number(settings.text("size")) } else { 240.0 }, refuses: settings.words("refuses") }
+}
+
+impl TestPage<DrawerMsg> for DrawerPage {
+    fn part(p: DrawerPage, name: str) -> ui.Id {
+        match name {
+            "popup" => popup_content_id(p.outer.popup)
+            "inner" => popup_content_id(p.inner.popup)
+            "deep" => placed_id(popup_content_id(p.inner.popup).child("surface").child("box"), name)
+            "before" | "trigger" => placed_id(ui.key(LAYERS).child("page"), name)
+            _ => placed_id(popup_content_id(p.outer.popup).child("surface").child("box"), name)
+        }
+    }
+
+    fn step(_p: DrawerPage, word: str, rest: str) -> Option<DrawerMsg> { .Some(.Do { word: word.clone(), rest: rest.clone() }) }
+}
+
+priv fn DrawerPage.draw(p: DrawerPage, mut v: ui.View<DrawerMsg>) needs { Places } {
+    layers(mut v, if p.is_rtl { .RightToLeft } else { .LeftToRight }) { mut v =>
+        v.stack("page", ui.Box.fill()) { mut v =>
+            placed_button(mut v, "before", ui.Rect.new(0.0, 0.0, 60.0, 24.0), .Say { word: "before" })
+            place(mut v, "trigger", "", ui.Rect.new(100.0, 0.0, 60.0, 24.0)) { mut v => p.outer.trigger(mut v) { move event => .Outer(event) } }
+        }
+        let is_beside = !(p.outer.side is .Top | .Bottom)
+        p.outer.content(mut v, if is_beside { ui.Box { w: .Fixed { pt: p.size }, h: .Fill } } else { ui.Box.fixed(300.0, p.size) }, { move event => .Outer(event) }) { mut v =>
+            v.stack("box", ui.Box.fill()) { mut v => p.draw_inside(mut v) }
+        }
+        p.inner.content(mut v, ui.Box.fixed(200.0, 100.0), { move event => .Inner(event) }) { mut v =>
+            v.stack("box", ui.Box.fill()) { mut v => placed_button(mut v, "deep", ui.Rect.new(10.0, 30.0, 60.0, 24.0), .Say { word: "deep" }) }
+        }
+    }
+}
+
+priv fn DrawerPage.draw_inside(p: DrawerPage, mut v: ui.View<DrawerMsg>) needs { Places } {
+    if !p.is_popover { place(mut v, "handle", "", ui.Rect.new(100.0, 0.0, 100.0, 20.0)) { mut v => p.outer.handle(mut v) { move event => .Outer(event) } } }
+    placed_button(mut v, "first", ui.Rect.new(10.0, 30.0, 60.0, 24.0), .Say { word: "first" })
+    if p.is_popover { return }
+    place(mut v, "close", "", ui.Rect.new(80.0, 30.0, 60.0, 24.0)) { mut v => p.outer.close(mut v) { move event => .Outer(event) } }
+    place(mut v, "nest", "", ui.Rect.new(150.0, 30.0, 60.0, 24.0)) { mut v => p.inner.trigger(mut v) { move event => .Inner(event) } }
+    placed(mut v, "list", ui.Rect.new(10.0, 70.0, 200.0, 100.0)) { mut v =>
+        p.list.area(mut v, ui.Box.fill(), { move event => .List(event) }) { mut v =>
+            p.list.content(mut v) { mut v =>
+                v.spacer("lines", .Fixed { pt: 200.0 }, .Fixed { pt: 400.0 })
+                p.outer.scrolls(mut v, p.list) { move event => .Outer(event) }
+            }
+        }
+    }
+}
+
+priv fn DrawerPage.told(mut p: DrawerPage, name: str, change: Drawer.Change) {
+    if change.popup.open is .Some(is_open) { p.log.push("$name${if is_open { "open" } else { "close" }} ${reason_word(change.popup.reason)}") }
+    if change.snap is .Some(point) { p.log.push("${name}snap ${snap_word(point)} ${reason_word(change.snap_reason)}") }
+    if change.popup.refused is .Some(reason) { p.log.push("${name}refused ${reason_word(reason)}") }
+}
+
+priv fn DrawerPage.on(mut p: DrawerPage, move msg: DrawerMsg, mut cmds: ui.Cmds<DrawerMsg>) needs { Places } {
+    match move msg {
+        .Outer(event) => {
+            let change = p.outer.propose(move event)
+            p.told("", change)
+            if change.popup.open is .Some(is_open) && p.refuses.contains(if is_open { "open" } else { "close" }) { change.popup.open = .None }
+            if change.snap is .Some(point) && p.refuses.contains("snap ${snap_word(point)}") { change.snap = .None }
+            p.outer.apply(change, mut cmds) { move event => .Outer(event) }
+        }
+        .Inner(event) => p.told("inner ", p.inner.on(move event, mut cmds) { move event => .Inner(event) })
+        .List(event) => p.list.on(move event, mut cmds) { move event => .List(event) }
+        .Say { word } => p.log.push(word)
+        .Do { word, rest } => match word {
+            "open" => {
+                p.outer.open(mut cmds)
+                p.log.push("open imperative")
+            }
+            "close" => {
+                p.outer.shut(mut cmds) { move event => .Outer(event) }
+                p.log.push("close imperative")
+            }
+            "snap" => {
+                p.outer.set_snap(snap_named(rest))
+                p.log.push("snap $rest imperative")
+            }
+            "size" => p.size = number(rest)
+            _ => p.outer.snap_points = [snap_named(point) for point in rest.split(",")]
+        }
+    }
+}
+
+priv fn twentyfifths(share: f32) -> str { "${whole(share * 25.0)}" }
+
+priv fn DrawerPage.snapshot(mut p: DrawerPage, scene: ui.Scene<DrawerMsg>) -> str needs { Places } {
+    let words: Vec<str> = []
+    if p.outer.is_open() { words.push("open") }
+    if p.outer.is_expanded() && !p.is_popover { words.push("expanded") }
+    if p.outer.is_dragging() { words.push("dragging") }
+    if p.outer.is_interactive() { words.push("interactive") }
+    let outer = scene.rect_of(popup_content_id(p.outer.popup))
+    let v = scene.slab.v
+    let shares = if outer is .None { "-" } else { "${twentyfifths(p.outer.progress(v))},${twentyfifths(p.outer.expansion(v))},${twentyfifths(p.outer.stack(v))},${if p.is_popover { "0" } else { twentyfifths(p.outer.dim(v)) }}" }
+    let snap = if outer is .Some(_) && !p.is_popover && p.outer.snap_point() is .Some(point) { snap_word(point) } else { "-" }
+    let focus = name_among(p, scene, ["before", "trigger", "popup", "handle", "first", "close", "list", "nest", "inner", "deep"])
+    let events = joined(p.log, "; ")
+    p.log.clear()
+    "${rect_or_dash(outer)} | $snap | ${joined(words, " ")} | ${if outer is .Some(_) { "${whole(p.outer.motion.opacity(v.now_ns) * 100.0)}" } else { "-" }} | $shares | ${rect_or_dash(scene.rect_of(popup_content_id(p.inner.popup)))} | $focus | $events"
+}
+
+test "a drawer does what UI SDK's does" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("drawer")? {
+            provide { Places.Live } {
+                Places.set_reduced_motion(.Some(one.settings.is_on("reduces")))
+                found.push(first_difference(one, DrawerPage.open(one.settings), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut w => w.page.snapshot(w.scene) })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}

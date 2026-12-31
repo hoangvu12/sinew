@@ -1,0 +1,102 @@
+namespace sinew
+
+@derive(Eq)
+priv enum SheetsMsg {
+    Slides(Carousel.Event)
+    Drawer(Drawer.Event)
+    Wifi(Switch.Event)
+    Toasts(Toasts.Event)
+    Show { page: u64 }
+    Tell
+}
+
+priv struct SheetsPage {
+    carousel: Carousel = Carousel.new("photos")
+    drawer: Drawer = Drawer.new("popup")
+    wifi: Switch = Switch { checked: true }
+    toasts: Toasts = Toasts.new("toasts")
+}
+
+priv const SLIDES: [str; 3] = ["1", "2", "3"]
+
+priv fn SheetsPage.open() -> SheetsPage {
+    let page = SheetsPage {}
+    page.carousel.interval = std.time.millis(2000)
+    page.carousel.playing = true
+    page
+}
+
+impl TestPage<SheetsMsg> for SheetsPage {
+    fn part(_p: SheetsPage, name: str) -> ui.Id {
+        if name == "undo" { return placed_id(toast_part_id("toasts", "tell").child("read").child("content").child("box"), name) }
+        placed_id(ui.key(LAYERS).child("page"), name)
+    }
+
+    fn step(_p: SheetsPage, word: str, rest: str) -> Option<SheetsMsg> { if word == "page" { .Some(.Show { page: number(rest).to_u64() }) } else { .Some(.Tell) } }
+}
+
+priv fn SheetsPage.draw(p: SheetsPage, mut v: ui.View<SheetsMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box.fill()) { mut v =>
+            placed(mut v, "slides", ui.Rect.new(0.0, 0.0, 300.0, 100.0)) { mut v =>
+                p.carousel.viewport(mut v, ui.Box.fill(), SLIDES, ui.Box.fill(), { move event => .Slides(event) }) { mut v, _slide => v.space() }
+            }
+            place(mut v, "next", "", ui.Rect.new(0.0, 110.0, 40.0, 20.0)) { mut v => p.carousel.next_button(mut v) { move event => .Slides(event) } }
+            for page in 1..=p.carousel.page_count() {
+                place(mut v, "dot$page", "$page", ui.Rect.new(30.0 + page.to_f32() * 30.0, 110.0, 20.0, 20.0)) { mut v => p.carousel.indicator(mut v, page) { move event => .Slides(event) } }
+            }
+            place(mut v, "trigger", "", ui.Rect.new(0.0, 150.0, 60.0, 24.0)) { mut v => p.drawer.trigger(mut v) { move event => .Drawer(event) } }
+            place(mut v, "wifi", "", ui.Rect.new(100.0, 150.0, 60.0, 24.0)) { mut v => p.wifi.part(mut v) { move event => .Wifi(event) } }
+        }
+        p.drawer.content(mut v, ui.Box.fixed(300.0, 200.0), { move event => .Drawer(event) }) { mut v => v.space() }
+        p.toasts.stack(mut v, ui.Size { w: 300.0, h: 40.0 }, 20.0, { move event => .Toasts(event) }) { mut v, move item =>
+            let plain = v.style(ui.Style {})
+            p.toasts.toast(mut v, item, ui.Rect.new(0.0, 0.0, 300.0, 40.0), plain, ui.Box {}, { move event => .Toasts(event) }) { mut v =>
+                v.stack("box", ui.Box.fixed(300.0, 40.0)) { mut v =>
+                    place(mut v, "undo", item.toast.action, ui.Rect.new(160.0, 10.0, 60.0, 20.0)) { mut v => p.toasts.button(mut v, item.toast.id, .Action) { move event => .Toasts(event) } }
+                }
+            }
+        }
+    }
+}
+
+priv fn SheetsPage.on(mut p: SheetsPage, move msg: SheetsMsg, mut cmds: ui.Cmds<SheetsMsg>) needs { Places } {
+    match move msg {
+        .Slides(event) => { let _ = p.carousel.on(move event, mut cmds) { move event => .Slides(event) } }
+        .Drawer(event) => { let _ = p.drawer.on(move event, mut cmds) { move event => .Drawer(event) } }
+        .Wifi(event) => { let _ = p.wifi.on(event) }
+        .Toasts(event) => {
+            let change = p.toasts.on(move event, mut cmds) { move event => .Toasts(event) }
+            if change.pressed is .Some(_) { p.wifi.checked = false }
+        }
+        .Show { page } => p.carousel.set_page(page)
+        .Tell => { let _ = p.toasts.show(Toast { id: "tell", title: "Wifi is on", action: "Undo" }) }
+    }
+}
+
+priv fn sheets_told() -> str needs { Places } {
+    let told: Vec<str> = []
+    for event in take_events() {
+        let .Changed(change) = event else { continue }
+        let name = match change.key {
+            "value" => "page"
+            "open" => "drawer"
+            _ => "wifi"
+        }
+        told.push("$name ${change.previous}>${change.value} ${reason_word(change.reason)} ${source_word(change.source)}")
+    }
+    joined(told, "; ")
+}
+
+test "watching carousels, drawers and toasts tells what UI SDK's observe tells" {
+    provide { std.sys.Host } {
+        let found = ""
+        for one in recorded_cases("watched_sheets")? {
+            provide { Places.Live } {
+                observe()
+                found.push(first_difference(one, SheetsPage.open(), { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }) { mut _w => sheets_told() })
+            }
+        }
+        std.test.assert_msg(found.is_empty(), found)
+    }
+}
