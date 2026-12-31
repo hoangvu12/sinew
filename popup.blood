@@ -658,7 +658,10 @@ pub fn Popup.stack(p: Popup) -> u64 needs { Places } {
     dialogs_above(Places.seen().open, popup_content_id(p))
 }
 
-priv fn popup_content_id(p: Popup) -> ui.Id {
+/// Where the parts are that the app draws in [[Popup.content]], also for the popup of a [[Select]]
+/// or a [[DatePicker]]: the first key it draws there is a child of this. For `cmds.focus` and for
+/// a [[TestWindow]].
+pub fn popup_content_id(p: Popup) -> ui.Id {
     popup_frame_id(p).child(LINE).child(CONTENT)
 }
 

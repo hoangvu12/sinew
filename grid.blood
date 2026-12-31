@@ -45,7 +45,9 @@ pub fn GridFocus.is_active(g: GridFocus, cell: GridCell) -> bool {
     g.active is .Some(held) && held == cell
 }
 
-/// Makes the part drawn last a cell. Draw one that can't take focus without calling this.
+/// Makes the part drawn last a cell. Draw one that can't take focus without calling this. A press
+/// of the mouse comes only as [[GridFocus.Event]]'s `Pressed`. `v.on_click` on the same part hears
+/// Enter, Space, a screen reader and an agent.
 pub fn GridFocus.cell<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, wrap: (move GridFocus.Event) -> Msg) needs { Places } {
     g.join(mut v, cell)
     let is_right_to_left = v.rtl()
