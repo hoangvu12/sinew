@@ -1,0 +1,154 @@
+namespace sheets
+
+@derive(Eq)
+enum Msg {
+    Toasts(sinew.Toasts.Event)
+    Tell { kind: str }
+    Uploaded { id: str, is_ok: bool }
+    Side
+}
+
+struct State {
+    toasts: sinew.Toasts
+    mails: u64 = 12
+    uploads: u64 = 0
+}
+
+const TEXT: u32 = 0xededef
+const MUTED: u32 = 0x8b8b93
+const LINE: u32 = 0x2e2e33
+const PANEL: u32 = 0x1a1a1d
+const RAISED: u32 = 0x2b2b30
+const ACCENT: u32 = 0x6e8bff
+const DANGER: u32 = 0xe5645c
+const GOOD: u32 = 0x5cc98a
+
+const TOAST_WIDTH: f32 = 340.0
+const TOAST_GAP: f32 = 12.0
+const EDGE: f32 = 24.0
+
+fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
+
+fn start() -> State {
+    let toasts = sinew.Toasts.new("toasts")
+    toasts.token = .Some(motion.REFLOW)
+    State { toasts }
+}
+
+fn words(mut v: ui.View<Msg>, ink: u32, size_pt: f32) -> ui.StyleId {
+    v.style(ui.Style { color: color(ink), font: ui.Font { size_pt } })
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    sinew.layers(mut v) { mut v =>
+        let page = v.style(ui.Style { bg: color(0x111113), pad: ui.Insets.all(EDGE) })
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 18.0, style: page }) { mut v =>
+            v.text("mails", "${s.mails} mails", words(mut v, TEXT, 15.0))
+            v.row("toasts", ui.Box { h: .Hug, gap: 10.0 }) { mut v =>
+                push(mut v, "Save", .Tell { kind: "Saved" })
+                push(mut v, "Delete a mail", .Tell { kind: "Deleted" })
+                push(mut v, "Upload", .Tell { kind: "Uploading" })
+                push(mut v, "Fail", .Tell { kind: "Failed" })
+                push(mut v, "Move the toasts", .Side)
+            }
+        }
+        toasts(mut v, s)
+    }
+}
+
+fn push(mut v: ui.View<Msg>, label: str, move msg: Msg) {
+    let face = v.style(ui.Style { bg: color(PANEL), hover_bg: color(RAISED), border: color(LINE), border_w: 1.0, radius: 8.0, focus_for: v.scope_id().child(label) })
+    v.col(label, ui.Box { h: .Fixed { pt: 34.0 }, justify: .Center, pad: ui.Insets { left: 14.0, top: 0.0, right: 14.0, bottom: 0.0 }, style: face }) { mut v =>
+        v.text("label", label, words(mut v, TEXT, 13.0))
+    }
+    v.on_click(move msg)
+    v.describe_label(label)
+}
+
+fn toasts(mut v: ui.View<Msg>, s: State) needs { sinew.Places } {
+    let gaps = (std.num.max(s.toasts.count(), 1) - 1).to_f32() * TOAST_GAP
+    let is_open = s.toasts.is_expanded()
+    let height = if is_open { s.toasts.stack_height() + gaps } else { s.toasts.front_height() + gaps }
+    s.toasts.stack(mut v, ui.Size { w: TOAST_WIDTH, h: height }, EDGE, { move e => .Toasts(e) }) { mut v, move item =>
+        let own = item.front_height + (item.height - item.front_height) * (if item.depth < 1.0 { std.num.max(item.open, 1.0 - item.depth) } else { item.open })
+        let away = item.offset * item.open + item.depth * TOAST_GAP - (1.0 - item.shown) * (own + EDGE) * (if item.swiped_to is .Still && item.index == 0 { 1.0 } else { 0.0 })
+        let narrower = item.depth * 10.0 * (1.0 - item.open)
+        let aside = if item.swiped_to is .Right { (1.0 - item.shown) * TOAST_WIDTH } else { 0.0 }
+        let further = if item.swiped_to is .Down { (1.0 - item.shown) * own } else if item.swiped_to is .Up { (item.shown - 1.0) * own } else { 0.0 }
+        let y = if s.toasts.side is .Top { away } else { height - own - away }
+        let ink = match item.toast.kind {
+            .Error => DANGER
+            .Success => GOOD
+            .Loading => ACCENT
+            _ => LINE
+        }
+        let card = v.style(ui.Style { bg: color(PANEL), border: color(LINE), border_w: 1.0, radius: 12.0, clip_children: true, opacity: item.shown, shadow_blur: 20.0, shadow_dy: 6.0, shadow_alpha: 0.35 })
+        let rect = ui.Rect.new(narrower + aside + item.swipe_x, y + further + item.swipe_y, TOAST_WIDTH - narrower * 2.0, own)
+        s.toasts.toast(mut v, item, rect, card, ui.Box { pad: ui.Insets.all(14.0), gap: 6.0 }, { move e => .Toasts(e) }) { mut v => inside(mut v, s, item.toast, ink) }
+    }
+}
+
+fn inside(mut v: ui.View<Msg>, s: State, toast: sinew.Toast, ink: u32) needs { sinew.Places } {
+    v.row("head", ui.Box { w: .Fill, h: .Fixed { pt: 24.0 }, gap: 10.0, align: .Center }) { mut v =>
+        v.rect("dot", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 }, style: v.style(ui.Style { bg: color(ink), radius: 4.0 }) })
+        v.text("title", toast.title, words(mut v, TEXT, 13.0))
+        v.spacer("room", .Fill, .Fixed { pt: 1.0 })
+        if !toast.action.is_empty() { act(mut v, s, toast, .Action, toast.action, ACCENT) }
+        act(mut v, s, toast, .Close, "Close", MUTED)
+    }
+    if !toast.description.is_empty() { v.text("description", toast.description, words(mut v, MUTED, 12.0)) }
+    if s.toasts.progress(v, toast.id) is .Some(gone) {
+        v.rect("left", ui.Box { w: .Fixed { pt: (TOAST_WIDTH - 28.0) * (1.0 - gone) }, h: .Fixed { pt: 2.0 }, style: v.style(ui.Style { bg: color(ink) }) })
+    }
+}
+
+fn act(mut v: ui.View<Msg>, s: State, toast: sinew.Toast, button: sinew.ToastButton, label: str, ink: u32) {
+    let face = v.style(ui.Style { hover_bg: color(RAISED), radius: 6.0, focus_for: v.scope_id().child(label) })
+    v.col(label, ui.Box { h: .Fixed { pt: 24.0 }, justify: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 0.0 }, style: face }) { mut v =>
+        v.text("label", label, words(mut v, ink, 12.0))
+    }
+    s.toasts.button(mut v, toast.id, button) { move e => .Toasts(e) }
+    v.describe_label(label)
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places } {
+    match move msg {
+        .Toasts(e) => if (s.toasts.on(e, mut cmds) { move e => .Toasts(e) }).pressed is .Some(press) && press.button is .Action { s.mails += 1 }
+        .Side => s.toasts.side = if s.toasts.side is .Top { .Bottom } else { .Top }
+        .Uploaded { id, is_ok } => {
+            let _ = s.toasts.update(id) { mut toast =>
+                toast.kind = if is_ok { .Success } else { .Error }
+                toast.title = if is_ok { "Uploaded" } else { "The upload failed" }
+            }
+        }
+        .Tell { kind } => tell(mut s, kind, mut cmds)
+    }
+}
+
+fn tell(mut s: State, kind: str, mut cmds: ui.Cmds<Msg>) {
+    let toast = sinew.Toast { title: kind.clone() }
+    match kind {
+        "Deleted" => {
+            s.mails -= 1
+            toast.description = "One mail is gone"
+            toast.action = "Undo"
+        }
+        "Failed" => {
+            toast.kind = .Error
+            toast.description = "No connection. Try again in a while."
+        }
+        "Uploading" => {
+            toast.kind = .Loading
+            s.uploads += 1
+        }
+        _ => toast.kind = .Success
+    }
+    let id = s.toasts.show(toast)
+    if kind == "Uploading" { cmds.after(std.time.millis(2000), .Uploaded { id, is_ok: s.uploads % 2 == 1 }) }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, sinew.Places.Live } {
+        sinew.run("Sinew sheets", 1100.0, 720.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
+}
