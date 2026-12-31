@@ -219,6 +219,13 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | An agent looks for something in a closed tab, section or list | Finds it and says where it is | Finds only what is drawn | Blood doesn't draw what is closed |
 | Tooltips and hover cards open | Told to who watches | Not told | They hold no value |
 | Names of kinds for an agent | `select`, `checkbox`, `dialog` and so on | `button`, `opener`, `switch`, `choice`, `slider`, `input` | The screen doesn't say which component drew it |
+| Home in a tree whose first item is an open branch | Scrolls to the middle of the branch with all in it | Scrolls to the branch's own row | Only the row has a place |
+| A press on a disabled item of a tree | Focuses it | Doesn't | Blood gives a disabled part no input |
+| Your code closes a branch that is loading | It stays busy | It loads on and finishes | Theirs looks like a mistake |
+| Rows above the view change, in a long list | The view can jump | The view stays still | Losing your place helps nobody |
+| A long list glides, and rows turn out higher on the way | The glide stops short | It goes the whole way | The same |
+| `scroll_to` in a log that follows its end | Does nothing until you call `release` | Lets go of the end | One call for what you want |
+| A press on an option of a scroll picker | Focus comes when it settles | Focus comes at once | That is how Blood does it |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
 
 ## Not solved yet
@@ -235,7 +242,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Dragging the mouse inside a text field selects nothing in a real window on Linux. Blood does the same without Sinew.
 - Copied tokens are pasted as plain text, because Blood's field picks what is copied.
 - A drag that changes a number stops at the edge of the screen, because Blood can't hold the mouse.
-- The arrow parts that scroll a dropdown's list while you point at them.
+- A list box, a dropdown and a tree draw all their rows. For thousands, draw them with `Virtualizer`; the two aren't connected.
+- A long list doesn't notice that a row out of view got higher until the row is drawn.
+- A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.
 - A click shorter than one frame on a popup's closing button can leave the outline on the button that opened it. A click of normal length doesn't.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel always glides. It doesn't follow Windows' settings for fewer animations or for scrolling a screen at a time.
