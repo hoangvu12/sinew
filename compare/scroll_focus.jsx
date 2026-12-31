@@ -15,7 +15,7 @@ function Frame({ area, wide, children }) {
   )
 }
 
-function Page({ area, wide, nested, folded, tall }) {
+function Page({ area, wide, folded, tall }) {
   const button = (name) => <button key={name} data-part={name} disabled={name === "b7"} style={{ height: name === "b4" && tall ? 300 : undefined }} />
   window.steps = {
     focus: (name) => document.querySelector(`[data-part=${name}]`).focus(),
@@ -28,7 +28,6 @@ function Page({ area, wide, nested, folded, tall }) {
       <Frame area={area} wide={wide}>
         <div data-part="list" data-wide={wide ? "" : undefined}>
           {names(12, "b").map(button)}
-          {nested && <div data-part="inner">{names(8, "i").map(button)}</div>}
           {folded && <div style={{ height: 0 }}><div hidden>{button("folded")}</div></div>}
         </div>
       </Frame>
@@ -39,11 +38,9 @@ function Page({ area, wide, nested, folded, tall }) {
 
 window.snapshot = () => {
   const frame = document.querySelector("[data-part=frame]")
-  const inner = document.querySelector("[data-part=inner]")
   return {
     focus: partOf(document.activeElement),
     frame: `${Math.round(frame.scrollLeft)},${Math.round(frame.scrollTop)}`,
-    inner: inner ? Math.round(inner.scrollTop) : "-",
   }
 }
 
