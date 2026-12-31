@@ -71,7 +71,6 @@ pub struct ColorPicker {
     pub read_only: bool = false
     priv initial: str
     priv held: Color = BLACK
-    priv held_for: str = ""
     priv drag: Drag = Drag {}
     priv grab: Option<ColorGrab> = .None
     priv keys_from: Option<str> = .None
@@ -97,7 +96,7 @@ pub fn ColorPicker.new(name: str, value: str = "#000000") -> ColorPicker {
 /// The color the parts show, in the picker's space. In a drag it can be outside the gamut.
 pub fn ColorPicker.color(p: ColorPicker) -> Color {
     let held = in_picker_space(p.held, p.space)
-    if p.value == p.held_for || p.value == p.written(held) { return held }
+    if p.value == p.written(held) { return held }
     if parse_color(p.value) is .Some(color) { in_picker_space(color, p.space) } else { held }
 }
 
@@ -279,7 +278,6 @@ pub fn ColorPicker.apply<Msg>(mut p: ColorPicker, move change: ColorPicker.Chang
     if change.value is .Some(value) {
         p.value = value
         p.held = change.color
-        p.held_for = p.written(change.color)
         if change.reason is .Drag && p.grab.take() is .Some(grab) { p.grab = .Some(ColorGrab { reason: .Drag, ..grab }) }
     }
 }
@@ -421,17 +419,12 @@ priv fn ColorPicker.with_channel(p: ColorPicker, color: Color, channel: ColorCha
     if snapped == channel_of(spec, color) { color } else { with_value(spec, color, snapped) }
 }
 
-priv fn ColorPicker.hold(mut p: ColorPicker, color: Color) {
-    p.held = color
-    p.held_for = p.value.clone()
-}
-
 priv fn ColorPicker.Change.set(mut c: ColorPicker.Change, color: Color, reason: Reason, source: Source) {
     let value = c.next.written(color)
     c.color = color
     c.reason = reason
     c.source = source
-    if value == c.next.value { c.next.hold(color) } else { c.value = .Some(value) }
+    if value == c.next.value { c.next.held = color } else { c.value = .Some(value) }
 }
 
 priv fn ColorPicker.Change.move_to(mut c: ColorPicker.Change, color: Color, reason: Reason, source: Source) {
@@ -441,7 +434,7 @@ priv fn ColorPicker.Change.move_to(mut c: ColorPicker.Change, color: Color, reas
 priv fn ColorPicker.Change.finish(mut c: ColorPicker.Change, from: str, reason: Reason, source: Source) {
     c.color = within(c.color, c.next.gamut)
     let now = c.value.clone() ?? c.next.value.clone()
-    if c.value is .None { c.next.hold(c.color) }
+    if c.value is .None { c.next.held = c.color }
     c.reason = reason
     c.source = source
     if now != from { c.commit = .Some(Commit { value: now, reason, source }) }

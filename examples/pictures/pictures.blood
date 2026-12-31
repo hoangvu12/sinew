@@ -6,6 +6,12 @@ enum Msg {
     Resume(sinew.FileInput.Event)
     Folder(sinew.FileInput.Event)
     Note(sinew.Input.Event)
+    Page(sinew.Tabs.Event)
+    Crop(sinew.ImageCropper.Event)
+    CropMode
+    UsePhoto
+    Color(sinew.ColorPicker.Event)
+    Space(sinew.RadioGroup.Event)
 }
 
 struct State {
@@ -15,6 +21,9 @@ struct State {
     resume: sinew.FileInput
     folder: sinew.FileInput
     note: sinew.Input
+    tabs: sinew.Tabs
+    crop: CropPage
+    colors: ColorPage
 }
 
 const PAGE: u32 = 0x111113
@@ -26,6 +35,7 @@ const MUTED: u32 = 0x9a9aa3
 const ACCENT: u32 = 0x6d8fd8
 const DANGER: u32 = 0xf08a8a
 const MEGABYTE: u64 = 1_000_000
+const PAGES: [(str, str); 3] = [("files", "Files"), ("crop", "Crop"), ("color", "Color")]
 
 fn color(rgb: u32) -> Option<ui.Color> { .Some(ui.Color.from_rgb(rgb, 1.0)) }
 
@@ -41,8 +51,10 @@ fn start() -> State {
     resume.accept = [".pdf"]
     let folder = sinew.FileInput.new("folder")
     folder.directory = true
-    State { photos, order: sinew.Reorder.new("photo order"), resume, folder, note: sinew.Input.new("note") }
+    State { photos, order: sinew.Reorder.new("photo order"), resume, folder, note: sinew.Input.new("note"), tabs: sinew.Tabs.new("pages", pages()), crop: start_crop(), colors: start_colors() }
 }
+
+fn pages() -> Vec<sinew.Item> { [sinew.Item { value: value.clone(), label: label.clone() } for (value, label) in PAGES] }
 
 fn words(mut v: ui.View<Msg>, name: str, text: str, rgb: u32, size: f32) {
     v.text(name, text, v.style(ui.Style { color: color(rgb), font: ui.Font { size_pt: size } }))
@@ -56,14 +68,35 @@ fn button(mut v: ui.View<Msg>, key: str, label: str) {
 fn draw(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     sinew.layers(mut v) { mut v =>
         let page = v.style(ui.Style { bg: color(PAGE), pad: ui.Insets.all(24.0) })
-        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 28.0, style: page }) { mut v =>
-            v.col("left", ui.Box { w: .Fixed { pt: 400.0 }, gap: 10.0 }) { mut v => draw_photos(s, mut v) }
-            v.col("right", ui.Box { w: .Fill, gap: 10.0 }) { mut v => draw_others(s, mut v) }
+        v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0, style: page }) { mut v =>
+            draw_tabs(s, mut v)
+            if s.tabs.is_selected("crop") { return draw_crop(s, mut v) }
+            if s.tabs.is_selected("color") { return draw_colors(s, mut v) }
+            v.row("files", ui.Box { w: .Fill, h: .Fill, gap: 28.0 }) { mut v =>
+                v.col("left", ui.Box { w: .Fixed { pt: 400.0 }, gap: 10.0 }) { mut v => draw_photos(s, mut v) }
+                v.col("right", ui.Box { w: .Fill, gap: 10.0 }) { mut v => draw_others(s, mut v) }
+            }
         }
         s.order.floating(mut v, photo_items(s)) { mut v =>
             if s.order.draft is .Some(draft) { for file in s.photos.files { if file.key == draft.key { photo_row(mut v, "moving", file) { _ => } } } }
         }
     }
+}
+
+fn draw_tabs(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
+    v.row("tabs", ui.Box { w: .Fill, gap: 6.0 }) { mut v =>
+        for page in pages() {
+            let face = v.style(ui.Style { bg: color(if s.tabs.is_selected(page.value) { RAISED } else { PAGE }), hover_bg: color(RAISED), radius: 8.0, pad: sides(14.0), focus_for: v.scope_id().child(page.value) })
+            v.row(page.value, ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", page.label, if s.tabs.is_selected(page.value) { TEXT } else { MUTED }, 14.0) }
+            s.tabs.tab(mut v, page) { move e => .Page(e) }
+        }
+    }
+    s.tabs.list(v)
+}
+
+fn field_spec(mut v: ui.View<Msg>, w: f32, is_empty: bool) -> ui.FieldSpec {
+    let ink = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 8.0, color: color(if is_empty { MUTED } else { TEXT }), font: ui.Font { size_pt: 14.0 }, pad: sides(10.0) })
+    ui.FieldSpec { w: .Fixed { pt: w }, h: .Fixed { pt: 36.0 }, style: ink }
 }
 
 fn draw_photos(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
@@ -78,7 +111,6 @@ fn draw_photos(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         s.photos.trigger(mut v) { move e => .Photos(e) }
     }
     s.photos.dropzone(mut v, "photos") { move e => .Photos(e) }
-    for problem in s.problems { words(mut v, problem, problem, DANGER, 13.0) }
     v.col("photos", ui.Box { w: .Fill, gap: 6.0 }) { mut v =>
         for item in s.order.items(photo_items(s)) {
             for file in s.photos.files {
@@ -94,6 +126,7 @@ fn draw_photos(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             }
         }
     }
+    for problem in s.problems { words(mut v, problem, problem, DANGER, 13.0) }
 }
 
 fn photo_row(mut v: ui.View<Msg>, key: str, file: sinew.File, body: (mut ui.View<Msg>) -> ()) -> () {
@@ -118,8 +151,8 @@ fn draw_others(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     words(mut v, "folder count", if count == 0 { "No folder chosen" } else { "$count files, the first is ${s.folder.files[0].relative_path}" }, TEXT, 14.0)
     v.spacer("gap 2", .Fill, .Fixed { pt: 12.0 })
     words(mut v, "message", "Files pasted here join the photos. Text is typed.", MUTED, 13.0)
-    let ink = v.style(ui.Style { bg: color(SURFACE), border: color(LINE), border_w: 1.0, radius: 8.0, color: color(TEXT), font: ui.Font { size_pt: 15.0 }, pad: sides(10.0) })
-    s.note.text_field(mut v, "note", "Message", ui.FieldSpec { w: .Fill, h: .Fixed { pt: 36.0 }, style: ink }) { move e => .Note(e) }
+    let spec = field_spec(mut v, 380.0, !s.note.is_filled())
+    s.note.text_field(mut v, "note", "Message", spec) { move e => .Note(e) }
     s.photos.paste_target(mut v) { move e => .Photos(e) }
 }
 
@@ -136,7 +169,7 @@ fn problem(rejection: sinew.FileRejection) -> str {
     "${rejection.file.name} $why"
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places, sinew.Files } {
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places, sinew.Files, std.sys.Fs } {
     match move msg {
         .Photos(event) => {
             let names = [file.name.clone() for file in s.photos.files]
@@ -159,13 +192,63 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sinew.Places,
         .Resume(event) => { let _ = s.resume.on(move event, mut cmds) }
         .Folder(event) => { let _ = s.folder.on(move event, mut cmds) }
         .Note(event) => { let _ = s.note.on(move event, mut cmds) { move e => .Note(e) } }
+        .Page(event) => {
+            let _ = s.tabs.on(move event, pages(), mut cmds)
+            if s.tabs.is_selected("crop") && s.crop.cropper.crop is .None { s.crop.on(.Loaded { width: s.crop.photo.w, height: s.crop.photo.h }, mut cmds) }
+        }
+        .Crop(event) => s.crop.on(move event, mut cmds)
+        .CropMode => {
+            let is_frame = s.crop.cropper.mode is .Frame
+            s.crop.cropper.mode = if is_frame { .Box } else { .Frame }
+            s.crop.on(.Aspect { ratio: if is_frame { .None } else { .Some(1.0) } }, mut cmds)
+        }
+        .UsePhoto => if first_photo(s.photos.files) is .Some(photo) { s.crop.load(move photo, mut cmds) }
+        .Color(event) => { let _ = s.colors.picker.on(move event, mut cmds) }
+        .Space(event) => {
+            let _ = s.colors.space.on(move event, mut cmds)
+            s.colors.follow_space()
+        }
     }
+}
+
+fn first_photo(files: [sinew.File]) -> Option<image.Image> needs { std.sys.Fs } {
+    for file in files {
+        let bytes = if file.path.is_empty() { file.bytes.clone() } else { std.sys.Fs.read(file.path) catch { _ => continue } }
+        let photo = image.decode(bytes, image.Caps.default()) catch { _ => continue }
+        return .Some(photo)
+    }
+    .None
 }
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host, sinew.Places.Live } {
         provide { sinew.windows.Api, ui.desktop.DesktopSys, ui.desktop.Host.Live, sinew.windows.LiveFiles } {
-            sinew.run("Sinew pictures", 860.0, 620.0, start(), { s, mut v => draw(s, mut v) }, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+            show()
         }
     }
+}
+
+fn show() -> u8 needs { ui.WindowHost, sinew.Places, sinew.System, sinew.Files, std.sys.Fs } {
+    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer runner.close()
+    let s = start()
+    let has_opened = false
+    while sinew.next(
+        mut runner,
+        ui.app.MAIN,
+        mut s,
+        { _, mut shell => shell.window(ui.app.MAIN, "Sinew pictures", 860.0, 620.0) },
+        { _, now, mut v => draw(now, mut v) },
+        { mut now, move msg, mut cmds => on(mut now, move msg, mut cmds) },
+    ) {
+        if !runner.is_open(ui.app.MAIN) { return if has_opened { 0 } else { 2 } }
+        has_opened = true
+        let has_new = false
+        let _ = runner.with_window(ui.app.MAIN) { mut window =>
+            has_new = s.crop.upload(mut window)
+            has_new = s.colors.upload(mut window) || has_new
+        }
+        if has_new { runner.wake_now() }
+    }
+    0
 }

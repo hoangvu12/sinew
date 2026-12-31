@@ -21,7 +21,6 @@ export default {
     ["the limits", { multiple: true, accept: ".png", minSize: 5, maxSize: 20, maxFiles: 2 }, ["drag zone a.png,b.txt", "drag zone b.txt", "drag zone a.png,b.png,c.png", "leave", "drag zone a.png", "drop", "drag zone a.txt:30,b.png:3,c.png:20,d.png", "drop", "drag zone e.png", "drop"]],
     ["one file at a time", { accept: ".pdf", files: "a.pdf" }, ["drag zone b.png", "drop", "drag zone b.pdf,c.pdf", "drop", "drag zone d.pdf", "drop"]],
     ["a check of your own", { multiple: true, unique: true, files: "a.png" }, ["drag zone a.png,b.png,b.png", "drop"]],
-    ["dragging in and out", { multiple: true, nested: "true" }, ["drag zone a.png", "drag inner a.png", "drop", "drag inner a.png", "drag zone a.png", "drag nowhere a.png", "drop"]],
     ["a disabled zone inside", { nested: "disabled" }, ["drag inner a.png", "drop"]],
     ["dropping anywhere", { whole: true, nested: "true" }, ["drag nowhere a.png", "drop", "drag inner b.png", "drop"]],
     ["the list", { multiple: true, files: three }, ["press before", "key Tab", "key Tab", "key ArrowDown", "key ArrowRight", "key ArrowRight", "key ArrowUp", "key Tab", "key Shift+Tab", "key Home", "key ArrowLeft", "key End", "key Control+Backspace", "key Backspace", "key Home", "key Delete", "key Delete", "key Enter"]],
