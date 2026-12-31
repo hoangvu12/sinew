@@ -34,24 +34,32 @@ enum { FULL = 0, DECIMAL = 1, CURRENCY = 2, PERCENT = 3, GREGORIAN = 1, FIRST_DA
 enum { DECIMAL_SIGN = 0, GROUP_SIGN = 1, ZERO = 4, ONE = 18 };
 enum { MONTHS = 1, SHORT_MONTHS = 2, AM_PM = 5, MONTHS_ALONE = 10, SHORT_MONTHS_ALONE = 11, WEEKDAYS_ALONE = 13, SHORT_WEEKDAYS_ALONE = 14, NARROW_WEEKDAYS_ALONE = 15 };
 
-static bool find_all(void *library, int version) {
-    char name[64];
-#define FIND(result, symbol, arguments) \
-    snprintf(name, sizeof name, #symbol "_%d", version); \
-    if (!(icu.symbol = (result (*) arguments)dlsym(library, name)) && !(icu.symbol = (result (*) arguments)dlsym(library, #symbol))) return false;
-    LIBRARY(FIND)
-    return true;
+static void *library;
+static int version;
+
+static void open_library(void) {
+    for (version = NEWEST; version >= OLDEST; version--) {
+        char name[32];
+        snprintf(name, sizeof name, "libicui18n.so.%d", version);
+        library = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
+        if (library) return;
+    }
+}
+
+void *language_function(const char *name) {
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, open_library);
+    if (!library) return NULL;
+    char versioned[64];
+    snprintf(versioned, sizeof versioned, "%s_%d", name, version);
+    void *found = dlsym(library, versioned);
+    return found ? found : dlsym(library, name);
 }
 
 static bool load(void) {
-    static bool is_loaded;
-    for (int version = NEWEST; version >= OLDEST && !is_loaded; version--) {
-        char name[32];
-        snprintf(name, sizeof name, "libicui18n.so.%d", version);
-        void *library = dlopen(name, RTLD_LAZY | RTLD_LOCAL);
-        if (library) is_loaded = find_all(library, version);
-    }
-    return is_loaded;
+#define FIND(result, symbol, arguments) if (!icu.symbol && !(icu.symbol = (result (*) arguments)language_function(#symbol))) return false;
+    LIBRARY(FIND)
+    return true;
 }
 
 typedef struct { char text[ROOM * 3]; } Text;

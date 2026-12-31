@@ -169,8 +169,8 @@ void hb_shape(hb_font_t *font, hb_buffer_t *buffer, const hb_feature_t *features
     }
     hb_shape_full(font, buffer, features, feature_count, NULL);
     if (!room) return;
-    if (lacks_letter(buffer)) {
-        memset(line.levels, hb_buffer_get_direction(buffer) == HB_DIRECTION_RTL, line.count);
+    bool is_mixed = find_levels(line.letters, line.count, hb_buffer_get_direction(buffer) == HB_DIRECTION_RTL, line.levels);
+    if (is_mixed || lacks_letter(buffer)) {
         pthread_mutex_lock(&lock);
         cut(&line, font, face);
         if (line.piece_count > 1 || line.pieces[0].font) {

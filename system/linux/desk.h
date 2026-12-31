@@ -85,5 +85,9 @@ uint32_t x11_window(void);
 int drop_pipe(void);
 void drop_turn(void);
 
+void *language_function(const char *name);
+
+bool find_levels(const uint32_t *letters, size_t count, bool starts_right, uint8_t *levels);
+
 int pointers_start(void);
 void pointers_turn(int fd);
