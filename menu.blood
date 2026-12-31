@@ -1,0 +1,889 @@
+namespace sinew
+
+priv const ROWS: str = "rows"
+priv const LIST: str = "items"
+priv const AIM_MARGIN: f32 = 8.0
+priv const AIM_REST_MS: i64 = 100
+priv const PENDING_MS: i64 = 1000
+
+/// What choosing a menu item does.
+@derive(Eq, Hash, Show)
+pub enum MenuItemKind {
+    /// Runs an action, which the app reads in [[Menu.Change.chosen]], and closes the menu.
+    Action
+    /// Checks or unchecks it. The menu stays open.
+    Checkbox
+    /// Checks it and unchecks the others of `group`. The menu stays open.
+    Radio { group: str }
+    /// Opens a menu of its own beside it, with `items`.
+    Submenu
+    /// Nothing: a heading over the items after it.
+    Label
+    /// Nothing: a line between items.
+    Separator
+}
+
+/// One row of a menu. `value` identifies it in the whole menu, submenus included, and `label` is
+/// what typing searches.
+@derive(Eq, Show)
+pub struct MenuItem {
+    pub value: str
+    pub label: str = ""
+    pub kind: MenuItemKind = .Action
+    /// Keys still reach it, but it can't be chosen.
+    pub disabled: bool = false
+    /// Whether to draw it as dangerous, like Delete.
+    pub destructive: bool = false
+    /// Keys that choose it while the menu is closed too, like `"mod+n"`. [[Menu.listen]] hears them.
+    pub shortcut: str = ""
+    /// Whether choosing it closes the menu, when it should differ from what its kind does.
+    pub closes: Option<bool> = .None
+    /// What its submenu holds.
+    pub items: Vec<MenuItem> = []
+}
+
+/// What happened on a menu's parts. Hand it to [[Menu.on]] or [[Menu.propose]].
+@derive(Eq)
+pub enum Menu.Event {
+    /// `list` is the item whose submenu it happened to, and empty for the menu itself.
+    Popup { list: str, event: Popup.Event, is_right_to_left: bool = false }
+    Item { value: str, input: ui.InputEvent, is_right_to_left: bool }
+    Pressed { value: str }
+    Shortcut(Shortcuts.Event)
+    Rested { turn: u64 }
+    Aimed { turn: u64 }
+    Glided { list: str, turn: u64 }
+    Waited { turn: u64 }
+}
+
+/// A checkbox or radio item that changes.
+@derive(Eq, Show)
+pub struct MenuCheck {
+    pub value: str
+    pub is_checked: bool
+}
+
+/// A submenu that opens or closes with a change.
+@derive(Eq, Show)
+pub struct SubmenuChange {
+    /// The item it belongs to.
+    pub value: str
+    pub open: bool
+    pub reason: Reason
+    priv parent: str = ""
+    priv first: Option<str> = .None
+}
+
+/// Where focus goes when a menu opens.
+@derive(Copy, Eq, Hash, Show)
+pub enum MenuFocus {
+    First
+    Last
+    /// The menu itself, with no item highlighted.
+    Menu
+    None
+}
+
+/// What a menu wants to change. Set `open`, `checked` or `payload` to `.None` to refuse that part.
+@derive(Eq)
+pub struct Menu.Change {
+    pub open: Option<bool> = .None
+    /// The item whose action to run now. Call [[Menu.Change.wait]] when that takes a while.
+    pub chosen: Option<str> = .None
+    pub checked: Option<MenuCheck> = .None
+    /// Another trigger's payload, when that one opens the menu or takes it over.
+    pub payload: Option<str> = .None
+    /// The submenus that open or close with it, in that order.
+    pub submenus: Vec<SubmenuChange> = []
+    pub reason: Reason = .Imperative
+    pub source: Source = .Programmatic
+    /// The person tried to close it this way, and it may not be closed so.
+    pub refused: Option<Reason> = .None
+    priv next: Menu
+    priv popup: Popup.Change
+    priv checks: Vec<str> = []
+    priv focus: Option<ui.Id> = .None
+    priv rests: bool = false
+    priv aims: bool = false
+    priv glides: Option<(str, u64)> = .None
+    priv awaits_keys: bool = false
+    priv announces: bool = false
+}
+
+/// A menu or one of its submenus, as [[Menu.lists]] hands them to the app to draw.
+@derive(Eq)
+pub struct MenuList {
+    /// The item it belongs to, or empty for the menu itself.
+    pub value: str
+    pub popup: Popup
+    pub items: Vec<MenuItem>
+    priv scroll: Scroll
+}
+
+/// Why an item's action failed.
+@derive(Eq, Show)
+pub struct MenuError {
+    pub value: str
+    pub reason: str
+}
+
+@derive(Eq)
+priv struct MenuLevel {
+    value: str = ""
+    parent: str = ""
+    highlighted: Option<str> = .None
+    typeahead: Typeahead = Typeahead {}
+    scroll: Scroll = Scroll {}
+}
+
+@derive(Eq)
+priv struct Aim {
+    list: str
+    apex_x: f32
+    apex_y: f32
+    last_x: f32
+    last_y: f32
+    is_over: bool = false
+}
+
+@derive(Eq)
+priv struct MenuWork {
+    value: str
+    session: u64
+    closes: bool
+}
+
+/// A list of actions and options that a button or a right press opens, with submenus as deep as you
+/// like. The app keeps its items and hands the same ones to every call.
+@derive(Eq)
+pub struct Menu {
+    pub popup: Popup
+    /// Where a submenu goes beside its item. Without an `align_offset` their first rows line up.
+    pub submenu: Position = Position { side: .End, side_offset: 0.0 }
+    /// Whether an arrow key goes around the ends of a list.
+    pub wrap: bool = true
+    /// How long the pointer rests on an item before its submenu opens.
+    pub delay: std.time.Duration = std.time.millis(100)
+    /// The checkbox and radio items that are checked.
+    pub checked: Vec<str> = []
+    /// What a screen reader says once an action has taken a second. Nothing when it is empty.
+    pub pending_announcement: str = "Loading"
+    /// The last action that failed, until it runs again.
+    pub error: Option<MenuError> = .None
+    priv levels: Vec<MenuLevel> = [MenuLevel {}]
+    priv submenus: Vec<Popup> = []
+    priv press: Option<HeldPress> = .None
+    priv pointer: Option<(f32, f32)> = .None
+    priv over: Option<str> = .None
+    priv inside: Option<str> = .None
+    priv rest: u64 = 0
+    priv aim: Option<Aim> = .None
+    priv aim_turn: u64 = 0
+    priv work: Vec<MenuWork> = []
+    priv work_turn: u64 = 0
+    priv session: u64 = 0
+    priv shortcuts: Shortcuts = Shortcuts.new()
+}
+
+/// A closed menu. `name` tells it from the window's other popups.
+pub fn Menu.new(name: str) -> Menu {
+    Menu { popup: menu_popup(name) }
+}
+
+priv fn menu_popup(name: str) -> Popup {
+    Popup { name: name.clone(), kind: .Menu, modal: .Pointer, initial_focus: .Content, max_height: .Some(std.f32.INFINITY), handles_keys: true }
+}
+
+pub fn Menu.is_open(m: Menu) -> bool {
+    m.popup.is_open()
+}
+
+/// Whether the submenu of this item is open.
+pub fn Menu.is_submenu_open(m: Menu, value: str) -> bool {
+    level_of(m, value) is .Some(at) && level_popup(m, at).is_open()
+}
+
+/// Whether the keyboard or the pointer is on this item, or in its submenu.
+pub fn Menu.is_highlighted(m: Menu, value: str) -> bool {
+    for level in m.levels { if level.highlighted == .Some(value.clone()) { return true } }
+    false
+}
+
+pub fn Menu.is_checked(m: Menu, value: str) -> bool {
+    m.checked.contains(value)
+}
+
+/// Whether this item's action still runs, from [[Menu.Change.wait]] to [[Menu.finish]] or until the
+/// menu closes.
+pub fn Menu.is_pending(m: Menu, value: str) -> bool {
+    for work in m.work { if work.value == value && work.session == m.session { return true } }
+    false
+}
+
+/// The menu and every submenu that is drawn now, each to draw with [[Menu.content]] in this order.
+pub fn Menu.lists(m: Menu, items: [MenuItem]) -> Vec<MenuList> {
+    let lists: Vec<MenuList> = []
+    for at in 0..m.levels.len() {
+        let level = m.levels[at].clone()
+        lists.push(MenuList { value: level.value, popup: level_popup(m, at), items: items_of(items, level.value), scroll: level.scroll })
+    }
+    lists
+}
+
+/// What `event` would change, without changing it.
+pub fn Menu.propose(m: Menu, move event: Menu.Event, items: [MenuItem]) -> Menu.Change needs { Places } {
+    let change = Menu.Change { next: m.clone(), popup: popup_unchanged(m.popup) }
+    for at in 0..m.levels.len() {
+        if menu_drawn_list(level_popup(m, at)) is .Some(drawn) { scroll_settle(mut change.next.levels[at].scroll, drawn) }
+    }
+    match move event {
+        .Popup { list, event: happened, is_right_to_left } => change.on_popup(list, move happened, is_right_to_left, items)
+        .Item { value, input, is_right_to_left } => if m.level_holding(items, value) is .Some(at) { change.on_key(at, input, is_right_to_left, items) }
+        .Pressed { value } => if m.level_holding(items, value) is .Some(at) { change.choose(at, value, .Mouse, items) }
+        .Shortcut(pressed) => change.on_shortcut(move pressed, items)
+        .Rested { turn } => if turn == m.rest && m.over is .Some(value) && m.level_holding(items, value) is .Some(at) && m.highlighted_item(at, items) is .Some(item) { change.open_submenu(at, item, .None, .TriggerHover, .Mouse) }
+        .Aimed { turn } => if turn == m.aim_turn && m.aim is .Some(aim) && m.pointer is .Some((x, y)) {
+            change.next.aim = .Some(Aim { is_over: true, ..aim.clone() })
+            change.settle_on(x, y, items)
+        }
+        .Glided { list, turn } => if level_of(m, list) is .Some(at) { scroll_glide(mut change.next.levels[at].scroll, turn) }
+        .Waited { turn } => change.announces = turn == m.work_turn && !m.work.is_empty()
+    }
+    change
+}
+
+/// Carries out what [[Menu.propose]] returned.
+pub fn Menu.apply<Msg>(mut m: Menu, move change: Menu.Change, mut cmds: ui.Cmds<Msg>, wrap: (move Menu.Event) -> Msg) needs { Places } {
+    let was_open = m.is_open()
+    let (focus, rests, aims, awaits_keys) = (change.focus, change.rests, change.aims, change.awaits_keys)
+    let source = change.source
+    let started = change.next.work.len() > m.work.len()
+    m = change.next
+    if change.checked is .Some(_) { m.checked = change.checks }
+    for submenu in change.submenus { m.change_submenu(submenu.clone(), change.source, mut cmds, wrap) }
+    change.popup.open = change.open
+    change.popup.payload = change.payload
+    m.popup.apply(change.popup, mut cmds) { move event => wrap(.Popup { list: "", event }) }
+    if !m.is_open() {
+        if was_open { m.session += 1 }
+        m.levels[0].highlighted = .None
+        m.levels[0].typeahead.reset()
+        m.forget_pointer()
+    }
+    if change.announces { Places.announce(m.pending_announcement, .Polite) }
+    if awaits_keys { cmds.after(std.time.millis(SEQUENCE_TIMEOUT_MS), wrap(.Shortcut(.Waited { turn: m.shortcuts.turn }))) }
+    if focus is .Some(id) && m.is_open() {
+        if source is .Mouse | .Keyboard { Places.note_mover(source is .Mouse) }
+        popup_focus(mut cmds, id)
+    }
+    if rests && m.is_open() { cmds.after(m.delay, wrap(.Rested { turn: m.rest })) }
+    if aims { cmds.after(std.time.millis(AIM_REST_MS), wrap(.Aimed { turn: m.aim_turn })) }
+    if change.glides is .Some((list, steps)) && level_of(m, list) is .Some(at) {
+        for step in 1..=steps { cmds.after(scroll_glide_time(step), wrap(.Glided { list: list.clone(), turn: m.levels[at].scroll.turn })) }
+    }
+    if started {
+        m.work_turn += 1
+        cmds.after(std.time.millis(PENDING_MS), wrap(.Waited { turn: m.work_turn }))
+    }
+}
+
+/// [[Menu.propose]] and [[Menu.apply]] in one, for an app that refuses nothing.
+pub fn Menu.on<Msg>(mut m: Menu, move event: Menu.Event, items: [MenuItem], mut cmds: ui.Cmds<Msg>, wrap: (move Menu.Event) -> Msg) -> Menu.Change needs { Places } {
+    let change = m.propose(move event, items)
+    m.apply(change.clone(), mut cmds, wrap)
+    change
+}
+
+/// Says that the action of the chosen item goes on after this change: the menu stays open, and the
+/// item can't be chosen again, until [[Menu.finish]].
+pub fn Menu.Change.wait(mut c: Menu.Change) {
+    let .Some(value) = c.chosen else { return }
+    c.next.work.push(MenuWork { value: value.clone(), session: c.next.session, closes: c.open == .Some(false) })
+    c.open = .None
+    c.popup = popup_unchanged(c.next.popup)
+    c.submenus = []
+}
+
+/// Ends an action that went on, and closes the menu it was chosen in. With an `error` the menu
+/// stays open, and [[Menu.error]] holds it.
+pub fn Menu.finish<Msg>(mut m: Menu, value: str, error: Option<str>, mut cmds: ui.Cmds<Msg>, wrap: (move Menu.Event) -> Msg) needs { Places } {
+    let .Some(at) = m.work.find_index { work => work.value == value } else { return }
+    let done = m.work.remove(at) catch { NotFound {} => return }
+    if error is .Some(reason) {
+        m.error = .Some(MenuError { value: value.clone(), reason: reason.clone() })
+        return
+    }
+    if done.closes && done.session == m.session { m.shut(mut cmds, .ItemPress, wrap) }
+}
+
+/// Opens it from code, beside the trigger drawn at `trigger` if there is one.
+pub fn Menu.open<Msg>(mut m: Menu, items: [MenuItem], trigger: Option<ui.Id>, focus: MenuFocus, mut cmds: ui.Cmds<Msg>) needs { Places } {
+    m.start_at(items, focus)
+    m.popup.initial_focus = if focus is .None { .None } else { .Content }
+    m.popup.open(trigger, mut cmds)
+    m.popup.initial_focus = .Content
+}
+
+/// Closes it and its submenus from code.
+pub fn Menu.shut<Msg>(mut m: Menu, mut cmds: ui.Cmds<Msg>, reason: Reason = .Imperative, wrap: (move Menu.Event) -> Msg) needs { Places } {
+    let change = Menu.Change { next: m.clone(), popup: popup_unchanged(m.popup) }
+    change.close(0, reason, .Programmatic)
+    m.apply(change, mut cmds, wrap)
+}
+
+/// Attaches a trigger to the part drawn last. Several parts can open one menu, each with its own
+/// `payload`.
+pub fn Menu.trigger<Msg>(m: Menu, mut v: ui.View<Msg>, payload: str = "", wrap: (move Menu.Event) -> Msg) needs { Places } {
+    let id = last_part(v)
+    watch(id)
+    Places.draw_part(PopupPart { id, popup: popup_content_id(m.popup), role: .Trigger })
+    if m.popup.disabled {
+        v.describe(ui.DISABLED, "")
+        return
+    }
+    v.describe(if m.is_open() && m.popup.trigger == .Some(id) { ui.EXPANDED } else { 0u8 }, "")
+    let is_held = m.press is .Some(_)
+    v.on_click(wrap(.Popup { list: "", event: .Activated { id, payload: payload.clone() } }))
+    v.on_input { move input =>
+        let is_ours = match input.kind {
+            .Down { button: .Left, .. } | .Up { .. } | .Cancel => true
+            .Move => is_held
+            .Key { key, .. } => key is .Enter | .Space | .Up | .Down
+            _ => false
+        }
+        if is_ours { .Send(wrap(.Popup { list: "", event: .Trigger { id, input, payload: payload.clone() } })) } else { .Pass }
+    }
+}
+
+/// Attaches an area to the part drawn last, like a list of files: a right press opens the menu at
+/// the pointer, and Shift+F10 at the part of the area that has focus.
+pub fn Menu.area<Msg>(m: Menu, mut v: ui.View<Msg>, payload: str = "", wrap: (move Menu.Event) -> Msg) needs { Places } {
+    m.popup.area(mut v, payload) { move event => wrap(.Popup { list: "", event }) }
+}
+
+/// Hears the shortcuts of the items, whether the menu is open or not. Call it in the window's
+/// outermost part.
+pub fn Menu.listen<Msg>(m: Menu, mut v: ui.View<Msg>, items: [MenuItem], wrap: (move Menu.Event) -> Msg) {
+    m.shortcuts.listen(mut v, menu_shortcuts(items)) { move event => wrap(.Shortcut(move event)) }
+}
+
+/// Draws one of [[Menu.lists]] beside its trigger or its item. Call it as a direct child of
+/// [[layers]], and draw every item with [[Menu.item]] directly in `body`. It scrolls when it is
+/// taller than `popup.max_height` or the window's room.
+pub fn Menu.content<Msg: std.Storable>(m: Menu, mut v: ui.View<Msg>, list: MenuList, surface: ui.Box, wrap: (move Menu.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    let is_right_to_left = v.rtl()
+    let popup = m.placed(mut v, list, surface)
+    popup.content(mut v, { move event => wrap(.Popup { list: list.value.clone(), event, is_right_to_left }) }) { mut v =>
+        let (box, offset) = menu_list_box(popup, list.scroll, mut v, surface)
+        let at = ui.ListAt { first: 0, end: 1, anchor: 0, top: -offset, sticky: .None, count: 1 }
+        v.list(LIST, box, at) { mut v => v.col(ROWS, ui.Box { w: .Fill }) { mut v => body(mut v) } }
+    }
+}
+
+/// Draws one item of a list.
+pub fn Menu.item<Msg>(m: Menu, mut v: ui.View<Msg>, item: MenuItem, row: ui.Box, wrap: (move Menu.Event) -> Msg, body: (mut ui.View<Msg>) -> ()) -> () needs { Places } {
+    v.row(item.value, row) { mut v => body(mut v) }
+    if !is_choice(item) { return }
+    watch(last_part(v))
+    match item.kind {
+        .Checkbox => v.describe_switch(m.is_checked(item.value))
+        .Radio { .. } => v.describe_radio(m.is_checked(item.value))
+        .Submenu => v.describe(if m.is_submenu_open(item.value) { ui.EXPANDED } else { 0u8 }, "")
+        _ => ()
+    }
+    if !m.is_open() { return }
+    let is_right_to_left = v.rtl()
+    v.on_click(wrap(.Pressed { value: item.value.clone() }))
+    v.on_input { move input =>
+        match input.kind {
+            .Key { .. } if has_command_key(input.mods) => .Pass
+            .Key { .. } | .Text { .. } | .Wheel { .. } => .Send(wrap(.Item { value: item.value.clone(), input, is_right_to_left }))
+            _ => .Pass
+        }
+    }
+}
+
+priv fn is_choice(item: MenuItem) -> bool {
+    !(item.kind is .Label | .Separator)
+}
+
+priv fn items_of(items: [MenuItem], list: str) -> Vec<MenuItem> {
+    if list.is_empty() { return items.to_vec() }
+    for item in items {
+        if item.value == list { return item.items.clone() }
+        let found = items_of(item.items, list)
+        if !found.is_empty() { return found }
+    }
+    []
+}
+
+priv fn choices_of(items: [MenuItem], list: str) -> Vec<MenuItem> {
+    items_of(items, list).filter { item => is_choice(item) }
+}
+
+priv fn index_of_choice(choices: [MenuItem], value: str) -> Option<u64> {
+    for at in 0..choices.len() { if choices[at].value == value { return .Some(at) } }
+    .None
+}
+
+priv fn menu_shortcuts(items: [MenuItem]) -> Vec<Shortcut<str>> {
+    let shortcuts: Vec<Shortcut<str>> = []
+    for item in items {
+        if item.disabled { continue }
+        if !item.shortcut.is_empty() { shortcuts.push(Shortcut { keys: item.shortcut.clone(), action: item.value.clone() }) }
+        shortcuts.append_move(move menu_shortcuts(item.items))
+    }
+    shortcuts
+}
+
+priv fn row_id(popup: Popup, value: str) -> ui.Id {
+    popup_content_id(popup).child(LIST).child(ROWS).child(value)
+}
+
+priv fn menu_drawn_list(popup: Popup) -> Option<DrawnList> needs { Places } {
+    let id = popup_content_id(popup)
+    let .Some(content) = Places.content_of(id) else { return .None }
+    menu_rows(popup, content.pad, content.visible_height)
+}
+
+priv fn menu_rows(popup: Popup, pad: ui.Insets, view: f32) -> Option<DrawnList> needs { Places } {
+    let id = popup_content_id(popup)
+    let rows = id.child(LIST).child(ROWS)
+    drawn_list(id.child(LIST), id, rows, rows, pad, view)
+}
+
+priv fn surface_pad<Msg>(mut v: ui.View<Msg>, surface: ui.Box) -> ui.Insets {
+    if surface.pad.specified { surface.pad } else { v.lookup_style(surface.style).pad }
+}
+
+priv fn menu_list_box<Msg>(popup: Popup, scroll: Scroll, mut v: ui.View<Msg>, surface: ui.Box) -> (ui.Box, f32) needs { Places } {
+    if !popup_is_placed(popup) { return (surface, 0.0) }
+    let view = popup_height(popup, popup_place(popup, mut v))
+    let pad = surface_pad(mut v, surface)
+    let .Some(drawn) = menu_rows(popup, pad, view) else { return (surface, 0.0) }
+    Places.set_content(popup_content_id(popup), Content { full_size: ui.Size { w: drawn.width, h: drawn.height }, pad, visible_height: view })
+    (ui.Box { h: .Fixed { pt: view }, ..surface }, scroll_offset(scroll, drawn))
+}
+
+priv fn Menu.placed<Msg>(m: Menu, mut v: ui.View<Msg>, list: MenuList, surface: ui.Box) -> Popup {
+    let popup = list.popup.clone()
+    if !list.value.is_empty() { popup.position.align_offset = m.submenu.align_offset - surface_pad(mut v, surface).top }
+    popup
+}
+
+priv fn level_popup(m: Menu, at: u64) -> Popup {
+    if at == 0 { m.popup.clone() } else { Popup { position: m.submenu, ..m.submenus[at - 1].clone() } }
+}
+
+priv fn level_of(m: Menu, list: str) -> Option<u64> {
+    m.levels.find_index { level => level.value == list }
+}
+
+priv fn Menu.level_holding(m: Menu, items: [MenuItem], value: str) -> Option<u64> {
+    for at in 0..m.levels.len() {
+        if level_popup(m, at).is_open() && index_of_choice(items_of(items, m.levels[at].value), value) is .Some(_) { return .Some(at) }
+    }
+    .None
+}
+
+priv fn Menu.open_child(m: Menu, at: u64) -> Option<u64> {
+    for i in 1..m.levels.len() { if m.levels[i].parent == m.levels[at].value && level_popup(m, i).is_open() { return .Some(i) } }
+    .None
+}
+
+priv fn Menu.forget_pointer(mut m: Menu) {
+    m.press = .None
+    m.over = .None
+    m.inside = .None
+    m.aim = .None
+    m.rest += 1
+}
+
+priv fn Menu.start_at(mut m: Menu, items: [MenuItem], focus: MenuFocus) {
+    m.levels[0] = MenuLevel { scroll: Scroll { padding: m.levels[0].scroll.padding } }
+    let choices = choices_of(items, "")
+    if choices.is_empty() { return }
+    m.levels[0].highlighted = match focus {
+        .First => .Some(choices[0].value.clone())
+        .Last => .Some(choices[choices.len() - 1].value.clone())
+        _ => .None
+    }
+    if m.levels[0].highlighted is .Some(value) { scroll_reveal(mut m.levels[0].scroll, row_id(m.popup, value)) }
+}
+
+priv fn Menu.change_submenu<Msg>(mut m: Menu, move submenu: SubmenuChange, source: Source, mut cmds: ui.Cmds<Msg>, wrap: (move Menu.Event) -> Msg) needs { Places } {
+    let list = submenu.value.clone()
+    if submenu.open && level_of(m, list) is .None {
+        m.levels.push(MenuLevel { value: list.clone(), parent: submenu.parent.clone(), scroll: Scroll { padding: m.levels[0].scroll.padding } })
+        m.submenus.push(menu_popup("${m.popup.name} $list"))
+    }
+    let .Some(at) = level_of(m, list) else { return }
+    let change = popup_unchanged(m.submenus[at - 1])
+    if submenu.open {
+        m.levels[at].highlighted = submenu.first.clone()
+        let above = level_popup(m, level_of(m, submenu.parent) ?? 0)
+        change.next = Popup {
+            modal: .None, exit: m.popup.exit, max_height: m.popup.max_height, trigger: .Some(row_id(above, list))
+            initial_focus: if submenu.first is .Some(_) { .Content } else { .None }, ..change.next
+        }
+    }
+    change.open = .Some(submenu.open)
+    change.reason = submenu.reason
+    change.source = source
+    change.returns_focus = false
+    let inner: ui.Cmds<Popup.Event> = ui.Cmds.new()
+    m.submenus[at - 1].apply(change, mut inner) { move event => event }
+    inner.drain { move effect => cmds.push(effect.map { move event => wrap(.Popup { list: list.clone(), event }) }) }
+    if submenu.open { return }
+    m.levels[at].highlighted = .None
+    m.levels[at].typeahead.reset()
+    if m.submenus[at - 1].phase is .Closed { m.drop_level(at) }
+}
+
+priv fn Menu.drop_level(mut m: Menu, at: u64) {
+    let _ = m.levels.remove(at) catch { NotFound {} => return }
+    let _ = m.submenus.remove(at - 1) catch { NotFound {} => return }
+}
+
+priv fn Menu.Change.on_popup(mut c: Menu.Change, list: str, move event: Popup.Event, is_right_to_left: bool, items: [MenuItem]) needs { Places } {
+    let .Some(at) = level_of(c.next, list) else { return }
+    if event is .Content { input } {
+        if input.kind is .Focus {
+            if c.next.levels[at].highlighted is .Some(value) { c.focus = .Some(row_id(level_popup(c.next, at), value)) }
+            return
+        }
+        if input.kind is .Move | .Leave {
+            c.point(input.rect.x + input.x, input.rect.y + input.y, items)
+            return
+        }
+        c.on_key(at, input, is_right_to_left, items)
+        return
+    }
+    if at > 0 {
+        c.on_submenu_popup(at, move event)
+        return
+    }
+    if event is .Trigger { id, input, payload } {
+        c.on_trigger(id, input, payload, items)
+        return
+    }
+    let is_from_pointer = event is .Area { source: .Mouse, .. }
+    let is_area = event is .Area { .. }
+    c.take_popup(c.next.popup.propose(move event))
+    if c.open == .Some(true) { c.next.start_at(items, if is_from_pointer { .Menu } else { .First }) }
+    if is_area && c.next.is_open() { c.clear_highlight(0) }
+}
+
+priv fn Menu.Change.on_submenu_popup(mut c: Menu.Change, at: u64, move event: Popup.Event) needs { Places } {
+    if event is .Noticed { notice: .WindowLeft, .. } { return }
+    if event is .Escape {
+        c.leave_submenu(at)
+        return
+    }
+    if event is .Tab { .. } {
+        c.take_popup(c.next.popup.propose(move event))
+        return
+    }
+    let list = c.next.levels[at].value.clone()
+    let change = c.next.submenus[at - 1].propose(event)
+    if change.open == .Some(false) {
+        c.close(at, change.reason, change.source)
+    } else {
+        c.next.submenus[at - 1] = change.next
+        if c.next.submenus[at - 1].phase is .Closed && level_of(c.next, list) is .Some(gone) { c.next.drop_level(gone) }
+    }
+}
+
+priv fn Menu.Change.take_popup(mut c: Menu.Change, change: Popup.Change) {
+    if change.open == .Some(false) { c.close_submenus(0, change.source) }
+    c.popup = change.clone()
+    c.open = change.open
+    c.payload = change.payload.clone()
+    c.reason = change.reason
+    c.source = change.source
+    c.refused = change.refused
+}
+
+priv fn Menu.Change.on_trigger(mut c: Menu.Change, id: ui.Id, input: ui.InputEvent, payload: str, items: [MenuItem]) needs { Places } {
+    let (x, y) = (input.rect.x + input.x, input.rect.y + input.y)
+    match input.kind {
+        .Down { .. } => {
+            c.take_popup(c.next.popup.propose(.Trigger { id, input: input.clone(), payload: payload.clone() }))
+            if c.open == .Some(true) { c.next.start_at(items, .Menu) }
+            if c.open != .Some(false) { c.next.press = .Some(HeldPress { x, y, since_ns: input.time_ns }) }
+        }
+        .Move => c.point(x, y, items)
+        .Up { .. } => c.release(id, x, y, input.time_ns, items)
+        .Cancel => c.next.press = .None
+        .Key { key: .Up | .Down, .. } if c.next.is_open() => {
+            c.source = .Keyboard
+            c.step(0, if input.kind is .Key { key: .Up, .. } { .Last } else { .First }, items)
+        }
+        .Key { key, .. } => {
+            let change = c.next.popup.propose(.Activated { id, payload: payload.clone() })
+            change.source = .Keyboard
+            c.take_popup(change)
+            if c.open == .Some(true) { c.next.start_at(items, if key is .Up { .Last } else { .First }) }
+        }
+        _ => ()
+    }
+}
+
+priv fn Menu.Change.release(mut c: Menu.Change, trigger: ui.Id, x: f32, y: f32, now_ns: u64, items: [MenuItem]) needs { Places } {
+    let .Some(press) = c.next.press else { return }
+    c.next.press = .None
+    if now_ns < press.since_ns + HOLD_NS { return }
+    if c.next.level_at(x, y) is .Some(at) {
+        if c.next.row_at(at, x, y, items) is .Some(item) && !(item.kind is .Submenu) { c.choose(at, item.value, .Mouse, items) }
+        return
+    }
+    if Places.of(trigger) is .Some(rect) && rect.contains(x, y) { return }
+    c.close(0, .TriggerRelease, .Mouse)
+    c.popup.returns_focus = false
+}
+
+priv fn Menu.level_at(m: Menu, x: f32, y: f32) -> Option<u64> needs { Places } {
+    for i in 1..=m.levels.len() {
+        let at = m.levels.len() - i
+        let popup = level_popup(m, at)
+        if popup.is_open() && Places.of(popup_content_id(popup)) is .Some(rect) && rect.contains(x, y) { return .Some(at) }
+    }
+    .None
+}
+
+priv fn Menu.row_at(m: Menu, at: u64, x: f32, y: f32, items: [MenuItem]) -> Option<MenuItem> needs { Places } {
+    for item in choices_of(items, m.levels[at].value) {
+        if Places.of(row_id(level_popup(m, at), item.value)) is .Some(rect) && rect.contains(x, y) { return .Some(item.clone()) }
+    }
+    .None
+}
+
+priv fn Menu.Change.point(mut c: Menu.Change, x: f32, y: f32, items: [MenuItem]) needs { Places } {
+    if c.next.pointer == .Some((x, y)) && c.next.levels[0].highlighted is .Some(_) { return }
+    c.next.pointer = .Some((x, y))
+    c.settle_on(x, y, items)
+}
+
+priv fn Menu.Change.settle_on(mut c: Menu.Change, x: f32, y: f32, items: [MenuItem]) needs { Places } {
+    let level = c.next.level_at(x, y)
+    let item: Option<MenuItem> = if level is .Some(at) { c.next.row_at(at, x, y, items) } else { .None }
+    let over: Option<str> = if item is .Some(row) { .Some(row.value.clone()) } else { .None }
+    if c.next.over.clone() is .Some(before) && over != c.next.over {
+        c.next.rest += 1
+        if c.next.is_submenu_open(before) { c.next.aim = .Some(Aim { list: before.clone(), apex_x: x, apex_y: y, last_x: x, last_y: y }) }
+    }
+    c.next.over = over
+    let inside: Option<str> = if level is .Some(at) { .Some(c.next.levels[at].value.clone()) } else { .None }
+    if c.next.inside.clone() is .Some(before) && inside != c.next.inside && level_of(c.next, before) is .Some(left) {
+        if c.next.open_child(left) is .None && c.next.levels[left].highlighted is .Some(_) { c.clear_highlight(left) }
+    }
+    c.next.inside = inside
+    if c.next.aim is .Some(aim) && c.next.inside == .Some(aim.list.clone()) { c.next.aim = .None }
+    if level is .Some(at) && item is .Some(row) { c.hover(at, row, x, y) }
+}
+
+priv fn Menu.Change.hover(mut c: Menu.Change, at: u64, item: MenuItem, x: f32, y: f32) needs { Places } {
+    if c.next.open_child(at) is .Some(child) && c.next.levels[child].value != item.value && c.heads_for(child, x, y) { return }
+    c.source = .Mouse
+    c.highlight(at, item.value, false)
+    c.next.rest += 1
+    c.rests = item.kind is .Submenu && !item.disabled
+}
+
+priv fn Menu.Change.heads_for(mut c: Menu.Change, child: u64, x: f32, y: f32) -> bool needs { Places } {
+    let .Some(aim) = c.next.aim else { return false }
+    if aim.is_over || aim.list != c.next.levels[child].value { return false }
+    let .Some(rect) = Places.of(popup_content_id(level_popup(c.next, child))) else { return false }
+    let near = if rect.x >= aim.apex_x { rect.x } else { rect.x + rect.w }
+    let is_inside = in_triangle((x, y), (aim.apex_x, aim.apex_y), (near, rect.y - AIM_MARGIN), (near, rect.y + rect.h + AIM_MARGIN))
+    let is_closer = std.f32.abs(near - x) <= std.f32.abs(near - aim.last_x) + 1.0
+    c.next.aim_turn += 1
+    c.next.aim = if is_inside && is_closer { .Some(Aim { last_x: x, last_y: y, ..aim.clone() }) } else { .None }
+    c.aims = is_inside && is_closer
+    c.aims
+}
+
+priv fn in_triangle(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> bool {
+    let sides = [side_of(p, a, b), side_of(p, b, c), side_of(p, c, a)]
+    !(sides.any { side => side < 0.0 } && sides.any { side => side > 0.0 })
+}
+
+priv fn side_of(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    (p.0 - b.0) * (a.1 - b.1) - (a.0 - b.0) * (p.1 - b.1)
+}
+
+priv fn Menu.Change.clear_highlight(mut c: Menu.Change, at: u64) {
+    c.next.levels[at].highlighted = .None
+    c.focus = .Some(popup_content_id(level_popup(c.next, at)))
+}
+
+priv fn Menu.Change.highlight(mut c: Menu.Change, at: u64, value: str, scrolls: bool) {
+    if c.next.open_child(at) is .Some(child) && c.next.levels[child].value != value {
+        let source = c.source
+        c.close(child, .SubmenuSwitch, source)
+    }
+    let row = row_id(level_popup(c.next, at), value)
+    c.next.levels[at].highlighted = .Some(value.clone())
+    c.focus = .Some(row)
+    if scrolls { scroll_reveal(mut c.next.levels[at].scroll, row) }
+}
+
+priv fn Menu.Change.close_submenus(mut c: Menu.Change, at: u64, source: Source) {
+    if c.next.open_child(at) is .Some(child) { c.close(child, .ParentClose, source) }
+}
+
+priv fn Menu.Change.close(mut c: Menu.Change, at: u64, reason: Reason, source: Source) {
+    if at > 0 {
+        c.close_submenus(at, source)
+        c.reason = reason
+        c.source = source
+        c.submenus.push(SubmenuChange { value: c.next.levels[at].value.clone(), open: false, reason })
+        return
+    }
+    let change = popup_unchanged(c.next.popup)
+    change.open = .Some(false)
+    change.reason = reason
+    change.source = source
+    c.take_popup(change)
+}
+
+priv fn Menu.Change.leave_submenu(mut c: Menu.Change, at: u64) {
+    c.next.rest += 1
+    let (value, parent) = (c.next.levels[at].value.clone(), c.next.levels[at].parent.clone())
+    c.close(at, .EscapeKey, .Keyboard)
+    if level_of(c.next, parent) is .Some(above) {
+        c.next.levels[above].highlighted = .Some(value.clone())
+        c.focus = .Some(row_id(level_popup(c.next, above), value))
+    }
+}
+
+priv fn Menu.Change.open_submenu(mut c: Menu.Change, at: u64, item: MenuItem, focus: MenuFocus, reason: Reason, source: Source) {
+    c.source = source
+    c.highlight(at, item.value, false)
+    c.next.rest += 1
+    let first: Option<str> = if focus is .First && !item.items.is_empty() { first_choice(item.items) } else { .None }
+    if c.next.open_child(at) is .Some(child) {
+        if first is .Some(value) { c.highlight(child, value, true) }
+        return
+    }
+    if first is .Some(_) { c.focus = .None }
+    c.reason = reason
+    c.submenus.push(SubmenuChange { value: item.value.clone(), open: true, reason, parent: c.next.levels[at].value.clone(), first })
+}
+
+priv fn first_choice(items: [MenuItem]) -> Option<str> {
+    for item in items { if is_choice(item) { return .Some(item.value.clone()) } }
+    .None
+}
+
+priv fn Menu.Change.on_key(mut c: Menu.Change, at: u64, input: ui.InputEvent, is_right_to_left: bool, items: [MenuItem]) needs { Places } {
+    c.source = .Keyboard
+    match input.kind {
+        .Wheel { dy, precise, .. } => if menu_drawn_list(level_popup(c.next, at)) is .Some(drawn) {
+            c.glides = .Some((c.next.levels[at].value.clone(), scroll_wheel(mut c.next.levels[at].scroll, drawn, dy, precise)))
+        }
+        .Text { text } => { let _ = c.type_text(c.next.open_child(at) ?? at, text, input.time_ns, items) }
+        .Key { key: .Escape, .. } => if c.next.open_child(at) is .Some(child) {
+            c.leave_submenu(child)
+        } else if at > 0 {
+            c.leave_submenu(at)
+        } else {
+            c.take_popup(c.next.popup.propose(.Escape))
+        }
+        .Key { key: .Tab, .. } => c.take_popup(c.next.popup.propose(.Content { input: input.clone() }))
+        .Key { key: .Enter | .Space, .. } => {
+            let is_typing = input.kind is .Key { key: .Space, .. } && c.next.levels[at].typeahead.is_typing(input.time_ns)
+            if is_typing && c.type_text(at, " ", input.time_ns, items) { return }
+            c.next.levels[at].typeahead.reset()
+            if c.next.levels[at].highlighted.clone() is .Some(value) { c.choose(at, value, .Keyboard, items) }
+        }
+        .Key { key: .Left | .Right, .. } => if (input.kind is .Key { key: .Right, .. }) == is_right_to_left {
+            if at > 0 { c.leave_submenu(at) }
+        } else if c.next.highlighted_item(at, items) is .Some(item) && item.kind is .Submenu && !item.disabled {
+            c.open_submenu(at, item, .First, .TriggerPress, .Keyboard)
+        }
+        .Key { key, .. } => if select_step(key) is .Some(step) { c.step(at, step, items) }
+        _ => ()
+    }
+}
+
+priv fn Menu.highlighted_item(m: Menu, at: u64, items: [MenuItem]) -> Option<MenuItem> {
+    let .Some(value) = m.levels[at].highlighted else { return .None }
+    let choices = choices_of(items, m.levels[at].value)
+    if index_of_choice(choices, value) is .Some(place) { .Some(choices[place].clone()) } else { .None }
+}
+
+priv fn Menu.Change.step(mut c: Menu.Change, at: u64, step: Step, items: [MenuItem]) {
+    let choices = choices_of(items, c.next.levels[at].value)
+    if choices.is_empty() { return }
+    let to = if index_of_choice(choices, c.next.levels[at].highlighted ?? "") is .Some(place) {
+        moved_index(place, step, choices.len(), c.next.wrap)
+    } else if step is .Last | .By(-1) {
+        choices.len() - 1
+    } else {
+        0
+    }
+    c.highlight(at, choices[to].value, true)
+}
+
+priv fn Menu.Change.type_text(mut c: Menu.Change, at: u64, text: str, now_ns: u64, items: [MenuItem]) -> bool {
+    let choices = choices_of(items, c.next.levels[at].value)
+    let labels = [choice.label.clone() for choice in choices]
+    let current = index_of_choice(choices, c.next.levels[at].highlighted ?? "")
+    let .Some(found) = c.next.levels[at].typeahead.search(text, labels, current, now_ns) else { return false }
+    c.highlight(at, choices[found].value, true)
+    true
+}
+
+priv fn Menu.Change.choose(mut c: Menu.Change, at: u64, value: str, source: Source, items: [MenuItem]) {
+    let siblings = siblings_of(items, value)
+    let .Some(place) = index_of_choice(siblings, value) else { return }
+    let item = siblings[place].clone()
+    if item.disabled || c.next.is_pending(value) { return }
+    if item.kind is .Submenu {
+        c.open_submenu(at, item, if source is .Keyboard { .First } else { .None }, .TriggerPress, source)
+        return
+    }
+    c.run(item, siblings, source)
+    if item.closes ?? (item.kind is .Action) { c.close(0, .ItemPress, source) }
+}
+
+priv fn siblings_of(items: [MenuItem], value: str) -> Vec<MenuItem> {
+    if index_of_choice(items, value) is .Some(_) { return items.to_vec() }
+    for item in items {
+        let found = siblings_of(item.items, value)
+        if !found.is_empty() { return found }
+    }
+    []
+}
+
+priv fn Menu.Change.run(mut c: Menu.Change, item: MenuItem, siblings: [MenuItem], source: Source) {
+    let is_checked = c.next.is_checked(item.value)
+    c.reason = .ItemPress
+    c.source = source
+    match item.kind {
+        .Action => {
+            c.chosen = .Some(item.value.clone())
+            if c.next.error is .Some(error) && error.value == item.value { c.next.error = .None }
+        }
+        .Checkbox => c.check(item.value, !is_checked, [item.value.clone()])
+        .Radio { group } => if !is_checked { c.check(item.value, true, [other.value.clone() for other in siblings if other.kind == .Radio { group: group.clone() }]) }
+        _ => ()
+    }
+}
+
+priv fn Menu.Change.check(mut c: Menu.Change, value: str, is_checked: bool, unchecks: Vec<str>) {
+    c.checks = c.next.checked.filter { held => !unchecks.contains(held) }
+    if is_checked { c.checks.push(value.clone()) }
+    c.checked = .Some(MenuCheck { value: value.clone(), is_checked })
+}
+
+priv fn Menu.Change.on_shortcut(mut c: Menu.Change, move event: Shortcuts.Event, items: [MenuItem]) {
+    let later: ui.Cmds<Shortcuts.Event> = ui.Cmds.new()
+    let values = c.next.shortcuts.on(move event, menu_shortcuts(items), mut later) { move event => event }
+    for value in values {
+        let siblings = siblings_of(items, value)
+        if index_of_choice(siblings, value) is .Some(place) && !c.next.is_pending(value) { c.run(siblings[place], siblings, .Keyboard) }
+    }
+    c.awaits_keys = !later.is_empty()
+}

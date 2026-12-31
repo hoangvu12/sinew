@@ -230,7 +230,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
     let (word, rest) = first_word(step)
     let (from_x, from_y) = (w.scene.eph.pointer_x, w.scene.eph.pointer_y)
     let acts: Vec<Act<Msg>> = []
-    w.button = if rest == "middle" { .Middle } else { .Left }
+    w.button = if word == "context" { .Right } else if rest == "middle" { .Middle } else { .Left }
     w.is_repeating = false
     match word {
         "key" => {
@@ -258,7 +258,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
         "frames" => for _ in 0..number(rest).to_u64() { acts.push(.Pass { ms: 16 }) }
         "down" => acts.push(.Input(.Down { x: from_x, y: from_y }))
         "up" => acts.push(.Input(.Up { x: from_x, y: from_y }))
-        "move" | "press" | "double" => {
+        "move" | "press" | "context" | "double" => {
             let (x, y) = point_of(w, rest)
             let hops: u64 = if word == "move" { 4 } else { 1 }
             for hop in 1..=hops {
@@ -268,7 +268,7 @@ priv fn acts_of<P: TestPage<Msg>, Msg: std.Clone>(mut w: TestWindow<P, Msg>, ste
             }
             let presses: u64 = match word {
                 "move" => 0
-                "press" => 1
+                "press" | "context" => 1
                 _ => 2
             }
             for _ in 0..presses {
@@ -341,6 +341,7 @@ priv fn key_named(name: str) -> ui.KeyIn {
         "PageUp" => .PageUp
         "F2" => .F { n: 2 }
         "F6" => .F { n: 6 }
+        "F10" => .F { n: 10 }
         _ => .Char { ch: std.text.decode_char(name, 0).c }
     }
 }

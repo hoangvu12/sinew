@@ -65,6 +65,11 @@ const words = {
     if (!point) return "skipped"
     await page.mouse.click(...point)
   },
+  async context(page, target) {
+    const point = await pointOf(page, target)
+    if (!point) return "skipped"
+    await page.mouse.click(...point, { button: "right" })
+  },
   async double(page, target) {
     const point = await pointOf(page, target)
     if (!point) return "skipped"
