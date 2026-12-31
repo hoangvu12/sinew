@@ -6,6 +6,28 @@ A dropdown is a popup, arrow keys that move through a list, typing to jump to an
 
 **Status: early.** Most of UI SDK works: popups and dialogs, menus, drawers, toasts, carousels, command palettes, comboboxes, lists, trees, tabs, fields, sliders, calendars, files and colors, dragging, and an AI agent that uses your window. [The plan](docs/plan.md) lists every part of UI SDK and where it stands. Windows comes first.
 
+## Use it in your app
+
+With Blood 0.0.28, `package.blood` gets these lines. Then run `blood pkg lock`.
+
+```blood
+deps: [
+    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "sinew" }, allow_ffi: true, caps: [.Env, .Fs] }
+    Dep { name: "motion", source: .Blood }
+    Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+]
+grants: [
+    Grant { via: ["sinew", "ui.app"], source: .Blood, allow_ffi: true }
+]
+```
+
+The two `caps` are for settings that Sinew saves and files that a person picks. Whether Windows is light or dark, the person's language, and choosing files are a second package. An app that wants them adds this dep and this grant:
+
+```blood
+Dep { name: "sinew.windows", source: .Git { url: "https://github.com/hoangvu12/sinew", branch: "main", path: "windows" }, allow_ffi: true, caps: [.Env, .Fs] }
+Grant { via: ["sinew.windows", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
+```
+
 ## Try it
 
 With Blood 0.0.28:
@@ -37,6 +59,14 @@ That is the gallery, with every component to press and try. The others are small
 | [watching](examples/watching/watching.blood) | A log of every change, and an agent that asks first |
 
 To start from one, copy its folder and [`examples/look`](examples/look/look.blood), which holds the colors, sizes and buttons, and change both.
+
+## Build with an agent
+
+```sh
+npx skills@latest add hoangvu12/sinew --skill sinew
+```
+
+The [skill](skills/sinew/SKILL.md) teaches a coding agent to build windows with Sinew: which component fits, how to draw it, how to build one that is missing, and how to test it. It expects [Blood's own skill](https://github.com/anomalyco/blood) beside it. Its [starter](skills/sinew/starter/starter.blood) is a small app with tests that you can also copy yourself.
 
 ## How it works
 

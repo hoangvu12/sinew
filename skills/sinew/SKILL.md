@@ -15,7 +15,7 @@ Writing Blood itself is the `blood` skill's job (`skills/blood` in Blood's repos
 2. **The signatures and their docs**, from your app's folder: `blood map --sig 'sinew.Select*'` lists them, `blood show --docs sinew.Select.content` explains one.
 3. **The example of each component you use.** The table in [build-window.md](references/build-window.md) names it, and `examples/gallery/pages.blood` says in one line what each component is for. The fetched package leaves the examples out, so read them in a clone: `git clone --depth 1 https://github.com/hoangvu12/sinew <temp folder>`, with `--branch <tag>` for the version in your `package.lock`.
 
-`docs/design.md` in the package tells how Sinew works and lists what isn't solved yet. `blood pkg info sinew` prints where the package lies. Sinew's own source and tests are the last resort: say in your report what sent you there.
+`docs/design.md` in the clone tells how Sinew works and lists what isn't solved yet. `blood pkg info sinew` prints where the package lies. Sinew's own source and tests are the last resort: say in your report what sent you there.
 
 ## Set up
 
@@ -23,22 +23,25 @@ In `package.blood`, with the newest tag of the repository:
 
 ```blood
 deps: [
-    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>" }, allow_ffi: true, caps: [.Env, .Fs] }
+    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>", path: "sinew" }, allow_ffi: true, caps: [.Env, .Fs] }
     Dep { name: "motion", source: .Blood }
     Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
 ]
-grants: [ Grant { via: ["sinew", "ui.app"], source: .Blood, allow_ffi: true } ]
+grants: [
+    Grant { via: ["sinew", "ui.app"], source: .Blood, allow_ffi: true }
+]
 ```
 
-Then `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
+While the repository has no tag, `branch: "main"` takes its place. Then `blood pkg lock`. The two `caps` are for settings that Sinew saves and files that a person picks; `blood check` refuses Sinew without them. Keep the starter's `ffi` block: it stops Windows from opening a console behind your window.
 
-`sinew.windows` (light or dark, the person's language, files) can't be fetched that way in Blood 0.0.28. An app that needs it keeps Sinew as a Git submodule and uses a workspace:
+`sinew.windows` (light or dark, the person's language, files) is a second package of the same repository. An app that needs it adds a dep and a grant, with the same tag:
 
 ```blood
-Workspace { members: ["app", "vendor/sinew", "vendor/sinew/windows"] }
+Dep { name: "sinew.windows", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "<tag>", path: "windows" }, allow_ffi: true, caps: [.Env, .Fs] }
+Grant { via: ["sinew.windows", "ui.desktop"], source: .Git { url: "https://github.com/anomalyco/blood.git", path: "pkg/ui/desktop" }, allow_ffi: true }
 ```
 
-There the app depends on `Dep { name: "sinew", allow_ffi: true, caps: [.Env, .Fs] }` and the same for `sinew.windows`, both without a `source`, and has no `grants`.
+An app that opens the file window uses `ui.desktop` itself. It takes the `ui.desktop` line of Sinew's `examples/package.blood` as a dep, in place of that grant.
 
 ## Pick your path
 

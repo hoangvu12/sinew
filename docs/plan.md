@@ -152,6 +152,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 |---|---|
 | `createAgent`, `agentTools` | Done, as `agent_act`, `agent_snapshot`, `agent_query` and `agent_tools` |
 | `registerTools` | Left out. It offers the tools to an agent inside the browser |
+| The skill for coding agents | Done, as [`skills/sinew`](../skills/sinew/SKILL.md) |
 
 ### Values
 

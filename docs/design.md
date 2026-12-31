@@ -91,7 +91,7 @@ Blood leaves focus on a part when its window goes to the back. A browser takes i
 
 Reading whether Windows is light or dark, and whether the computer has a mouse, calls Windows itself. That is a package of its own, `sinew.windows`, so only apps that want it have to allow such calls:
 
-- `package.blood` gets `Dep { name: "sinew.windows", allow_ffi: true }`.
+- `package.blood` gets the two lines for `sinew.windows` from [Use it in your app](../README.md#use-it-in-your-app).
 - `main` provides `sinew.windows.Api, sinew.windows.Live` inside `sinew.Places.Live`.
 
 Blood draws the title bar and the focus outline for a dark page. An app that can be light calls `Places.set_light(s.scheme.resolved() is .Light)` while it draws. [The settings page](../examples/ground/ground.blood) lets the person pick light, dark or what Windows says, and keeps the choice.
@@ -110,7 +110,7 @@ All of this reads what a control draws for a screen reader. A control of your ow
 
 ## Testing your own app
 
-`test_window(state)` opens a window that no screen shows, and `play` uses it: press, type, drag, wait. Then read the state, where focus is, where a part is drawn, and what a screen reader hears. Sinew's own tests run on it.
+`test_window(state)` opens a window that no screen shows, and `play` uses it: press, type, drag, wait. Then read the state, where focus is, where a part is drawn, and what a screen reader hears. The parts you draw in a popup start at `popup_content_id(popup)`. Sinew's own tests run on it.
 
 ## Checking against UI SDK
 
@@ -129,7 +129,7 @@ blood test
 
 1. `compare/<name>.jsx` draws the page with UI SDK. It calls `show(Page)` from `page.jsx`, gives every part a `data-part`, and defines `window.snapshot()`: what a person would notice, in a fixed order, with the reported changes last.
 2. `compare/<name>.mjs` exports `{ cases, style }`. A case is `[name, settings, steps]`. The settings are the page's props, and only the ones that differ from its defaults are written. A page that saves something also needs `origin`, the address it is opened at.
-3. `<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `select_tests.blood` is the example.
+3. `sinew/<name>_tests.blood` draws the same page with Sinew. It has a struct for the page, `impl TestPage` with where each part is and its own step words, and a snapshot that says the same words in the same order. `sinew/select_tests.blood` is the example.
 
 A component of Sinew also says why and by whom it changed, for [who watches](#watching-a-window-and-letting-an-agent-use-it):
 
@@ -138,7 +138,7 @@ A component of Sinew also says why and by whom it changed, for [who watches](#wa
 - A part that opens something calls `describe_opener` in place of `describe`.
 - A field with a secret says so: `note_part(v.last_id()) { mut note => note.is_secret = true }`.
 
-`first_difference` in `compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
+`first_difference` in `sinew/compare_tests.blood` opens the window, plays a case and says at which step the two differ. A failing test prints that for every case.
 
 | Step | Does |
 |---|---|
@@ -328,6 +328,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving and resizing by a corner show no cursor of their own: Blood has none for them.
 - A field for several lines: Blood can't edit them on the desktop.
+- Tab leaves a group when the next frame is drawn, so two Tabs sent within one frame count as one. No person types that fast, but a script can.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left. On Linux the digits of Arabic are.
