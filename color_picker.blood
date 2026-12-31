@@ -124,33 +124,20 @@ pub fn ColorPicker.is_selected(p: ColorPicker, swatch: str) -> bool {
     color_distance(first, second) < 0.002 && std.f64.abs(first.alpha - second.alpha) < 0.005
 }
 
-/// The colors along a slider's track, evenly spaced from its lowest value: the picker's color as
-/// that channel changes.
-pub fn ColorPicker.track_colors(p: ColorPicker, channel: Option<ColorChannel> = .None) -> Vec<Color> {
-    channel_stops(p.color(), p.spec_of(channel ?? default_channel(p.space)))
+/// `count` colors along a slider's track, evenly spaced from its lowest value to its highest: the
+/// picker's color as that channel changes. Draw a gradient from each to the next. Blood mixes the
+/// two as light, so with 25 or more the track shows what a press on it picks.
+pub fn ColorPicker.track_colors(p: ColorPicker, count: u64, channel: Option<ColorChannel> = .None) -> Vec<Color> {
+    channel_stops(p.color(), p.spec_of(channel ?? default_channel(p.space)), count)
 }
 
-/// The colors along a hue slider's track with every hue at its fullest, so the track doesn't fade as
-/// the color turns gray or dark.
-pub fn ColorPicker.hue_colors(p: ColorPicker) -> Vec<Color> { hue_stops(p.space) }
+/// `count` colors along a hue slider's track with every hue at its fullest, so the track doesn't
+/// fade as the color turns gray or dark.
+pub fn ColorPicker.hue_colors(p: ColorPicker, count: u64) -> Vec<Color> { hue_stops(p.space, count) }
 
-/// What draws an area, where two gradients draw it exactly: saturation with brightness or lightness.
-/// [[ColorPicker.area_image]] draws any other.
-pub fn ColorPicker.area_gradient(p: ColorPicker, axes: ColorPicker.Axes = ColorPicker.Axes {}) -> Option<AreaGradient> {
-    let both = p.area_axes(axes)
-    if both.across != .Some(.Saturation) || !(both.up is .Some(.Brightness | .Lightness)) { return .None }
-    let hue = round_to(p.color().coords[0] ?? 0.0, 2)
-    let clear = Color { alpha: 0.0, ..BLACK }
-    match p.space {
-        .Hsv => .Some(AreaGradient { across: (WHITE, hsl_color(hue, 100.0)), up: [BLACK, clear] })
-        .Hsl => .Some(AreaGradient { across: (hsl_color(hue, 0.0), hsl_color(hue, 100.0)), up: [BLACK, clear, WHITE] })
-        _ => .None
-    }
-}
-
-/// An area's picture, pixel by pixel, for channels no gradient draws, like chroma and lightness.
-/// Colors outside the gamut can be seen through, so its edge shows. About 160 pixels across are
-/// enough, drawn as large as the area. It changes only when [[ColorPicker.area_key]] does.
+/// An area's picture, pixel by pixel. Colors outside the gamut can be seen through, so its edge
+/// shows. About 160 pixels across are enough, drawn as large as the area. It changes only when
+/// [[ColorPicker.area_key]] does.
 pub fn ColorPicker.area_image(p: ColorPicker, width: u32, height: u32, axes: ColorPicker.Axes = ColorPicker.Axes {}, is_rtl: bool = false) -> image.Image {
     let (x, y) = p.area_specs(axes)
     let gamut: ColorSpace = if p.gamut is .Some(.P3) { .DisplayP3 } else { .Srgb }

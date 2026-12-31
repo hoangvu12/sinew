@@ -9,6 +9,7 @@ struct ColorPage {
 
 const AREA_W: f32 = 320.0
 const AREA_H: f32 = 200.0
+const STOPS: u64 = 37
 const SWATCHES: [str; 8] = ["#ef4444", "#f59e0b", "#84cc16", "#10b981", "#0ea5e9", "#6366f1", "#d946ef", "#71717a"]
 const SPACES: [(str, str, sinew.ColorPicker.Space); 4] = [("hsv", "HSV", .Hsv), ("hsl", "HSL", .Hsl), ("rgb", "RGB", .Srgb), ("oklch", "OKLCH", .Oklch)]
 
@@ -23,7 +24,7 @@ fn ColorPage.follow_space(mut c: ColorPage) {
 }
 
 fn ColorPage.upload(mut c: ColorPage, mut window: ui.Window) -> bool needs { ui.WindowHost } {
-    if c.picker.area_gradient() is .Some(_) || c.area_drawn == .Some(c.picker.area_key()) { return false }
+    if c.area_drawn == .Some(c.picker.area_key()) { return false }
     let area = c.picker.area_image(160, 100)
     c.area_id = window.replace_image(c.area_id, area.pixels, area.w.to_u64(), area.h.to_u64())
     c.area_drawn = .Some(c.picker.area_key())
@@ -47,16 +48,16 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
         v.col("pick", ui.Box { w: .Fixed { pt: AREA_W }, gap: 16.0 }) { mut v =>
             let surface = v.style(ui.Style { bg: color(SURFACE) })
             p.area(mut v, ui.Box { w: .Fill, h: .Fixed { pt: AREA_H }, style: surface }, { move e => .Color(e) }) { mut v =>
-                draw_area(s, mut v)
+                v.image("picture", ui.Size { w: AREA_W, h: AREA_H }, s.colors.area_id)
                 p.area_thumb(mut v, ring, { move e => .Color(e) }) { mut v => dot(mut v, shown) }
             }
             p.slider(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 } }, { move e => .Color(e) }) { mut v =>
-                strip(mut v, if p.space is .Srgb { p.track_colors() } else { p.hue_colors() }, false)
+                strip(mut v, if p.space is .Srgb { p.track_colors(STOPS) } else { p.hue_colors(STOPS) })
                 p.slider_thumb(mut v, ring, { move e => .Color(e) }) { mut v => dot(mut v, .None) }
             }
             let behind = v.style(ui.Style { bg: color(LINE) })
             p.slider(mut v, ui.Box { w: .Fill, h: .Fixed { pt: 18.0 }, style: behind }, { move e => .Color(e) }, { mut v =>
-                strip(mut v, p.track_colors(.Some(.Alpha)), false)
+                strip(mut v, p.track_colors(2, .Some(.Alpha)))
                 p.slider_thumb(mut v, ring, { move e => .Color(e) }, { mut v => dot(mut v, .None) }, .Some(.Alpha))
             }, .Some(.Alpha))
             v.row("swatches", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
@@ -72,7 +73,7 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
             v.row("spaces", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
                 for (name, label, _) in SPACES {
                     let face = v.style(ui.Style { bg: color(if s.colors.space.is_checked(name) { ACCENT } else { RAISED }), radius: 8.0, pad: sides(12.0), focus_for: v.scope_id().child(name) })
-                    v.row(name, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", label, TEXT, 13.0) }
+                    v.row(name, ui.Box { w: .Hug, h: .Fixed { pt: 30.0 }, align: .Center, style: face }) { mut v => words(mut v, "label", label, if s.colors.space.is_checked(name) { PAGE } else { TEXT }, 13.0) }
                     s.colors.space.item(mut v, sinew.Item { value: name.clone(), label: label.clone() }) { move e => .Space(e) }
                 }
             }
@@ -98,28 +99,11 @@ fn draw_colors(s: State, mut v: ui.View<Msg>) needs { sinew.Places } {
     }
 }
 
-fn draw_area(s: State, mut v: ui.View<Msg>) {
-    let drawn = s.colors.picker.area_gradient()
-    let .Some(gradient) = drawn else {
-        v.image("area image", ui.Size { w: AREA_W, h: AREA_H }, s.colors.area_id)
-        return
-    }
-    let (from, to) = gradient.across
-    v.col("across", ui.Box { w: .Fill, h: .Fill }) { mut v => strip(mut v, [from, to], false) }
-    let down: Vec<sinew.Color> = []
-    for at in 0..gradient.up.len() { down.push(gradient.up[gradient.up.len() - 1 - at]) }
-    v.col("up", ui.Box { w: .Fill, h: .Fill }) { mut v => strip(mut v, down, true) }
-}
-
-fn strip(mut v: ui.View<Msg>, stops: [sinew.Color], is_down: bool) {
-    v.stack("strip", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-        if is_down { v.col("stops", ui.Box { w: .Fill, h: .Fill }) { mut v => bands(mut v, stops, true) } } else { v.row("stops", ui.Box { w: .Fill, h: .Fill }) { mut v => bands(mut v, stops, false) } }
-    }
-}
-
-fn bands(mut v: ui.View<Msg>, stops: [sinew.Color], is_down: bool) {
-    for at in 1..stops.len() {
-        let gradient = ui.Gradient { from: sinew.paint_of(stops[at - 1]), to: sinew.paint_of(stops[at]), vertical: is_down }
-        v.rect("band $at", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { gradient: .Some(gradient) }) })
+fn strip(mut v: ui.View<Msg>, stops: [sinew.Color]) {
+    v.row("strip", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        for at in 1..stops.len() {
+            let gradient = ui.Gradient { from: sinew.paint_of(stops[at - 1]), to: sinew.paint_of(stops[at]) }
+            v.rect("band $at", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { gradient: .Some(gradient) }) })
+        }
     }
 }

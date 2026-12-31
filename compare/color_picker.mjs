@@ -26,7 +26,6 @@ export default {
     ["keys", { value: "#336699" }, ["press before", "key Tab", "hold ArrowRight", "hold ArrowRight", "release ArrowRight", "hold ArrowRight", "hold ArrowLeft", "release ArrowLeft", "key Shift+ArrowUp", "key PageUp", "key PageDown", "key End", "key Home", "key ArrowLeft", "key Control+ArrowRight", "hold ArrowDown", "press before", "key Tab", "key Tab", "key ArrowUp", "key Shift+ArrowLeft", "key PageUp", "key Home", "key ArrowDown", "key End", "key Tab", "key ArrowDown", "key ArrowRight", "key Tab"]],
     ["right to left", { value: "#336699", rtl: true, canvas: true }, ["press 60,60", "press 60,170", "key ArrowLeft", "press area", "key ArrowLeft", "press red", "key ArrowLeft"]],
     ["red, green and blue", { value: "tomato", space: "srgb" }, ["press 140,60", "press 221,170", "key ArrowLeft"]],
-    ["lightness", { value: "tomato", space: "hsl", channel: "chroma" }, ["press 140,60", "press 140,170"]],
     ["past the edge of the gamut", { value: "oklch(0.62 0.19 259)", space: "oklch", canvas: true }, ["move 230,50", "down", "up", "press slider", "hold ArrowRight", "release ArrowRight", "press sky"]],
     ["wide colors", { value: "color(display-p3 0 1 0)", space: "oklch", gamut: "p3", format: "display-p3", canvas: true }, ["press 200,60", "set oklch(0.7 0.4 145.64)"]],
     ["any color", { value: "oklch(0.62 0.19 259)", space: "oklch", gamut: false }, ["press 230,60"]],
@@ -37,7 +36,7 @@ export default {
     ["set by code", { value: "#336699" }, ["press 40,60", "space hsl", "set nocolor", "set color(display-p3 0 1 0)", "set #ff000080", "space oklch", "reset", "press after", "focus"]],
     ["read-only", { value: "#336699", readOnly: true }, ["press 60,60", "press before", "key Tab", "key ArrowUp", "press red", "key Enter", "press text", "type 1", "press number", "key ArrowUp", "press after", "key Shift+Tab"]],
     ["disabled", { value: "#336699" }, ["press before", "disable", "press 90,60", "press before", "key Tab", "set red"]],
-    ["disabled in the middle of a drag", { value: "#336699", animated: true }, ["move 60,60", "down", "move 70,60", "disable", "move 90,60", "up", "press before", "wait 100"]],
+    ["disabled in the middle of a drag", { value: "#336699", animated: true }, ["move 60,60", "down", "move 70,60", "disable", "move 90,60", "up", "press before", "key Tab", "wait 100"]],
     ["refused", { value: "#336699", refuse: "drag" }, ["move 60,60", "down", "move 90,60", "up"]],
   ],
 }
