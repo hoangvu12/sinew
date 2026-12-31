@@ -121,12 +121,15 @@ A component of Sinew also says why and by whom it changed, for [who watches](#wa
 | `key Control+ArrowDown`, `type apple` | One key, or text letter by letter |
 | `hold Shift`, `release Shift` | Keeps a key down during the next steps |
 | `wheel 100 100`, `wait 600` | Turns the wheel, or waits, in milliseconds |
+| `roll 0,100` | Turns the wheel by one notch and lets it glide out |
 | `resize 640x380` | Changes the window's size |
 | `window inactive`, `window active`, `back at 5,40` | Another window comes to the front, goes away, or this one is pressed |
 | `activate trigger` | A press by a screen reader |
 | `system dark` | The system is set to dark or light. Your page handles it |
 
 Any other word is the page's own: a function in `window.steps`, and a message from `TestPage.step`.
+
+To compare a movement on its way, the page uses `compare/clock.js`, a clock that stands still between the steps, and `compare/<name>.mjs` exports `within: 3`: numbers may be 3 points apart.
 
 A helper that turns one value into another needs no page. Without a `.jsx` file, `compare/<name>.mjs` exports a `table`: for each question, UI SDK's function (`answer`) and the `rows` to ask it. The test gives each row to Sinew:
 
@@ -245,6 +248,21 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A drag is held over the scrollbar | Not compared | Scrolls like the edge beside it | Sinew's scrollbars lie over the content |
 | A log goes to its end with fewer animations | Not compared | Lands about 10 points off where a glide would | Rows that were never drawn have an estimated height |
 | A saved choice is read back | A change with the reason `restore` | `Preference.new` starts with it, and no change is reported | There is no page from a server to match first |
+| A bottom drawer is caught while it opens | It jumps up to 38 points | It stays under the pointer | The jump looks like a mistake |
+| A drawer changes size while it is dragged | `progress` and the like follow at the next mouse move | They follow at once | They would be wrong until then |
+| A drawer without its own backdrop lies over another drawer, and the outer one is pressed | The press goes through | The press is kept | Every modal popup of Sinew keeps it |
+| Content that scrolls inside a drawer is dragged | It scrolls, and rolls on after a throw | The drawer moves, or nothing does. The wheel scrolls | With a mouse nobody drags content to scroll it |
+| A carousel without `wraps` is dragged past its last page | It doesn't stretch there, but it does at the first page | It stretches at both ends | One rule for both ends |
+| A page turn is caught and dragged back | It goes back, and then to the new page again | It goes where you dragged it | You let go there |
+| Next is pressed while the slides still glide from the wheel | The press is forgotten | It goes to the next page | The press came last |
+| Slides change places | Without `loop` the same slide stays, with `loop` the same page number | The page number stays | One rule. Set the page yourself to keep the slide |
+| Slides are removed | The carousel can stand still until something scrolls it | It goes on | Theirs looks like a mistake |
+| A carousel changes size | Your app hears that a page came to rest | Only after a movement | Nothing moved |
+| The wheel turns the slides | The browser snaps to a page | The slides glide with the wheel, then spring to the page | Blood has no snapping |
+| Tab in a carousel that goes round | In the order of the slides | In the order on the screen | Blood goes by the order things are drawn in |
+| A carousel plays from the start, and the person wants fewer animations | It doesn't start | You decide, with `Places.reduces_motion()` | Your app sets `playing` |
+| A drawer goes to another stop, or a carousel starts or stops playing | Told to who watches | Not told, and a carousel's page only when it has dots | Sinew reads the screen, and no control there shows it |
+| Tab past the last toast | Leaves the page | Starts at the top of the window | That is how Blood does it |
 
 ## Not solved yet
 
@@ -264,6 +282,10 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - A screen reader hears a tree and a waterfall as plain rows, and it can't hear about a highlight that has no focus. Blood has no words for either.
 - A disabled menu item isn't told as disabled to a screen reader or an agent, because the arrow keys still have to reach it. Pressing it does nothing.
 - A screen reader hears menu items as buttons, switches and radio buttons, without the names of their groups, and the link of the current page as selected.
+- A drag that starts on a button moves nothing around it: the innermost part takes the press. For a link in a slide there is `Carousel.link`.
+- Next and Previous keep focus at the end of a carousel, but a screen reader doesn't hear that they are disabled there.
+- On Linux, a wheel turned sideways does nothing, because Blood drops it there. Shift with the wheel works.
+- A menu as a sheet isn't tried.
 - Links in a panel that is leaving can't be pressed, but other controls in it still can.
 - A pen or a finger is reported as a mouse, because Blood doesn't tell them apart on Windows.
 - The wheel doesn't follow Windows' setting for scrolling a screen at a time. Blood's own `v.scroll` still glides with fewer animations.

@@ -102,7 +102,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupSlots` | Done, as methods of `Popup` |
 | `popupViewport` | Done, with nothing to call: a dialog taller than the window scrolls by itself |
 | `bindLayer`, `bindPersistentLayer`, `isDismissal` | Done, as `layers`, `persistent_layer` and `Reason.is_dismissal` |
-| `matchesSheet` | Planned, 2 |
+| `matchesSheet` | Done, as `matches_sheet` |
 | `supportsTopLayer` | Left out. A Blood window draws popups on top by itself |
 
 ### Preferences and storage
@@ -173,7 +173,7 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | UI SDK | Sinew |
 |---|---|
 | `select` | Done |
-| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. `createConfirm` is left out, it needs `await` |
+| `popover`, `tooltip`, `hover-card`, `dialog`, `alert-dialog` | Done, except inside a frame of the page (`inline`): they always cover the window. As a sheet, a popover or a dialog is a `Drawer` with `popup.kind` set. `createConfirm` is left out, it needs `await` |
 | `listbox`, `tree`, `timeline`, `waterfall` | Done. The component is called `ListboxRoot`, because `Listbox` is the behavior |
 | `tabs`, `accordion`, `collapsible`, `toolbar`, `segmented-control`, `radio`, `rating`, `stepper`, `pagination` | Done |
 | `button`, `toggle`, `checkbox`, `switch`, `meter`, `progress`, `avatar`, `label`, `field` | Done, with the groups of toggles and checkboxes |
@@ -185,5 +185,6 @@ A group is finished when its cases are recorded in UI SDK, Sinew does the same i
 | `menu`, `menubar`, `navigation-menu` | Done, without the form as a sheet, 2 |
 | `command`, `combobox`, `autocomplete`, `trigger-menu` | Planned, 2 |
 | `calendar` | Done. Names of months and weekdays are English, as in Blood's own library, and dates that can't be picked are listed, not asked from a function |
-| `drawer`, `toast`, `carousel`, `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
+| `drawer`, `toast`, `carousel` | Done. `promise` of a toast is `show` with `.Loading`, then `update` or `finish`. What is for phones only is left out |
+| `image-cropper`, `date-picker`, `color-picker` | Planned, 2 |
 | `file-input` | Windows version, 2. Opens the file window of Windows |
