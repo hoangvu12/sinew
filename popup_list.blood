@@ -1,0 +1,39 @@
+namespace sinew
+
+priv const PANEL: str = "panel"
+priv const ITEMS: str = "items"
+
+priv fn popup_panel_id(p: Popup) -> ui.Id {
+    popup_content_id(p).child(PANEL)
+}
+
+priv fn popup_list_id(p: Popup, is_in_panel: bool) -> ui.Id {
+    (if is_in_panel { popup_panel_id(p) } else { popup_content_id(p) }).child(ITEMS)
+}
+
+priv fn popup_list_box<Msg>(p: Popup, scroll: Scroll, is_in_panel: bool, mut v: ui.View<Msg>, surface: ui.Box) -> (ui.Box, f32) needs { Places } {
+    if !popup_is_placed(p) { return (surface, 0.0) }
+    let visible = popup_height(p, popup_place(p, mut v))
+    let style = v.lookup_style(surface.style)
+    let pad = if surface.pad.specified { surface.pad } else { style.pad }
+    let .Some(drawn) = popup_list_drawn(p, is_in_panel, pad, visible) else { return (surface, 0.0) }
+    Places.set_content(popup_content_id(p), Content { full_size: ui.Size { w: drawn.width, h: drawn.height + drawn.around }, pad, visible_height: visible })
+    let whole = popup_height(p, popup_place(p, mut v))
+    let fitted = DrawnList { view: whole - drawn.around, ..drawn }
+    (ui.Box { h: .Fixed { pt: fitted.view }, ..surface }, scroll_offset(scroll, fitted))
+}
+
+priv fn popup_panel_box<Msg>(p: Popup, mut v: ui.View<Msg>, surface: ui.Box) -> ui.Box needs { Places } {
+    if Places.content_of(popup_content_id(p)) is .None { return surface }
+    ui.Box { h: .Fixed { pt: popup_height(p, popup_place(p, mut v)) }, ..surface }
+}
+
+priv fn popup_drawn_list(p: Popup, is_in_panel: bool) -> Option<DrawnList> needs { Places } {
+    let .Some(content) = Places.content_of(popup_content_id(p)) else { return .None }
+    popup_list_drawn(p, is_in_panel, content.pad, content.visible_height)
+}
+
+priv fn popup_list_drawn(p: Popup, is_in_panel: bool, pad: ui.Insets, visible: f32) -> Option<DrawnList> needs { Places } {
+    let list = popup_list_id(p, is_in_panel)
+    drawn_list(list, if is_in_panel { popup_panel_id(p) } else { list }, popup_content_id(p), pad, visible)
+}
