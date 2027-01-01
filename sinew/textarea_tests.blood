@@ -171,6 +171,16 @@ test "undo takes back a word together with what an input method corrected in it"
     }
 }
 
+test "a letter can follow a Backspace that had nothing to delete" {
+    provide { Places.Live } {
+        let window = test_window<NotePage, NoteMsg>(NotePage.open())
+        play_note(mut window, [.Press { id: note_field() }, .Key { name: "Backspace" }, .Type { text: "a" }, .Key { name: "Mod+z" }])?
+        assert window.page.text.text() == ""
+        play_note(mut window, [.Key { name: "Mod+Shift+z" }])?
+        assert window.page.text.text() == "a"
+    }
+}
+
 test "a part around a text area shows its focus outline" {
     provide { Places.Live } {
         let window = test_window<NotePage, NoteMsg>(NotePage.open())

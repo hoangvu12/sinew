@@ -276,6 +276,7 @@ priv fn TextBody.take(mut b: TextBody, edit: ui.EditorChange) -> bool {
 fn TextBody.edit(mut b: TextBody, operation: ui.FieldOperation, selection: ui.doc.Selection, text: str, now_ns: u64 = 0) -> bool {
     if operation is .Undo | .Redo { return b.step_back(operation) }
     let has_changed = b.send(operation, selection, text)
+    if !has_changed && !(operation is .Select) { return false }
     let last = std.mem.replace(mut b.last, operation)
     let correcting_since = std.mem.replace(mut b.correcting_since, .None)
     if !has_changed { return false }
