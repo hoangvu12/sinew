@@ -12,7 +12,7 @@ With Blood 0.0.30, `package.blood` gets these lines. Then run `blood pkg lock`.
 
 ```blood
 deps: [
-    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "v0.1.1", path: "sinew" }, allow_ffi: true, caps: [.Env, .Fs] }
+    Dep { name: "sinew", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "v0.1.2", path: "sinew" }, allow_ffi: true, caps: [.Env, .Fs] }
     Dep { name: "motion", source: .Blood }
     Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
 ]
@@ -24,7 +24,7 @@ grants: [
 The two `caps` are for settings that Sinew saves and files that a person picks. Whether the system is light or dark, the person's language, and choosing files are a second package. An app that wants them adds this dep and this grant, the same for Windows, Linux and Mac:
 
 ```blood
-Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "v0.1.1", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
+Dep { name: "sinew.system", source: .Git { url: "https://github.com/hoangvu12/sinew", tag: "v0.1.2", path: "system" }, allow_ffi: true, caps: [.Env, .Fs] }
 Grant { via: ["sinew.system", "ui.desktop"], source: .Blood, allow_ffi: true }
 ```
 
