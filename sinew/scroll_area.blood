@@ -62,6 +62,8 @@ pub struct ScrollArea {
     pub sticks_to_end: bool = false
     /// How thick a scrollbar is.
     pub bar_size: f32 = 12.0
+    /// The room a scrollbar leaves at each of its ends, like for rounded corners.
+    pub bar_margin: f32 = 0.0
     priv vertical: ScrollTrack = ScrollTrack {}
     priv horizontal: ScrollTrack = ScrollTrack {}
     priv is_hovering: bool = false
@@ -230,7 +232,7 @@ pub fn ScrollArea.bar<Msg>(s: ScrollArea, mut v: ui.View<Msg>, axis: ScrollArea.
     let (size, offset) = thumb_at(room, s.offset(axis))
     let is_vertical = axis is .Vertical
     let end = if is_vertical { s.room(.Horizontal).visible } else { s.room(.Vertical).visible } - s.bar_size
-    let rect = if is_vertical { ui.Rect.new(if is_rtl { 0.0 } else { end }, 0.0, s.bar_size, room.track) } else { ui.Rect.new(if is_rtl { room.visible - room.track } else { 0.0 }, end, room.track, s.bar_size) }
+    let rect = if is_vertical { ui.Rect.new(if is_rtl { 0.0 } else { end }, s.bar_margin, s.bar_size, room.track) } else { ui.Rect.new(if is_rtl { room.visible - room.track - s.bar_margin } else { s.bar_margin }, end, room.track, s.bar_size) }
     placed(mut v, if is_vertical { "vertical" } else { "horizontal" }, rect) { mut v =>
         v.stack("bar", ui.Box { w: .Fill, h: .Fill, style: track }) { mut v =>
             if s.overflows(axis) {
@@ -329,9 +331,9 @@ priv fn ScrollArea.room(s: ScrollArea, axis: ScrollArea.Axis) -> ScrollRoom need
     let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
     let content = named_place(ui.key(s.name).child("content")) ?? ui.Rect.zero()
     let has_corner = s.scrolls_sideways && content.w - area.w >= 1.0 && content.h - area.h >= 1.0
-    let corner = if has_corner { s.bar_size } else { 0.0 }
-    if axis is .Vertical { return ScrollRoom { visible: area.h, full: content.h, track: area.h - corner } }
-    ScrollRoom { visible: area.w, full: content.w, track: area.w - corner }
+    let taken = if has_corner { s.bar_size } else { 0.0 } + 2.0 * s.bar_margin
+    if axis is .Vertical { return ScrollRoom { visible: area.h, full: content.h, track: std.num.max(0.0, area.h - taken) } }
+    ScrollRoom { visible: area.w, full: content.w, track: std.num.max(0.0, area.w - taken) }
 }
 
 priv fn ScrollArea.drawn_offsets(s: ScrollArea, is_rtl: bool) -> (f32, f32) needs { Places } {
@@ -471,7 +473,7 @@ priv fn ScrollArea.on_key<Msg>(mut s: ScrollArea, key: ui.KeyIn, is_rtl: bool, m
 
 priv fn ScrollArea.point_on(s: ScrollArea, axis: ScrollArea.Axis, x: f32, y: f32, is_rtl: bool) -> f32 needs { Places } {
     let area = named_place(ui.key(s.name)) ?? ui.Rect.zero()
-    if axis is .Vertical { y - area.y } else if is_rtl { area.right() - x } else { x - area.x }
+    if axis is .Vertical { y - area.y } else if is_rtl { area.right() - x } else { x - area.x } - s.bar_margin
 }
 
 priv fn ScrollArea.on_bar<Msg>(mut s: ScrollArea, axis: ScrollArea.Axis, input: ui.InputEvent, is_rtl: bool, mut cmds: ui.Cmds<Msg>, wrap: (move ScrollArea.Event) -> Msg) needs { Places } {

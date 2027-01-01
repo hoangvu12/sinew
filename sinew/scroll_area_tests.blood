@@ -162,3 +162,44 @@ test "with less motion a scroll area is where it goes at once, unless the app sa
         assert offsets == [0.0, 0.0, 100.0, 140.0, 140.0, 140.0]
     }
 }
+
+test "a scrollbar that leaves room at its ends still follows the mouse" {
+    provide { Places.Live } {
+        for is_rtl in [false, true] {
+            let given: Map<str, str> = Map.new()
+            given.insert("rows", "20")
+            given.insert("wide", "400")
+            given.insert("type", "always")
+            if is_rtl { given.insert("rtl", "true") }
+            let page = ScrollPageTest.open(Settings { given })
+            page.area.bar_margin = 10.0
+            let window = test_window<ScrollPageTest, ScrollMsg>(move page)
+            for axis in [ScrollArea.Axis.Vertical, .Horizontal] {
+                let bar = window.page.part(if axis is .Vertical { "vertical" } else { "horizontal" })
+                let thumb = bar.child("thumb").child("reach").child("room")
+                let far: f32 = if is_rtl && axis is .Horizontal { -300.0 } else { 300.0 }
+                play_scroll(mut window, [.Drag { id: thumb, x: far, y: far }])?
+                let (track, at_end) = (window.scene.rect_of(bar) ?? ui.Rect.zero(), window.scene.rect_of(thumb) ?? ui.Rect.zero())
+                let end = window.page.area.offset(axis)
+                assert end == if axis is .Vertical { 296.0 } else { 200.0 }
+                let (x, y) = match axis {
+                    .Vertical => {
+                        assert rect_text(track) == if is_rtl { "40,50,12,72" } else { "228,50,12,72" }
+                        assert whole(at_end.bottom()) == whole(track.bottom())
+                        (track.x + 6.0, at_end.y - 2.0)
+                    }
+                    .Horizontal => {
+                        assert rect_text(track) == if is_rtl { "62,132,168,12" } else { "50,132,168,12" }
+                        (if is_rtl { at_end.right() + 2.0 } else { at_end.x - 2.0 }, track.y + 6.0)
+                    }
+                }
+                play_scroll(mut window, [.Input(.Move { x, y }), .Input(.Down { x, y }), .Input(.Up { x, y }), .Wait { time: std.time.millis(1000) }])?
+                assert window.page.area.offset(axis) < end
+            }
+        }
+    }
+}
+
+priv fn play_scroll(mut w: TestWindow<ScrollPageTest, ScrollMsg>, move acts: Vec<TestAct<ScrollMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
+}
