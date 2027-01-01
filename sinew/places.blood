@@ -1082,6 +1082,12 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
     let is_shell_due = true
     let probed: Option<(u64, ui.WindowInfo)> = .None
     let pump = ui.app.TurnPump<Msg>.Done
+    let has_missed_look = false
+    let last = runner.take_slot(0)
+    if move last is .Some(window) {
+        has_missed_look = window.session.scene.staged
+        runner.restore_slot(0, move window)
+    }
     loop {
         if is_shell_due {
             is_shell_due = false
@@ -1118,6 +1124,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
                 if !(pump is .Done) { continue }
                 runner.reconcile_wakes()
                 runner.begin_post_route()
+                if has_missed_look { look(mut runner, id) }
                 let leased = runner.take_slot(0)
                 if move leased is .Some(window) {
                     add_hidden_stops(mut window.session.scene)

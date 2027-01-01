@@ -1,0 +1,30 @@
+namespace sinew
+
+priv fn count_turn(mut turns: u64, mut cmds: ui.Cmds<u64>) {
+    turns += 1
+    cmds.after(std.time.Duration { ns: 0 }, 0)
+}
+
+test "an app that sends itself a message every turn learns where its parts are" {
+    provide { ui.WindowHost, Places.Live } {
+        let runner = ui.app.Runner.open_headless<ui.app.Main, u64>(.Scale1x)
+        defer runner.close()
+        let late = ui.key("late")
+        let turns = 0u64
+        while next(
+            mut runner,
+            ui.app.MAIN,
+            mut turns,
+            { _, mut shell => shell.window(ui.app.MAIN, "Turns", 64.0, 64.0) },
+            { _, turns, mut v =>
+                let _ = Places.of(late)
+                if turns > 3 { v.row("late", ui.Box.fixed(20.0, 20.0)) { mut v => v.space() } }
+            },
+            { mut turns, move _, mut cmds => count_turn(mut turns, mut cmds) },
+        ) {
+            if turns == 0 { let _ = runner.send(mut turns, ui.app.MAIN, 0) { mut turns, move _, mut cmds => count_turn(mut turns, mut cmds) } }
+            if turns > 20 { break }
+        }
+        assert Places.of(late) is .Some(_)
+    }
+}
