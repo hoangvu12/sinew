@@ -254,6 +254,16 @@ priv fn Stack.around(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
     around
 }
 
+priv fn Stack.around_press(s: Stack, path: Vec<ui.Id>, open: [Opened]) -> Vec<ui.Id> {
+    let around: Vec<ui.Id> = []
+    let inside = path.find { id => s.ids.contains(id) || is_among(open, id) }
+    while inside is .Some(id) {
+        around.push(id)
+        inside = if s.index(id) is .Some(at) { .Some(s.parents[at]) } else if open.find({ before => before.popup == id }) is .Some(before) { .Some(before.parent) } else { .None }
+    }
+    around
+}
+
 priv fn Stack.holding(s: Stack, path: Vec<ui.Id>) -> Vec<ui.Id> {
     for id in s.usable { if path.contains(id) { return s.ids.clone() } }
     s.around(path)
@@ -281,7 +291,7 @@ priv fn Stack.is_in_list(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
 priv fn Stack.beside(s: Stack, press: Press, open: [Opened]) -> Vec<u64> needs { Places } {
     let beside: Vec<u64> = []
     for id in s.usable { if press.path.contains(id) { return beside } }
-    let around = s.around(press.path)
+    let around = s.around_press(press.path, open)
     let is_kept = false
     let i = s.ids.len()
     while i > 0 {
@@ -416,6 +426,11 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, ha
         let part = if next.is_held { held } else if is_counted { ui.Id { bits: clicks.last_owner.key } } else { scene.focused() }
         let is_right = if scene.eph.input_grip is .Some(grip) { grip.button is .Right } else { is_counted && clicks.last_button is .Right }
         let press = Press { path: path_to(scene, part), x: scene.eph.pointer_x, y: scene.eph.pointer_y, is_right }
+        let is_gone = press.path.is_empty() && !part.is_none()
+        if is_gone {
+            next.press = .None
+            return
+        }
         if part == ground_id() || stack.is_inline_backdrop(part) || (seen.focus.is_none() && stack.is_cover(press.path)) {
             let _ = scene.eph.focus_to(ui.Id.none())
         } else if !press.path.is_empty() && (stack.is_cover(press.path) || (is_right && is_in_area(press.path) && Places.moving_to().is_none())) {

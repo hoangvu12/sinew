@@ -124,3 +124,59 @@ test "a popover does what UI SDK's does" {
         std.test.assert_msg(found.is_empty(), found)
     }
 }
+
+priv enum PickMsg {
+    Card(Popup.Event)
+    Fruit(Select.Event)
+}
+
+priv struct PickPage {
+    card: Popup = popover("card")
+    fruit: Select
+}
+
+priv fn PickPage.draw(p: PickPage, mut v: ui.View<PickMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.stack("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            place(mut v, "open", "Open", ui.Rect.new(20.0, 20.0, 60.0, 24.0)) { mut v => p.card.trigger(mut v) { move event => .Card(event) } }
+        }
+        p.card.content(mut v, { move event => .Card(event) }) { mut v =>
+            v.stack("box", ui.Box.fixed(300.0, 80.0)) { mut v =>
+                place(mut v, "fruit", "Fruit", ui.Rect.new(10.0, 10.0, 100.0, 24.0)) { mut v => p.fruit.trigger(mut v) { move event => .Fruit(event) } }
+            }
+        }
+        p.fruit.content(mut v, fruits(), ui.Box {}, { move event => .Fruit(event) }) { mut v =>
+            for item in fruits() { p.fruit.item(mut v, item, ui.Box { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 24.0 } }, { move event => .Fruit(event) }) { mut v => v.space() } }
+        }
+    }
+}
+
+priv fn PickPage.on(mut p: PickPage, move msg: PickMsg, mut cmds: ui.Cmds<PickMsg>) needs { Places } {
+    match move msg {
+        .Card(event) => { let _ = p.card.on(move event, mut cmds) { move event => .Card(event) } }
+        .Fruit(event) => { let _ = p.fruit.on(move event, fruits(), mut cmds) { move event => .Fruit(event) } }
+    }
+}
+
+priv fn press_at_once(mut w: TestWindow<PickPage, PickMsg>, id: ui.Id) needs { Places } {
+    let rect = w.rect_of(id) ?? ui.Rect.zero()
+    let (x, y) = (rect.x + 10.0, rect.y + 10.0)
+    run_acts(mut w, [.Input(.Move { x, y }), .Settle, .Input(.Down { x, y }), .Input(.Up { x, y }), .Settle], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+}
+
+test "a pick in a list leaves the card around it open, also when the button goes down and up at once" {
+    provide { Places.Live } {
+        for exit in [0i64, 150] {
+            let page = PickPage { fruit: Select.new("fruit") }
+            page.fruit.popup.exit = std.time.millis(exit)
+            let window = test_window<PickPage, PickMsg>(move page)
+            run_acts(mut window, [.Settle], { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+            press_at_once(mut window, placed_id(ui.key(LAYERS).child("page"), "open"))
+            press_at_once(mut window, placed_id(popup_content_id(window.page.card).child("box"), "fruit"))
+            assert window.page.fruit.is_open()
+            press_at_once(mut window, popup_content_id(window.page.fruit.popup).child("items").child("banana"))
+            assert window.page.fruit.selection.values == ["banana"]
+            assert window.page.card.is_open()
+        }
+    }
+}
