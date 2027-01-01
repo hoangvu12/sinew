@@ -86,6 +86,7 @@ pub struct TokenInput {
     priv history: UndoStack<TokenState>
     priv typed_to: Option<u64> = .None
     priv is_after_space: bool = false
+    priv correcting_since: Option<u64> = .None
 }
 
 @derive(Eq)
@@ -353,7 +354,9 @@ priv fn TokenInput.Change.edit(mut c: TokenInput.Change, edit: ui.FieldChange) {
 
 priv fn TokenInput.Change.type_text(mut c: TokenInput.Change, range: Caret, text: str, now_ns: u64) {
     let is_space = text.trim().is_empty()
-    if c.next.typed_to != .Some(range.start()) || c.next.is_after_space && !is_space { c.next.history.seal() }
+    if c.next.history.is_open("delete") && c.next.correcting_since is .Some(since) && now_ns - since < CORRECTION_NS {
+        c.next.history.join_last_to("insert", now_ns)
+    } else if c.next.typed_to != .Some(range.start()) || c.next.is_after_space && !is_space { c.next.history.seal() }
     c.next.is_after_space = is_space
     if c.replace(range, [.Text(text.clone())]) { c.record_typing("insert", now_ns) }
 }
@@ -378,7 +381,11 @@ priv fn TokenInput.Change.delete_beside(mut c: TokenInput.Change, edit: ui.Field
         if !is_backward { break }
     }
     if c.next.typed_to != .Some(caret) { c.next.history.seal() }
-    if c.replace(Caret { anchor: caret, head: to }, []) { c.record_typing("delete", edit.time_ns) }
+    if !c.replace(Caret { anchor: caret, head: to }, []) { return }
+    if !c.next.history.is_open("delete") {
+        c.next.correcting_since = if is_backward && c.next.history.is_open("insert") { .Some(edit.time_ns) } else { .None }
+    }
+    c.record_typing("delete", edit.time_ns)
 }
 
 priv fn TokenInput.Change.delete_token(mut c: TokenInput.Change, token: Token, at: u64) {

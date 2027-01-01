@@ -125,3 +125,29 @@ test "a token input does what UI SDK's does" {
         std.test.assert_msg(found.is_empty(), found)
     }
 }
+
+test "undo in a token input takes back a word together with what an input method corrected in it" {
+    provide { Places.Live } {
+        let window = test_window<TokenInputPage, TokenInputMsg>(TokenInputPage.open(Settings {}))
+        let field = window.page.part("field")
+        let pause = std.time.millis(600)
+        play_prompt(mut window, [
+            .Press { id: field }, .Type { text: "thuong" }
+            .Wait { time: pause }, .Key { name: "Backspace" }, .Key { name: "Backspace" }, .Key { name: "Backspace" }, .Key { name: "Backspace" }, .Type { text: "ương" }
+            .Wait { time: pause }, .Key { name: "Backspace" }
+            .Wait { time: pause }, .Type { text: "m" }
+        ])?
+        assert token_text(window.page.input.value()) == "thươnm"
+        let undone = [play_prompt_undo(mut window)? for _ in 0..3]
+        assert undone == ["thươn", "thương", ""]
+    }
+}
+
+priv fn play_prompt(mut w: TestWindow<TokenInputPage, TokenInputMsg>, move acts: Vec<TestAct<TokenInputMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut _cmds => p.on(move msg) })?
+}
+
+priv fn play_prompt_undo(mut w: TestWindow<TokenInputPage, TokenInputMsg>) -> str needs { Places } fails { TestProblem } {
+    play_prompt(mut w, [.Key { name: "Mod+z" }])?
+    token_text(w.page.input.value())
+}

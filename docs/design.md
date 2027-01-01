@@ -363,7 +363,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left.
 - On Linux, Arabic and Hebrew text that wraps shows its lines from bottom to top. Blood also cuts the feet of Arabic letters off when their box is as low as the line. Give the box more height, as the weekdays in [the dates page](../examples/dates/dates.blood) do.
-- Undo in a field of one line stops in the middle of a word that an input method corrected with Backspace. In `Input` that is Blood's own undo. `TokenInput` has the same fault. `Textarea` takes back the whole word.
+- Undo in a field of one line stops in the middle of a word that an input method corrected with Backspace. That is `Input`, with Blood's own undo. `TokenInput` and `Textarea` take back the whole word.
 - A read-only text field of one line can't be selected or copied. A read-only `Textarea` can.
 - Tokens in a field of several lines: `TokenInput` has one line, because Blood has one style for the whole text of its editor and doesn't tell where a part of it is.
 - Typing gets slow in very long texts: Blood lays out all of it again for every letter. With 5,000 lines a letter took about 40 ms on a computer without a graphics card. Blood draws at most 65,536 rows or 1 MB of text in a frame.
