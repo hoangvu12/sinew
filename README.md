@@ -8,7 +8,7 @@ A dropdown is a popup, arrow keys that move through a list, typing to jump to an
 
 ## Use it in your app
 
-With Blood 0.0.29, `package.blood` gets these lines. Then run `blood pkg lock`.
+With Blood 0.0.30, `package.blood` gets these lines. Then run `blood pkg lock`.
 
 ```blood
 deps: [
@@ -30,7 +30,7 @@ Grant { via: ["sinew.system", "ui.desktop"], source: .Blood, allow_ffi: true }
 
 ## Try it
 
-With Blood 0.0.29:
+With Blood 0.0.30:
 
 ```sh
 cd examples
