@@ -52,7 +52,7 @@ pub fn Field.label_part<Msg>(f: Field, mut v: ui.View<Msg>, move pressed: Msg) n
 /// and the problem with it.
 pub fn Field.control<Msg>(f: Field, mut v: ui.View<Msg>) needs { Places } {
     let part = last_part(v)
-    let control = Places.part_named(inner_field(part)) ?? part
+    let control = field_inside(part)
     let .Some(node) = v.decl.find(control) else { return }
     let words = std.text.join([text.clone() for text in [f.label.clone(), f.description.clone(), f.error()] if !text.is_empty()], ", ")
     let at = v.decl.bytes.len().to_u32()

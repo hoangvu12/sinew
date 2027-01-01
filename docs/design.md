@@ -251,6 +251,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | The mouse is dragged out below a field | Selects to the end | Selects as far as the mouse is to the side | That is how Blood does it |
 | Keys in a read-only text area | Scroll it | Move the caret, which isn't drawn, and select | That is how Blood does it |
 | Escape with text selected in a field | Leaves the selection | Drops it | That is how Blood does it |
+| Undo in a text area after an input method corrected a letter with Backspace, as Vietnamese ones do | Stops in the middle of the word | Takes back the whole word | Nobody typed that Backspace |
 | Undo after a text area is cleared with its button | Nothing comes back | The text comes back | Clearing is an edit like any other |
 | End on a wrapped row of a text area | Stops after the space | Stops before it | Blood has no place for the end of the row above |
 | Up with the caret exactly where the first row wraps | Brings back an earlier text | Goes up a row first | The caret is drawn on the second row |
@@ -362,6 +363,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.
 - Words in Arabic and Hebrew are drawn backwards on Windows: Blood draws every word from the left.
 - On Linux, Arabic and Hebrew text that wraps shows its lines from bottom to top. Blood also cuts the feet of Arabic letters off when their box is as low as the line. Give the box more height, as the weekdays in [the dates page](../examples/dates/dates.blood) do.
+- Undo in a field of one line stops in the middle of a word that an input method corrected with Backspace. In `Input` that is Blood's own undo. `TokenInput` has the same fault. `Textarea` takes back the whole word.
 - A read-only text field of one line can't be selected or copied. A read-only `Textarea` can.
 - Tokens in a field of several lines: `TokenInput` has one line, because Blood has one style for the whole text of its editor and doesn't tell where a part of it is.
 - Typing gets slow in very long texts: Blood lays out all of it again for every letter. With 5,000 lines a letter took about 40 ms on a computer without a graphics card. Blood draws at most 65,536 rows or 1 MB of text in a frame.

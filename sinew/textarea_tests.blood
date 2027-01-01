@@ -95,3 +95,97 @@ test "a text area does what UI SDK's does" {
         std.test.assert_msg(found.is_empty(), found)
     }
 }
+
+priv enum NoteMsg {
+    Text(Textarea.Event)
+    Ask(Popup.Event)
+    Remove
+}
+
+priv struct NotePage {
+    text: Textarea
+    ask: Popup
+    has_row: bool = true
+}
+
+priv fn on_note_page(name: str) -> ui.Id { ui.key("layers").child("page").child(name) }
+
+priv fn note_field() -> ui.Id { on_note_page("edge").child("field") }
+
+priv fn NotePage.open() -> NotePage {
+    let ask = dialog("ask")
+    ask.final_focus = .Part { id: note_field() }
+    NotePage { text: Textarea.new("note"), ask }
+}
+
+priv fn NotePage.draw(p: NotePage, mut v: ui.View<NoteMsg>) needs { Places } {
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.row("edge", ui.Box { w: .Fill, style: v.style(ui.Style { focus_for: note_field() }) }) { mut v =>
+                p.text.text_area(mut v, "field", "Note", TextareaSpec { outline: false }) { move e => .Text(move e) }
+            }
+            v.row("ask", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+            p.ask.trigger(mut v) { move e => .Ask(e) }
+            if p.has_row {
+                v.row("row", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+                v.on_click(.Remove)
+                recover_focus(v, [note_field()])
+            }
+            v.row("last", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Remove)
+        }
+        p.ask.content(mut v, { move e => .Ask(e) }) { mut v => v.row("box", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() } }
+    }
+}
+
+priv fn NotePage.on(mut p: NotePage, move msg: NoteMsg, mut cmds: ui.Cmds<NoteMsg>) needs { Places } {
+    match move msg {
+        .Text(event) => { let _ = p.text.on(move event, mut cmds) { move e => .Text(move e) } }
+        .Ask(event) => { let _ = p.ask.on(move event, mut cmds) { move e => .Ask(e) } }
+        .Remove => p.has_row = false
+    }
+}
+
+priv fn play_note(mut w: TestWindow<NotePage, NoteMsg>, move acts: Vec<TestAct<NoteMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
+}
+
+test "undo takes back a word together with what an input method corrected in it" {
+    provide { Places.Live } {
+        let window = test_window<NotePage, NoteMsg>(NotePage.open())
+        let pause = std.time.millis(100)
+        play_note(mut window, [
+            .Press { id: note_field() }, .Type { text: "thu" }
+            .Wait { time: pause }, .Key { name: "Backspace" }, .Type { text: "ưo" }
+            .Wait { time: pause }, .Key { name: "Backspace" }, .Type { text: "ơng" }
+            .Wait { time: pause }, .Key { name: "Backspace" }
+            .Wait { time: pause }, .Key { name: "Backspace" }, .Type { text: "m" }
+        ])?
+        assert window.page.text.text() == "thươm"
+        play_note(mut window, [.Key { name: "Mod+z" }])?
+        assert window.page.text.text() == "thương"
+        play_note(mut window, [.Key { name: "Mod+z" }])?
+        assert window.page.text.text() == ""
+        play_note(mut window, [.Key { name: "Mod+Shift+z" }])?
+        assert window.page.text.text() == "thương"
+    }
+}
+
+test "a part around a text area shows its focus outline" {
+    provide { Places.Live } {
+        let window = test_window<NotePage, NoteMsg>(NotePage.open())
+        play_note(mut window, [.Key { name: "Tab" }])?
+        let shown = window.scene.slab.shown
+        assert shown.id[shown.focus_anchor.to_u64()] == on_note_page("edge")
+    }
+}
+
+test "focus that goes to a text area reaches its text" {
+    provide { Places.Live } {
+        let window = test_window<NotePage, NoteMsg>(NotePage.open())
+        play_note(mut window, [.Press { id: on_note_page("ask") }, .Key { name: "Escape" }, .Type { text: "a" }])?
+        assert window.page.text.text() == "a"
+        play_note(mut window, [.Press { id: on_note_page("row") }, .Type { text: "b" }])?
+        assert window.page.text.text() == "ab"
+    }
+}

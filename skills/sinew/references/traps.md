@@ -30,6 +30,7 @@ Find the symptom, take the cure.
 | A button of a table, toolbar or radio group moves the wrong one | Two groups share a name. Put the row's id in it |
 | Tab doesn't reach something in a test | It is still fading in. Wait 500 ms first |
 | Focus is lost after a row is removed | `sinew.recover_focus(v, [...])` after drawing the row, with the parts to go to |
+| A message box shows two outlines: its own, and one around the text | `outline: false` in the `TextareaSpec`, and on the box a style with `focus_for` set to the text area's part |
 | A grid cell reacts to Enter and not to the mouse | The mouse comes as `GridFocus.Event.Pressed`, not as `v.on_click`. See [create-component.md](create-component.md) |
 | Dialog: Enter destroys something | An alert dialog starts on its first `close` part. Draw the safe answer first |
 | A press outside should not close it | `dismissible: false`. `change.refused` tells you that the person tried |

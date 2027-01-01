@@ -46,7 +46,7 @@ pub fn InputHistory.reset(mut h: InputHistory) {
 /// several lines, Up from the first and Down from the last, and none while its list is open.
 pub fn InputHistory.listen<Msg>(_h: InputHistory, mut v: ui.View<Msg>, wrap: (ui.KeyIn) -> Msg) needs { Places } {
     let part = last_part(v)
-    let node = v.decl.find(Places.part_named(inner_field(part)) ?? part)
+    let node = v.decl.find(field_inside(part))
     let is_busy = v.decl.marks.any { mark => Option.Some(mark.node) == node && mark.flags & (ui.EXPANDED | ui.READ_ONLY) != 0 }
     let stand = Places.text_stand()
     if is_busy || stand.is_composing || stand.is_selecting { return }

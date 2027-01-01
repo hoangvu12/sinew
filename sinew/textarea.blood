@@ -59,6 +59,9 @@ pub struct TextareaSpec {
     /// Past this height, the text scrolls.
     pub max_h: f32 = std.f32.INFINITY
     pub style: ui.StyleId = ui.StyleId.none()
+    /// Whether the box shows the focus outline. Without it, a part around the box can show it, whose
+    /// style has this text area's part as its `focus_for`.
+    pub outline: bool = true
     /// How the scrollbar and its thumb look. Without a thumb there is no scrollbar.
     pub track: ui.StyleId = ui.StyleId.none()
     pub thumb: ui.StyleId = ui.StyleId.none()
@@ -151,6 +154,7 @@ pub fn Textarea.group<Msg>(_t: Textarea, mut v: ui.View<Msg>, wrap: (move Textar
 }
 
 priv const EDITOR: str = "text"
+priv const CORRECTION_NS: u64 = 40_000_000
 priv const KEPT_EDITS: ui.doc.HistoryLimit = ui.doc.HistoryLimit { edits: 10_000, bytes: 16_777_216 }
 
 priv struct TextareaBox {
@@ -166,11 +170,12 @@ priv fn Textarea.shown_area(t: Textarea, spec: TextareaSpec) -> ScrollArea needs
 fn Textarea.open_box<Msg>(t: Textarea, mut v: ui.View<Msg>, key: str, spec: TextareaSpec) -> TextareaBox needs { Places } {
     let area = t.shown_area(spec)
     let field = v.scope_id().child(key).child(t.name).child("window").child("reach").child("space").child("content").child(EDITOR)
-    let style = v.style(ui.Style { pad: ui.Insets {}, focus_for: field, ..v.lookup_style(spec.style) })
+    let style = v.style(ui.Style { pad: ui.Insets {}, focus_for: if spec.outline { field } else { ui.NO_KEY }, ..v.lookup_style(spec.style) })
     let height = std.num.clamp(text_height(t.name), spec.min_h, spec.max_h)
     let outside = v.open_stack(key, ui.Box { w: spec.w, h: .Fixed { pt: height }, style })
     Places.name_part(field_name(t.name), field)
     Places.name_part(inner_field(v.scope_id()), field)
+    Places.name_part(inner_field(v.scope_id().child(key)), field)
     let opened = area.open_area(mut v, ui.Box { w: .Fill, h: .Fill })
     TextareaBox { outside, area: opened, content: area.open_content(mut v) }
 }
@@ -202,7 +207,9 @@ fn SubmitShortcut.mods(s: SubmitShortcut) -> ui.Mods { ui.Mods { cmd: s is .ModE
 
 priv fn inner_field(part: ui.Id) -> ui.Id { part.child("field") }
 
-priv fn lead_keys_inside<Msg>(mut v: ui.View<Msg>) needs { Places } {
+fn field_inside(part: ui.Id) -> ui.Id needs { Places } { Places.part_named(inner_field(part)) ?? part }
+
+priv fn lead_inside<Msg>(mut v: ui.View<Msg>) needs { Places } {
     if !v.fields.any({ field => field.editor is .Some(_) }) { return }
     for bind in mut v.decl.keys {
         if Places.part_named(inner_field(bind.owner)) is .Some(field) {
@@ -210,6 +217,7 @@ priv fn lead_keys_inside<Msg>(mut v: ui.View<Msg>) needs { Places } {
             bind.scope = field
         }
     }
+    for style in mut v.decl.styles { style.focus_for = field_inside(style.focus_for) }
 }
 
 priv fn text_height(name: str) -> f32 needs { Places } {
@@ -234,6 +242,7 @@ priv struct TextBody {
     undo: Vec<TypingRun> = []
     redo: Vec<TypingRun> = []
     last: ui.FieldOperation = .Select
+    correcting_since: Option<u64> = .None
 }
 
 @derive(Copy)
@@ -261,13 +270,14 @@ priv fn TextBody.send(mut b: TextBody, operation: ui.FieldOperation, selection: 
 
 priv fn TextBody.take(mut b: TextBody, edit: ui.EditorChange) -> bool {
     if edit.document != b.doc.owner || edit.change.basis != .Some(b.doc.rev()) { return false }
-    b.edit(edit.change.operation, edit.change.selection, edit.change.text)
+    b.edit(edit.change.operation, edit.change.selection, edit.change.text, edit.change.time_ns)
 }
 
-fn TextBody.edit(mut b: TextBody, operation: ui.FieldOperation, selection: ui.doc.Selection, text: str) -> bool {
+fn TextBody.edit(mut b: TextBody, operation: ui.FieldOperation, selection: ui.doc.Selection, text: str, now_ns: u64 = 0) -> bool {
     if operation is .Undo | .Redo { return b.step_back(operation) }
     let has_changed = b.send(operation, selection, text)
     let last = std.mem.replace(mut b.last, operation)
+    let correcting_since = std.mem.replace(mut b.correcting_since, .None)
     if !has_changed { return false }
     let goes_on = match operation {
         .Type | .Commit => last is .Type | .Commit | .Backspace | .ForwardDelete
@@ -277,8 +287,15 @@ fn TextBody.edit(mut b: TextBody, operation: ui.FieldOperation, selection: ui.do
     if goes_on && selection.is_empty() {
         let run = b.undo.len() - 1
         b.undo[run].edits += 1
+        if operation is .Backspace {
+            b.correcting_since = correcting_since
+        } else if correcting_since is .Some(since) && now_ns - since < CORRECTION_NS {
+            b.undo[run - 1].edits += b.undo[run].edits
+            b.undo.truncate(run)
+        }
     } else {
         b.undo.push(TypingRun { edits: 1, before: selection })
+        if operation is .Backspace && selection.is_empty() && last is .Type | .Commit { b.correcting_since = .Some(now_ns) }
     }
     b.redo = []
     true

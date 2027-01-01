@@ -23,7 +23,7 @@ pub fn layers<Msg>(mut v: ui.View<Msg>, direction: ui.Direction = .LeftToRight, 
         }
         body(mut v)
     }
-    lead_keys_inside(mut v)
+    lead_inside(mut v)
 }
 
 priv fn cover_around<Msg>(mut v: ui.View<Msg>, popup: Popup, hole: ui.Rect) {
@@ -157,6 +157,11 @@ priv fn look_at_popups<Msg>(mut scene: ui.Scene<Msg>, is_active: bool, has_switc
     let stack = stack_of(mut scene, seen)
     let next = seen.clone()
     let told: Vec<ui.Input> = []
+    let inside = field_inside(Places.moving_to())
+    if scene.focused().is_none() && inside != Places.moving_to() {
+        Places.move_focus(inside)
+        focus_part(mut scene, inside)
+    }
     if has_switched && !is_active {
         for i in 0..stack.ids.len() { if closes_with_window(stack.popups[i].kind) { tell(mut told, stack.ids[i], .WindowLeft) } }
     }
