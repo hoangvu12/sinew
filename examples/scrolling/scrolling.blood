@@ -53,7 +53,7 @@ fn area(name: str, is_wide: bool) -> sinew.ScrollArea {
 pub fn start() -> State {
     let months = look.items(MONTHS)
     let names = ["Photo ${at + 1}" for at in 0..24u64]
-    let spans = sinew.Spans.new("plan", ["Today"])
+    let spans = sinew.Spans.new("today", ["Today"])
     spans.max = HOURS.to_f64()
     spans.step = 0.5
     let terms = sinew.dialog("terms")
