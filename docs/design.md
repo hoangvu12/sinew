@@ -357,7 +357,7 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 - The order of a list, a tree or a board isn't told to who watches, and an agent can't change it unless your app has buttons for it.
 - Two radio groups in one toolbar count as one choice for an agent.
 - Moving, resizing by a corner and the selection of the cropper show no cursor of their own: Blood has none for them.
-- Tab leaves a group when the next frame is drawn, so two Tabs sent within one frame count as one. No person types that fast, but a script can.
+- Tab leaves a popup, an item lifted with the keyboard or a row that is scrolled out of view when the next frame is drawn, so two Tabs that come while the window stands still for a moment count as one there.
 - Letters typed before a field that just opened is on the screen are lost, like in a dialog or an edit in place. It takes a window that stands still for a moment: Blood handles all the keys that waited before it draws again.
 - Calendars other than the Gregorian one, like the Buddhist years in Thailand.
 - What is wrong with a date, names of colors and names of buttons like "Next month" are English, unless you write your own.

@@ -54,7 +54,6 @@ pub fn GridFocus.cell<Msg>(g: GridFocus, mut v: ui.View<Msg>, cell: GridCell, wr
     v.on_input { move input =>
         match input.kind {
             .Down { button: .Left, .. } => .Send(wrap(.Pressed { cell, shift: input.mods.shift }))
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key, .. } => if grid_takes(key, input.mods) { .Send(wrap(.Key { input, is_right_to_left })) } else { .Pass }
             _ => .Pass
         }

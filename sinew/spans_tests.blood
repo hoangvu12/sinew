@@ -165,3 +165,13 @@ test "spans are drawn, moved and resized like UI SDK's" {
         std.test.assert_msg(found.is_empty(), found)
     }
 }
+
+test "Tab stops at a span that can't be moved" {
+    provide { Places.Live } {
+        let page = SpansPage.open(Settings {})
+        page.spans = [Span { id: "a", track: DAYS[0].clone(), start: 2.0, end: 6.0, disabled: true }]
+        let window = test_window<SpansPage, SpansMsg>(move page)
+        window.play([.Key { name: "Tab" }, .Key { name: "Tab" }], { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
+        assert window.focused() == window.page.part("a")
+    }
+}

@@ -1,0 +1,69 @@
+namespace sinew
+
+priv enum OrderMsg {
+    Text(Textarea.Event)
+    Number(NumberInput.Event)
+    Size(RadioGroup.Event)
+    Nothing
+}
+
+priv struct OrderPage {
+    text: Textarea
+    number: NumberInput
+    size: RadioGroup
+}
+
+priv fn OrderPage.draw(p: OrderPage, mut v: ui.View<OrderMsg>) needs { Places } {
+    let field = ui.FieldSpec { w: .Fixed { pt: 100.0 }, h: .Fixed { pt: 20.0 } }
+    layers(mut v) { mut v =>
+        v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.row("first", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+            p.text.text_area(mut v, "text", "Note", TextareaSpec {}) { move e => .Text(move e) }
+            v.row("line", ui.Box.fixed(200.0, 20.0)) { mut v =>
+                v.rect("scrub", ui.Box.fixed(20.0, 20.0))
+                p.number.scrub_area(mut v, false, 1.0) { move e => .Number(e) }
+                p.number.text_field(mut v, "number", "Price", field) { move e => .Number(e) }
+            }
+            for size in ["small", "medium", "large"] {
+                v.row(size, ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+                p.size.item(mut v, Item { value: size.clone(), label: size.clone() }) { move e => .Size(e) }
+            }
+            v.row("last", ui.Box.fixed(60.0, 20.0)) { mut v => v.space() }
+            v.on_click(.Nothing)
+        }
+    }
+}
+
+priv fn OrderPage.on(mut p: OrderPage, move msg: OrderMsg, mut cmds: ui.Cmds<OrderMsg>) needs { Places } {
+    match move msg {
+        .Text(event) => { let _ = p.text.on(move event, mut cmds) { move e => .Text(move e) } }
+        .Number(event) => { let _ = p.number.on(move event, mut cmds) { move e => .Number(e) } }
+        .Size(event) => { let _ = p.size.on(move event, mut cmds) }
+        .Nothing => ()
+    }
+}
+
+priv fn focus_after_tabs(count: u64, shift: bool, is_together: bool) -> ui.Id {
+    provide { Places.Live } {
+        let w = test_window<OrderPage, OrderMsg>(OrderPage { text: Textarea.new("text"), number: NumberInput.new("number", .Some(1.0)), size: RadioGroup.new("size") })
+        let acts: Vec<Act<OrderMsg>> = [.Settle]
+        for _ in 0..count {
+            acts.push(.Input(.Key { key: .Tab, mods: ui.Mods { shift } }))
+            if !is_together { acts.push(.Settle) }
+        }
+        acts.push(.Settle)
+        run_acts(mut w, move acts, { p, mut v => p.draw(mut v) }) { mut p, move msg, mut cmds => p.on(move msg, mut cmds) }
+        w.focused()
+    }
+}
+
+test "Tabs that come while the window stands still go as far as one by one" {
+    let wrong: Vec<str> = []
+    for shift in [false, true] {
+        for count in 1..=7u64 {
+            if focus_after_tabs(count, shift, false) != focus_after_tabs(count, shift, true) { wrong.push("$count with Shift $shift") }
+        }
+    }
+    std.test.assert_msg(wrong.is_empty(), std.text.join(wrong, ", "))
+}

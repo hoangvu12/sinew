@@ -95,7 +95,6 @@ pub fn RadioGroup.item<Msg>(r: RadioGroup, mut v: ui.View<Msg>, item: Item, wrap
     let is_right_to_left = v.rtl()
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .Enter, .. } if !is_in_toolbar => .Take
             .Key { key: .Home | .End, .. } if !is_in_toolbar => .Pass
             .Key { key: pressed, .. } => if !input.mods.shift && (is_plain_press(input) || roving_step(pressed, input.mods, orientation, is_right_to_left) is .Some(_)) {

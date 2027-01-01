@@ -85,9 +85,6 @@ pub service Places {
     fn members(group: ui.Id) -> Vec<Member>
     fn joined() -> Vec<Member>
     fn arrange(members: Vec<Member>)
-    /// Lets the Tab that is being handled go past the rest of the focused part's group.
-    fn leave_group(way: TabWay)
-    fn take_leave() -> Option<TabWay>
     /// Gives focus to a part of a group as soon as it is drawn.
     fn await_member(awaited: Option<Awaited>)
     fn awaited() -> Option<Awaited>
@@ -342,7 +339,6 @@ priv struct Known {
     is_focus_from_keyboard: bool = false
     whole: Map<ui.Id, Vec<Caret>> = Map.new()
     members: Vec<Member> = []
-    leave: Option<TabWay> = .None
     awaited: Option<Awaited> = .None
     last: Map<ui.Id, str> = Map.new()
     focused_group: Option<ui.Id> = .None
@@ -631,16 +627,6 @@ pub layer Places.Live: Places, System, Files {
     fn arrange(members: Vec<Member>) {
         known.with { mut k => k.members = members.clone() }
     }
-    fn leave_group(way: TabWay) {
-        known.with { mut k => k.leave = .Some(way) }
-    }
-    fn take_leave() -> Option<TabWay> {
-        known.with { mut k =>
-            let leave = k.leave
-            k.leave = .None
-            leave
-        }
-    }
     fn await_member(awaited: Option<Awaited>) {
         known.with { mut k => k.awaited = awaited.clone() }
     }
@@ -911,12 +897,11 @@ priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_acti
     for id in Places.tracked() { if !marks.any({ mark => id == mark.id || id == mark.id.child(CARET) }) { Places.put(id, scene.rect_of(id), rect_in_view(scene, id)) } }
     for mark in marks { look_at_mark(scene, mark) }
     look_at_drops(scene)
-    add_hidden_stops(mut scene)
+    set_tab_stops(mut scene)
     let before = Places.followed_focus()
     let has_followed = is_active && follow_name(mut scene)
     let has_switched = switch_focus(mut scene, is_active)
     let has_recovered = is_active && recover_lost(mut scene)
-    let has_passed = tab_past(mut scene)
     let (has_changed, inputs) = look_at_popups(mut scene, is_active, has_switched)
     let has_moved = is_active && rove(mut scene)
     let heir = Places.take_heir(!scene.focused().is_none())
@@ -941,7 +926,7 @@ priv fn look_at<Msg: std.Clone + std.Storable>(mut scene: ui.Scene<Msg>, is_acti
     for input in inputs { if input is .Key { key, .. } { tell_part(mut scene, key) } }
     inputs.retain { input => input is .Tick { .. } }
     let is_busy = watch_scene(mut scene, now_ns, mut inputs)
-    let has_moved_focus = has_switched || has_followed || has_recovered || has_passed || has_changed || has_moved || is_held
+    let has_moved_focus = has_switched || has_followed || has_recovered || has_changed || has_moved || is_held
     Looked { has_changed: Places.take_changed() || is_busy || has_left_range || has_moved_focus || has_scrolled || has_stepped || is_rolling, inputs }
 }
 
@@ -976,36 +961,6 @@ priv fn follow_name<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
     let _ = scene.eph.focus_to(heir)
     scene.eph.pointer_focus = is_from_pointer
     true
-}
-
-priv fn tab_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    let before = Places.followed_focus()
-    if scene.eph.pointer_focus || scene.focused() == before || scene.focused() == Places.moving_to() || !is_past(mut scene) { return false }
-    let is_back = !before.is_none() && ui.tab_focus(scene, true) != before
-    for _ in 0..scene.node_count() {
-        let _ = scene.eph.focus_to(ui.tab_focus(scene, is_back))
-        if !is_past(mut scene) { return true }
-    }
-    scene.eph.focus_to(ui.Id.none())
-}
-
-priv fn is_past<Msg>(mut scene: ui.Scene<Msg>) -> bool needs { Places } {
-    match Places.passing_of(scene.focused()) {
-        .Never => false
-        .Always => true
-        .WhenFull => is_full(mut scene, scene.focused())
-    }
-}
-
-priv fn is_full<Msg>(mut scene: ui.Scene<Msg>, id: ui.Id) -> bool needs { Places } {
-    let next = id
-    loop {
-        let _ = scene.eph.focus_to(ui.tab_focus(scene, false))
-        next = scene.focused()
-        if Places.passing_of(next) is .Always && path_to(scene, next).contains(id) { continue }
-        let _ = scene.eph.focus_to(id)
-        return next != id && path_to(scene, next).contains(id)
-    }
 }
 
 priv fn path_to<Msg>(scene: ui.Scene<Msg>, id: ui.Id) -> Vec<ui.Id> {
@@ -1127,7 +1082,7 @@ pub fn next<WinId: std.Copy + std.Eq + std.Storable, S: std.Storable, Msg: std.C
                 if has_missed_look { look(mut runner, id) }
                 let leased = runner.take_slot(0)
                 if move leased is .Some(window) {
-                    add_hidden_stops(mut window.session.scene)
+                    set_tab_stops(mut window.session.scene)
                     runner.restore_slot(0, move window)
                 }
                 pump = runner.poll_and_begin_route()

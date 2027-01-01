@@ -230,7 +230,7 @@ priv fn Waterfall.listen<Msg>(w: Waterfall, mut v: ui.View<Msg>, value: str, cel
     v.on_input { move input =>
         let is_ours = match input.kind {
             .Down { button: .Left, .. } => return .Take
-            .Key { key: .Tab, .. } => if list is .Some(around) && row is .Some(id) && is_hidden(around, id) { true } else { return leave_group(input) }
+            .Key { key: .Tab, .. } => list is .Some(around) && row is .Some(id) && is_hidden(around, id)
             .Up { .. } | .Focus | .Text { .. } => true
             .Key { key, .. } => is_waterfall_key(key, input.mods)
             _ => false

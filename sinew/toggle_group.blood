@@ -75,7 +75,6 @@ pub fn ToggleGroup.item<Msg>(g: ToggleGroup, mut v: ui.View<Msg>, item: Item, wr
     let is_right_to_left = v.rtl()
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .Space, repeat: true } => .Take
             .Key { key, .. } => if is_plain_press(input) || (!input.mods.shift && roving_step(key, input.mods, g.roving.orientation, is_right_to_left) is .Some(_)) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))

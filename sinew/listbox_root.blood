@@ -119,9 +119,8 @@ pub fn ListboxRoot.rows<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, items: [Item],
     if s.disabled { return }
     if s.list.highlighted is .Some(value) { Places.recover(Recovery { id: list.child(value), to: s.stops_without(list, value, items) }) }
     s.roving.join(mut v, RovingItem { key: "", focusable: false })
-    v.on_input_masked(ui.InputMask.of(.Down).with(.Wheel).with(.Key)) { move input =>
+    v.on_input_masked(ui.InputMask.of(.Down).with(.Wheel)) { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Down { button: .Left, .. } => .Send(wrap(.List { list, input }))
             .Wheel { .. } => if listbox_can_scroll(list) { .Send(wrap(.List { list, input })) } else { .Pass }
             _ => .Pass
@@ -154,13 +153,7 @@ priv fn listbox_item<Msg>(s: ListboxRoot, mut v: ui.View<Msg>, item: Item, row: 
 
 priv fn listbox_hears(s: ListboxRoot, list: ui.Id, value: str, input: ui.InputEvent, is_right_to_left: bool) -> Option<ListboxRoot.Event> needs { Places } {
     let is_ours = match input.kind {
-        .Key { key: .Tab, .. } => {
-            if !is_hidden(list, list.child(value)) {
-                Places.leave_group(if input.mods.shift { .Back } else { .Forward })
-                return .None
-            }
-            true
-        }
+        .Key { key: .Tab, .. } => is_hidden(list, list.child(value))
         .Up { .. } | .Focus | .Blur | .Text { .. } => true
         .Key { key, .. } => !input.mods.opt && (key is .Enter | .Space || listbox_step(key, s.roving.orientation, is_right_to_left) is .Some(_) || (s.selection.multiple && is_select_all(input)))
         _ => false

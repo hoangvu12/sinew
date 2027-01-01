@@ -205,7 +205,6 @@ pub fn FileInput.item<Msg>(f: FileInput, mut v: ui.View<Msg>, file: File, wrap: 
     v.on_input { move input =>
         match input.kind {
             .Down { button: .Left, .. } => .Take
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key, .. } => if is_item_key(key, input.mods) { .Send(wrap(.Item { key: file.key.clone(), input, is_right_to_left })) } else { .Pass }
             _ => .Pass
         }

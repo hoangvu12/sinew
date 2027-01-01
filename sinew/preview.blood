@@ -60,7 +60,6 @@ pub fn Preview.option<Msg>(p: Preview, mut v: ui.View<Msg>, item: Item, wrap: (m
     v.on_input { move input =>
         if p.drag.wants(input) { return .Send(wrap(.Mouse { value: item.value.clone(), input })) }
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key, .. } => if is_plain_press(input) || (key is .Escape && p.shown is .Some(_)) || roving_step(key, input.mods, p.roving.orientation, is_right_to_left) is .Some(_) {
                 .Send(wrap(.Key(RovingFocus.Event { key: item.value.clone(), input, is_right_to_left })))
             } else { .Pass }

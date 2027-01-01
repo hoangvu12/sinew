@@ -308,7 +308,6 @@ pub fn Calendar.day<Msg>(c: Calendar, mut v: ui.View<Msg>, cell: CalendarCell, w
     let is_followed = c.anchor is .Some(_) && c.pointed != .Some(date)
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Key { key: .Tab, .. } => return leave_group(input)
             .Key { key, .. } => c.takes(key, input.mods)
             .Down { button: .Left, .. } | .Up { button: .Left } => true
             .Move => is_followed

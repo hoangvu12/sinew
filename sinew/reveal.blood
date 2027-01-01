@@ -54,9 +54,15 @@ pub fn focus<Msg>(id: ui.Id, mut cmds: ui.Cmds<Msg>) needs { Places } {
     Places.hold_focus(id)
 }
 
-priv fn add_hidden_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
+priv fn set_tab_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
+    let (members, focused) = (Places.joined(), scene.focused())
+    let group_stops = stops_of_groups(members, focused)
     let decl = scene.slab.v.decl
     let shown = scene.routing.displayed.tabs
+    let shown_stops: Map<ui.Id, bool> = Map.new()
+    for target in shown {
+        if member_at(members, part_of(target)) is .Some(member) && group_stops.lookup(member.group) is .Some(stop) { shown_stops.insert(stop, true) }
+    }
     let stops = Vec.with_capacity(shown.len())
     let at: u64 = 0
     for i in 0..decl.len() {
@@ -65,10 +71,33 @@ priv fn add_hidden_stops<Msg>(mut scene: ui.Scene<Msg>) needs { Places } {
             at += 1
         } else if scene.authority.right(decl.id[i].bits) is .Some(right) {
             let takes_focus = right.target.action == ui.engine.Action.Press.to_u32() || right.target.action == ui.engine.Action.Field.to_u32()
-            if takes_focus && is_scrolled_away(scene, i) { stops.push(right.target) }
+            if takes_focus && (shown_stops.contains(decl.id[i]) || is_scrolled_away(scene, i)) { stops.push(right.target) }
         }
     }
+    stops.retain { target =>
+        let id = part_of(target)
+        if id == focused { return true }
+        if member_at(members, id) is .Some(member) && group_stops.lookup(member.group) != .Some(id) { return false }
+        !(Places.passing_of(id) is .Always)
+    }
+    let ids = [part_of(target) for target in stops]
+    stops.retain { target =>
+        let id = part_of(target)
+        id == focused || !(Places.passing_of(id) is .WhenFull) || !ids.any { other => other != id && path_to(scene, other).contains(id) }
+    }
     scene.routing.displayed.tabs = move stops
+}
+
+priv fn part_of(target: ui.authority.Target) -> ui.Id { ui.Id { bits: target.owner.key } }
+
+priv fn stops_of_groups(members: [Member], focused: ui.Id) -> Map<ui.Id, ui.Id> needs { Places } {
+    let stops: Map<ui.Id, ui.Id> = Map.new()
+    if member_at(members, focused) is .Some(on) { stops.insert(on.group, focused) }
+    for member in members {
+        if stops.contains(member.group) { continue }
+        if tab_stop(members, member.group) is .Some(stop) { stops.insert(member.group, stop.id) }
+    }
+    stops
 }
 
 priv fn is_scrolled_away<Msg>(scene: ui.Scene<Msg>, node: u64) -> bool needs { Places } {

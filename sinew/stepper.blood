@@ -133,7 +133,6 @@ pub fn Stepper.trigger<Msg>(s: Stepper, mut v: ui.View<Msg>, items: [StepperItem
     let (is_right_to_left, orientation) = (v.rtl(), s.roving.orientation)
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .Enter | .Space, .. } => .Send(wrap(.Pressed { value: key.clone(), source: .Keyboard }))
             .Key { key: pressed, .. } => if roving_step(pressed, input.mods, orientation, is_right_to_left) is .Some(_) {
                 .Send(wrap(.Key(RovingFocus.Event { key: key.clone(), input, is_right_to_left })))

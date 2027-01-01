@@ -106,7 +106,6 @@ pub fn SwipeActions.row<Msg>(s: SwipeActions, mut v: ui.View<Msg>, key: str, box
     s.roving.join(mut v, RovingItem { key: key.clone() })
     v.on_input { move input =>
         let is_wanted = match input.kind {
-            .Key { key: .Tab, .. } => return leave_group(input)
             .Key { key: .Escape, .. } => is_open
             .Key { key: .Left | .Right, .. } => !disabled && !(input.mods.shift || input.mods.opt || input.mods.ctrl || input.mods.cmd)
             .Key { key: pressed, .. } => roving_step(pressed, input.mods, s.roving.orientation, is_right_to_left) is .Some(_)

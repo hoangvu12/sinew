@@ -295,9 +295,8 @@ pub fn Tree.rows<Msg>(t: Tree, mut v: ui.View<Msg>, items: [TreeItem], frame: ui
         Places.recover(Recovery { id, to })
     }
     t.roving.join(mut v, RovingItem { key: "", focusable: false })
-    v.on_input_masked(ui.InputMask.of(.Wheel).with(.Key)) { move input =>
+    v.on_input_masked(ui.InputMask.of(.Wheel)) { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Wheel { dy, precise, .. } => if listbox_can_scroll(list) { .Send(wrap(.Wheel { dy, is_precise: precise })) } else { .Pass }
             _ => .Pass
         }
@@ -319,7 +318,7 @@ pub fn Tree.item<Msg>(t: Tree, mut v: ui.View<Msg>, item: TreeItem, row: ui.Box,
     v.on_input { move input =>
         let is_ours = match input.kind {
             .Down { button: .Left, .. } => return .Take
-            .Key { key: .Tab, .. } => if list is .Some(around) && is_hidden(around, id) { true } else { return leave_group(input) }
+            .Key { key: .Tab, .. } => list is .Some(around) && is_hidden(around, id)
             .Up { .. } | .Focus | .Text { .. } => true
             .Key { key, .. } => is_tree_key(key, input.mods) || (is_multiple && is_select_all(input))
             _ => false

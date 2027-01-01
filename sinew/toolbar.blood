@@ -30,7 +30,6 @@ pub fn Toolbar.button<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem, m
     let (is_right_to_left, orientation) = (v.rtl(), t.roving.orientation)
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key, .. } => if !input.mods.shift && roving_step(key, input.mods, orientation, is_right_to_left) is .Some(_) {
                 .Send(wrap(RovingFocus.Event { key: item.key.clone(), input, is_right_to_left }))
             } else { .Pass }
@@ -47,7 +46,6 @@ pub fn Toolbar.field<Msg>(t: Toolbar, mut v: ui.View<Msg>, item: ToolbarItem, fi
     let end = field.value.len()
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key, .. } => {
                 let leaves = match roving_step(key, input.mods, orientation, is_right_to_left) {
                     .Some(.By(by)) => !input.mods.shift && caret_is_at(if by > 0 { end } else { 0 })

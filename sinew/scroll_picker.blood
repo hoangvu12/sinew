@@ -68,7 +68,6 @@ pub fn ScrollPicker.rows<Msg>(p: ScrollPicker, mut v: ui.View<Msg>, items: [Item
     p.list.roving.join(mut v, RovingItem { key: "", focusable: false })
     v.on_input_masked(ui.InputMask.all()) { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Wheel { dy, precise, .. } => .Send(wrap(.Wheel { list, dy, is_precise: precise }))
             _ => if p.drag.wants(input) { .Send(wrap(.Pointer { list, value: .None, input })) } else { .Pass }
         }

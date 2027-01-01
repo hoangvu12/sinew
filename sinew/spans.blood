@@ -190,7 +190,7 @@ pub fn Spans.span<Msg>(s: Spans, mut v: ui.View<Msg>, span: Span, lane: SpanLane
     placed(mut v, span.id, rect) { mut v =>
         v.stack("span", ui.Box.fill()) { mut v => body(mut v) }
         Places.name_part(s.span_name(span.id), last_part(v))
-        s.join(last_part(v), span, !span.disabled)
+        s.join(last_part(v), span, true)
         if s.action(span.id) is .Some(.Resize) { v.cursor(s.edge_cursor()) }
         s.listen(mut v, span, .None, wrap)
     }

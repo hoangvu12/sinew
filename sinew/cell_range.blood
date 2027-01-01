@@ -107,7 +107,6 @@ pub fn CellRangeSelection.cell<Msg>(s: CellRangeSelection, mut v: ui.View<Msg>, 
     if s.edges(cell) is .Some(_) { v.describe(ui.SELECTED, "") }
     let is_right_to_left = v.rtl()
     v.on_input { move input =>
-        if input.kind is .Key { key: .Tab, .. } { return leave_group(input) }
         if s.wants(input) { .Send(wrap(CellRangeSelection.Event { cell, input, is_right_to_left })) } else { .Pass }
     }
 }

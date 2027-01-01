@@ -215,7 +215,6 @@ pub fn ColorPicker.swatch<Msg>(p: ColorPicker, mut v: ui.View<Msg>, value: str, 
     let is_right_to_left = v.rtl()
     v.on_input { move input =>
         match input.kind {
-            .Key { key: .Tab, .. } => leave_group(input)
             .Key { key: .Enter | .Space, .. } if is_plain_press(input) => .Send(wrap(.Swatch { value: value.clone(), source: .Keyboard }))
             .Key { key, .. } => if !input.mods.shift && roving_step(key, input.mods, .Both, is_right_to_left) is .Some(_) {
                 .Send(wrap(.SwatchKey(RovingFocus.Event { key: value.clone(), input, is_right_to_left })))

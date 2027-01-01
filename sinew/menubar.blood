@@ -124,7 +124,7 @@ pub fn Menubar.trigger<Msg>(b: Menubar, mut v: ui.View<Msg>, menu: BarMenu, wrap
     let is_held = b.is_held
     v.on_input { move input =>
         let is_ours = match input.kind {
-            .Key { key: .Tab, .. } => return leave_group(input)
+            .Key { key: .Tab, .. } => false
             .Key { key: .Escape, .. } => is_held
             .Key { .. } | .Text { .. } => !has_command_key(input.mods)
             .Down { button: .Left, .. } | .Up { .. } | .Cancel => true
