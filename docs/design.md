@@ -202,8 +202,6 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | Your code moves focus after a mouse press | Not from the keyboard | Counts as from the keyboard, unless you call `Places.move_focus` first | Blood doesn't say who moved focus |
 | A form is sent or reset | The form does it | You call `Field.submit` and `Field.reset` | Blood has no forms |
 | An avatar's image | The avatar loads it | You load it and tell the avatar how it goes | In a native app images come from anywhere |
-| Tab reaches a group | Lands on the right item | Focus is corrected after the frame, so the outline may show on another item for one frame | Blood can't take a part out of the Tab order |
-| A screen reader focuses another item of a group | Focus stays there | Focus goes to the item Tab would reach | The same |
 | Space on a tab, a star or an accordion's trigger | Acts when Space is let go | Acts when it is pressed | That is how Blood does it |
 | The keys of a shortcut are held | It runs once | It runs again and again | Blood doesn't say that a key is held |
 | Enter or Space as a shortcut, with a button focused | The button is pressed | The shortcut runs | Blood asks shortcuts first |
@@ -233,6 +231,9 @@ UI SDK is pinned at commit `15e4f4b19f7c0f1efaa51ce092f0d967758267c9`.
 | A press on a day that has focus from the keyboard | The outline stays | The outline goes | That is how Blood does it |
 | The part that opened a popup is removed | A hidden one closes the popup, a removed one leaves it open | Both close it | Blood only knows that a part isn't drawn |
 | Enter or Space on a part with a tooltip | Closes the tooltip | Leaves it open, unless a press opens and closes it | The key belongs to the other control |
+| A press on a tooltip | Does nothing | Goes to what is under the tooltip, which closes | People press the button that it covers |
+| Tab reaches a part with a hover card | The card opens after its delay | It opens at once, like a tooltip | The delay is there for a mouse that only passes by |
+| The mouse leaves a menu and its submenu | Both stay open | The submenu closes after 400 ms | The mouse is done with it |
 | A mouse press on a part that shows its outline from the keyboard | The popup it opens shows an outline too | No outline | Chrome's habit |
 | A popup opened with Ctrl and a key | No outline | Outline | Chrome doesn't count Ctrl as keyboard use |
 | A screen reader meets a question that has to be answered | "Alert dialog" | "Dialog" | Blood has no such role |

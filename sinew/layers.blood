@@ -265,6 +265,14 @@ priv fn Stack.is_on_trigger(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
     false
 }
 
+priv fn Stack.tooltip_at<Msg>(s: Stack, scene: ui.Scene<Msg>) -> Option<ui.Id> needs { Places } {
+    if !(scene.eph.pointer is .Hovers) { return .None }
+    for i in 0..s.ids.len() {
+        if s.popups[i].kind is .Tooltip && Places.of(s.ids[i]) is .Some(rect) && rect.contains(scene.eph.pointer_x, scene.eph.pointer_y) { return .Some(s.ids[i]) }
+    }
+    .None
+}
+
 priv fn Stack.is_in_list(s: Stack, at: u64, path: Vec<ui.Id>) -> bool {
     for list in s.lists { if list.popup == s.ids[at] && path.contains(list.id) { return true } }
     false
@@ -417,7 +425,12 @@ priv fn notice_press<Msg>(mut scene: ui.Scene<Msg>, stack: Stack, seen: Seen, ha
             focus_part(mut scene, stack.ids[at])
             scene.eph.pointer_focus = true
         }
-        for opener in stack.openers { if opener.role is .Listener && press.path.contains(opener.id) { tell(mut told, opener.id, .PressTrigger) } }
+        for opener in stack.openers {
+            if opener.role is .Listener && press.path.contains(opener.id) {
+                next.over.push(opener.id)
+                tell(mut told, opener.id, .PressTrigger)
+            }
+        }
         let beside = stack.beside(press, seen.open)
         next.press = .None
         if beside.is_empty() { return }
@@ -456,13 +469,15 @@ priv fn path_under_pointer<Msg>(scene: ui.Scene<Msg>) -> Vec<ui.Id> {
 }
 
 priv fn notice_pointer<Msg>(scene: ui.Scene<Msg>, stack: Stack, seen: Seen, mut next: Seen, mut told: Vec<ui.Input>) needs { Places } {
-    let path = path_under_pointer(scene)
+    let under = path_under_pointer(scene)
+    let path = if stack.tooltip_at(scene) is .Some(id) && !under.contains(id) { path_to(scene, id) } else { under.clone() }
+    let was_on = next.over.clone()
     next.over = []
     next.near = []
     for opener in stack.openers {
         if !(opener.role is .Listener) { continue }
-        let was_over = seen.over.contains(opener.id)
-        if path.contains(opener.id) {
+        let was_over = was_on.contains(opener.id)
+        if path.contains(opener.id) || was_over && under.contains(opener.id) {
             next.over.push(opener.id)
             if !was_over { tell(mut told, opener.id, .PointerEntered) }
         } else if was_over && stack.index(opener.popup) is .None {

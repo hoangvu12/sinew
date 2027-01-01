@@ -115,7 +115,6 @@ pub fn Reason.is_dismissal(r: Reason) -> bool {
 
 @derive(Eq)
 priv struct Opening {
-    by: OpenedBy
     id: ui.Id
     payload: str
 }
@@ -317,8 +316,7 @@ pub fn Popup.propose(p: Popup, move event: Popup.Event) -> Popup.Change needs { 
         }
         .Waited { wait } => if wait == p.wait {
             if p.opening is .Some(opening) {
-                let (reason, source): (Reason, Source) = if opening.by is .Focus { (.TriggerFocus, .Keyboard) } else { (.TriggerHover, .Mouse) }
-                change.open_by(opening.by, opening.id, opening.payload, reason, source)
+                change.open_by(.Hover, opening.id, opening.payload, .TriggerHover, .Mouse)
             } else if !holds_focus(p) {
                 change.returns_focus = false
                 change.ask(false, .TriggerHover, .Mouse)
@@ -478,6 +476,7 @@ priv fn Popup.surface<Msg: std.Storable>(p: Popup, mut v: ui.View<Msg>, style: u
     if !p.is_open() { return }
     if p.kind is .Popover | .Dialog { v.describe_dialog() }
     if !p.label.is_empty() { v.describe_label(p.label) }
+    if p.kind is .Tooltip { return }
     let (handles_keys, is_menu) = (p.handles_keys, p.kind is .Menu)
     v.on_input { move input =>
         match input.kind {
@@ -856,7 +855,7 @@ priv fn Popup.Change.notice(mut c: Popup.Change, notice: Notice, trigger: Option
             if is_open { c.ask(false, .TriggerPress, .Mouse) }
         }
         .FocusEntered => if trigger is .Some(id) && is_preview(c.next.kind) && !c.next.disabled {
-            if is_open || c.next.kind is .Tooltip { c.open_by(.Focus, id, payload, .TriggerFocus, .Keyboard) } else { c.open_later(.Focus, id, payload) }
+            c.open_by(.Focus, id, payload, .TriggerFocus, .Keyboard)
         }
         .FocusLeft => {
             c.next.wait += 1
@@ -897,11 +896,6 @@ priv fn Popup.Change.point(mut c: Popup.Change, trigger: Option<ui.Id>, payload:
         c.open_by(.Hover, id, payload, .TriggerHover, .Mouse)
         return
     }
-    c.open_later(.Hover, id, payload)
-}
-
-priv fn Popup.Change.open_later(mut c: Popup.Change, by: OpenedBy, id: ui.Id, payload: str) {
-    c.next.wait += 1
-    c.next.opening = .Some(Opening { by, id, payload: payload.clone() })
+    c.next.opening = .Some(Opening { id, payload: payload.clone() })
     c.waits = .Some(c.next.delay)
 }

@@ -4,6 +4,7 @@ priv const ROWS: str = "rows"
 priv const LIST: str = "items"
 priv const AIM_MARGIN: f32 = 8.0
 priv const AIM_REST_MS: i64 = 100
+priv const LEFT_MS: i64 = 400
 priv const PENDING_MS: i64 = 1000
 
 /// What choosing a menu item does.
@@ -103,7 +104,7 @@ pub struct Menu.Change {
     priv popup: Popup.Change
     priv checks: Vec<str> = []
     priv focus: Option<ui.Id> = .None
-    priv rests: bool = false
+    priv rests: Option<std.time.Duration> = .None
     priv aims: bool = false
     priv glides: Option<(str, u64)> = .None
     priv awaits_keys: bool = false
@@ -239,7 +240,14 @@ pub fn Menu.propose(m: Menu, move event: Menu.Event, items: [MenuItem]) -> Menu.
         .Item { value, input, is_right_to_left } => if m.level_holding(items, value) is .Some(at) { change.on_key(at, input, is_right_to_left, items) }
         .Pressed { value } => if m.level_holding(items, value) is .Some(at) { change.choose(at, value, .Mouse, items) }
         .Shortcut(pressed) => change.on_shortcut(move pressed, items)
-        .Rested { turn } => if turn == m.rest && m.over is .Some(value) && m.level_holding(items, value) is .Some(at) && m.highlighted_item(at, items) is .Some(item) { change.open_submenu(at, item, .None, .TriggerHover, .Mouse) }
+        .Rested { turn } => if turn == m.rest {
+            if m.inside is .None && m.open_child(0) is .Some(child) {
+                change.close(child, .TriggerHover, .Mouse)
+                change.clear_highlight(0)
+            } else if m.over is .Some(value) && m.level_holding(items, value) is .Some(at) && m.highlighted_item(at, items) is .Some(item) {
+                change.open_submenu(at, item, .None, .TriggerHover, .Mouse)
+            }
+        }
         .Aimed { turn } => if turn == m.aim_turn && m.aim is .Some(aim) && m.pointer is .Some((x, y)) {
             change.next.aim = .Some(Aim { is_over: true, ..aim.clone() })
             change.settle_on(x, y, items)
@@ -275,7 +283,7 @@ pub fn Menu.apply<Msg>(mut m: Menu, move change: Menu.Change, mut cmds: ui.Cmds<
         if source is .Mouse | .Keyboard { Places.note_mover(source is .Mouse) }
         popup_focus(mut cmds, id)
     }
-    if rests && m.is_open() { cmds.after(m.delay, wrap(.Rested { turn: m.rest })) }
+    if rests is .Some(time) && m.is_open() { cmds.after(time, wrap(.Rested { turn: m.rest })) }
     if aims { cmds.after(std.time.millis(AIM_REST_MS), wrap(.Aimed { turn: m.aim_turn })) }
     if change.glides is .Some((list, steps)) && level_of(m, list) is .Some(at) {
         for step in 1..=steps { cmds.after(scroll_glide_time(step), wrap(.Glided { list: list.clone(), turn: m.levels[at].scroll.turn })) }
@@ -697,6 +705,10 @@ priv fn Menu.Change.settle_on(mut c: Menu.Change, x: f32, y: f32, items: [MenuIt
     let inside: Option<str> = if level is .Some(at) { .Some(c.next.levels[at].value.clone()) } else { .None }
     if c.next.inside.clone() is .Some(before) && inside != c.next.inside && level_of(c.next, before) is .Some(left) {
         if c.next.open_child(left) is .None && c.next.levels[left].highlighted is .Some(_) { c.clear_highlight(left) }
+        if inside is .None && c.next.open_child(0) is .Some(_) {
+            c.next.rest += 1
+            c.rests = .Some(std.time.millis(LEFT_MS))
+        }
     }
     c.next.inside = inside
     if c.next.aim is .Some(aim) && c.next.inside == .Some(aim.list.clone()) { c.next.aim = .None }
@@ -708,7 +720,7 @@ priv fn Menu.Change.hover(mut c: Menu.Change, at: u64, item: MenuItem, x: f32, y
     c.source = .Mouse
     c.highlight(at, item.value, false)
     c.next.rest += 1
-    c.rests = item.kind is .Submenu && !item.disabled
+    c.rests = if item.kind is .Submenu && !item.disabled { .Some(c.next.delay) } else { .None }
 }
 
 priv fn Menu.Change.heads_for(mut c: Menu.Change, child: u64, x: f32, y: f32) -> bool needs { Places } {
@@ -807,6 +819,7 @@ priv fn first_menu_choice(items: [MenuItem]) -> Option<str> {
 
 priv fn Menu.Change.on_key(mut c: Menu.Change, at: u64, input: ui.InputEvent, is_right_to_left: bool, items: [MenuItem]) needs { Places } {
     c.source = .Keyboard
+    if input.kind is .Key { .. } | .Text { .. } { c.next.rest += 1 }
     match input.kind {
         .Wheel { dy, precise, .. } => if menu_drawn_list(level_popup(c.next, at)) is .Some(drawn) {
             c.glides = .Some((c.next.levels[at].value.clone(), scroll_wheel(mut c.next.levels[at].scroll, drawn, dy, precise)))

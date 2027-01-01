@@ -15,6 +15,7 @@ priv struct TooltipPage {
     more: Popup = tooltip("more")
     menu: Popup = popover("menu")
     has_both: bool
+    copy_at: ui.Rect = ui.Rect.new(400.0, 160.0, 100.0, 32.0)
     log: Vec<str> = []
 }
 
@@ -43,7 +44,7 @@ priv fn tooltip_draw(p: TooltipPage, mut v: ui.View<TooltipMsg>) needs { Places 
                 if !(p.save.on_press is .Toggle) { v.on_click(.Nothing) }
                 p.save.trigger(mut v, "Save") { move event => .Save(event) }
             }
-            place(mut v, "copy", "Copy", ui.Rect.new(400.0, 160.0, 100.0, 32.0)) { mut v =>
+            place(mut v, "copy", "Copy", p.copy_at) { mut v =>
                 v.on_click(.Nothing)
                 p.copy.trigger(mut v, "Copies it") { move event => .Copy(event) }
             }
@@ -83,6 +84,27 @@ priv fn tooltip_snapshot(mut w: TestWindow<TooltipPage, TooltipMsg>) -> str need
     w.page.log.clear()
     let focus = name_among(w.page, w.scene, ["before", "save", "copy", "more", "inside"])
     "${rect_or_dash(shown_rect(open, w.scene))} | $instant | $focus | ${joined(names, "; ")} | ${take_said(mut w)} | $events"
+}
+
+priv fn play_tooltip(mut w: TestWindow<TooltipPage, TooltipMsg>, move acts: Vec<TestAct<TooltipMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => tooltip_draw(p, mut v) }, { mut p, move msg, mut cmds => tooltip_on(mut p, move msg, mut cmds) })?
+}
+
+test "a press on a tooltip goes to the button under it" {
+    provide { Places.Live } {
+        let page = TooltipPage.open(Settings {})
+        page.copy_at = ui.Rect.new(200.0, 110.0, 100.0, 46.0)
+        let window = test_window<TooltipPage, TooltipMsg>(move page)
+        let rest: TestAct<TooltipMsg> = .Wait { time: std.time.millis(800) }
+        play_tooltip(mut window, [])?
+        play_tooltip(mut window, [.Hover { id: window.page.part("save") }, rest.clone(), .Input(.Move { x: 250.0, y: 145.0 }), rest.clone()])?
+        assert window.page.save.is_open()
+        assert !window.page.copy.is_open()
+        play_tooltip(mut window, [.Input(.Down { x: 250.0, y: 145.0 }), .Input(.Up { x: 250.0, y: 145.0 }), rest])?
+        assert window.focused() == window.page.part("copy")
+        assert !window.page.save.is_open()
+        assert !window.page.copy.is_open()
+    }
 }
 
 test "a tooltip does what UI SDK's does" {

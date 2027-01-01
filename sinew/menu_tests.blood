@@ -191,6 +191,33 @@ priv fn MenuPage.snapshot(mut p: MenuPage, scene: ui.Scene<MenuMsg>, said: str) 
     "${p.listed(scene, 0)} | ${joined(subs, " > ")} | $says | ${name_among(p, scene, names)}$ring | ${std.text.join(checked, "+")} | ${joined(busy, "+")} | ${p.menu.popup.payload} | $said | $events"
 }
 
+priv fn play_menu(mut w: TestWindow<MenuPage, MenuMsg>, move acts: Vec<TestAct<MenuMsg>>) needs { Places } fails { TestProblem } {
+    w.play(move acts, { p, mut v => p.draw(mut v) }, { mut p, move msg, mut cmds => p.on(move msg, mut cmds) })?
+}
+
+priv fn play_leaving(mut w: TestWindow<MenuPage, MenuMsg>, ms: i64) needs { Places } fails { TestProblem } {
+    play_menu(mut w, [.Hover { id: w.page.part("share") }, .Wait { time: std.time.millis(400) }])?
+    play_menu(mut w, [.Hover { id: w.page.part("mail") }, .Input(.Move { x: 600.0, y: 400.0 }), .Wait { time: std.time.millis(ms) }])?
+}
+
+test "a submenu closes a moment after the pointer has left the menus" {
+    provide { Places.Live } {
+        let window = test_window<MenuPage, MenuMsg>(MenuPage.open(Settings {}))
+        play_menu(mut window, [])?
+        play_menu(mut window, [.Press { id: window.page.part("trigger") }])?
+        play_leaving(mut window, 300)?
+        play_menu(mut window, [.Hover { id: window.page.part("mail") }, .Wait { time: std.time.millis(600) }])?
+        assert window.page.menu.is_submenu_open("share")
+        play_leaving(mut window, 300)?
+        play_menu(mut window, [.Key { name: "End" }, .Wait { time: std.time.millis(600) }])?
+        assert window.page.menu.is_submenu_open("share")
+        play_leaving(mut window, 600)?
+        assert !window.page.menu.is_submenu_open("share")
+        assert window.page.menu.is_open()
+        assert window.focused() == window.page.part("menu")
+    }
+}
+
 test "a menu does what UI SDK's does" {
     provide { std.sys.Host } {
         let found = ""
